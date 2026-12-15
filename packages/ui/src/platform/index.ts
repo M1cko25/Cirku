@@ -2,12 +2,17 @@ import { inject, type App, type InjectionKey } from 'vue'
 import type { Platform } from './types'
 
 export type {
+  CompileDiagnostic,
+  CompileSketchRequest,
+  CompileSketchResult,
   FileDialogFilter,
   OpenFileDialogOptions,
   Platform,
   PlatformOs,
   RecentFileCheck,
   SaveFileDialogOptions,
+  ToolchainProgress,
+  ToolchainStatus,
 } from './types'
 export { createDesktopPlatform } from './desktop'
 export { createMockPlatform, type MockPlatformOptions } from './mock'

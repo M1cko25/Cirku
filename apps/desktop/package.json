@@ -11,9 +11,11 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "prefetch:toolchains": "node scripts/prefetch-toolchains.mjs"
   },
   "dependencies": {
+    "@cirku/emulators": "*",
     "@cirku/parts": "*",
     "@cirku/project-api": "*",
     "@cirku/project-format": "*",
@@ -28,6 +30,7 @@
     "@vueuse/core": "^15.1.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "monaco-editor": "^0.58.0",
     "pinia": "^4.1.0",
     "reka-ui": "^2.12.0",
     "vue": "^3.5.47",

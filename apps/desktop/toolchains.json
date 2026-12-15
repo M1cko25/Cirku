@@ -1,0 +1,48 @@
+{
+  "arduinoCli": {
+    "version": "1.6.0",
+    "baseUrl": "https://github.com/arduino/arduino-cli/releases/download/v1.6.0",
+    "targets": {
+      "x86_64-pc-windows-msvc": {
+        "archive": "arduino-cli_1.6.0_Windows_64bit.zip",
+        "sha256": "2769b9b282ce597db9679d8ec14d726d57004ca4205ef4d7a795bf36b6cdc9d8",
+        "binaryName": "arduino-cli.exe"
+      },
+      "aarch64-pc-windows-msvc": {
+        "archive": "arduino-cli_1.6.0_Windows_ARM64.zip",
+        "sha256": "ac31be09fcb5ca34af5450ba5a3106ea23394561d6a187cb9f4074756d18b0c6",
+        "binaryName": "arduino-cli.exe"
+      },
+      "aarch64-apple-darwin": {
+        "archive": "arduino-cli_1.6.0_macOS_ARM64.tar.gz",
+        "sha256": "dc70f037fcbc8e7add892282bed5bab5eac317ff00bf0dd2f21e4a8e1d338a1c",
+        "binaryName": "arduino-cli"
+      },
+      "x86_64-apple-darwin": {
+        "archive": "arduino-cli_1.6.0_macOS_64bit.tar.gz",
+        "sha256": "af6a30cf5f57cc076b45fe55c6fd389440156f70706e7f8d3302a11a9fe32913",
+        "binaryName": "arduino-cli"
+      },
+      "x86_64-unknown-linux-gnu": {
+        "archive": "arduino-cli_1.6.0_Linux_64bit.tar.gz",
+        "sha256": "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250",
+        "binaryName": "arduino-cli"
+      },
+      "aarch64-unknown-linux-gnu": {
+        "archive": "arduino-cli_1.6.0_Linux_ARM64.tar.gz",
+        "sha256": "2ed4e1436bb3be1265966af8eba95dd25e28f3a9f92d0a58d371ed14dbaf550f",
+        "binaryName": "arduino-cli"
+      }
+    }
+  },
+  "cores": {
+    "avr": {
+      "id": "arduino:avr",
+      "version": "1.8.6"
+    }
+  },
+  "additionalUrls": [
+    "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+    "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json"
+  ]
+}

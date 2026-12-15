@@ -10,6 +10,8 @@ coverage/
 target/
 apps/desktop/src-tauri/gen/schemas/
 apps/desktop/src-tauri/binaries/
+apps/desktop/src-tauri/resources/arduino-data/
+apps/desktop/build/
 
 # Environment and secrets (only .env.example is committed)
 .env
