@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "@cirku/desktop",
   "version": "0.1.0",
   "private": true,
@@ -15,7 +15,9 @@
   "dependencies": {
     "@cirku/project-format": "*",
     "@cirku/scene": "*",
+    "@cirku/sim-core": "*",
     "@cirku/ui": "*",
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@tauri-apps/api": "^2.13.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",

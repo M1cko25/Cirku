@@ -69,3 +69,15 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** The stack planned pnpm workspaces for the monorepo. pnpm was not installed; npm ships with Node.
 - **Decision:** Use npm workspaces (`workspaces: ["apps/*", "packages/*"]` in the root `package.json`, one `package-lock.json`). Internal packages depend on each other with `"*"`. Run scripts in one package with `npm run <script> -w @cirku/<name>`.
 - **Consequences:** No extra tool to install; slightly looser dependency isolation than pnpm (hoisting can hide a missing dependency, so list every import in that package's `package.json`). CI uses `npm ci`. Pages updated: `AGENTS.md`, [[Tech Stack]], [[Architecture]], [[Implementation Phases]], [[bundle-arduino-toolchain]].
+
+## ADR-012 — UI kit: shadcn-vue (Reka UI) on Tailwind 4
+- **Date:** 2026-12-15 · **Status:** accepted as default, open for Mico to change · **Decided by:** Claude (step 0.8, asked to finish Phase 0)
+- **Context:** Step 0.8 asked shadcn-vue vs PrimeVue (unstyled). The app already uses Tailwind 4.
+- **Decision:** shadcn-vue with Reka UI primitives. Components are copied into `packages/ui` (we own the code), styled with Tailwind, accessible by default. Set up with `npx shadcn-vue@latest init` in step 1.2, when the first panels are built.
+- **Consequences:** No runtime UI library to upgrade; we maintain the copied components. PrimeVue's ready-made data table and tree would have to be built or added per component (TanStack Table if needed).
+
+## ADR-013 — 2D wiring view: custom SVG, not Vue Flow
+- **Date:** 2026-12-15 · **Status:** accepted as default, open for Mico to change · **Decided by:** Claude (step 0.8)
+- **Context:** Step 2.4 needs a 2D view where wires run pin to pin on board pinouts and breadboards. Vue Flow is a node-graph editor (nodes with a few handles, auto-routed edges).
+- **Decision:** A custom SVG canvas in `packages/ui`: part outlines and pin positions come from each `part.json`, wires are polylines with bend points, snapping to pins and breadboard holes, pan/zoom with a small helper. Hundreds of pins per breadboard and free-form wire routing fit poorly into Vue Flow's node/handle model.
+- **Consequences:** More code in 2.4 (hit-testing, snapping, pan/zoom), full control over looks and performance. Revisit if a node-graph view is ever needed (e.g. a dataflow/dashboard editor), where Vue Flow fits well.

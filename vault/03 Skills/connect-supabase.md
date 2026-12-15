@@ -11,7 +11,7 @@ Keys never go in chat, commits or the vault. The person pastes them into git-ign
    - Publishable key (`sb_publishable_...`): Project Settings > API Keys. If there is none yet, create it there.
      The legacy `anon` key also works (`VITE_SUPABASE_ANON_KEY`) but Supabase is retiring it.
    - Project ref: the part of the dashboard URL after `/project/`.
-2. **App env:** copy `apps/desktop/.env.example` to `apps/desktop/.env.local` and fill `VITE_SUPABASE_URL` and
+2. **App env:** copy `.env.example` (repo root) to `.env` or `.env.local` in the repo root (Vite `envDir` points there) and fill `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_PUBLISHABLE_KEY`. `packages/supabase-client` `readSupabaseEnv()` refuses `sb_secret_` keys.
    Never put the secret key or `service_role` key in any `VITE_` variable: Vite ships those to the client.
 3. **CLI link** (the CLI is a root devDependency, so use `npx supabase`):

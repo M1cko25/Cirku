@@ -18,8 +18,8 @@ When one is answered, move it to [[Decisions]] and update affected plan pages.
    *Working default:* timings assume one developer plus AI agents.
 
 ## Smaller open items
-- UI kit: shadcn-vue vs PrimeVue (Phase 0.8)
-- 2D wiring: Vue Flow vs custom SVG (Phase 0.8)
+- ~~UI kit~~ — default shadcn-vue (ADR-012)
+- ~~2D wiring~~ — default custom SVG (ADR-013)
 - ~~Compile worker host~~ — answered by ADR-008: compile is local, no worker.
 - ~~Remote MCP host~~ — answered by ADR-008: MCP is a local stdio sidecar; remote MCP is a Phase 8 idea.
 - Code signing (needed before 7.6): Windows can use **SignPath Foundation**, free for open source (OSI licence, signed builds from CI, a "Code signing policy" page, MFA, a first public release before applying; https://signpath.org/terms, checked 2026-12-15). macOS needs the paid Apple Developer account at launch. Not decided yet.

@@ -16,6 +16,8 @@ export default defineConfig({
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
     watch: { ignored: ['**/src-tauri/**'] },
   },
+  // .env files live in the repo root (see .env.example)
+  envDir: '../..',
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
     // WebView2 (Chromium) on Windows, WebKit on macOS and Linux

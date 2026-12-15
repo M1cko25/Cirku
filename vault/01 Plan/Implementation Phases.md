@@ -37,17 +37,19 @@ total stays about the same (29–36 weeks for one developer).
 - [ ] 0.1 Create **public** GitHub repo `cirku` (ADR-010), `main` protected, secret scanning + push protection on, `LICENSE` from the [[Open Questions]] 2 choice, short `README.md`, add `.gitignore` (node, rust/target, `.env*`, `vault/.obsidian/workspace*.json`, `apps/desktop/src-tauri/binaries/`); Git LFS for `assets-src/`.
   - partial: repo exists (SHA-256 object format, MIT `LICENSE` from GitHub), `.gitignore`, `.gitattributes` + LFS and `README.md` on branch `phase-0/groundwork`. Left: `main` branch protection, secret scanning + push protection (GitHub settings, Mico), confirm the licence.
 - [x] 0.2 Init npm workspace (ADR-011): root `package.json` `workspaces` with `apps/*`, `packages/*`; root `package.json` scripts (`dev` = `tauri dev`, `build`, `lint`, `test`, `typecheck`).
-- [ ] 0.3 Scaffold `apps/desktop`: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind; ESLint + Prettier + `vue-tsc`.
-  - partial: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind 4 + ESLint (flat) + Prettier + `vue-tsc` done. UI kit waits for 0.8.
+- [x] 0.3 Scaffold `apps/desktop`: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind; ESLint + Prettier + `vue-tsc`.
+  - partial: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind 4 + ESLint (flat) + Prettier + `vue-tsc` done. shadcn-vue (ADR-012) gets initialised in 1.2.
 - [x] 0.4 Add Tauri 2 in `apps/desktop/src-tauri`; `devUrl` → Vite dev server, `frontendDist` → `../dist`. Confirm `npm run dev` (= `tauri dev`) opens the Vue app on Windows. Add the `platform` layer in `packages/ui` (desktop + mock for tests).
   - done 2026-12-15: `npm run dev` opens the Cirku window on Windows 11 (WebView2) with the TresJS test scene; platform reads `desktop` and v0.1.0 from Tauri. Screenshot: `06 Design/assets/phase-0-desktop-window.png`.
 - [x] 0.5 Create empty packages with `package.json` + `tsconfig` + one test each: `ui`, `scene`, `sim-core`, `emulators`, `parts`, `project-format`, `project-api`, `supabase-client`.
 - [ ] 0.6 Create Supabase project (dev) and init `supabase/` with the CLI; `supabase start` works locally; `.env.example` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-  - partial: `supabase/config.jsonc`, Supabase CLI as a root devDependency, `apps/desktop/.env.example` with the publishable key, [[connect-supabase]] skill. Mico made the cloud project; left: Mico fills `.env.local` and runs `npx supabase link`; `supabase start` needs Docker Desktop.
+  - partial: cloud project linked by Mico (`npx supabase link`); `.env` in the repo root (Vite `envDir`), publishable key checked against the Auth API (200). Left: `supabase start` locally needs Docker Desktop (optional).
 - [ ] 0.7 GitHub Actions: lint + typecheck + Vitest on PRs; `tauri build` on windows-latest, macos-latest, ubuntu-latest, uploading unsigned installers as artifacts.
   - partial: `.github/workflows/ci.yml` written (check job + 3-OS `tauri build` matrix uploading bundles). Left: green run on the PR.
-- [ ] 0.8 Pick UI kit (shadcn-vue vs PrimeVue unstyled) and 2D wiring approach spike (Vue Flow vs custom SVG) — record both in [[Decisions]].
+- [x] 0.8 Pick UI kit (shadcn-vue vs PrimeVue unstyled) and 2D wiring approach spike (Vue Flow vs custom SVG) — record both in [[Decisions]].
+  - done 2026-12-15: shadcn-vue (ADR-012) and custom SVG wiring (ADR-013), both open for Mico to change. The wiring spike itself happens at the start of 2.4.
 - [ ] 0.9 Webview check: a TresJS test scene + a Web Worker + a WASM module (Rapier) run in WebView2, WKWebView and WebKitGTK; note gaps in [[Decisions]].
+  - partial: `apps/desktop/src/diagnostics/webviewCheck.ts` shows a "Webview check" panel (WebGL 2, Web Worker importing sim-core, Rapier WASM, SharedArrayBuffer). Windows 11 / WebView2: WebGL 2, worker and WASM pass; SharedArrayBuffer not available (no cross-origin isolation; only needed later if emulators share memory). Screenshot: `06 Design/assets/phase-0-webview-check-windows.png`. Left: run the CI installers on a Mac and a Linux PC and read the panel.
 
 **Exit gate:** `npm run dev` shows the Vue page; CI builds installers on 3 OSes; 0.9 scene runs on all three.
 
