@@ -20,3 +20,16 @@ export function createRng(seed: number): Rng {
     int: (min, max) => min + Math.floor(next() * (max - min + 1)),
   }
 }
+
+/**
+ * Derive a deterministic 32-bit child seed from a base seed and an identifier string
+ * (FNV-1a 32-bit). Lets each device own an independent, reproducible RNG stream.
+ */
+export function deriveSeed(baseSeed: number, key: string): number {
+  let hash = (0x811c9dc5 ^ (baseSeed >>> 0)) >>> 0
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash >>> 0
+}
