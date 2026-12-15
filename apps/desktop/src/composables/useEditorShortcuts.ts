@@ -1,6 +1,8 @@
 import { onBeforeUnmount, onMounted } from 'vue'
+import { usePlatform } from '@cirku/ui'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useProjectFilesStore } from '@/stores/projectFiles'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -10,12 +12,57 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function useEditorShortcuts() {
+  const platform = usePlatform()
   const projectStore = useProjectStore()
   const editorStore = useEditorStore()
+  const filesStore = useProjectFilesStore()
+
+  function hasBlockingModal(): boolean {
+    return Boolean(
+      filesStore.unsavedPrompt ||
+      filesStore.recoveryPrompt ||
+      filesStore.openError ||
+      filesStore.missingRecentPrompt ||
+      editorStore.diagnosticsOpen,
+    )
+  }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (hasBlockingModal()) return
+
     const mod = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
+
+    // File menu shortcuts work from anywhere in the editor.
+    if (mod && !event.altKey) {
+      if (key === 'n' && !event.shiftKey) {
+        event.preventDefault()
+        void filesStore.newProject(platform)
+        return
+      }
+      if (key === 'o' && !event.shiftKey) {
+        event.preventDefault()
+        void filesStore.openProjectDialog(platform)
+        return
+      }
+      if (key === 's') {
+        event.preventDefault()
+        if (
+          document.activeElement instanceof HTMLElement &&
+          isEditableTarget(document.activeElement)
+        ) {
+          document.activeElement.blur()
+        }
+        if (event.shiftKey) void filesStore.saveProjectAs(platform)
+        else void filesStore.saveProject(platform)
+        return
+      }
+      if (key === 'q' && !event.shiftKey) {
+        event.preventDefault()
+        void filesStore.quitApp(platform)
+        return
+      }
+    }
 
     // Esc cancels placement first, then exits fullscreen, then deselects.
     if (event.key === 'Escape') {

@@ -5,6 +5,7 @@ import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import DiagnosticsDialog from '@/components/layout/DiagnosticsDialog.vue'
 import LeftRail from '@/components/layout/LeftRail.vue'
+import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
@@ -13,6 +14,7 @@ import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
+import { useProjectFileSession } from '@/composables/useProjectFileSession'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
@@ -20,6 +22,7 @@ const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 
 useEditorShortcuts()
+useProjectFileSession()
 
 // Clear selection and stale problems if parts were removed (e.g. via undo or remove_part).
 watch(
@@ -101,6 +104,7 @@ watch(
 
       <StatusBar />
       <DiagnosticsDialog />
+      <ProjectFileDialogs />
     </div>
   </TooltipProvider>
 </template>
