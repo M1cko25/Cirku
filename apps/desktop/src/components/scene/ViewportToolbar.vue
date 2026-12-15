@@ -4,11 +4,18 @@ import { MousePointer2, Move, RotateCw, Trash2, Undo2 } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import type { ViewportTool } from '@/types/layout'
 
 const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 
 const hasSelection = computed(() => editorStore.selectedPartId !== null)
+
+function toolButtonClass(tool: ViewportTool): string {
+  return editorStore.activeTool === tool
+    ? 'inline-flex size-8 items-center justify-center rounded-lg bg-brand-subtle text-brand transition-colors'
+    : 'inline-flex size-8 items-center justify-center rounded-lg text-cirku-text transition-colors hover:bg-cirku-subtle'
+}
 
 function deleteSelected() {
   if (!editorStore.selectedPartId) return
@@ -24,54 +31,52 @@ function deleteSelected() {
     aria-label="Viewport tools"
     class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-cirku-border bg-cirku-panel/95 p-1 shadow-sm backdrop-blur-xs select-none"
   >
-    <!-- Select (active) -->
+    <!-- Select (V) -->
     <Tooltip>
       <TooltipTrigger as-child>
         <button
           type="button"
           aria-label="Select"
           :aria-pressed="editorStore.activeTool === 'select'"
-          class="inline-flex size-8 items-center justify-center rounded-lg bg-brand-subtle text-brand transition-colors"
-          @click="editorStore.activeTool = 'select'"
+          :class="toolButtonClass('select')"
+          @click="editorStore.setActiveTool('select')"
         >
           <MousePointer2 class="size-4" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top">Select</TooltipContent>
+      <TooltipContent side="top">Select (V)</TooltipContent>
     </Tooltip>
 
-    <!-- Move (arrives in 1.4) -->
+    <!-- Move (G) -->
     <Tooltip>
       <TooltipTrigger as-child>
-        <span class="inline-flex">
-          <button
-            type="button"
-            disabled
-            aria-label="Move"
-            class="inline-flex size-8 cursor-not-allowed items-center justify-center rounded-lg text-cirku-muted opacity-45"
-          >
-            <Move class="size-4" />
-          </button>
-        </span>
+        <button
+          type="button"
+          aria-label="Move"
+          :aria-pressed="editorStore.activeTool === 'move'"
+          :class="toolButtonClass('move')"
+          @click="editorStore.setActiveTool('move')"
+        >
+          <Move class="size-4" />
+        </button>
       </TooltipTrigger>
-      <TooltipContent side="top">Move (arrives in step 1.4)</TooltipContent>
+      <TooltipContent side="top">Move (G)</TooltipContent>
     </Tooltip>
 
-    <!-- Rotate (arrives in 1.4) -->
+    <!-- Rotate (R) -->
     <Tooltip>
       <TooltipTrigger as-child>
-        <span class="inline-flex">
-          <button
-            type="button"
-            disabled
-            aria-label="Rotate"
-            class="inline-flex size-8 cursor-not-allowed items-center justify-center rounded-lg text-cirku-muted opacity-45"
-          >
-            <RotateCw class="size-4" />
-          </button>
-        </span>
+        <button
+          type="button"
+          aria-label="Rotate"
+          :aria-pressed="editorStore.activeTool === 'rotate'"
+          :class="toolButtonClass('rotate')"
+          @click="editorStore.setActiveTool('rotate')"
+        >
+          <RotateCw class="size-4" />
+        </button>
       </TooltipTrigger>
-      <TooltipContent side="top">Rotate (arrives in step 1.4)</TooltipContent>
+      <TooltipContent side="top">Rotate (R)</TooltipContent>
     </Tooltip>
 
     <span class="mx-1 h-4 w-px bg-cirku-border" aria-hidden="true" />

@@ -1,12 +1,19 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
+import type { Transform } from '@cirku/project-format'
+import { rotateYawStep } from '@cirku/scene'
 import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
 import type {
   BottomTab,
   CameraPresetId,
   CameraRequest,
+  EditorProblem,
   LayoutPreferences,
   LeftTab,
+  LiveTransformState,
+  PlacingLandingPose,
+  PlacingState,
+  QuickPlaceRequest,
   ViewportTool,
 } from '@/types/layout'
 
@@ -30,9 +37,16 @@ export const useEditorStore = defineStore('editor', () => {
   const fps = ref(60)
   const diagnosticsOpen = ref(false)
 
+  const placing = shallowRef<PlacingState | null>(null)
+  const placingLandingPose = shallowRef<PlacingLandingPose | null>(null)
+  const quickPlaceRequest = shallowRef<QuickPlaceRequest | null>(null)
+  const liveTransform = shallowRef<LiveTransformState | null>(null)
+  const problems = ref<EditorProblem[]>([])
+
   const partsSearchFocusTick = ref(0)
   const cameraRequest = shallowRef<CameraRequest | null>(null)
   let cameraRequestSeq = 0
+  let quickPlaceSeq = 0
 
   function persistLayout() {
     const prefs: LayoutPreferences = clampLayout({
@@ -108,6 +122,13 @@ export const useEditorStore = defineStore('editor', () => {
 
   function selectPart(id: string | null) {
     selectedPartId.value = id
+    if (liveTransform.value && liveTransform.value.partId !== id) {
+      liveTransform.value = null
+    }
+  }
+
+  function setActiveTool(tool: ViewportTool) {
+    activeTool.value = tool
   }
 
   function togglePartVisibility(id: string) {
@@ -163,6 +184,104 @@ export const useEditorStore = defineStore('editor', () => {
     diagnosticsOpen.value = open
   }
 
+  function startPlacing(partId: string, clientX: number, clientY: number, freeSnap = false) {
+    placingLandingPose.value = null
+    placing.value = {
+      partId,
+      rotationY: 0,
+      clientX,
+      clientY,
+      freeSnap,
+    }
+  }
+
+  function updatePlacingPointer(clientX: number, clientY: number, freeSnap: boolean) {
+    if (!placing.value) return
+    placing.value = {
+      ...placing.value,
+      clientX,
+      clientY,
+      freeSnap,
+    }
+  }
+
+  function setPlacingFreeSnap(freeSnap: boolean) {
+    if (!placing.value || placing.value.freeSnap === freeSnap) return
+    placing.value = {
+      ...placing.value,
+      freeSnap,
+    }
+  }
+
+  function rotatePlacing90() {
+    if (!placing.value) return
+    placing.value = {
+      ...placing.value,
+      rotationY: rotateYawStep(placing.value.rotationY),
+    }
+  }
+
+  function setPlacingLandingPose(pose: PlacingLandingPose | null) {
+    const cur = placingLandingPose.value
+    if (cur === null && pose === null) return
+    if (
+      cur &&
+      pose &&
+      cur.yawRad === pose.yawRad &&
+      cur.position[0] === pose.position[0] &&
+      cur.position[1] === pose.position[1] &&
+      cur.position[2] === pose.position[2]
+    ) {
+      return
+    }
+    placingLandingPose.value = pose
+  }
+
+  function cancelPlacing() {
+    placing.value = null
+    placingLandingPose.value = null
+  }
+
+  function requestQuickPlace(partId: string) {
+    quickPlaceRequest.value = { partId, seq: ++quickPlaceSeq }
+  }
+
+  function setLiveTransform(partId: string, transform: Transform) {
+    liveTransform.value = { partId, transform }
+  }
+
+  function clearLiveTransform() {
+    liveTransform.value = null
+  }
+
+  function reportModelError(partInstanceId: string, message: string) {
+    const id = `model-error:${partInstanceId}`
+    if (problems.value.some((p) => p.id === id)) return
+    problems.value = [
+      ...problems.value,
+      {
+        id,
+        partInstanceId,
+        severity: 'error',
+        message,
+      },
+    ]
+  }
+
+  function clearPartProblems(partInstanceId: string) {
+    if (!problems.value.some((p) => p.partInstanceId === partInstanceId)) return
+    problems.value = problems.value.filter((p) => p.partInstanceId !== partInstanceId)
+  }
+
+  function pruneProblemsForParts(activePartIds: ReadonlySet<string>) {
+    const next = problems.value.filter(
+      (p) => !p.partInstanceId || activePartIds.has(p.partInstanceId),
+    )
+    if (next.length !== problems.value.length) {
+      problems.value = next
+    }
+  }
+
   return {
     leftWidth,
     leftCollapsed,
@@ -179,6 +298,11 @@ export const useEditorStore = defineStore('editor', () => {
     cameraHintDismissed,
     fps,
     diagnosticsOpen,
+    placing,
+    placingLandingPose,
+    quickPlaceRequest,
+    liveTransform,
+    problems,
     partsSearchFocusTick,
     cameraRequest,
     selectLeftTab,
@@ -191,6 +315,7 @@ export const useEditorStore = defineStore('editor', () => {
     toggleBottomCollapsed,
     setBottomHeight,
     selectPart,
+    setActiveTool,
     togglePartVisibility,
     isPartHidden,
     toggleFullscreen,
@@ -202,5 +327,17 @@ export const useEditorStore = defineStore('editor', () => {
     requestCameraFocus,
     requestCameraHome,
     setDiagnosticsOpen,
+    startPlacing,
+    updatePlacingPointer,
+    setPlacingFreeSnap,
+    rotatePlacing90,
+    setPlacingLandingPose,
+    cancelPlacing,
+    requestQuickPlace,
+    setLiveTransform,
+    clearLiveTransform,
+    reportModelError,
+    clearPartProblems,
+    pruneProblemsForParts,
   }
 })

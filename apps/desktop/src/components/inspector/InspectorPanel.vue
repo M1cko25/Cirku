@@ -2,16 +2,28 @@
 import { computed } from 'vue'
 import { PanelRightClose } from '@lucide/vue'
 import PartInspector from '@/components/inspector/PartInspector.vue'
+import PlacingInspector from '@/components/inspector/PlacingInspector.vue'
 import ProjectSummary from '@/components/inspector/ProjectSummary.vue'
+import { getCatalogPart } from '@/services/partsCatalog'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 
+const placingPart = computed(() =>
+  editorStore.placing ? (getCatalogPart(editorStore.placing.partId) ?? null) : null,
+)
+
 const selectedPart = computed(
   () => projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId) ?? null,
 )
+
+const panelTitle = computed(() => {
+  if (placingPart.value) return 'Placing Part'
+  if (selectedPart.value) return 'Part Inspector'
+  return 'Inspector'
+})
 </script>
 
 <template>
@@ -20,7 +32,7 @@ const selectedPart = computed(
       class="flex shrink-0 items-center justify-between border-b border-cirku-border px-3.5 py-2.5"
     >
       <h2 class="text-[13px] font-semibold text-cirku-text">
-        {{ selectedPart ? 'Part Inspector' : 'Inspector' }}
+        {{ panelTitle }}
       </h2>
       <button
         type="button"
@@ -33,7 +45,8 @@ const selectedPart = computed(
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto">
-      <PartInspector v-if="selectedPart" :part="selectedPart" />
+      <PlacingInspector v-if="placingPart" :part="placingPart" />
+      <PartInspector v-else-if="selectedPart" :part="selectedPart" />
       <ProjectSummary v-else />
     </div>
   </aside>

@@ -21,16 +21,15 @@ const editorStore = useEditorStore()
 
 useEditorShortcuts()
 
-// Clear selection if the selected part was removed (e.g. via undo or remove_part).
+// Clear selection and stale problems if parts were removed (e.g. via undo or remove_part).
 watch(
   () => projectStore.project.parts,
   (parts) => {
-    if (
-      editorStore.selectedPartId &&
-      !parts.some((part) => part.id === editorStore.selectedPartId)
-    ) {
+    const activeIds = new Set(parts.map((part) => part.id))
+    if (editorStore.selectedPartId && !activeIds.has(editorStore.selectedPartId)) {
       editorStore.selectPart(null)
     }
+    editorStore.pruneProblemsForParts(activeIds)
   },
 )
 </script>

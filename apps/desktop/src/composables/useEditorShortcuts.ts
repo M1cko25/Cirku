@@ -17,17 +17,38 @@ export function useEditorShortcuts() {
     const mod = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
 
+    // Esc cancels placement first, then exits fullscreen, then deselects.
+    if (event.key === 'Escape') {
+      if (editorStore.placing) {
+        event.preventDefault()
+        editorStore.cancelPlacing()
+        return
+      }
+      if (!isEditableTarget(event.target)) {
+        if (editorStore.fullscreen) {
+          event.preventDefault()
+          editorStore.exitFullscreen()
+          return
+        }
+        if (editorStore.selectedPartId !== null) {
+          event.preventDefault()
+          editorStore.selectPart(null)
+          return
+        }
+      }
+    }
+
+    // While dragging a part in, R rotates the ghost 90° around the vertical axis.
+    if (editorStore.placing && !mod && !event.altKey && key === 'r') {
+      event.preventDefault()
+      editorStore.rotatePlacing90()
+      return
+    }
+
     // Ctrl+K focuses the parts search input from anywhere.
     if (mod && key === 'k') {
       event.preventDefault()
       editorStore.requestPartsSearchFocus()
-      return
-    }
-
-    // Esc exits viewport fullscreen mode.
-    if (event.key === 'Escape' && editorStore.fullscreen && !isEditableTarget(event.target)) {
-      event.preventDefault()
-      editorStore.exitFullscreen()
       return
     }
 
@@ -47,6 +68,25 @@ export function useEditorShortcuts() {
     }
 
     if (mod || event.altKey) return
+
+    // Tool shortcuts: V Select, G Move, R Rotate (when a part is selected).
+    if (key === 'v') {
+      event.preventDefault()
+      editorStore.setActiveTool('select')
+      return
+    }
+
+    if (key === 'g') {
+      event.preventDefault()
+      editorStore.setActiveTool('move')
+      return
+    }
+
+    if (key === 'r' && editorStore.selectedPartId !== null) {
+      event.preventDefault()
+      editorStore.setActiveTool('rotate')
+      return
+    }
 
     // F focuses the selected part; H goes to Home view.
     if (key === 'f') {
