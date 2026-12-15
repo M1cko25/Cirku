@@ -6,6 +6,25 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Gemini 4 Neon (High) — Editor Shell v1 & 3D Viewport (steps 1.2, 1.3)
+- **Steps:** 1.2 and 1.3 done on branch `phase-1/editor-shell` (based on `origin/phase-1/editor`).
+- **Changed:**
+  - `apps/desktop`: initialized `shadcn-vue` (Reka UI + `@lucide/vue`) with `components/ui/` primitives (`button`, `input`, `tooltip`, `separator`, `dialog`, `badge`, `scroll-area`), Cirku light design tokens in `src/style.css`, and offline `@fontsource-variable/inter` + `@fontsource-variable/jetbrains-mono` fonts (compatible with Tauri CSP).
+  - ADR-017 folder layout in `apps/desktop/src/`: `types/` (`layout.ts`, `parts.ts`, `diagnostics.ts`), `services/` (`layoutStorage.ts`, `partsCatalog.ts`, `units.ts`, `diagnosticsService.ts` + Vitest tests), `stores/editor.ts` (+ test), `composables/` (`useEditorShortcuts.ts`, `useResizablePane.ts`), and `components/` (`layout/`, `parts/`, `scene/`, `inspector/` + `TopBar.test.ts` and `PartInspector.test.ts`).
+  - `packages/parts`: exported `partThumbnails` and `getPartThumbnail(id)` via `import.meta.glob` (+ test).
+  - `packages/project-format`: added `'front'` to `cameraPresetSchema` and exported `CameraPreset` / `CameraState` (+ round-trip test).
+  - `packages/project-api` & `apps/desktop/src/stores/project.ts`: added `setCamera(camera)` (updates `scene.camera` without polluting undo history or dirty state) and revision-based `isDirty` / `markSaved()` tracking (+ tests).
+  - `packages/scene`: added `CirkuViewport.vue`, `SceneRig.vue`, `gridMaterial.ts` (anti-aliased distance-faded 1 cm / 10 cm metric shader grid), and `camera.ts` (+ unit tests) with shadows, `OrbitControls` (left-drag orbit, right-drag pan, scroll zoom, `F` focus, `H` home), 300 ms animated Perspective/Top/Front presets, FPS reporting, and synchronous `ResizeObserver` sizing.
+  - Vault: ticked 1.2 and 1.3 in [[Implementation Phases]], updated [[Project State]], saved verified screenshot to `vault/06 Design/assets/phase-1-editor-shell.png`.
+- **Left:** Merge `phase-1/editor-shell` into `phase-1/editor`, then implement 1.4 (GLB loading, drag-to-place, Move/Rotate transform gizmo, Rapier snapping), 1.6 (local `.cirku` save/open + autosave), 1.7 (inspector properties & pin labels), and 1.8 (50-part 60 fps perf check).
+- **Gotchas:**
+  - `shadcn-vue init` injects a Google Fonts `@import url(...)` which Tauri's strict CSP blocks; replaced with local `@fontsource-variable/*` imports in `main.ts`.
+  - TypeScript 6 deprecates `baseUrl` (`TS5101`); `apps/desktop/tsconfig.json` uses `paths` without `baseUrl`.
+  - TresJS v5's internal `useElementSize` is debounced (10 ms), which caused a brief canvas gap on panel resize and headless screenshot capture; `SceneRig.vue` attaches a synchronous `ResizeObserver` on the canvas parent to keep `renderer.setSize` and `camera.aspect` flush edge-to-edge.
+  - Fixed the Phase 0 first-frame camera tilt issue by explicitly applying `camera.position`, `controls.target`, and `controls.update()` on mount in `SceneRig.vue`.
+- **Verify:** `npm test` (17 files, 55 tests), `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build:web`, `npm run dev:web`, and `npm run dev` (launches native `cirku.exe` on Windows 11). Screenshot: `vault/06 Design/assets/phase-1-editor-shell.png`.
+
+---
 ## 2026-12-15 — Claude (Opus 5.5) — Phase 1 start: file format, Project API
 - **Steps:** 1.1 and 1.5 done; 1.2/1.3 described in [[Editor Shell v1]], waiting for approval (ADR-015).
 - **Changed:** `packages/project-format` (zod 4 schema v1, `createEmptyProject({id, now})`, `migrate`, `parseProject`, `serializeProject`), `packages/project-api` (`defineCommand`, `registry`, `createProjectApi` with undo/redo; commands rename_project, add_part, remove_part, restore_part, move_part, rename_part, set_part_property, set_pin_label, add_wire, remove_wire), desktop Pinia store now runs commands. Branch `phase-1/editor` rebased on `main` after PR #1 merged.
