@@ -173,7 +173,9 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
           sizeBytes: null,
           diagnostics,
           stdout: '',
-          stderr: diagnostics.map((d) => `${d.file}:${d.line}:${d.column}: error: ${d.message}`).join('\n'),
+          stderr: diagnostics
+            .map((d) => `${d.file}:${d.line}:${d.column}: error: ${d.message}`)
+            .join('\n'),
         }
       }
       // Minimal valid Intel HEX placeholder for mock/dev:web (desktop compiles real firmware via arduino-cli;

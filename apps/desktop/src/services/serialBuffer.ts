@@ -1,8 +1,6 @@
 export type SerialLineEnding = 'none' | '\n' | '\r\n'
 
-export const SERIAL_BAUD_RATES = [
-  300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200,
-] as const
+export const SERIAL_BAUD_RATES = [300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200] as const
 
 export interface SerialOutputLine {
   readonly id: number

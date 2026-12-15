@@ -14,9 +14,9 @@ import {
 describe('compilerService', () => {
   it('parses GCC / arduino-cli error and warning lines accurately', () => {
     const stderr = [
-      'C:\\Users\\dev\\AppData\\Local\\Cirku\\builds\\123\\sketch\\sketch.ino: In function \'void loop()\':',
-      'C:\\Users\\dev\\AppData\\Local\\Cirku\\builds\\123\\sketch\\sketch.ino:7:3: error: \'badFn\' was not declared in this scope',
-      '/tmp/sketch/sketch.ino:11:9: warning: unused variable \'n\'',
+      "C:\\Users\\dev\\AppData\\Local\\Cirku\\builds\\123\\sketch\\sketch.ino: In function 'void loop()':",
+      "C:\\Users\\dev\\AppData\\Local\\Cirku\\builds\\123\\sketch\\sketch.ino:7:3: error: 'badFn' was not declared in this scope",
+      "/tmp/sketch/sketch.ino:11:9: warning: unused variable 'n'",
     ].join('\n')
 
     const diags = parseCompilerDiagnostics(stderr, 'sketch.ino')
@@ -26,14 +26,14 @@ describe('compilerService', () => {
         line: 7,
         column: 3,
         severity: 'error',
-        message: '\'badFn\' was not declared in this scope',
+        message: "'badFn' was not declared in this scope",
       },
       {
         file: 'sketch.ino',
         line: 11,
         column: 9,
         severity: 'warning',
-        message: 'unused variable \'n\'',
+        message: "unused variable 'n'",
       },
     ])
   })
