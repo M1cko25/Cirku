@@ -1,0 +1,27 @@
+{
+  "id": "led_5mm",
+  "name": "LED 5mm",
+  "category": "basic",
+  "fidelity": "logic-level",
+  "properties": {
+    "color": "red",
+    "forward_voltage": 2.0,
+    "max_current_ma": 20
+  },
+  "pins": [
+    {
+      "id": "anode",
+      "label": "A (+)",
+      "type": "passive"
+    },
+    {
+      "id": "cathode",
+      "label": "K (-)",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

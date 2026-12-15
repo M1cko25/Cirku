@@ -1,0 +1,15 @@
+{
+  "id": "rfid_card",
+  "name": "RFID card (MIFARE Classic 1K compatible)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "uid": "DE AD BE EF",
+    "type": "mifare_1k"
+  },
+  "pins": [],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

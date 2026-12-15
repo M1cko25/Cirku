@@ -1,0 +1,569 @@
+{
+  "id": "mega2560",
+  "name": "Mega 2560 compatible",
+  "category": "boards",
+  "fidelity": "cycle-accurate",
+  "properties": {
+    "mcu": "atmega2560",
+    "clock_hz": 16000000,
+    "builtin_led": "D13"
+  },
+  "pins": [
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "AREF",
+      "label": "AREF",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "D13",
+      "label": "13",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D12",
+      "label": "12",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D11",
+      "label": "~11",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D10",
+      "label": "~10",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D9",
+      "label": "~9",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "8",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "7",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "~6",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "~5",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "~3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D2",
+      "label": "2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "TX 1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "RX 0",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D14",
+      "label": "TX3 14",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D15",
+      "label": "RX3 15",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D16",
+      "label": "TX2 16",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D17",
+      "label": "RX2 17",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D18",
+      "label": "TX1 18",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D19",
+      "label": "RX1 19",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D20",
+      "label": "SDA 20",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D21",
+      "label": "SCL 21",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "IOREF",
+      "label": "IOREF",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "RESET",
+      "label": "RESET",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "type": "power",
+      "voltage": 9
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A4",
+      "label": "A4",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A5",
+      "label": "A5",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A6",
+      "label": "A6",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A7",
+      "label": "A7",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A8",
+      "label": "A8",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A9",
+      "label": "A9",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A10",
+      "label": "A10",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A11",
+      "label": "A11",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A12",
+      "label": "A12",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A13",
+      "label": "A13",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A14",
+      "label": "A14",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A15",
+      "label": "A15",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "5V_2",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "D22",
+      "label": "22",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D24",
+      "label": "24",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D26",
+      "label": "26",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D28",
+      "label": "28",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D30",
+      "label": "30",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D32",
+      "label": "32",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D34",
+      "label": "34",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D36",
+      "label": "36",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D38",
+      "label": "38",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D40",
+      "label": "40",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D42",
+      "label": "42",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D44",
+      "label": "44",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D46",
+      "label": "46",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D48",
+      "label": "48",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D50",
+      "label": "50",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D52",
+      "label": "52",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND_4",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "5V_3",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "D23",
+      "label": "23",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D25",
+      "label": "25",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D27",
+      "label": "27",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D29",
+      "label": "29",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D31",
+      "label": "31",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D33",
+      "label": "33",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D35",
+      "label": "35",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D37",
+      "label": "37",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D39",
+      "label": "39",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D41",
+      "label": "41",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D43",
+      "label": "43",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D45",
+      "label": "45",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D47",
+      "label": "47",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D49",
+      "label": "49",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D51",
+      "label": "51",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D53",
+      "label": "53",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND_5",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "ICSP_MISO",
+      "label": "ICSP_MISO",
+      "type": "spi",
+      "voltage": 5
+    },
+    {
+      "id": "ICSP_SCK",
+      "label": "ICSP_SCK",
+      "type": "spi",
+      "voltage": 5
+    },
+    {
+      "id": "ICSP_RESET",
+      "label": "ICSP_RESET",
+      "type": "spi",
+      "voltage": 5
+    },
+    {
+      "id": "ICSP_5V",
+      "label": "ICSP_5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "ICSP_MOSI",
+      "label": "ICSP_MOSI",
+      "type": "spi",
+      "voltage": 5
+    },
+    {
+      "id": "ICSP_GND",
+      "label": "ICSP_GND",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

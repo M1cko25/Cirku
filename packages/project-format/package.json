@@ -1,0 +1,20 @@
+{
+  "name": "@cirku/project-format",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The .cirku project document: schema, versioning, migrations.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

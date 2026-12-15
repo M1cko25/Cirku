@@ -1,0 +1,51 @@
+{
+  "id": "soil_module",
+  "name": "Soil moisture comparator module",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "threshold": 0.5
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "DO",
+      "label": "DO",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "AO",
+      "label": "AO",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "probe_pos",
+      "label": "+",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "probe_neg",
+      "label": "-",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

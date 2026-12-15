@@ -1,0 +1,27 @@
+{
+  "id": "cap_ceramic_100nf",
+  "name": "Ceramic capacitor 100 nF",
+  "category": "basic",
+  "fidelity": "behavioural",
+  "properties": {
+    "capacitance": 1e-07,
+    "voltage_max": 50,
+    "polarized": false
+  },
+  "pins": [
+    {
+      "id": "1",
+      "label": "1",
+      "type": "passive"
+    },
+    {
+      "id": "2",
+      "label": "2",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

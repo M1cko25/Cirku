@@ -1,0 +1,27 @@
+{
+  "id": "diode_1n4148",
+  "name": "Diode 1N4148",
+  "category": "basic",
+  "fidelity": "logic-level",
+  "properties": {
+    "model": "1N4148",
+    "forward_voltage": 0.7,
+    "max_current_a": 0.3
+  },
+  "pins": [
+    {
+      "id": "anode",
+      "label": "A",
+      "type": "passive"
+    },
+    {
+      "id": "cathode",
+      "label": "K",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

@@ -1,0 +1,48 @@
+{
+  "id": "dht11",
+  "name": "DHT11 temperature & humidity",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "model": "DHT11",
+    "temp_range": [
+      0,
+      50
+    ],
+    "humidity_range": [
+      20,
+      90
+    ],
+    "period_s": 1
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "DATA",
+      "label": "DATA",
+      "type": "onewire",
+      "voltage": 5
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

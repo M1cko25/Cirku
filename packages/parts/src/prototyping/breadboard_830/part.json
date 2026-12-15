@@ -1,0 +1,65 @@
+{
+  "id": "breadboard_830",
+  "name": "Breadboard 830",
+  "category": "prototyping",
+  "fidelity": "logic-level",
+  "properties": {
+    "holes": "from grid extras"
+  },
+  "pins": [
+    {
+      "id": "a1",
+      "label": "a1",
+      "type": "anchor"
+    },
+    {
+      "id": "j63",
+      "label": "j63",
+      "type": "anchor"
+    },
+    {
+      "id": "bottom_neg_1",
+      "label": "bottom_neg_1",
+      "type": "anchor"
+    },
+    {
+      "id": "bottom_neg_50",
+      "label": "bottom_neg_50",
+      "type": "anchor"
+    },
+    {
+      "id": "bottom_pos_1",
+      "label": "bottom_pos_1",
+      "type": "anchor"
+    },
+    {
+      "id": "bottom_pos_50",
+      "label": "bottom_pos_50",
+      "type": "anchor"
+    },
+    {
+      "id": "top_pos_1",
+      "label": "top_pos_1",
+      "type": "anchor"
+    },
+    {
+      "id": "top_pos_50",
+      "label": "top_pos_50",
+      "type": "anchor"
+    },
+    {
+      "id": "top_neg_1",
+      "label": "top_neg_1",
+      "type": "anchor"
+    },
+    {
+      "id": "top_neg_50",
+      "label": "top_neg_50",
+      "type": "anchor"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

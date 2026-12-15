@@ -1,0 +1,14 @@
+# Normalise text line endings
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets go through Git LFS (ADR-006, 3D Asset Plan section 5)
+*.blend filter=lfs diff=lfs merge=lfs -text
+*.glb filter=lfs diff=lfs merge=lfs -text
+assets-src/**/*.png filter=lfs diff=lfs merge=lfs -text
+packages/parts/src/**/*.png filter=lfs diff=lfs merge=lfs -text
+vault/06[[:space:]]Design/assets/** filter=lfs diff=lfs merge=lfs -text
+
+# App icons stay as normal files so builds work without LFS
+apps/desktop/src-tauri/icons/** -filter -diff -merge binary

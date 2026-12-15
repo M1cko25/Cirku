@@ -1,0 +1,41 @@
+{
+  "id": "ultrasonic_hcsr04",
+  "name": "Ultrasonic distance sensor (HC-SR04 compatible)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "range_min_m": 0.02,
+    "range_max_m": 4.0,
+    "beam_deg": 15
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "Vcc",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "TRIG",
+      "label": "Trig",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "ECHO",
+      "label": "Echo",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "Gnd",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

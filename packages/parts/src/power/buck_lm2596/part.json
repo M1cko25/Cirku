@@ -1,0 +1,49 @@
+{
+  "id": "buck_lm2596",
+  "name": "Buck converter LM2596 (adjustable)",
+  "category": "power",
+  "fidelity": "behavioural",
+  "properties": {
+    "vin_range": [
+      4.5,
+      40
+    ],
+    "vout_range": [
+      1.25,
+      35
+    ],
+    "i_max_a": 3.0,
+    "efficiency": 0.85,
+    "dropout_v": 1.5
+  },
+  "pins": [
+    {
+      "id": "IN_P",
+      "label": "IN+",
+      "type": "power",
+      "voltage": 40
+    },
+    {
+      "id": "IN_N",
+      "label": "IN-",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "OUT_P",
+      "label": "OUT+",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "OUT_N",
+      "label": "OUT-",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

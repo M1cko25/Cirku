@@ -1,0 +1,320 @@
+{
+  "id": "pi4b",
+  "name": "Single-board computer (Raspberry Pi 4 B compatible)",
+  "category": "boards",
+  "fidelity": "behavioural",
+  "properties": {
+    "soc": "BCM2711",
+    "cpu": "4x Cortex-A72 1.8 GHz",
+    "ram_gb": 4,
+    "wifi": true,
+    "bluetooth": true,
+    "usb3": 2,
+    "usb2": 2,
+    "os": "linux",
+    "gpio_header": "40-pin",
+    "logic_v": 3.3,
+    "runtimes": [
+      "behavioural-python",
+      "linux-vm"
+    ]
+  },
+  "pins": [
+    {
+      "id": "3V3_1",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "physical": 1
+    },
+    {
+      "id": "5V_1",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "physical": 2
+    },
+    {
+      "id": "GPIO2",
+      "label": "GPIO2 (SDA1)",
+      "type": "i2c",
+      "voltage": 3.3,
+      "physical": 3
+    },
+    {
+      "id": "5V_2",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "physical": 4
+    },
+    {
+      "id": "GPIO3",
+      "label": "GPIO3 (SCL1)",
+      "type": "i2c",
+      "voltage": 3.3,
+      "physical": 5
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 6
+    },
+    {
+      "id": "GPIO4",
+      "label": "GPIO4",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 7
+    },
+    {
+      "id": "GPIO14",
+      "label": "GPIO14 (TXD)",
+      "type": "uart",
+      "voltage": 3.3,
+      "physical": 8
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 9
+    },
+    {
+      "id": "GPIO15",
+      "label": "GPIO15 (RXD)",
+      "type": "uart",
+      "voltage": 3.3,
+      "physical": 10
+    },
+    {
+      "id": "GPIO17",
+      "label": "GPIO17",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 11
+    },
+    {
+      "id": "GPIO18",
+      "label": "GPIO18 (PWM0)",
+      "type": "pwm",
+      "voltage": 3.3,
+      "physical": 12
+    },
+    {
+      "id": "GPIO27",
+      "label": "GPIO27",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 13
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 14
+    },
+    {
+      "id": "GPIO22",
+      "label": "GPIO22",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 15
+    },
+    {
+      "id": "GPIO23",
+      "label": "GPIO23",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 16
+    },
+    {
+      "id": "3V3_2",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "physical": 17
+    },
+    {
+      "id": "GPIO24",
+      "label": "GPIO24",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 18
+    },
+    {
+      "id": "GPIO10",
+      "label": "GPIO10 (MOSI)",
+      "type": "spi",
+      "voltage": 3.3,
+      "physical": 19
+    },
+    {
+      "id": "GND_4",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 20
+    },
+    {
+      "id": "GPIO9",
+      "label": "GPIO9 (MISO)",
+      "type": "spi",
+      "voltage": 3.3,
+      "physical": 21
+    },
+    {
+      "id": "GPIO25",
+      "label": "GPIO25",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 22
+    },
+    {
+      "id": "GPIO11",
+      "label": "GPIO11 (SCLK)",
+      "type": "spi",
+      "voltage": 3.3,
+      "physical": 23
+    },
+    {
+      "id": "GPIO8",
+      "label": "GPIO8 (CE0)",
+      "type": "spi",
+      "voltage": 3.3,
+      "physical": 24
+    },
+    {
+      "id": "GND_5",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 25
+    },
+    {
+      "id": "GPIO7",
+      "label": "GPIO7 (CE1)",
+      "type": "spi",
+      "voltage": 3.3,
+      "physical": 26
+    },
+    {
+      "id": "GPIO0",
+      "label": "GPIO0 (ID_SD)",
+      "type": "i2c",
+      "voltage": 3.3,
+      "physical": 27
+    },
+    {
+      "id": "GPIO1",
+      "label": "GPIO1 (ID_SC)",
+      "type": "i2c",
+      "voltage": 3.3,
+      "physical": 28
+    },
+    {
+      "id": "GPIO5",
+      "label": "GPIO5",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 29
+    },
+    {
+      "id": "GND_6",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 30
+    },
+    {
+      "id": "GPIO6",
+      "label": "GPIO6",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 31
+    },
+    {
+      "id": "GPIO12",
+      "label": "GPIO12 (PWM0)",
+      "type": "pwm",
+      "voltage": 3.3,
+      "physical": 32
+    },
+    {
+      "id": "GPIO13",
+      "label": "GPIO13 (PWM1)",
+      "type": "pwm",
+      "voltage": 3.3,
+      "physical": 33
+    },
+    {
+      "id": "GND_7",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 34
+    },
+    {
+      "id": "GPIO19",
+      "label": "GPIO19 (PWM1)",
+      "type": "pwm",
+      "voltage": 3.3,
+      "physical": 35
+    },
+    {
+      "id": "GPIO16",
+      "label": "GPIO16",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 36
+    },
+    {
+      "id": "GPIO26",
+      "label": "GPIO26",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 37
+    },
+    {
+      "id": "GPIO20",
+      "label": "GPIO20",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 38
+    },
+    {
+      "id": "GND_8",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0,
+      "physical": 39
+    },
+    {
+      "id": "GPIO21",
+      "label": "GPIO21",
+      "type": "digital",
+      "voltage": 3.3,
+      "physical": 40
+    },
+    {
+      "id": "PWR_IN",
+      "label": "USB-C 5V in",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "ETH",
+      "label": "Ethernet",
+      "type": "ethernet",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

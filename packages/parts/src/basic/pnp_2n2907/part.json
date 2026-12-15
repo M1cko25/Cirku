@@ -1,0 +1,34 @@
+{
+  "id": "pnp_2n2907",
+  "name": "PNP transistor 2N2907A",
+  "category": "basic",
+  "fidelity": "behavioural",
+  "properties": {
+    "type": "pnp",
+    "hfe": 100,
+    "vce_max": -60,
+    "ic_max_a": -0.6,
+    "package": "TO-92"
+  },
+  "pins": [
+    {
+      "id": "E",
+      "label": "E",
+      "type": "passive"
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "type": "passive"
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

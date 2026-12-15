@@ -1,0 +1,27 @@
+{
+  "id": "cap_elec_100uf",
+  "name": "Electrolytic capacitor 100µF",
+  "category": "basic",
+  "fidelity": "behavioural",
+  "properties": {
+    "capacitance": 0.0001,
+    "voltage_max": 16,
+    "polarized": true
+  },
+  "pins": [
+    {
+      "id": "positive",
+      "label": "+",
+      "type": "passive"
+    },
+    {
+      "id": "negative",
+      "label": "-",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

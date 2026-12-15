@@ -1,0 +1,53 @@
+{
+  "id": "relay_1ch",
+  "name": "Relay module 1-channel 5 V",
+  "category": "actuators",
+  "fidelity": "behavioural",
+  "properties": {
+    "trigger": "high",
+    "coil_v": 5,
+    "contact_a": 10
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "IN",
+      "label": "IN",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "NO",
+      "label": "NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "COM",
+      "label": "COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "terminal",
+      "voltage": 250
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

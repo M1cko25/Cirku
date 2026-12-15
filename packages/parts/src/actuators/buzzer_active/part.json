@@ -1,0 +1,28 @@
+{
+  "id": "buzzer_active",
+  "name": "Buzzer (active, beeps on DC)",
+  "category": "actuators",
+  "fidelity": "behavioural",
+  "properties": {
+    "kind": "active",
+    "tone_hz": 2300
+  },
+  "pins": [
+    {
+      "id": "positive",
+      "label": "+",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "negative",
+      "label": "-",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

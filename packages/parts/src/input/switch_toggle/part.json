@@ -1,0 +1,40 @@
+{
+  "id": "switch_toggle",
+  "name": "Toggle switch SPDT",
+  "category": "input",
+  "fidelity": "logic-level",
+  "properties": {
+    "positions": {
+      "-20": [
+        "COM",
+        "B"
+      ],
+      "20": [
+        "COM",
+        "A"
+      ]
+    },
+    "rating": "6A 125VAC"
+  },
+  "pins": [
+    {
+      "id": "A",
+      "label": "A",
+      "type": "passive"
+    },
+    {
+      "id": "COM",
+      "label": "COM",
+      "type": "passive"
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

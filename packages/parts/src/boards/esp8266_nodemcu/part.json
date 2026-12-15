@@ -1,0 +1,200 @@
+{
+  "id": "esp8266_nodemcu",
+  "name": "ESP8266 dev board (NodeMCU v2 style)",
+  "category": "boards",
+  "fidelity": "cycle-accurate",
+  "properties": {
+    "mcu": "esp8266",
+    "family": "esp8266",
+    "logic_v": 3.3,
+    "flash_mb": 4,
+    "wifi": true,
+    "builtin_led": "D4"
+  },
+  "pins": [
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 3.3
+    },
+    {
+      "id": "RSV_1",
+      "label": "RSV",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "RSV_2",
+      "label": "RSV",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "SD3",
+      "label": "SD3",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "SD2",
+      "label": "SD2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "SD1",
+      "label": "SD1",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "CMD",
+      "label": "CMD",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "SD0",
+      "label": "SD0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "CLK",
+      "label": "CLK",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "3V3_1",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    },
+    {
+      "id": "EN",
+      "label": "EN",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "RST",
+      "label": "RST",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "D0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D1",
+      "label": "D1",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D2",
+      "label": "D2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D3",
+      "label": "D3",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D4",
+      "label": "D4",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "3V3_2",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "D5",
+      "label": "D5",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D6",
+      "label": "D6",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D7",
+      "label": "D7",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D8",
+      "label": "D8",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "RX",
+      "label": "RX",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "TX",
+      "label": "TX",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_4",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "3V3_3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

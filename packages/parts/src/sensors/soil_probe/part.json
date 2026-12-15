@@ -1,0 +1,28 @@
+{
+  "id": "soil_probe",
+  "name": "Soil moisture probe",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "dry_ohm": 1000000.0,
+    "wet_ohm": 1000
+  },
+  "pins": [
+    {
+      "id": "probe_pos",
+      "label": "+",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "probe_neg",
+      "label": "-",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

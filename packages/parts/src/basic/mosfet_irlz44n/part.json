@@ -1,0 +1,34 @@
+{
+  "id": "mosfet_irlz44n",
+  "name": "N-channel MOSFET (logic level)",
+  "category": "basic",
+  "fidelity": "behavioural",
+  "properties": {
+    "type": "nmos",
+    "vgs_th": 2.0,
+    "rds_on_ohm": 0.022,
+    "vds_max": 55,
+    "package": "TO-220"
+  },
+  "pins": [
+    {
+      "id": "G",
+      "label": "G",
+      "type": "passive"
+    },
+    {
+      "id": "D",
+      "label": "D",
+      "type": "passive"
+    },
+    {
+      "id": "S",
+      "label": "S",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

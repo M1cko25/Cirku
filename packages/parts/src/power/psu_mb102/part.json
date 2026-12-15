@@ -1,0 +1,53 @@
+{
+  "id": "psu_mb102",
+  "name": "Breadboard power supply (MB102)",
+  "category": "power",
+  "fidelity": "behavioural",
+  "properties": {
+    "vin_range": [
+      6.5,
+      12
+    ],
+    "outputs": [
+      3.3,
+      5.0
+    ],
+    "i_max_a": 0.7
+  },
+  "pins": [
+    {
+      "id": "VOUT_A",
+      "label": "VOUT_A",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND_A",
+      "label": "GND_A",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VOUT_B",
+      "label": "VOUT_B",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND_B",
+      "label": "GND_B",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "DC_IN",
+      "label": "DC jack 6.5-12 V",
+      "type": "power",
+      "voltage": 12
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

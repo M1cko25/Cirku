@@ -1,0 +1,40 @@
+{
+  "id": "rgb_led_ca",
+  "name": "RGB LED 5mm common anode",
+  "category": "basic",
+  "fidelity": "logic-level",
+  "properties": {
+    "common": "anode",
+    "forward_voltage": {
+      "r": 2.0,
+      "g": 3.0,
+      "b": 3.0
+    }
+  },
+  "pins": [
+    {
+      "id": "red",
+      "label": "R",
+      "type": "passive"
+    },
+    {
+      "id": "common",
+      "label": "COM",
+      "type": "passive"
+    },
+    {
+      "id": "green",
+      "label": "G",
+      "type": "passive"
+    },
+    {
+      "id": "blue",
+      "label": "B",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

@@ -1,0 +1,154 @@
+---
+tags: [plan, phases, roadmap]
+updated: 2026-12-15
+current_phase: 0
+---
+# Implementation Phases
+
+Stack: Tauri 2 + Vue 3 + Three.js (TresJS) + Supabase, **desktop-only** (Windows, macOS, Linux).
+See [[Tech Stack]], [[Architecture]] and [[Decisions]] ADR-008 / ADR-007.
+
+**How to use this page (agents):** work top to bottom. Pick the first unchecked step in the current
+phase, do it, tick it (`- [x]`), and record it in [[Project State]] and [[Handoff Log]]. Do not start a
+phase until the previous phase's **exit gate** passes. Each step is sized to fit one agent session.
+
+**Timing** assumes one full-time developer working with AI agents. With 2–3 people, phases 3–6 can run
+in parallel and the MVP lands roughly 40% sooner. Team size is still an [[Open Questions|open question]].
+
+| Phase | Goal | Est. |
+|---|---|---|
+| 0 | Groundwork: repo, monorepo, Tauri + Vue app, Supabase project, CI with installers, webview check | 1–2 wks |
+| 1 | Editor skeleton: 3D scene, project format, place devices, save/open `.cirku` files | 3–4 wks |
+| 2 | First board runs: sim-core + Uno blinking an LED, wiring, serial, **local compile** | 5–6 wks |
+| 3 | Parts and world: sensor/actuator library, environment fields, model import, custom parts | 4–5 wks |
+| 4 | Supabase backend: accounts, cloud save and sync, storage, share links | 2–3 wks |
+| 5 | Networked IoT: Pico, ESP32 HAL, WiFi model, MQTT broker, dashboards, **Raspberry Pi script level** | 7–8 wks |
+| 6 | AI: Project API, built-in assistant, local MCP server | 4 wks |
+| 7 | MVP polish and desktop launch: templates, performance, tests, signed installers, updater | 3–4 wks |
+| 8 | Post-MVP: full Linux on Pi in QEMU, QEMU ESP32, USB serial, BLE/LoRa, web viewer, community | ongoing |
+
+Compared with the web-first plan (before 2026-12-15): the cloud compile service is gone, compiling moves
+into Phase 2, Pi script level joins Phase 5, and Phase 7 ships installers instead of a website. The MVP
+total stays about the same (29–36 weeks for one developer).
+
+---
+
+## Phase 0 — Groundwork
+- [ ] 0.1 Create **public** GitHub repo `cirku` (ADR-010), `main` protected, secret scanning + push protection on, `LICENSE` from the [[Open Questions]] 2 choice, short `README.md`, add `.gitignore` (node, rust/target, `.env*`, `vault/.obsidian/workspace*.json`, `apps/desktop/src-tauri/binaries/`); Git LFS for `assets-src/`.
+  - partial: repo exists (SHA-256 object format, GPL-3.0 `LICENSE`, ADR-014), `.gitignore`, `.gitattributes` + LFS and `README.md` on branch `phase-0/groundwork`. Left: `main` branch protection, secret scanning + push protection (GitHub settings, Mico).
+- [x] 0.2 Init npm workspace (ADR-011): root `package.json` `workspaces` with `apps/*`, `packages/*`; root `package.json` scripts (`dev` = `tauri dev`, `build`, `lint`, `test`, `typecheck`).
+- [x] 0.3 Scaffold `apps/desktop`: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind; ESLint + Prettier + `vue-tsc`.
+  - partial: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind 4 + ESLint (flat) + Prettier + `vue-tsc` done. shadcn-vue (ADR-012) gets initialised in 1.2.
+- [x] 0.4 Add Tauri 2 in `apps/desktop/src-tauri`; `devUrl` → Vite dev server, `frontendDist` → `../dist`. Confirm `npm run dev` (= `tauri dev`) opens the Vue app on Windows. Add the `platform` layer in `packages/ui` (desktop + mock for tests).
+  - done 2026-12-15: `npm run dev` opens the Cirku window on Windows 11 (WebView2) with the TresJS test scene; platform reads `desktop` and v0.1.0 from Tauri. Screenshot: `06 Design/assets/phase-0-desktop-window.png`.
+- [x] 0.5 Create empty packages with `package.json` + `tsconfig` + one test each: `ui`, `scene`, `sim-core`, `emulators`, `parts`, `project-format`, `project-api`, `supabase-client`.
+- [ ] 0.6 Create Supabase project (dev) and init `supabase/` with the CLI; `supabase start` works locally; `.env.example` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+  - partial: cloud project linked by Mico (`npx supabase link`); `.env` in the repo root (Vite `envDir`), publishable key checked against the Auth API (200). Left: `supabase start` locally needs Docker Desktop (optional).
+- [ ] 0.7 GitHub Actions: lint + typecheck + Vitest on PRs; `tauri build` on windows-latest, macos-latest, ubuntu-latest, uploading unsigned installers as artifacts.
+  - partial: `.github/workflows/ci.yml` written (check job + 3-OS `tauri build` matrix uploading bundles). Left: green run on the PR.
+- [x] 0.8 Pick UI kit (shadcn-vue vs PrimeVue unstyled) and 2D wiring approach spike (Vue Flow vs custom SVG) — record both in [[Decisions]].
+  - done 2026-12-15: shadcn-vue (ADR-012) and custom SVG wiring (ADR-013), both open for Mico to change. The wiring spike itself happens at the start of 2.4.
+- [ ] 0.9 Webview check: a TresJS test scene + a Web Worker + a WASM module (Rapier) run in WebView2, WKWebView and WebKitGTK; note gaps in [[Decisions]].
+  - partial: `apps/desktop/src/diagnostics/webviewCheck.ts` shows a "Webview check" panel (WebGL 2, Web Worker importing sim-core, Rapier WASM, SharedArrayBuffer). Windows 11 / WebView2: WebGL 2, worker and WASM pass; SharedArrayBuffer not available (no cross-origin isolation; only needed later if emulators share memory). Screenshot: `06 Design/assets/phase-0-webview-check-windows.png`. Left: run the CI installers on a Mac and a Linux PC and read the panel.
+
+**Exit gate:** `npm run dev` shows the Vue page; CI builds installers on 3 OSes; 0.9 scene runs on all three.
+
+## Phase 1 — Editor skeleton
+- [ ] 1.1 `project-format`: zod schema v1 (devices, parts, wires, scene, environment stub, files), `createEmptyProject()`, JSON round-trip tests.
+- [ ] 1.2 App shell layout: top bar, left part palette, center viewport, right inspector, bottom panel (serial/log/terminal) — resizable panes.
+- [ ] 1.3 `scene`: TresJS canvas with orbit camera, grid floor, lights, camera presets (orbit, top-down).
+- [ ] 1.4 Load board/part 3D models (GLB) from `parts`; drag from palette into the scene; select, move, rotate (transform gizmo); snap to grid and surfaces (Rapier raycast).
+- [ ] 1.5 Pinia `projectStore` backed by the project document; undo/redo via command pattern (this becomes the Project API later).
+- [ ] 1.6 Local save/open: `.cirku` files through Tauri dialog + fs plugin; autosave and crash recovery in the app data folder; recent files; file association and double-click to open.
+- [ ] 1.7 Inspector edits part properties (name, color, pin labels) from the part definition.
+- [ ] 1.8 Perf check: 50 placed parts stay above 60 fps on a mid-range laptop in WebView2 (Windows) and WKWebView (macOS); note WebKitGTK result.
+
+**Exit gate:** place an Uno, LED and button in 3D, save, reopen, undo/redo works, on Windows and macOS.
+
+## Phase 2 — First board runs (the "blink" milestone)
+- [ ] 2.1 `sim-core`: virtual clock, scheduler with time slices, typed event bus, seeded RNG; headless tests in Node.
+- [ ] 2.2 `emulators`: avr8js wrapper in a Web Worker (Comlink) — load .hex, run slices, expose GPIO/UART/ADC/PWM events.
+- [ ] 2.3 Net solver: wires → nets; digital levels, pull-ups, simple LED current; pin-conflict detection.
+- [ ] 2.4 2D wiring view (from the 0.8 choice): board pinouts, drag wires pin→pin; wires mirrored as cables in 3D.
+- [ ] 2.5 Parts with behaviour: LED (brightness from PWM), push button, potentiometer (ADC).
+- [ ] 2.6 Run controls: start, pause, step, speed; sim time shown in the top bar.
+- [ ] 2.7 Serial monitor panel (UART TX/RX) and a simple plotter.
+- [ ] 2.8 Monaco editor per device with Arduino C++ syntax; upload a prebuilt .hex as a fallback.
+- [ ] 2.9 Electrical rule checks v1: LED without resistor, short to GND, 5 V into 3.3 V pin.
+- [ ] 2.10 **Local compile:** `arduino-cli` as a Tauri sidecar with the `arduino:avr` core **bundled** in the installer (prefetched at build time, copied to app data on first launch); Compile command maps errors to Monaco markers and feeds the .hex to the worker; build cache by source hash. Follow [[bundle-arduino-toolchain]] and [[tauri-command]].
+- [ ] 2.11 Toolchain manager: first-launch copy of the bundled AVR core with progress; ESP32 and RP2040 cores download on first use with size and progress; settings page lists installed cores, disk use, update and remove.
+
+**Exit gate:** Blink and a button-controlled LED written in Monaco compile locally and run; same seed gives identical serial output in a headless test; compile works offline after the first core install.
+
+## Phase 3 — Parts and world
+- [ ] 3.1 Part SDK v1: part JSON schema (pins, 3D model, 2D symbol, properties, fidelity label) + behaviour script interface; doc it as a skill.
+- [ ] 3.2 Sensors: DHT22 (one-wire timing), LDR, PIR, HC-SR04, soil moisture.
+- [ ] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
+- [ ] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
+- [ ] 3.5 Agents and time: walking-person agent on a path (trips PIR, blocks ultrasonic), day/night cycle driving light and temperature.
+- [ ] 3.6 Environment panel: edit zone values live, sliders and graphs.
+- [ ] 3.7 Model import pipeline in a worker: GLB/glTF, OBJ, STL from disk → GLB; units prompt for STL; center; meshopt compression; triangle budget warning.
+- [ ] 3.8 Model setup screen: mount points, surface materials (wood/glass/concrete/metal), zones, moving parts; sidecar JSON.
+- [ ] 3.9 Custom parts: `spec.json` geometry DSL + in-app part builder (worker → GLB), `.cirkupart` package, stored in the app data folder `custom-parts/`, pin-placement for user GLBs. See [[3D Asset Plan#7. Custom components made by the user's AI]].
+
+**Exit gate:** a room model is imported, a PIR and DHT22 on an Uno react to a walking person and to day/night.
+
+## Phase 4 — Supabase backend
+- [ ] 4.1 Migrations: `profiles`, `projects`, `project_versions`, `assets`, `share_links`, `ai_usage` with RLS on every table; generate TS types into `supabase-client`. (No compile tables or `builds` bucket; see [[ERD]].)
+- [ ] 4.2 Auth UI: email magic link + GitHub + Google, PKCE in the system browser, back into the app via deep link (`cirku://auth-callback`); session kept in the OS keychain or secure store.
+- [ ] 4.3 Cloud save and sync: local `.cirku` file stays the source of truth; signed-in users sync it to `projects`/`project_versions` on save; list and open cloud projects; conflict prompt; everything works signed out.
+- [ ] 4.4 Storage: upload imported models and thumbnails to buckets with owner path prefix; signed URLs for private assets.
+- [ ] 4.5 Share links: `share` Edge Function creates an unlisted read-only slug; `cirku://open/<slug>` opens it read-only in the app with "Remix" (saves a local copy).
+- [ ] 4.6 Share landing page: the https share URL serves a small static page (Supabase Storage or any static host) with the project title and thumbnail, "Open in Cirku" (deep link) and "Download Cirku". The later read-only web viewer grows from this page.
+- [ ] 4.7 Rate limits and size caps on uploads and share creation.
+- [ ] 4.8 RLS tests (one user cannot read another's private project/assets).
+- [ ] 4.9 Opt-in upload of custom parts: `parts` bucket + `custom_parts` table (private / unlisted / public), RLS (extend 4.8 tests to it).
+
+**Exit gate:** sign in on two PCs, save on one and open on the other; a share link opens read-only in Cirku on a third machine, or offers the download when Cirku isn't installed.
+
+## Phase 5 — Networked IoT and Linux boards
+- [ ] 5.1 Pico support: rp2040js worker, .uf2 loading, same GPIO/UART/I2C interfaces; RP2040 core in the toolchain manager.
+- [ ] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
+- [ ] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).
+- [ ] 5.4 Built-in MQTT broker in a worker (topics, QoS 0/1, retained); HTTP endpoint mock.
+- [ ] 5.5 Packet inspector panel (each MQTT publish / HTTP call with timing).
+- [ ] 5.6 Dashboard builder: gauge, line chart, switch, value tile bound to MQTT topics; saved in the project.
+- [ ] 5.7 Network faults: drop a link, outage events, move a node behind a wall and watch it disconnect.
+- [ ] 5.8 **Pi script level runtime:** Pyodide in a worker per Pi (bundled with the app, no download); Cirku modules for `RPi.GPIO`, `gpiozero`, `smbus`/`smbus2`, `spidev`, `serial` driving sim-core pins and buses; label "behavioural". See [[Linux Board Simulation]] (Tier 1).
+- [ ] 5.9 Pretend Pi shell: xterm.js terminal with a small shell (`ls`, `cd`, `cat`, `mkdir`, editor, `python3`, `pip` for pure-Python wheels via micropip), virtual file system per Pi saved in the project.
+- [ ] 5.10 Pi networking: sockets, `paho-mqtt` and `requests` routed through the Cirku network model, so a Pi gateway joins MQTT scenes.
+- [ ] 5.11 Pi 4 and Pi 5 part definitions on the wave 5 models (40-pin header map, 3.3 V logic, ERC for 5 V on GPIO); headless test: gpiozero LED blink and button.
+
+**Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
+
+## Phase 6 — AI
+- [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.
+- [ ] 6.2 `ai-proxy` Edge Function: Claude by default (current model id from the Anthropic docs), streaming, per-user metering into `ai_usage`, plan limits; bring-your-own-key setting calls the provider from the app.
+- [ ] 6.3 Assistant panel: Explain mode (context = selection, wiring, serial, terminal, compile errors) and Suggest mode (proposed command list shown as a diff to accept).
+- [ ] 6.4 Electrical rule checks run on every AI change; warnings fed back to the model.
+- [ ] 6.5 **Local MCP server:** `cirku-mcp` sidecar (stdio) exposing Inspect, Build, Run, Observe tools, talking to the running app over a local socket with a per-session token; scoped to the open project; read-only vs read-write; rate limits on compile/run; "Connect an AI" screen with config for Claude Desktop and Claude Code.
+- [ ] 6.6 Every AI action stored as a project version with author `ai`; one-click undo.
+- [ ] 6.7 Eval: an outside AI builds the smart-room template from a one-paragraph prompt via MCP.
+- [ ] 6.8 Custom-part commands for the assistant and MCP: `get_part_spec_schema`, `create_custom_part`, `validate_custom_part`, `preview_custom_part`, `save_custom_part_local`, `upload_custom_part`. Eval: an AI makes a gizDuino from its datasheet and runs Blink on it.
+
+**Exit gate:** Explain + Suggest work in-app; Claude Desktop or Claude Code connected over local MCP builds and runs a working project.
+
+## Phase 7 — MVP polish and desktop launch
+- [ ] 7.1 Three templates: smart room, greenhouse, parking sensor (each with firmware, environment, dashboard); one uses a Pi gateway.
+- [ ] 7.2 Onboarding: first-run tour (includes toolchain setup), "build smart room in 15 minutes" guided lesson.
+- [ ] 7.3 Performance pass: LODs, instancing, worker count budget shown in UI, idle-cycle skipping.
+- [ ] 7.4 App e2e with WebdriverIO + `tauri-driver` (Windows, Linux) for the main flows; headless sim tests for each template in CI; manual macOS checklist.
+- [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics with opt-out, feedback button.
+- [ ] 7.6 Release pipeline: production Supabase project, backups, rate limits; **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
+- [ ] 7.7 Landing page with downloads per OS, docs site, pricing/limits (depends on [[Open Questions]] 2).
+- [ ] 7.8 Install budget: measure installer size per OS with the bundled AVR core (ADR-009); switch to a single archive if install time is slow; sign the bundled toolchain binaries for macOS notarization.
+
+**Exit gate:** the three MVP success measures in [[Product Plan]] pass with outside testers who install from the download page on Windows and macOS.
+
+## Phase 8 — After MVP (order to be decided)
+- **Pi level 2, full Linux:** `qemu-system-aarch64` sidecar on the `virt` machine with a Cirku Debian image and `cirku-bridge` (gpio-sim, virtio-serial, virtio-net), serial console in the terminal, snapshots for fast start ([[Linux Board Simulation]] Tier 2, ADR-007). Images downloaded on demand.
+- ESP32 through Espressif QEMU as a sidecar (GPL check), WiFi via virtual network.
+- USB serial passthrough to real boards; flash a real board from Cirku.
+- Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
+- BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward; bridge to real MQTT brokers.
+- Community part and model library; classroom features (assignments, auto-graded tests); Realtime collaboration; headless CI runner; STEP import; ngspice analog mode; WebGPU renderer; local AI models.

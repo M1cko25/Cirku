@@ -1,0 +1,12 @@
+dist
+coverage
+target
+package-lock.json
+vault
+assets-src
+tools
+packages/parts/src
+apps/desktop/src-tauri/gen
+apps/desktop/src-tauri/icons
+supabase
+*.md

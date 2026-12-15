@@ -1,0 +1,40 @@
+{
+  "name": "cirku",
+  "type": "module",
+  "private": true,
+  "description": "3D IoT simulator: build a whole IoT system in a 3D scene before buying hardware.",
+  "license": "GPL-3.0-only",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "npm run tauri -w @cirku/desktop -- dev",
+    "dev:web": "npm run dev -w @cirku/desktop",
+    "build": "npm run tauri -w @cirku/desktop -- build",
+    "build:web": "npm run build -w @cirku/desktop",
+    "tauri": "npm run tauri -w @cirku/desktop --",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vue/eslint-config-typescript": "^14.9.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "supabase": "^3.6.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
