@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import {
+  PART_FILTER_CHIPS,
+  filterAndGroupParts,
+  getCatalogPart,
+  listCatalogParts,
+  resolvePartGroup,
+} from './partsCatalog'
+
+describe('partsCatalog', () => {
+  it('maps manifest categories into the six Editor Shell v1 groups', () => {
+    expect(resolvePartGroup({ id: 'uno', category: 'boards' })).toBe('boards')
+    expect(resolvePartGroup({ id: 'dht22', category: 'sensors' })).toBe('sensors')
+    expect(resolvePartGroup({ id: 'led_5mm', category: 'basic' })).toBe('output')
+    expect(resolvePartGroup({ id: 'rgb_led_ca', category: 'basic' })).toBe('output')
+    expect(resolvePartGroup({ id: 'buzzer_active', category: 'actuators' })).toBe('output')
+    expect(resolvePartGroup({ id: 'oled_096_i2c', category: 'displays' })).toBe('output')
+    expect(resolvePartGroup({ id: 'neopixel_single', category: 'lights' })).toBe('output')
+    expect(resolvePartGroup({ id: 'button_6x6', category: 'input' })).toBe('input')
+    expect(resolvePartGroup({ id: 'battery_9v', category: 'power' })).toBe('power')
+    expect(resolvePartGroup({ id: 'resistor', category: 'basic' })).toBe('other')
+    expect(resolvePartGroup({ id: 'breadboard_830', category: 'prototyping' })).toBe('other')
+  })
+
+  it('exposes all 7 filter chips and loads parts with thumbnails', () => {
+    expect(PART_FILTER_CHIPS.map((c) => c.label)).toEqual([
+      'All',
+      'Boards',
+      'Sensors',
+      'Output',
+      'Input',
+      'Power',
+      'Other',
+    ])
+    const all = listCatalogParts()
+    expect(all.length).toBeGreaterThan(50)
+    const uno = getCatalogPart('uno')
+    expect(uno?.group).toBe('boards')
+    expect(uno?.thumbnailUrl).toBeTruthy()
+  })
+
+  it('filters by chip and search query and groups results in canonical order', () => {
+    const all = listCatalogParts()
+    const groupedAll = filterAndGroupParts(all, 'all', '')
+    expect(groupedAll.map((s) => s.key)).toEqual([
+      'boards',
+      'sensors',
+      'output',
+      'input',
+      'power',
+      'other',
+    ])
+
+    const boardsOnly = filterAndGroupParts(all, 'boards', '')
+    expect(boardsOnly).toHaveLength(1)
+    expect(boardsOnly[0]?.key).toBe('boards')
+
+    const searchLed = filterAndGroupParts(all, 'output', '5mm')
+    expect(searchLed).toHaveLength(1)
+    expect(searchLed[0]?.parts.some((p) => p.id === 'led_5mm')).toBe(true)
+
+    expect(filterAndGroupParts(all, 'all', 'definitely-not-a-part')).toEqual([])
+  })
+})
