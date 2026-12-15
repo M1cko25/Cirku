@@ -37,6 +37,6 @@ Details and reasons: `vault/01 Plan/Tech Stack.md`.
   `vault/03 Skills/save-output-to-vault.md` for where it goes, naming, frontmatter, and linking it
   from `vault/00 Home.md` and the Handoff Log. This applies to Orca bots and any other AI too.
 - Record any architecture or product decision in `vault/04 Memory/Decisions.md` (ADR style).
-- Never commit secrets. Supabase keys go in `.env.local` (git-ignored); only the anon key may reach the client.
+- Never commit secrets. Supabase keys go in `.env.local` (git-ignored); only the publishable (anon) key may reach the client.
 - `packages/sim-core` must stay UI-free and deterministic (seeded). No Vue or DOM imports there.
 - Keep the vault in plain Markdown with `[[wikilinks]]`; do not require Obsidian plugins to read it.

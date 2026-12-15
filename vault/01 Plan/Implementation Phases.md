@@ -39,11 +39,11 @@ total stays about the same (29–36 weeks for one developer).
 - [x] 0.2 Init npm workspace (ADR-011): root `package.json` `workspaces` with `apps/*`, `packages/*`; root `package.json` scripts (`dev` = `tauri dev`, `build`, `lint`, `test`, `typecheck`).
 - [ ] 0.3 Scaffold `apps/desktop`: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind; ESLint + Prettier + `vue-tsc`.
   - partial: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind 4 + ESLint (flat) + Prettier + `vue-tsc` done. UI kit waits for 0.8.
-- [ ] 0.4 Add Tauri 2 in `apps/desktop/src-tauri`; `devUrl` → Vite dev server, `frontendDist` → `../dist`. Confirm `npm run dev` (= `tauri dev`) opens the Vue app on Windows. Add the `platform` layer in `packages/ui` (desktop + mock for tests).
-  - partial: `src-tauri` (Cargo.toml, tauri.conf.json, capabilities, icons) and the `platform` layer in `packages/ui` are written. Left: install Rust and confirm the window opens on Windows.
+- [x] 0.4 Add Tauri 2 in `apps/desktop/src-tauri`; `devUrl` → Vite dev server, `frontendDist` → `../dist`. Confirm `npm run dev` (= `tauri dev`) opens the Vue app on Windows. Add the `platform` layer in `packages/ui` (desktop + mock for tests).
+  - done 2026-12-15: `npm run dev` opens the Cirku window on Windows 11 (WebView2) with the TresJS test scene; platform reads `desktop` and v0.1.0 from Tauri. Screenshot: `06 Design/assets/phase-0-desktop-window.png`.
 - [x] 0.5 Create empty packages with `package.json` + `tsconfig` + one test each: `ui`, `scene`, `sim-core`, `emulators`, `parts`, `project-format`, `project-api`, `supabase-client`.
 - [ ] 0.6 Create Supabase project (dev) and init `supabase/` with the CLI; `supabase start` works locally; `.env.example` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-  - partial: `supabase/config.jsonc` (CLI 3.6 writes JSONC, not TOML) and `apps/desktop/.env.example`. Left: cloud dev project (Mico's account) and `npx supabase start` (needs Docker Desktop).
+  - partial: `supabase/config.jsonc`, Supabase CLI as a root devDependency, `apps/desktop/.env.example` with the publishable key, [[connect-supabase]] skill. Mico made the cloud project; left: Mico fills `.env.local` and runs `npx supabase link`; `supabase start` needs Docker Desktop.
 - [ ] 0.7 GitHub Actions: lint + typecheck + Vitest on PRs; `tauri build` on windows-latest, macos-latest, ubuntu-latest, uploading unsigned installers as artifacts.
   - partial: `.github/workflows/ci.yml` written (check job + 3-OS `tauri build` matrix uploading bundles). Left: green run on the PR.
 - [ ] 0.8 Pick UI kit (shadcn-vue vs PrimeVue unstyled) and 2D wiring approach spike (Vue Flow vs custom SVG) — record both in [[Decisions]].
