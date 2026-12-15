@@ -136,4 +136,31 @@ describe('validation and history', () => {
     api.run('rename_project', { name: 'Z' })
     expect(start).toEqual(copy)
   })
+
+  it('tracks dirty state across edits, undo/redo, markSaved, and camera updates', () => {
+    const api = createProjectApi(fresh())
+    expect(api.isDirty).toBe(false)
+
+    api.setCamera({ preset: 'front', position: [0, 0.15, 0.45], target: [0, 0, 0] })
+    expect(api.project.scene.camera.preset).toBe('front')
+    expect(api.canUndo).toBe(false)
+    expect(api.isDirty).toBe(false)
+
+    api.run('rename_project', { name: 'Lab' })
+    expect(api.isDirty).toBe(true)
+
+    api.undo()
+    expect(api.isDirty).toBe(false)
+
+    api.redo()
+    expect(api.isDirty).toBe(true)
+
+    api.markSaved()
+    expect(api.isDirty).toBe(false)
+
+    api.undo()
+    expect(api.isDirty).toBe(true)
+    api.run('rename_project', { name: 'Diverged' })
+    expect(api.isDirty).toBe(true)
+  })
 })

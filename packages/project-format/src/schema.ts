@@ -50,8 +50,10 @@ export const wireSchema = z.object({
   bends: z.array(z.tuple([z.number(), z.number()])),
 })
 
+export const cameraPresetSchema = z.enum(['orbit', 'top', 'front'])
+
 export const cameraSchema = z.object({
-  preset: z.enum(['orbit', 'top']),
+  preset: cameraPresetSchema,
   position: vec3,
   target: vec3,
 })
@@ -93,6 +95,8 @@ export type PartInstance = z.infer<typeof partInstanceSchema>
 export type Device = z.infer<typeof deviceSchema>
 export type PinRef = z.infer<typeof pinRefSchema>
 export type Wire = z.infer<typeof wireSchema>
+export type CameraPreset = z.infer<typeof cameraPresetSchema>
+export type CameraState = z.infer<typeof cameraSchema>
 export type SceneSettings = z.infer<typeof sceneSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>

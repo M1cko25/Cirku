@@ -1,4 +1,4 @@
-import type { ProjectDocument } from '@cirku/project-format'
+import { cameraSchema, type CameraState, type ProjectDocument } from '@cirku/project-format'
 import { CommandError, type Invocation } from './command'
 import { registry } from './registry'
 
@@ -7,6 +7,10 @@ interface HistoryEntry {
   invocation: Invocation
   /** The call that undoes it. */
   inverse: Invocation
+  /** Revision id before this change ran. */
+  beforeRev: number
+  /** Revision id after this change ran. */
+  afterRev: number
 }
 
 export interface RunResult<O = unknown> {
@@ -20,6 +24,12 @@ export interface ProjectApi {
   redo(): boolean
   readonly canUndo: boolean
   readonly canRedo: boolean
+  /** True when the document has unsaved edits compared with the last load or markSaved(). */
+  readonly isDirty: boolean
+  /** Mark the current revision as saved (used by file save). */
+  markSaved(): void
+  /** Persist the viewport camera in the project without polluting undo history or dirty state. */
+  setCamera(camera: CameraState): void
   /** Replace the whole document (open a file) and clear history. */
   load(project: ProjectDocument): void
   /** Called after every change with the new document. Returns an unsubscribe function. */
@@ -32,6 +42,9 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
   let project = initial
   let undoStack: HistoryEntry[] = []
   let redoStack: HistoryEntry[] = []
+  let nextRev = 1
+  let currentRev = 0
+  let cleanRev = 0
   const listeners = new Set<(p: ProjectDocument) => void>()
 
   const notify = () => listeners.forEach((l) => l(project))
@@ -62,11 +75,42 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
     get canRedo() {
       return redoStack.length > 0
     },
+    get isDirty() {
+      return currentRev !== cleanRev
+    },
+    markSaved() {
+      cleanRev = currentRev
+      notify()
+    },
+    setCamera(camera) {
+      const parsed = cameraSchema.safeParse(camera)
+      if (!parsed.success) {
+        throw new CommandError(
+          `Invalid camera state: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+        )
+      }
+      project = {
+        ...project,
+        scene: {
+          ...project.scene,
+          camera: parsed.data,
+        },
+      }
+      notify()
+    },
     run(name, input) {
       const { def, result, input: parsedInput } = execute({ name, input })
       if (def.mutates) {
+        const beforeRev = currentRev
+        const afterRev = nextRev++
         project = result.project
-        undoStack.push({ invocation: { name, input: parsedInput }, inverse: result.inverse! })
+        currentRev = afterRev
+        undoStack.push({
+          invocation: { name, input: parsedInput },
+          inverse: result.inverse!,
+          beforeRev,
+          afterRev,
+        })
         if (undoStack.length > HISTORY_LIMIT) undoStack.shift()
         redoStack = []
         notify()
@@ -77,6 +121,7 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
       const entry = undoStack.pop()
       if (!entry) return false
       project = execute(entry.inverse).result.project
+      currentRev = entry.beforeRev
       redoStack.push(entry)
       notify()
       return true
@@ -86,7 +131,13 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
       if (!entry) return false
       const { result } = execute(entry.invocation)
       project = result.project
-      undoStack.push({ invocation: entry.invocation, inverse: result.inverse! })
+      currentRev = entry.afterRev
+      undoStack.push({
+        invocation: entry.invocation,
+        inverse: result.inverse!,
+        beforeRev: entry.beforeRev,
+        afterRev: entry.afterRev,
+      })
       notify()
       return true
     },
@@ -94,6 +145,8 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
       project = next
       undoStack = []
       redoStack = []
+      currentRev = nextRev++
+      cleanRev = currentRev
       notify()
     },
     subscribe(listener) {
