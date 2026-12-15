@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
@@ -8,6 +9,11 @@ const host = process.env.TAURI_DEV_HOST
 
 export default defineConfig({
   plugins: [vue({ ...templateCompilerOptions }), tailwindcss()],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,
