@@ -10,7 +10,7 @@ When one is answered, move it to [[Decisions]] and update affected plan pages.
 1. **First audience** — students and teachers (favour lessons, templates, auto-graded tests) or hobbyists and makers (favour part variety, real-device bridges)?
    *Working default:* both, with templates first. Note: desktop-only (ADR-008) leaves out Chromebook and locked-down school PCs, which matters most for classrooms.
 2. **Licence** — business model answered by ADR-010 (open source, public GitHub repo). Still open: which OSI licence for the code (permissive MIT / Apache-2.0, or copyleft GPL-3.0 / AGPL-3.0) and for our 3D models (ADR-006). SignPath Foundation signing needs an OSI licence with no commercial dual-licensing. Pricing of the hosted AI assistant and cloud storage is still open too.
-   *Answered 2026-12-15:* code is **GPL-3.0-or-later** (ADR-014). Still open: the licence of our own 3D models (ADR-006) and pricing of hosted AI and storage.
+   *Answered 2026-12-15:* code is **GPL-3.0-only** (ADR-014). Still open: the licence of our own 3D models (ADR-006) and pricing of hosted AI and storage.
    *Working default:* keep code licence-clean (no GPL linked into the app; GPL tools as sidecars) so any licence stays possible.
 3. **First board** — ESP32 or Arduino Uno on day one?
    *Working default:* Uno first (Phase 2, easiest real emulation), ESP32 HAL in Phase 5.

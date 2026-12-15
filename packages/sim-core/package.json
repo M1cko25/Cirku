@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Deterministic simulation core: virtual clock, scheduler, event bus, seeded RNG. UI-free.",
-  "license": "GPL-3.0-or-later",
+  "license": "GPL-3.0-only",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

@@ -28,7 +28,7 @@ later idea (Phase 8).
 
 ## Open source
 Cirku is **open source**, developed in a public GitHub repo ([[Decisions]] ADR-010, decided by Mico 2026-12-15).
-The code is licensed GPL-3.0-or-later ([[Decisions]] ADR-014); the 3D model licence is still open ([[Open Questions]] 2).
+The code is licensed GPL-3.0-only ([[Decisions]] ADR-014); the 3D model licence is still open ([[Open Questions]] 2).
 
 ## Why it is different
 Existing tools each cover one layer (see [[Competitors]]). Wokwi is the closest: real firmware and

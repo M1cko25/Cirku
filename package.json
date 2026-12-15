@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "description": "3D IoT simulator: build a whole IoT system in a 3D scene before buying hardware.",
-  "license": "GPL-3.0-or-later",
+  "license": "GPL-3.0-only",
   "workspaces": [
     "apps/*",
     "packages/*"
