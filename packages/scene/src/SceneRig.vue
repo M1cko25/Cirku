@@ -29,11 +29,15 @@ import {
   type SceneCameraPose,
   type SceneCameraPreset,
   type Vec3,
+  type ViewportBoardLedState,
   type ViewportCameraRequest,
+  type ViewportDraftWire,
   type ViewportPartItem,
   type ViewportPinHighlight,
+  type ViewportPinPick,
   type ViewportPlacingSpec,
   type ViewportToolMode,
+  type ViewportWireItem,
 } from './camera'
 import { SCENE_DEFAULTS } from './defaults'
 import { createMetricGridMaterial } from './gridMaterial'
@@ -44,7 +48,12 @@ import {
   type ModelBounds,
 } from './modelCache'
 import {
+  breadboardHoleToWorld,
+  findNearestHoleLocal,
+  getBreadboardGrid,
   isBreadboardPartId,
+  KNOWN_THROUGH_HOLE_PINS,
+  rotateXZ,
   snapPartToBreadboards,
   yawRadFromQuat,
   type LocalPinOffset,
@@ -61,6 +70,8 @@ import {
   type SurfaceHitCandidate,
 } from './placementMath'
 import {
+  applyBoardLedStates,
+  applyLedGlow,
   applyLedLensTint,
   boundsFromStandInSize,
   createErrorStandIn,
@@ -70,23 +81,36 @@ import {
   createPinHighlightMarker,
   disposeOwnedVisual,
 } from './partVisuals'
+import { createDraftWireVisual, createWireCableGroup } from './wireGeometry'
 
 const props = withDefaults(
   defineProps<{
     camera: SceneCameraPose
     cameraRequest: ViewportCameraRequest | null
     parts: readonly ViewportPartItem[]
+    wires?: readonly ViewportWireItem[]
     selectedPartId: string | null
+    selectedWireId?: string | null
     highlightedPin?: ViewportPinHighlight | null
+    highlightedWireIds?: readonly string[]
+    highlightedNetPins?: readonly ViewportPinHighlight[]
+    draftWire?: ViewportDraftWire | null
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
+    locked?: boolean
   }>(),
   {
+    wires: () => [],
+    selectedWireId: null,
     highlightedPin: null,
+    highlightedWireIds: () => [],
+    highlightedNetPins: () => [],
+    draftWire: null,
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
+    locked: false,
   },
 )
 
@@ -94,6 +118,11 @@ const emit = defineEmits<{
   cameraChange: [pose: SceneCameraPose]
   cameraMoveStart: []
   selectPart: [id: string | null]
+  selectWire: [id: string | null]
+  pinHover: [pick: ViewportPinPick | null]
+  wireStart: [pick: ViewportPinPick]
+  wireAddBend: [point: Vec3]
+  wireFinish: [pick: ViewportPinPick]
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
@@ -116,6 +145,15 @@ const shadowPlaneMaterial = new ShadowMaterial({ opacity: 0.12 })
 
 const partsRoot = new Group()
 partsRoot.name = 'cirku-parts-root'
+
+const wiresRoot = new Group()
+wiresRoot.name = 'cirku-wires-root'
+
+const draftWireRoot = new Group()
+draftWireRoot.name = 'cirku-draft-wire-root'
+
+const netPinsRoot = new Group()
+netPinsRoot.name = 'cirku-net-pins-root'
 
 const ghostRoot = new Group()
 ghostRoot.name = 'cirku-placing-ghost'
@@ -140,6 +178,8 @@ interface PlacedPartEntry {
   category?: string
   modelUrl?: string
   ledColor?: string
+  ledBrightness: number
+  boardLeds?: ViewportBoardLedState
   group: Group
   content: Group | null
   contentOwned: boolean
@@ -152,6 +192,10 @@ interface PlacedPartEntry {
 }
 
 const partEntries = new Map<string, PlacedPartEntry>()
+const wireGroups = new Map<string, Group>()
+let draftWireVisual: Group | null = null
+let hoveredWirePin: ViewportPinPick | null = null
+let draftCursorWorld: Vec3 | null = null
 
 let controls: OrbitControls | null = null
 let transformControls: TransformControls | null = null
@@ -180,6 +224,7 @@ interface PointerClickState {
   clientX: number
   clientY: number
   hitPartId: string | null
+  hitWireId: string | null
 }
 let pointerClick: PointerClickState | null = null
 
@@ -249,6 +294,8 @@ function updateCursor() {
   const el = renderer.domElement
   if (props.placing) {
     el.style.cursor = 'grabbing'
+  } else if (props.activeTool === 'wire' && !props.locked) {
+    el.style.cursor = hoveredWirePin ? 'pointer' : 'crosshair'
   } else if (surfaceSlide?.moved || isGizmoDragging) {
     el.style.cursor = 'grabbing'
   } else if (hoveredPartId && !transformControls?.axis) {
@@ -309,26 +356,267 @@ function clearEntryOverrideMaterials(entry: PlacedPartEntry) {
   entry.overrideMaterials = []
 }
 
+function resolvePinWorldPosition(partInstanceId: string, pinId: string): Vec3 | null {
+  const entry = partEntries.get(partInstanceId)
+  if (!entry || !entry.group.visible) return null
+
+  if (isBreadboardPartId(entry.partId)) {
+    const grid = getBreadboardGrid(entry.partId)
+    const hole = grid?.holes.find((h) => h.holeId === pinId)
+    if (!hole) return null
+    const t = readGroupTransform(entry.group)
+    return breadboardHoleToWorld(
+      { id: entry.id, partId: entry.partId, position: t.position, rotation: t.rotation },
+      hole,
+    )
+  }
+
+  if (entry.content && !entry.contentOwned) {
+    const pinNode = entry.content.getObjectByName(`pin_${pinId}`)
+    if (pinNode) {
+      entry.group.updateMatrixWorld(true)
+      pinNode.getWorldPosition(tempVec)
+      return [tempVec.x, tempVec.y, tempVec.z]
+    }
+  }
+
+  const fallback = KNOWN_THROUGH_HOLE_PINS[entry.partId]?.find((p) => p.pinId === pinId)
+  if (fallback) {
+    const t = readGroupTransform(entry.group)
+    const yaw = yawRadFromQuat(t.rotation)
+    const [rx, rz] = rotateXZ(fallback.x, fallback.z, yaw)
+    return [t.position[0] + rx, t.position[1] + Math.max(0, fallback.y), t.position[2] + rz]
+  }
+  return null
+}
+
 function syncPinHighlight() {
-  const target = props.highlightedPin
+  const target = hoveredWirePin
+    ? { partInstanceId: hoveredWirePin.partInstanceId, pinId: hoveredWirePin.pinId }
+    : props.highlightedPin
   if (!target) {
     pinHighlightMarker.visible = false
     return
   }
-  const entry = partEntries.get(target.partInstanceId)
-  if (!entry || !entry.content || !entry.group.visible) {
+  const pos = hoveredWirePin
+    ? hoveredWirePin.worldPos
+    : resolvePinWorldPosition(target.partInstanceId, target.pinId)
+  if (!pos) {
     pinHighlightMarker.visible = false
     return
   }
-  const pinNode = entry.content.getObjectByName(`pin_${target.pinId}`)
-  if (!pinNode) {
-    pinHighlightMarker.visible = false
-    return
-  }
-  entry.group.updateMatrixWorld(true)
-  pinNode.getWorldPosition(tempVec)
-  pinHighlightMarker.position.copy(tempVec)
+  pinHighlightMarker.position.set(pos[0], pos[1], pos[2])
   pinHighlightMarker.visible = true
+}
+
+function clearWireMeshes() {
+  for (const grp of wireGroups.values()) {
+    wiresRoot.remove(grp)
+    disposeOwnedVisual(grp)
+  }
+  wireGroups.clear()
+}
+
+function syncWires() {
+  clearWireMeshes()
+  const highlightedSet = new Set(props.highlightedWireIds)
+  for (const wire of props.wires) {
+    const start = resolvePinWorldPosition(wire.from.partInstanceId, wire.from.pinId)
+    const end = resolvePinWorldPosition(wire.to.partInstanceId, wire.to.pinId)
+    if (!start || !end) continue
+    const group = createWireCableGroup({
+      wireId: wire.id,
+      start,
+      end,
+      bends3d: wire.bends3d,
+      color: wire.color,
+      style: wire.style,
+      selected: wire.id === props.selectedWireId,
+      highlighted: highlightedSet.has(wire.id),
+    })
+    wiresRoot.add(group)
+    wireGroups.set(wire.id, group)
+  }
+}
+
+function clearDraftWireVisual() {
+  if (draftWireVisual) {
+    draftWireRoot.remove(draftWireVisual)
+    disposeOwnedVisual(draftWireVisual)
+    draftWireVisual = null
+  }
+}
+
+function syncDraftWireVisual() {
+  clearDraftWireVisual()
+  const draft = props.draftWire
+  if (!draft || props.locked) return
+  const start = resolvePinWorldPosition(draft.from.partInstanceId, draft.from.pinId)
+  const end = hoveredWirePin?.worldPos ?? draftCursorWorld
+  if (!start || !end) return
+  draftWireVisual = createDraftWireVisual(start, end, draft.bends3d, draft.color)
+  draftWireRoot.add(draftWireVisual)
+}
+
+function clearNetPinHighlights() {
+  while (netPinsRoot.children.length > 0) {
+    const child = netPinsRoot.children[0]!
+    netPinsRoot.remove(child)
+    if (child instanceof Group) disposeOwnedVisual(child)
+  }
+}
+
+function syncNetPinHighlights() {
+  clearNetPinHighlights()
+  for (const pin of props.highlightedNetPins) {
+    const pos = resolvePinWorldPosition(pin.partInstanceId, pin.pinId)
+    if (!pos) continue
+    const marker = createPinHighlightMarker()
+    marker.position.set(pos[0], pos[1], pos[2])
+    marker.visible = true
+    netPinsRoot.add(marker)
+  }
+}
+
+function setHoveredWirePin(pick: ViewportPinPick | null) {
+  const same =
+    hoveredWirePin === null && pick === null
+      ? true
+      : hoveredWirePin !== null &&
+        pick !== null &&
+        hoveredWirePin.partInstanceId === pick.partInstanceId &&
+        hoveredWirePin.pinId === pick.pinId &&
+        Math.abs(hoveredWirePin.screenX - pick.screenX) < 2 &&
+        Math.abs(hoveredWirePin.screenY - pick.screenY) < 2
+  if (same) return
+  hoveredWirePin = pick
+  syncPinHighlight()
+  syncDraftWireVisual()
+  updateCursor()
+  emit('pinHover', pick)
+}
+
+function pickPinAtPointer(clientX: number, clientY: number): ViewportPinPick | null {
+  const cam = activeCamera.value
+  if (!cam) return null
+  const rect = renderer.domElement.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+
+  const relX = clientX - rect.left
+  const relY = clientY - rect.top
+  const ndcX = (relX / rect.width) * 2 - 1
+  const ndcY = -(relY / rect.height) * 2 + 1
+
+  const MAX_SCREEN_PX = 18
+  let best: (ViewportPinPick & { score: number }) | null = null
+  const proj = new Vector3()
+
+  // 1. Check exact breadboard hole under raycasted breadboard surface
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const bbTargets: Object3D[] = []
+  for (const entry of partEntries.values()) {
+    if (!entry.group.visible || !entry.content || !isBreadboardPartId(entry.partId)) continue
+    bbTargets.push(entry.content)
+  }
+  if (bbTargets.length > 0) {
+    const hits = raycaster.intersectObjects(bbTargets, true)
+    for (const hit of hits) {
+      let cur: Object3D | null = hit.object
+      let bbId: string | null = null
+      while (cur) {
+        if (typeof cur.userData.partInstanceId === 'string') {
+          bbId = cur.userData.partInstanceId
+          break
+        }
+        cur = cur.parent
+      }
+      if (!bbId) continue
+      const entry = partEntries.get(bbId)
+      if (!entry) continue
+      const grid = getBreadboardGrid(entry.partId)
+      if (!grid) continue
+      const t = readGroupTransform(entry.group)
+      const bbYaw = yawRadFromQuat(t.rotation)
+      const [lx, lz] = rotateXZ(hit.point.x - t.position[0], hit.point.z - t.position[2], -bbYaw)
+      const hole = findNearestHoleLocal(grid, lx, lz, 0.0024)
+      if (hole) {
+        const worldPos = breadboardHoleToWorld(
+          { id: entry.id, partId: entry.partId, position: t.position, rotation: t.rotation },
+          hole,
+        )
+        proj.set(worldPos[0], worldPos[1], worldPos[2]).project(cam)
+        const sx = ((proj.x + 1) / 2) * rect.width
+        const sy = ((-proj.y + 1) / 2) * rect.height
+        const distPx = Math.hypot(sx - relX, sy - relY)
+        if (distPx <= MAX_SCREEN_PX) {
+          best = {
+            partInstanceId: entry.id,
+            pinId: hole.holeId,
+            worldPos,
+            screenX: sx,
+            screenY: sy,
+            score: distPx,
+          }
+        }
+      }
+      break
+    }
+  }
+
+  // 2. Check all non-breadboard part `pin_*` nodes in screen space
+  for (const entry of partEntries.values()) {
+    if (!entry.group.visible || isBreadboardPartId(entry.partId)) continue
+    if (!entry.content || entry.contentOwned) continue
+    entry.group.updateMatrixWorld(true)
+    for (const lp of entry.localPins) {
+      const pinNode = entry.content.getObjectByName(`pin_${lp.pinId}`)
+      if (!pinNode) continue
+      pinNode.getWorldPosition(proj)
+      const worldPos: Vec3 = [proj.x, proj.y, proj.z]
+      proj.project(cam)
+      if (proj.z < -1 || proj.z > 1) continue
+      const sx = ((proj.x + 1) / 2) * rect.width
+      const sy = ((-proj.y + 1) / 2) * rect.height
+      const distPx = Math.hypot(sx - relX, sy - relY)
+      if (distPx <= MAX_SCREEN_PX && (!best || distPx < best.score - 1.5)) {
+        best = {
+          partInstanceId: entry.id,
+          pinId: lp.pinId,
+          worldPos,
+          screenX: sx,
+          screenY: sy,
+          score: distPx,
+        }
+      }
+    }
+  }
+
+  if (!best) return null
+  return {
+    partInstanceId: best.partInstanceId,
+    pinId: best.pinId,
+    worldPos: best.worldPos,
+    screenX: best.screenX,
+    screenY: best.screenY,
+  }
+}
+
+function raycastWires(ndcX: number, ndcY: number): string | null {
+  const cam = activeCamera.value
+  if (!cam || wireGroups.size === 0) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const targets = [...wireGroups.values()]
+  const hits = raycaster.intersectObjects(targets, true)
+  for (const hit of hits) {
+    let cur: Object3D | null = hit.object
+    while (cur) {
+      if (typeof cur.userData.wireId === 'string') return cur.userData.wireId
+      cur = cur.parent
+    }
+  }
+  return null
 }
 
 function setEntryContent(
@@ -351,9 +639,17 @@ function setEntryContent(
   if (!owned && entry.ledColor) {
     applyLedLensTint(content, entry.ledColor, entry.overrideMaterials)
   }
+  if (!owned && entry.ledBrightness > 0) {
+    applyLedGlow(content, entry.ledColor, entry.ledBrightness, entry.overrideMaterials)
+  }
+  if (!owned && entry.boardLeds) {
+    applyBoardLedStates(content, entry.boardLeds, entry.overrideMaterials)
+  }
   entry.group.add(content)
   rebuildEntryOutline(entry)
   syncPinHighlight()
+  syncWires()
+  syncNetPinHighlights()
 }
 
 function loadEntryModel(entry: PlacedPartEntry) {
@@ -409,6 +705,8 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         category: part.category,
         modelUrl: part.modelUrl,
         ledColor: part.ledColor,
+        ledBrightness: part.ledBrightness ?? 0,
+        boardLeds: part.boardLeds,
         group,
         content: null,
         contentOwned: false,
@@ -449,11 +747,38 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
       if (entry.modelUrl !== part.modelUrl) {
         entry.modelUrl = part.modelUrl
         entry.ledColor = part.ledColor
+        entry.ledBrightness = part.ledBrightness ?? 0
+        entry.boardLeds = part.boardLeds
         loadEntryModel(entry)
-      } else if (entry.ledColor !== part.ledColor) {
-        entry.ledColor = part.ledColor
-        if (entry.content && !entry.contentOwned && entry.ledColor) {
-          applyLedLensTint(entry.content, entry.ledColor, entry.overrideMaterials)
+      } else {
+        const nextBrightness = part.ledBrightness ?? 0
+        if (entry.ledColor !== part.ledColor) {
+          entry.ledColor = part.ledColor
+          if (entry.content && !entry.contentOwned && entry.ledColor) {
+            applyLedLensTint(entry.content, entry.ledColor, entry.overrideMaterials)
+          }
+          if (entry.content && !entry.contentOwned && nextBrightness > 0) {
+            applyLedGlow(entry.content, entry.ledColor, nextBrightness, entry.overrideMaterials)
+          }
+        }
+        if (entry.ledBrightness !== nextBrightness) {
+          entry.ledBrightness = nextBrightness
+          if (entry.content && !entry.contentOwned) {
+            applyLedGlow(entry.content, entry.ledColor, nextBrightness, entry.overrideMaterials)
+          }
+        }
+        const prevB = entry.boardLeds
+        const nextB = part.boardLeds
+        if (
+          prevB?.power !== nextB?.power ||
+          prevB?.l13 !== nextB?.l13 ||
+          prevB?.tx !== nextB?.tx ||
+          prevB?.rx !== nextB?.rx
+        ) {
+          entry.boardLeds = nextB
+          if (entry.content && !entry.contentOwned) {
+            applyBoardLedStates(entry.content, nextB, entry.overrideMaterials)
+          }
         }
       }
     }
@@ -480,6 +805,8 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
 
   syncTransformControls()
   syncPinHighlight()
+  syncWires()
+  syncNetPinHighlights()
 }
 
 function clearGhostVisuals() {
@@ -694,7 +1021,13 @@ function updateTransformSnap() {
 
 function syncTransformControls() {
   if (!transformControls) return
-  if (props.placing || props.activeTool === 'select' || !props.selectedPartId) {
+  if (
+    props.locked ||
+    props.placing ||
+    props.activeTool === 'select' ||
+    props.activeTool === 'wire' ||
+    !props.selectedPartId
+  ) {
     transformControls.detach()
     return
   }
@@ -899,9 +1232,21 @@ function onCanvasPointerDown(event: PointerEvent) {
 
   const ndc = clientToNdc(event.clientX, event.clientY)
   if (!ndc) return
-  const hitId = raycastParts(ndc.x, ndc.y)
 
-  if (props.activeTool === 'move' && hitId) {
+  if (props.activeTool === 'wire' && !props.locked) {
+    pointerClick = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      hitPartId: null,
+      hitWireId: null,
+    }
+    return
+  }
+
+  const hitWireId = raycastWires(ndc.x, ndc.y)
+  const hitId = hitWireId ? null : raycastParts(ndc.x, ndc.y)
+
+  if (!props.locked && props.activeTool === 'move' && hitId) {
     const entry = partEntries.get(hitId)
     if (entry) {
       const surfaceHit = raycastSurface(ndc.x, ndc.y, hitId)
@@ -928,6 +1273,7 @@ function onCanvasPointerDown(event: PointerEvent) {
     clientX: event.clientX,
     clientY: event.clientY,
     hitPartId: hitId,
+    hitWireId,
   }
 }
 
@@ -1017,6 +1363,22 @@ function onCanvasPointerMove(event: PointerEvent) {
   }
   const ndc = clientToNdc(event.clientX, event.clientY)
   if (!ndc) return
+
+  if (props.activeTool === 'wire' && !props.locked) {
+    setHoveredPart(null)
+    const pinPick = pickPinAtPointer(event.clientX, event.clientY)
+    setHoveredWirePin(pinPick)
+    if (props.draftWire && !pinPick) {
+      const surface = raycastSurface(ndc.x, ndc.y)
+      draftCursorWorld = surface ? [surface[0], surface[1] + 0.014, surface[2]] : null
+      syncDraftWireVisual()
+    }
+    return
+  }
+
+  if (hoveredWirePin) {
+    setHoveredWirePin(null)
+  }
   setHoveredPart(raycastParts(ndc.x, ndc.y))
 }
 
@@ -1029,15 +1391,42 @@ function onCanvasPointerUp(event: PointerEvent) {
   const dist = Math.hypot(event.clientX - click.clientX, event.clientY - click.clientY)
   if (dist >= CLICK_DRAG_THRESHOLD_PX) return
 
-  if (click.hitPartId) {
+  if (props.activeTool === 'wire' && !props.locked) {
+    const pinPick = pickPinAtPointer(event.clientX, event.clientY)
+    if (!props.draftWire) {
+      if (pinPick) emit('wireStart', pinPick)
+      return
+    }
+    if (pinPick) {
+      const samePin =
+        pinPick.partInstanceId === props.draftWire.from.partInstanceId &&
+        pinPick.pinId === props.draftWire.from.pinId
+      if (!samePin) emit('wireFinish', pinPick)
+      return
+    }
+    const ndc = clientToNdc(event.clientX, event.clientY)
+    if (ndc) {
+      const hit = raycastSurface(ndc.x, ndc.y)
+      if (hit) {
+        emit('wireAddBend', [hit[0], hit[1] + 0.015, hit[2]])
+      }
+    }
+    return
+  }
+
+  if (click.hitWireId) {
+    emit('selectWire', click.hitWireId)
+  } else if (click.hitPartId) {
     emit('selectPart', click.hitPartId)
-  } else if (props.selectedPartId !== null) {
+  } else if (props.selectedPartId !== null || props.selectedWireId !== null) {
     emit('selectPart', null)
+    emit('selectWire', null)
   }
 }
 
 function onCanvasPointerLeave() {
   setHoveredPart(null)
+  setHoveredWirePin(null)
 }
 
 function onWindowKeyChange(event: KeyboardEvent) {
@@ -1066,10 +1455,15 @@ watch(
 
 onMounted(() => {
   scene.value.add(partsRoot)
+  scene.value.add(wiresRoot)
+  scene.value.add(draftWireRoot)
+  scene.value.add(netPinsRoot)
   scene.value.add(ghostRoot)
   scene.value.add(pinHighlightMarker)
   setupControls()
   syncPlacedParts(props.parts)
+  syncWires()
+  syncNetPinHighlights()
   syncGhostModel(props.placing)
   updateGhostPose()
   syncPinHighlight()
@@ -1123,7 +1517,44 @@ watch(
 
 watch(
   () => props.activeTool,
-  () => syncTransformControls(),
+  (tool) => {
+    if (tool !== 'wire') {
+      setHoveredWirePin(null)
+      clearDraftWireVisual()
+    }
+    syncTransformControls()
+    updateCursor()
+  },
+)
+
+watch(
+  () => props.locked,
+  (locked) => {
+    if (locked) {
+      setHoveredWirePin(null)
+      clearDraftWireVisual()
+    }
+    syncTransformControls()
+    updateCursor()
+  },
+)
+
+watch(
+  () => [props.wires, props.selectedWireId, props.highlightedWireIds] as const,
+  () => syncWires(),
+  { deep: true },
+)
+
+watch(
+  () => props.highlightedNetPins,
+  () => syncNetPinHighlights(),
+  { deep: true },
+)
+
+watch(
+  () => props.draftWire,
+  () => syncDraftWireVisual(),
+  { deep: true },
 )
 
 watch(
@@ -1242,6 +1673,15 @@ onBeforeUnmount(() => {
   }
   controls?.dispose()
   controls = null
+
+  clearWireMeshes()
+  scene.value.remove(wiresRoot)
+
+  clearDraftWireVisual()
+  scene.value.remove(draftWireRoot)
+
+  clearNetPinHighlights()
+  scene.value.remove(netPinsRoot)
 
   clearGhostVisuals()
   scene.value.remove(ghostRoot)

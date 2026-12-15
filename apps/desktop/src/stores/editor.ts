@@ -1,14 +1,16 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import type { Transform } from '@cirku/project-format'
-import { rotateYawStep } from '@cirku/scene'
+import type { PinRef, Transform } from '@cirku/project-format'
+import { rotateYawStep, type Vec3 } from '@cirku/scene'
 import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
 import type {
   BottomTab,
   CameraPresetId,
   CameraRequest,
+  DraftWireState,
   EditorProblem,
   HoveredPinTarget,
+  HoveredWirePin,
   LayoutPreferences,
   LeftTab,
   LiveTransformState,
@@ -31,6 +33,17 @@ export const useEditorStore = defineStore('editor', () => {
   const activeBottomTab = ref<BottomTab>(initial.activeBottomTab)
 
   const selectedPartId = ref<string | null>(null)
+  const selectedWireId = ref<string | null>(null)
+  const highlightedNetId = ref<string | null>(null)
+  const draftWire = shallowRef<DraftWireState | null>(null)
+  const hoveredWirePin = shallowRef<HoveredWirePin | null>(null)
+  const codeRevealRequest = shallowRef<{
+    partInstanceId?: string
+    line: number
+    column: number
+    seq: number
+  } | null>(null)
+  let codeRevealSeq = 0
   const hiddenPartIds = ref<Set<string>>(new Set())
   const fullscreen = ref(false)
   const activeTool = ref<ViewportTool>('select')
@@ -124,12 +137,89 @@ export const useEditorStore = defineStore('editor', () => {
 
   function selectPart(id: string | null) {
     selectedPartId.value = id
+    if (id !== null) {
+      selectedWireId.value = null
+      highlightedNetId.value = null
+    }
     if (liveTransform.value && liveTransform.value.partId !== id) {
       liveTransform.value = null
     }
     if (hoveredPin.value && hoveredPin.value.partInstanceId !== id) {
       hoveredPin.value = null
     }
+  }
+
+  function selectWire(id: string | null) {
+    selectedWireId.value = id
+    if (id !== null) {
+      selectedPartId.value = null
+      highlightedNetId.value = null
+    }
+  }
+
+  function toggleHighlightNet(netId: string | null) {
+    if (netId === null || highlightedNetId.value === netId) {
+      highlightedNetId.value = null
+    } else {
+      highlightedNetId.value = netId
+    }
+  }
+
+  function startDraftWire(from: PinRef, color: string) {
+    draftWire.value = { from, bends3d: [], color }
+  }
+
+  function addDraftWireBend(point: Vec3) {
+    if (!draftWire.value) return
+    draftWire.value = {
+      ...draftWire.value,
+      bends3d: [...draftWire.value.bends3d, point],
+    }
+  }
+
+  function popDraftWireBend(): boolean {
+    if (!draftWire.value || draftWire.value.bends3d.length === 0) return false
+    draftWire.value = {
+      ...draftWire.value,
+      bends3d: draftWire.value.bends3d.slice(0, -1),
+    }
+    return true
+  }
+
+  function cancelDraftWire() {
+    draftWire.value = null
+  }
+
+  function setHoveredWirePin(pick: HoveredWirePin | null) {
+    hoveredWirePin.value = pick
+  }
+
+  function openBottomTab(tab: BottomTab) {
+    activeBottomTab.value = tab
+    bottomCollapsed.value = false
+    persistLayout()
+  }
+
+  function requestCodeReveal(line: number, column = 1, partInstanceId?: string) {
+    openBottomTab('code')
+    codeRevealRequest.value = { partInstanceId, line, column, seq: ++codeRevealSeq }
+  }
+
+  function setCompilerProblems(
+    boardPartInstanceId: string,
+    compilerProblems: readonly Omit<EditorProblem, 'source'>[],
+  ) {
+    const kept = problems.value.filter(
+      (p) => !(p.source === 'compiler' && p.partInstanceId === boardPartInstanceId),
+    )
+    problems.value = [
+      ...kept,
+      ...compilerProblems.map((p) => ({
+        ...p,
+        partInstanceId: boardPartInstanceId,
+        source: 'compiler' as const,
+      })),
+    ]
   }
 
   function setHoveredPin(partInstanceId: string, pinId: string) {
@@ -141,6 +231,10 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function setActiveTool(tool: ViewportTool) {
+    if (activeTool.value === 'wire' && tool !== 'wire') {
+      draftWire.value = null
+      hoveredWirePin.value = null
+    }
     activeTool.value = tool
   }
 
@@ -305,6 +399,11 @@ export const useEditorStore = defineStore('editor', () => {
     activeLeftTab,
     activeBottomTab,
     selectedPartId,
+    selectedWireId,
+    highlightedNetId,
+    draftWire,
+    hoveredWirePin,
+    codeRevealRequest,
     hiddenPartIds,
     fullscreen,
     activeTool,
@@ -329,6 +428,16 @@ export const useEditorStore = defineStore('editor', () => {
     toggleBottomCollapsed,
     setBottomHeight,
     selectPart,
+    selectWire,
+    toggleHighlightNet,
+    startDraftWire,
+    addDraftWireBend,
+    popDraftWireBend,
+    cancelDraftWire,
+    setHoveredWirePin,
+    openBottomTab,
+    requestCodeReveal,
+    setCompilerProblems,
     setActiveTool,
     togglePartVisibility,
     isPartHidden,

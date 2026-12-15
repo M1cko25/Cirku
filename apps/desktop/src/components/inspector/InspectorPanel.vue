@@ -4,6 +4,7 @@ import { PanelRightClose } from '@lucide/vue'
 import PartInspector from '@/components/inspector/PartInspector.vue'
 import PlacingInspector from '@/components/inspector/PlacingInspector.vue'
 import ProjectSummary from '@/components/inspector/ProjectSummary.vue'
+import WireInspector from '@/components/inspector/WireInspector.vue'
 import { getCatalogPart } from '@/services/partsCatalog'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -19,8 +20,13 @@ const selectedPart = computed(
   () => projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId) ?? null,
 )
 
+const selectedWire = computed(
+  () => projectStore.project.wires.find((w) => w.id === editorStore.selectedWireId) ?? null,
+)
+
 const panelTitle = computed(() => {
   if (placingPart.value) return 'Placing Part'
+  if (selectedWire.value) return 'Wire Inspector'
   if (selectedPart.value) return 'Part Inspector'
   return 'Inspector'
 })
@@ -46,6 +52,7 @@ const panelTitle = computed(() => {
 
     <div class="min-h-0 flex-1 overflow-y-auto">
       <PlacingInspector v-if="placingPart" :part="placingPart" />
+      <WireInspector v-else-if="selectedWire" :wire="selectedWire" />
       <PartInspector v-else-if="selectedPart" :part="selectedPart" />
       <ProjectSummary v-else />
     </div>

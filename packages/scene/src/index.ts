@@ -9,11 +9,16 @@ export {
   type SceneCameraPose,
   type SceneCameraPreset,
   type Vec3,
+  type ViewportBoardLedState,
   type ViewportCameraRequest,
+  type ViewportDraftWire,
   type ViewportPartItem,
   type ViewportPinHighlight,
+  type ViewportPinPick,
   type ViewportPlacingSpec,
   type ViewportToolMode,
+  type ViewportWireItem,
+  type WireVisualStyle,
 } from './camera'
 export {
   clampAboveFloor,
@@ -37,6 +42,8 @@ export {
   type SurfaceHitCandidate,
 } from './placementMath'
 export {
+  applyBoardLedStates,
+  applyLedGlow,
   applyLedLensTint,
   LED_LENS_APPEARANCE,
   LED_LENS_MATERIAL_NAME,
@@ -70,5 +77,13 @@ export {
   type PartTransformSummary,
   type PlacedBreadboardRef,
 } from './breadboardSnap'
+export {
+  buildWireControlPoints,
+  computePolylineLengthM,
+  createDraftWireVisual,
+  createWireCableGroup,
+  WIRE_RADIUS_M,
+  WIRE_SELECTED_RADIUS_M,
+} from './wireGeometry'
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'

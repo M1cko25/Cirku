@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Separator } from '@/components/ui/separator'
+import { buildProjectNetsSummary } from '@/services/wireService'
+import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
 const projectStore = useProjectStore()
+const editorStore = useEditorStore()
 
 const environment = computed(() => projectStore.project.environment)
+const nets = computed(() => buildProjectNetsSummary(projectStore.project))
 </script>
 
 <template>
@@ -28,6 +32,54 @@ const environment = computed(() => projectStore.project.environment)
           <dd class="font-mono text-cirku-text">{{ projectStore.project.wires.length }}</dd>
         </div>
       </dl>
+    </section>
+
+    <Separator class="bg-cirku-border" />
+
+    <!-- Nets list (2.4) -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Nets</h3>
+        <span class="font-mono text-[10px] text-cirku-muted">{{ nets.length }}</span>
+      </div>
+
+      <p v-if="nets.length === 0" class="text-xs text-cirku-muted">
+        No wires yet. Press <kbd class="rounded bg-cirku-subtle px-1 font-mono text-[11px]">W</kbd>
+        to draw a wire.
+      </p>
+
+      <ul v-else class="space-y-1" role="list" aria-label="Nets list">
+        <li v-for="net in nets" :key="net.id">
+          <button
+            type="button"
+            :aria-pressed="editorStore.highlightedNetId === net.id"
+            :class="[
+              'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors',
+              editorStore.highlightedNetId === net.id
+                ? 'bg-brand-subtle text-cirku-text ring-1 ring-brand/40'
+                : 'hover:bg-cirku-subtle',
+            ]"
+            @click="editorStore.toggleHighlightNet(net.id)"
+          >
+            <span class="flex min-w-0 items-center gap-2">
+              <span
+                class="size-2 shrink-0 rounded-full border border-black/15"
+                :style="{ backgroundColor: net.color }"
+                aria-hidden="true"
+              />
+              <span class="truncate font-mono text-[11px] font-medium text-cirku-text">
+                {{ net.name }}
+              </span>
+            </span>
+            <span class="shrink-0 font-mono text-[11px] text-cirku-muted">
+              {{ net.pinCount }} {{ net.pinCount === 1 ? 'pin' : 'pins' }}
+              <span v-if="net.isOpen" class="ml-1 font-sans font-medium text-status-warn">
+                · open
+              </span>
+            </span>
+          </button>
+        </li>
+      </ul>
     </section>
 
     <Separator class="bg-cirku-border" />

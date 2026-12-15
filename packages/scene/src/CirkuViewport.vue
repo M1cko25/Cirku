@@ -7,10 +7,13 @@ import type {
   SceneCameraPose,
   Vec3,
   ViewportCameraRequest,
+  ViewportDraftWire,
   ViewportPartItem,
   ViewportPinHighlight,
+  ViewportPinPick,
   ViewportPlacingSpec,
   ViewportToolMode,
+  ViewportWireItem,
 } from './camera'
 import type { PartTransform } from './placementMath'
 
@@ -19,20 +22,32 @@ withDefaults(
     camera: SceneCameraPose
     cameraRequest?: ViewportCameraRequest | null
     parts?: readonly ViewportPartItem[]
+    wires?: readonly ViewportWireItem[]
     selectedPartId?: string | null
+    selectedWireId?: string | null
     highlightedPin?: ViewportPinHighlight | null
+    highlightedWireIds?: readonly string[]
+    highlightedNetPins?: readonly ViewportPinHighlight[]
+    draftWire?: ViewportDraftWire | null
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
+    locked?: boolean
   }>(),
   {
     cameraRequest: null,
     parts: () => [],
+    wires: () => [],
     selectedPartId: null,
+    selectedWireId: null,
     highlightedPin: null,
+    highlightedWireIds: () => [],
+    highlightedNetPins: () => [],
+    draftWire: null,
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
+    locked: false,
   },
 )
 
@@ -40,6 +55,11 @@ const emit = defineEmits<{
   cameraChange: [pose: SceneCameraPose]
   cameraMoveStart: []
   selectPart: [id: string | null]
+  selectWire: [id: string | null]
+  pinHover: [pick: ViewportPinPick | null]
+  wireStart: [pick: ViewportPinPick]
+  wireAddBend: [point: Vec3]
+  wireFinish: [pick: ViewportPinPick]
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
@@ -83,14 +103,25 @@ defineExpose({
         :camera="camera"
         :camera-request="cameraRequest"
         :parts="parts"
+        :wires="wires"
         :selected-part-id="selectedPartId"
+        :selected-wire-id="selectedWireId"
         :highlighted-pin="highlightedPin"
+        :highlighted-wire-ids="highlightedWireIds"
+        :highlighted-net-pins="highlightedNetPins"
+        :draft-wire="draftWire"
         :active-tool="activeTool"
         :grid-snap-m="gridSnapM"
         :placing="placing"
+        :locked="locked"
         @camera-change="emit('cameraChange', $event)"
         @camera-move-start="emit('cameraMoveStart')"
         @select-part="emit('selectPart', $event)"
+        @select-wire="emit('selectWire', $event)"
+        @pin-hover="emit('pinHover', $event)"
+        @wire-start="emit('wireStart', $event)"
+        @wire-add-bend="emit('wireAddBend', $event)"
+        @wire-finish="emit('wireFinish', $event)"
         @part-transform-preview="(id, transform) => emit('partTransformPreview', id, transform)"
         @part-transform-commit="(id, transform) => emit('partTransformCommit', id, transform)"
         @part-transform-end="emit('partTransformEnd')"

@@ -65,11 +65,16 @@ export function useEditorShortcuts() {
       }
     }
 
-    // Esc cancels placement first, then exits fullscreen, then deselects.
+    // Esc cancels placement or draft wire first, then exits fullscreen, then deselects.
     if (event.key === 'Escape') {
       if (editorStore.placing) {
         event.preventDefault()
         editorStore.cancelPlacing()
+        return
+      }
+      if (editorStore.draftWire) {
+        event.preventDefault()
+        editorStore.cancelDraftWire()
         return
       }
       if (!isEditableTarget(event.target)) {
@@ -78,9 +83,19 @@ export function useEditorShortcuts() {
           editorStore.exitFullscreen()
           return
         }
+        if (editorStore.selectedWireId !== null) {
+          event.preventDefault()
+          editorStore.selectWire(null)
+          return
+        }
         if (editorStore.selectedPartId !== null) {
           event.preventDefault()
           editorStore.selectPart(null)
+          return
+        }
+        if (editorStore.activeTool === 'wire') {
+          event.preventDefault()
+          editorStore.setActiveTool('select')
           return
         }
       }
@@ -151,6 +166,12 @@ export function useEditorShortcuts() {
       return
     }
 
+    if (key === 'w') {
+      event.preventDefault()
+      editorStore.setActiveTool('wire')
+      return
+    }
+
     // F focuses the selected part; H goes to Home view.
     if (key === 'f') {
       const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
@@ -167,7 +188,20 @@ export function useEditorShortcuts() {
       return
     }
 
+    if (event.key === 'Backspace' && editorStore.draftWire) {
+      event.preventDefault()
+      editorStore.popDraftWireBend()
+      return
+    }
+
     if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (editorStore.selectedWireId) {
+        event.preventDefault()
+        const id = editorStore.selectedWireId
+        projectStore.run('remove_wire', { id })
+        editorStore.selectWire(null)
+        return
+      }
       if (editorStore.selectedPartId) {
         event.preventDefault()
         const id = editorStore.selectedPartId

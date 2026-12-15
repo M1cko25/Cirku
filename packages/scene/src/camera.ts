@@ -14,11 +14,43 @@ export type ViewportCameraRequest =
   | { kind: 'focus'; target: Vec3; seq: number }
   | { kind: 'home'; seq: number }
 
-export type ViewportToolMode = 'select' | 'move' | 'rotate'
+export type ViewportToolMode = 'select' | 'move' | 'rotate' | 'wire'
+
+export type WireVisualStyle = 'curved' | 'straight' | 'bent'
 
 export interface ViewportPinHighlight {
   partInstanceId: string
   pinId: string
+}
+
+export interface ViewportWireItem {
+  id: string
+  from: { partInstanceId: string; pinId: string }
+  to: { partInstanceId: string; pinId: string }
+  color: string
+  style: WireVisualStyle
+  bends3d: readonly Vec3[]
+}
+
+export interface ViewportDraftWire {
+  from: { partInstanceId: string; pinId: string }
+  bends3d: readonly Vec3[]
+  color: string
+}
+
+export interface ViewportPinPick {
+  partInstanceId: string
+  pinId: string
+  worldPos: Vec3
+  screenX: number
+  screenY: number
+}
+
+export interface ViewportBoardLedState {
+  power: boolean
+  l13: number
+  tx: boolean
+  rx: boolean
 }
 
 export interface ViewportPartItem {
@@ -29,6 +61,10 @@ export interface ViewportPartItem {
   modelUrl?: string
   /** Optional LED color name ('red' | 'green' | 'blue' | 'yellow' | 'white' | 'orange') for runtime lens tinting. */
   ledColor?: string
+  /** Runtime LED brightness in `[0, 1]` from net solver / PWM output. */
+  ledBrightness?: number
+  /** Runtime onboard indicator LEDs for MCU boards (power, L13, TX, RX). */
+  boardLeds?: ViewportBoardLedState
   position: Vec3
   rotation: [number, number, number, number]
   scale: number

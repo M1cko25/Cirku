@@ -1,10 +1,18 @@
-import type { CameraPreset, Transform } from '@cirku/project-format'
-import type { Vec3 } from '@cirku/scene'
+import type { CameraPreset, PinRef, Transform } from '@cirku/project-format'
+import type { Vec3, ViewportPinPick } from '@cirku/scene'
 
 export type LeftTab = 'parts' | 'scene'
-export type BottomTab = 'serial' | 'problems'
-export type ViewportTool = 'select' | 'move' | 'rotate'
+export type BottomTab = 'code' | 'serial' | 'problems'
+export type ViewportTool = 'select' | 'move' | 'rotate' | 'wire'
 export type CameraPresetId = CameraPreset
+
+export interface DraftWireState {
+  from: PinRef
+  bends3d: Vec3[]
+  color: string
+}
+
+export type HoveredWirePin = ViewportPinPick
 
 export interface LayoutPreferences {
   leftWidth: number
@@ -53,6 +61,11 @@ export interface HoveredPinTarget {
 export interface EditorProblem {
   id: string
   partInstanceId?: string
+  wireId?: string
+  source?: 'model' | 'compiler' | 'erc'
+  file?: string
+  line?: number
+  column?: number
   severity: 'error' | 'warning'
   message: string
 }

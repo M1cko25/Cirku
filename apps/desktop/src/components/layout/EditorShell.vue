@@ -24,7 +24,7 @@ const editorStore = useEditorStore()
 useEditorShortcuts()
 useProjectFileSession()
 
-// Clear selection and stale problems if parts were removed (e.g. via undo or remove_part).
+// Clear selection and stale problems if parts or wires were removed (e.g. via undo).
 watch(
   () => projectStore.project.parts,
   (parts) => {
@@ -33,6 +33,16 @@ watch(
       editorStore.selectPart(null)
     }
     editorStore.pruneProblemsForParts(activeIds)
+  },
+)
+
+watch(
+  () => projectStore.project.wires,
+  (wires) => {
+    const activeIds = new Set(wires.map((w) => w.id))
+    if (editorStore.selectedWireId && !activeIds.has(editorStore.selectedWireId)) {
+      editorStore.selectWire(null)
+    }
   },
 )
 </script>

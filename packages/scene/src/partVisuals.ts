@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   Color,
@@ -17,7 +18,7 @@ import {
   PlaneGeometry,
   SphereGeometry,
 } from 'three'
-import type { Vec3 } from './camera'
+import type { Vec3, ViewportBoardLedState } from './camera'
 import type { ModelBounds } from './modelCache'
 
 const NOOP_RAYCAST = () => {}
@@ -39,6 +40,19 @@ export const LED_LENS_APPEARANCE: Readonly<Record<string, LedLensAppearance>> = 
   white: { hex: '#f4f4f5', opacity: 0.68 },
   orange: { hex: '#f97316', opacity: 0.8 },
 }
+
+const LED_EMISSIVE_HEX: Readonly<Record<string, string>> = {
+  red: '#ff3b30',
+  green: '#22c55e',
+  blue: '#3b82f6',
+  yellow: '#facc15',
+  white: '#ffffff',
+  orange: '#fb923c',
+}
+
+export const LED_DIE_MATERIAL_NAME = 'M_Emit_die'
+export const LED_DIE_MESH_NAME = 'light_die'
+export const LED_HALO_NAME = 'cirku-led-glow-halo'
 
 function isColorMaterial(mat: Material): mat is Material & { color: Color; opacity: number } {
   return 'color' in mat && mat.color instanceof Color
@@ -99,6 +113,173 @@ export function applyLedLensTint(
     }
   })
   return matched
+}
+
+function isEmissiveMaterial(
+  mat: Material,
+): mat is Material & { emissive: Color; emissiveIntensity: number } {
+  return 'emissive' in mat && mat.emissive instanceof Color && 'emissiveIntensity' in mat
+}
+
+function cloneMaterialForOverride(mat: Material, clonedMaterials: Material[]): Material {
+  if (mat.userData.cirkuTintCloned) return mat
+  const cloned = mat.clone()
+  cloned.userData.cirkuTintCloned = true
+  clonedMaterials.push(cloned)
+  return cloned
+}
+
+/**
+ * Dynamically illuminate an LED's lens, internal die, and additive halo glow from `brightness` (`[0, 1]`).
+ */
+export function applyLedGlow(
+  root: Group,
+  ledColor: string | undefined,
+  brightness: number,
+  clonedMaterials: Material[],
+): void {
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(brightness) ? brightness : 0))
+  const key = (ledColor ?? 'red').trim().toLowerCase()
+  const emissiveHex = LED_EMISSIVE_HEX[key] ?? '#ff3b30'
+
+  let lensCenterY = 0.0065
+
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const isLens = obj.name === LED_LENS_MESH_NAME
+    const isDie = obj.name === LED_DIE_MESH_NAME
+
+    if (isLens && obj.geometry) {
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox()
+      if (obj.geometry.boundingBox) {
+        lensCenterY = (obj.geometry.boundingBox.min.y + obj.geometry.boundingBox.max.y) * 0.5
+      }
+    }
+
+    const updateMat = (mat: Material): Material => {
+      const matIsLens = isLens || mat.name === LED_LENS_MATERIAL_NAME
+      const matIsDie = isDie || mat.name === LED_DIE_MATERIAL_NAME
+      if (!matIsLens && !matIsDie) return mat
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (clamped > 0.005) {
+          target.emissive.set(emissiveHex)
+          target.emissiveIntensity = matIsDie ? 0.6 + clamped * 3.0 : 0.25 + clamped * 1.35
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      return target
+    }
+
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(updateMat)
+    } else {
+      obj.material = updateMat(obj.material)
+    }
+  })
+
+  // Soft additive glow halo sphere around the LED dome when lit
+  let halo = root.getObjectByName(LED_HALO_NAME) as Mesh | undefined
+  if (clamped > 0.01) {
+    if (!halo) {
+      const geo = new SphereGeometry(0.0075, 16, 16)
+      const mat = new MeshBasicMaterial({
+        color: emissiveHex,
+        transparent: true,
+        opacity: 0.36 * clamped,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      })
+      clonedMaterials.push(mat)
+      halo = new Mesh(geo, mat)
+      halo.name = LED_HALO_NAME
+      halo.position.set(0, lensCenterY, 0)
+      halo.renderOrder = 6
+      halo.raycast = NOOP_RAYCAST
+      root.add(halo)
+    } else if (halo.material instanceof MeshBasicMaterial) {
+      halo.material.color.set(emissiveHex)
+      halo.material.opacity = 0.14 + 0.32 * clamped
+    }
+    halo.visible = true
+    const scale = 0.72 + 0.45 * clamped
+    halo.scale.setScalar(scale)
+  } else if (halo) {
+    halo.visible = false
+  }
+}
+
+const BOARD_LIGHT_CONFIG: ReadonlyArray<{
+  readonly meshName: string
+  readonly materialName: string
+  readonly color: string
+  readonly readIntensity: (state: ViewportBoardLedState) => number
+}> = [
+  {
+    meshName: 'light_power',
+    materialName: 'M_Emit_power',
+    color: '#22c55e',
+    readIntensity: (s) => (s.power ? 1 : 0),
+  },
+  {
+    meshName: 'light_l13',
+    materialName: 'M_Emit_l13',
+    color: '#f59e0b',
+    readIntensity: (s) => Math.min(1, Math.max(0, s.l13)),
+  },
+  {
+    meshName: 'light_tx',
+    materialName: 'M_Emit_tx',
+    color: '#f59e0b',
+    readIntensity: (s) => (s.tx ? 1 : 0),
+  },
+  {
+    meshName: 'light_rx',
+    materialName: 'M_Emit_rx',
+    color: '#f59e0b',
+    readIntensity: (s) => (s.rx ? 1 : 0),
+  },
+]
+
+/** Illuminate onboard SMD indicator LEDs (`light_power`, `light_l13`, `light_tx`, `light_rx`) on MCU boards. */
+export function applyBoardLedStates(
+  root: Group,
+  state: ViewportBoardLedState | undefined,
+  clonedMaterials: Material[],
+): void {
+  const effective: ViewportBoardLedState = state ?? { power: false, l13: 0, tx: false, rx: false }
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const cfg = BOARD_LIGHT_CONFIG.find(
+      (c) =>
+        obj.name === c.meshName ||
+        (!Array.isArray(obj.material) && obj.material.name === c.materialName),
+    )
+    if (!cfg) return
+    const level = cfg.readIntensity(effective)
+    const updateMat = (mat: Material): Material => {
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (level > 0.01) {
+          target.emissive.set(cfg.color)
+          target.emissiveIntensity = 0.8 + level * 2.2
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      return target
+    }
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(updateMat)
+    } else {
+      obj.material = updateMat(obj.material)
+    }
+  })
 }
 
 /** High-contrast pin highlight marker positioned on `pin_<id>` GLB nodes when hovering a pin row. */
