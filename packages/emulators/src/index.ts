@@ -1,7 +1,28 @@
-/** MCU families Cirku plans to emulate. avr8js comes first (Phase 2). */
-export const SUPPORTED_MCUS = ['atmega328p', 'atmega2560'] as const
-export type SupportedMcu = (typeof SUPPORTED_MCUS)[number]
-
-export function isSupportedMcu(mcu: string): mcu is SupportedMcu {
-  return (SUPPORTED_MCUS as readonly string[]).includes(mcu)
-}
+export {
+  ATMEGA2560_PROFILE,
+  ATMEGA328P_PROFILE,
+  AVR_MCU_PROFILES,
+  SUPPORTED_MCUS,
+  getAvrMcuProfile,
+  isSupportedMcu,
+  type AvrMcuProfile,
+  type AvrPinMapping,
+  type AvrPortName,
+  type AvrTimerChannelMapping,
+  type SupportedMcu,
+} from './avr/profiles'
+export { AvrEmulator, type AvrEmulatorOptions } from './avr/AvrEmulator'
+export {
+  createAvrSimDevice,
+  createAvrWorkerSimDevice,
+  type AvrSimDeviceOptions,
+  type AvrWorkerSimDeviceOptions,
+} from './avr/avrSimDevice'
+export { IntelHexError, encodeIntelHex, parseIntelHex, parseIntelHexInto } from './intelHex'
+export {
+  createAvrWorkerTarget,
+  type AvrWorkerApi,
+  type AvrWorkerEventCallback,
+} from './worker/avrWorkerApi'
+export { createAvrWorker, wrapAvrWorker, type AvrWorkerHandle } from './worker/avrWorkerClient'
+export { BLINK_ATMEGA328P_HEX, SERIAL_HELLO_ATMEGA328P_HEX } from './fixtures/index'
