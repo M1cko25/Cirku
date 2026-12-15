@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-1]
-status: waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-15 ("nice, thats good, ask joshua to build it")
 updated: 2026-12-15
 ---
 # Save and Open v1 (step 1.6)
 
-Written UI description for Mico to approve before any UI code ([[Decisions]] ADR-015). Builds on
+Written UI description, **approved by Mico on 2026-12-15** ([[Decisions]] ADR-015). Builds on
 [[Editor Shell v1]] and [[Part Placement v1]]. No Figma calls.
 
 ## 1. File menu
