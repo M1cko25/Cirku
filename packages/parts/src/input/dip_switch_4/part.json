@@ -1,0 +1,72 @@
+{
+  "id": "dip_switch_4",
+  "name": "DIP switch 4-way",
+  "category": "input",
+  "fidelity": "logic-level",
+  "properties": {
+    "switch_pairs": [
+      [
+        "1",
+        "8"
+      ],
+      [
+        "2",
+        "7"
+      ],
+      [
+        "3",
+        "6"
+      ],
+      [
+        "4",
+        "5"
+      ]
+    ]
+  },
+  "pins": [
+    {
+      "id": "1",
+      "label": "1",
+      "type": "passive"
+    },
+    {
+      "id": "2",
+      "label": "2",
+      "type": "passive"
+    },
+    {
+      "id": "3",
+      "label": "3",
+      "type": "passive"
+    },
+    {
+      "id": "4",
+      "label": "4",
+      "type": "passive"
+    },
+    {
+      "id": "5",
+      "label": "5",
+      "type": "passive"
+    },
+    {
+      "id": "6",
+      "label": "6",
+      "type": "passive"
+    },
+    {
+      "id": "7",
+      "label": "7",
+      "type": "passive"
+    },
+    {
+      "id": "8",
+      "label": "8",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

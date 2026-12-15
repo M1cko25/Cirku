@@ -1,0 +1,48 @@
+{
+  "id": "dht22",
+  "name": "DHT22 temperature & humidity",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "model": "DHT22",
+    "temp_range": [
+      -40,
+      80
+    ],
+    "humidity_range": [
+      0,
+      100
+    ],
+    "period_s": 2
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "DATA",
+      "label": "DATA",
+      "type": "onewire",
+      "voltage": 5
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

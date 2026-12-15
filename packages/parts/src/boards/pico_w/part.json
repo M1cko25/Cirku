@@ -1,0 +1,261 @@
+{
+  "id": "pico_w",
+  "name": "RP2040 Pico W compatible",
+  "category": "boards",
+  "fidelity": "cycle-accurate",
+  "properties": {
+    "mcu": "rp2040",
+    "family": "rp2040",
+    "logic_v": 3.3,
+    "flash_mb": 2,
+    "wifi": true,
+    "bluetooth": true,
+    "builtin_led": "WL_GPIO0"
+  },
+  "pins": [
+    {
+      "id": "GP0",
+      "label": "GP0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP1",
+      "label": "GP1",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP2",
+      "label": "GP2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP3",
+      "label": "GP3",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP4",
+      "label": "GP4",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP5",
+      "label": "GP5",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP6",
+      "label": "GP6",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP7",
+      "label": "GP7",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP8",
+      "label": "GP8",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP9",
+      "label": "GP9",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP10",
+      "label": "GP10",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP11",
+      "label": "GP11",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP12",
+      "label": "GP12",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP13",
+      "label": "GP13",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_4",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP14",
+      "label": "GP14",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP15",
+      "label": "GP15",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "VBUS",
+      "label": "VBUS",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "VSYS",
+      "label": "VSYS",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND_5",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "3V3_EN",
+      "label": "3V3_EN",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    },
+    {
+      "id": "ADC_VREF",
+      "label": "ADC_VREF",
+      "type": "analog",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP28",
+      "label": "GP28",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "AGND",
+      "label": "AGND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP27",
+      "label": "GP27",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP26",
+      "label": "GP26",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "RUN",
+      "label": "RUN",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP22",
+      "label": "GP22",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_6",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP21",
+      "label": "GP21",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP20",
+      "label": "GP20",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP19",
+      "label": "GP19",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP18",
+      "label": "GP18",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_7",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "GP17",
+      "label": "GP17",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GP16",
+      "label": "GP16",
+      "type": "digital",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

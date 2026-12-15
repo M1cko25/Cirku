@@ -1,0 +1,37 @@
+{
+  "id": "ir_obstacle",
+  "name": "IR obstacle sensor module",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "active": "low",
+    "range_m": [
+      0.02,
+      0.3
+    ]
+  },
+  "pins": [
+    {
+      "id": "OUT",
+      "label": "OUT",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

@@ -1,0 +1,37 @@
+{
+  "id": "ir_receiver_vs1838b",
+  "name": "IR receiver 38 kHz (VS1838B style)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "carrier_hz": 38000,
+    "active": "low",
+    "protocols": [
+      "NEC"
+    ]
+  },
+  "pins": [
+    {
+      "id": "OUT",
+      "label": "OUT",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

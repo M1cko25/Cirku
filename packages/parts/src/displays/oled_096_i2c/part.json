@@ -1,0 +1,41 @@
+{
+  "id": "oled_096_i2c",
+  "name": "OLED 0.96\" 128x64 I2C (SSD1306)",
+  "category": "displays",
+  "fidelity": "behavioural",
+  "properties": {
+    "i2c_address": "0x3C",
+    "width": 128,
+    "height": 64
+  },
+  "pins": [
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "type": "i2c",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

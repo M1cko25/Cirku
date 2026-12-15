@@ -1,0 +1,19 @@
+{
+  "name": "@cirku/sim-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deterministic simulation core: virtual clock, scheduler, event bus, seeded RNG. UI-free.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

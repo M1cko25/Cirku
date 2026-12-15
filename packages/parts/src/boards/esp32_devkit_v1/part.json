@@ -1,0 +1,201 @@
+{
+  "id": "esp32_devkit_v1",
+  "name": "ESP32 DevKit V1 (30-pin)",
+  "category": "boards",
+  "fidelity": "cycle-accurate",
+  "properties": {
+    "mcu": "esp32",
+    "family": "esp32",
+    "logic_v": 3.3,
+    "flash_mb": 4,
+    "wifi": true,
+    "bluetooth": true,
+    "builtin_led": "D2"
+  },
+  "pins": [
+    {
+      "id": "EN",
+      "label": "EN",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "VP",
+      "label": "VP",
+      "type": "analog",
+      "voltage": 3.3
+    },
+    {
+      "id": "VN",
+      "label": "VN",
+      "type": "analog",
+      "voltage": 3.3
+    },
+    {
+      "id": "D34",
+      "label": "D34",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D35",
+      "label": "D35",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D32",
+      "label": "D32",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D33",
+      "label": "D33",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D25",
+      "label": "D25",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D26",
+      "label": "D26",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D27",
+      "label": "D27",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D14",
+      "label": "D14",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D12",
+      "label": "D12",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D13",
+      "label": "D13",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "D23",
+      "label": "D23",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D22",
+      "label": "D22",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "TX0",
+      "label": "TX0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "RX0",
+      "label": "RX0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D21",
+      "label": "D21",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D19",
+      "label": "D19",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D18",
+      "label": "D18",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D5",
+      "label": "D5",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "TX2",
+      "label": "TX2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "RX2",
+      "label": "RX2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D4",
+      "label": "D4",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D2",
+      "label": "D2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D15",
+      "label": "D15",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

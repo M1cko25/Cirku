@@ -1,0 +1,38 @@
+{
+  "id": "touch_ttp223",
+  "name": "Touch sensor (TTP223)",
+  "category": "input",
+  "fidelity": "logic-level",
+  "properties": {
+    "mode": "momentary",
+    "active": "high",
+    "vcc_range": [
+      2.0,
+      5.5
+    ]
+  },
+  "pins": [
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "IO",
+      "label": "I/O",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

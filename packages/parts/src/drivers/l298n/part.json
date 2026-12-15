@@ -1,0 +1,99 @@
+{
+  "id": "l298n",
+  "name": "L298N dual motor driver",
+  "category": "drivers",
+  "fidelity": "behavioural",
+  "properties": {
+    "vs_range": [
+      5,
+      35
+    ],
+    "i_max_a": 2.0,
+    "drop_v": 2.0,
+    "en_jumpers": true
+  },
+  "pins": [
+    {
+      "id": "OUT1",
+      "label": "OUT1",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "OUT2",
+      "label": "OUT2",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "OUT3",
+      "label": "OUT3",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "OUT4",
+      "label": "OUT4",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "VS",
+      "label": "12V",
+      "type": "power",
+      "voltage": 12
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "V5",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "ENA",
+      "label": "ENA",
+      "type": "pwm",
+      "voltage": 5
+    },
+    {
+      "id": "IN1",
+      "label": "IN1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "IN2",
+      "label": "IN2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "IN3",
+      "label": "IN3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "IN4",
+      "label": "IN4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "ENB",
+      "label": "ENB",
+      "type": "pwm",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

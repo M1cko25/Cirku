@@ -1,0 +1,39 @@
+{
+  "id": "switch_slide",
+  "name": "Slide switch SPDT",
+  "category": "input",
+  "fidelity": "logic-level",
+  "properties": {
+    "positions": {
+      "-1": [
+        "COM",
+        "A"
+      ],
+      "1": [
+        "COM",
+        "B"
+      ]
+    }
+  },
+  "pins": [
+    {
+      "id": "A",
+      "label": "A",
+      "type": "passive"
+    },
+    {
+      "id": "COM",
+      "label": "COM",
+      "type": "passive"
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

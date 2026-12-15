@@ -1,0 +1,34 @@
+{
+  "id": "tip120",
+  "name": "Darlington transistor TIP120",
+  "category": "basic",
+  "fidelity": "behavioural",
+  "properties": {
+    "type": "npn_darlington",
+    "hfe": 1000,
+    "vce_max": 60,
+    "ic_max_a": 5,
+    "package": "TO-220"
+  },
+  "pins": [
+    {
+      "id": "B",
+      "label": "B",
+      "type": "passive"
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "type": "passive"
+    },
+    {
+      "id": "E",
+      "label": "E",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

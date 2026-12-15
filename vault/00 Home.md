@@ -1,0 +1,55 @@
+---
+tags: [home, index]
+updated: 2026-12-15
+---
+# Cirku vault
+
+Shared brain for Cirku, written so a human or **any AI agent** can pick up the work.
+Root entry point for agents: `../AGENTS.md`.
+
+## Start here
+- [[Project State]] — current phase, done, next, blockers (read first, update last)
+- [[Agent Guide]] — how agents work here and hand off
+- [[Implementation Phases]] — the phased step list
+- [[Linux Board Simulation]] — how Cirku runs Pi 4 / Pi 5 (Python-on-Pi now, full Linux VM later; proposed)
+
+## 01 Plan
+- [[Product Plan]] — vision, users, desktop-only platform, features, MVP
+- [[Tech Stack]] — Tauri + Vue + Three.js (TresJS) + Supabase, desktop-only, local compile, with reasons
+- [[Architecture]] — monorepo layout, local compile, simulation engine, Raspberry Pi levels, data model, local MCP
+- [[Implementation Phases]] — Phase 0 to Phase 8 with concrete steps and exit gates
+- [[Open Questions]] — decisions still waiting on Mico
+- [[ERD]] — Supabase database ERD in DBML (source: `01 Plan/cirku.dbml`, view on dbdiagram.io)
+
+## 02 Agents
+- [[Agent Guide]] — rules, read order, coding conventions, handoff protocol
+
+## 03 Skills
+- [[Skills Index]] — reusable procedures (start session, handoff, save output to vault, ERD in DBML, add a part, add a Project API command, Supabase migration, Tauri command, Blender part asset)
+
+## 04 Memory
+- [[Project State]] — living status
+- [[Decisions]] — decision log (ADRs)
+- [[Handoff Log]] — one entry per agent session
+- [[Glossary]] — Cirku terms
+
+## 05 Research
+- [[Competitors]] — Wokwi, Tinkercad, Packet Tracer, Proteus
+- [[Market Analysis]] — market size, 13 competitors, users, pricing, recommendations (by Ken bot; figures unverified)
+
+## 06 Design
+- [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
+- [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images
+- [[3D Assets Wave 1]] — 19 more models: pots, RGB LED, diodes, transistors, TO-220 parts, capacitors, jumper wire ends
+- [[3D Assets Wave 2]] — 19 sensors, actuators, displays and NeoPixels (DHT, LDR, PIR, HC-SR04, soil, relay, servo, buzzers, pump, fan, OLED); 47 models total
+- [[3D Assets Wave 3]] — 8 network and MCU boards (ESP32 DevKit, ESP8266 dev, ESP-01, Pico, Pico W, Nano, Pro Mini, Mega 2560); 55 models total
+- [[3D Assets Wave 4]] — 25 parts: LCD 16x2 (+ I2C), 7-segment, keypad, touch, switches, IR remote/receiver/obstacle, RC522 + card/tag, MQ-135, motors, L298N, solenoid lock, MB102, LM2596, batteries; 80 models total
+- [[3D Assets Wave 5]] — Pi 4 B and Pi 5 compatible Linux boards; 82 models total
+
+## 07 Reports
+Created when the first report is saved. Rules: [[save-output-to-vault]].
+
+## Templates
+- [[Decision Template]], [[Handoff Template]]
+
+Original plan doc (React version, superseded on stack): https://claude.ai/artifact/FqVKFM6zhxsioG5V9nSMbu

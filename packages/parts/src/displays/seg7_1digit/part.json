@@ -1,0 +1,89 @@
+{
+  "id": "seg7_1digit",
+  "name": "7-segment display 1 digit (common cathode)",
+  "category": "displays",
+  "fidelity": "behavioural",
+  "properties": {
+    "common": "cathode",
+    "digits": 1,
+    "vf": 2.0,
+    "pin_numbers": {
+      "e": 1,
+      "d": 2,
+      "COM1": 3,
+      "c": 4,
+      "dp": 5,
+      "b": 6,
+      "a": 7,
+      "COM2": 8,
+      "f": 9,
+      "g": 10
+    }
+  },
+  "pins": [
+    {
+      "id": "e",
+      "label": "e",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "d",
+      "label": "d",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "COM1",
+      "label": "COM1",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "c",
+      "label": "c",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "dp",
+      "label": "dp",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "g",
+      "label": "g",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "f",
+      "label": "f",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "COM2",
+      "label": "COM2",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "a",
+      "label": "a",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "b",
+      "label": "b",
+      "type": "digital",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

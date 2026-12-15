@@ -1,0 +1,127 @@
+---
+tags: [memory, log]
+---
+# Handoff Log
+
+Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — Phase 0 scaffold
+- **Steps:** 0.2, 0.5 done; 0.1, 0.3, 0.4, 0.6, 0.7 partial (notes in [[Implementation Phases]]). Mico chose npm over pnpm (ADR-011).
+- **Changed:** git repo (branch `phase-0/groundwork`), root `package.json` workspaces, `tsconfig.base.json`, `eslint.config.js` (blocks Vue/DOM/`Math.random`/`Date.now` in sim-core), `vitest.config.ts` (projects), `.gitattributes` (LFS: `*.blend`, `*.glb`, PNGs in assets-src, parts and vault design assets), `apps/desktop` + `src-tauri`, `packages/*`, `supabase/`, `.github/workflows/ci.yml`, `README.md`; vault: ADR-011, pnpm → npm in `AGENTS.md`, [[Tech Stack]], [[Architecture]], [[bundle-arduino-toolchain]], [[3D Assets Wave 0]]; licence note in [[Open Questions]].
+- **Left:** Rust install + `npm run dev` check on Windows; CI green; GitHub branch protection and secret scanning; Supabase cloud project + Docker; 0.8, 0.9.
+- **Gotchas:** the GitHub repo uses SHA-256 objects (`git init --object-format=sha256`); Git LFS 3.8 works with it. TypeScript is pinned to ~6.0 because typescript-eslint does not support TS 7 yet. Supabase CLI 3.x writes `supabase/config.jsonc`. Vite 8 (rolldown) needs no `esbuild` minify option. Tauri icons are generated from `src-tauri/icons/app-icon.svg` with `npx tauri icon` and kept out of LFS so CI builds without LFS.
+- **Verify:** `npm ci && npm test && npm run lint && npm run typecheck && npm run build:web`; `npm run dev:web` shows the test scene at http://localhost:1420.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — open source decision
+- **Changed:** [[Decisions]] ADR-010 (open source, public GitHub repo); [[Open Questions]] 2 is now only the licence choice; code-signing item names SignPath Foundation (Windows, free for open source) and the paid Apple account; step 0.1 (public repo, secret scanning, LICENSE, README) and 7.6 in [[Implementation Phases]]; "Open source" section in [[Product Plan]]; removed a personal local path from [[save-output-to-vault]] since the vault will be public.
+- **Left:** Mico picks a licence and gives the go-ahead to create the repo (step 0.1).
+- **Verify:** links resolve in Obsidian.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — bundle the AVR compiler
+- **Steps:** prepares 2.10, 2.11, 7.8. Mico chose to bundle the compiler files ("I think I will do that, but how?").
+- **Changed:** [[Decisions]] ADR-009; new skill [[bundle-arduino-toolchain]] (pinned versions file, build-time prefetch script, `externalBin` + `resources` config, first-launch copy to app data, runtime `--config-file`, CI matrix, gotchas) with a row in [[Skills Index]]; steps 2.10, 2.11, 7.8 in [[Implementation Phases]]; [[Architecture]], [[Tech Stack]], [[Product Plan]], [[Open Questions]].
+- **Left:** code signing is still undecided ([[Open Questions]]). The script itself gets written in step 2.10 once the repo exists.
+- **Gotchas:** bundled resources are read-only on all three OSes, so the core is copied to app data before arduino-cli uses it. macOS notarization needs the avr-gcc binaries signed too.
+- **Verify:** read [[bundle-arduino-toolchain]]; links resolve in Obsidian.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — plan switched to desktop-only
+- **Steps:** none from the phase plan (plan change). Mico decided no web version, same stack ("update the plan, but we will still use the same stack").
+- **Changed:** [[Decisions]] ADR-008 (desktop-only, local compile, local MCP); ADR-007 (Linux boards, written by the wave 5 session) set to accepted and amended for desktop-only; ADR-003 superseded. [[Architecture]] and the phases now point to [[Linux Board Simulation]] for the Pi design. Rewrote [[Product Plan]], [[Tech Stack]], [[Architecture]], [[Implementation Phases]] (new steps 0.9, 2.10, 2.11, 4.6 landing page, 5.8–5.11, 7.8; 4.6/4.7 compile service and 6.5 remote MCP replaced). [[ERD]] + `cirku.dbml`: removed `compile_jobs`, `compile_artifacts`, `compile_status`, asset kind `build`, `builds` bucket; added `custom_parts`. Also [[Open Questions]], [[3D Asset Plan]] (wave 5 row and Pi note), `AGENTS.md`, [[tauri-command]] (mock instead of web fallback), [[Glossary]], [[00 Home]], [[Project State]].
+- **Left:** Mico to review. [[Linux Board Simulation]] body still says Tier 1 is "web + desktop"; a banner at its top notes the desktop-only change. [[Market Analysis]] recommendation 4 (web-first) is now overruled; left unedited as research.
+- **Gotchas:** two sessions edited the vault at once and both wrote an ADR-007; resolved by keeping the Linux-board one as ADR-007 and numbering desktop-only ADR-008. arduino-cli and QEMU are GPL: run as sidecars only. `tauri-driver` e2e doesn't cover macOS.
+- **Verify:** `cirku.dbml` parses with `@dbml/core` (`dbmlv2` parser): 17 tables, 25 refs. Links resolve in Obsidian.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D assets wave 5 + Linux-board approach
+- **Steps:** none from the phase plan; wave 5 of [[3D Asset Plan]]. Mico approved wave 4 and said Cirku must simulate Linux boards, asking for the approach.
+- **Changed:** `pi4b` and `pi5` boards (82 models total) in new `boards/pi.py`; report [[3D Assets Wave 5]]. Proposal [[Linux Board Simulation]] and ADR-007 (proposed): Tier 1 Python-on-Pi (Pyodide + gpiozero/RPi.GPIO/smbus2/spidev/paho shims) in Phase 5, Tier 2 QEMU aarch64 virt VM with a gpio-sim bridge in Phase 8. Links in [[00 Home]]; wave 4 note marked reviewed.
+- **Left:** Mico to approve ADR-007 and review the Pi boards. If approved, add Tier 1 to Phase 5 and Tier 2 to Phase 8 in [[Implementation Phases]]. New pin type `ethernet` for the Part SDK schema.
+- **Verify:** `blender -b --factory-startup -P tools/blender/build_family.py -- all` prints 82 `"ok": true` lines, exit 0.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D assets wave 4
+- **Steps:** none from the phase plan (prepares Phase 7 templates); wave 4 of [[3D Asset Plan]]. Mico approved wave 3 ("good, next").
+- **Changed:** 25 parts, all validated (80 models total): LCD 1602 (bare + PCF8574 I2C), 7-segment 1-digit + TM1637 4-digit, 4x4 keypad, TTP223, slide/toggle/DIP switches, 21-key IR remote, RC522 + card + fob, IR obstacle, VS1838B receiver, MQ-135, 130 motor, TT motor + wheel, L298N, 12 V solenoid lock, MB102, LM2596, 9 V, 2xAA, 18650. New files `char_displays.py`, `inputs.py`, `sensors_more.py`, `motors.py`, `power.py`; `decal(uv_rect=…, facing="-z")`; `module.py` helpers `header_down_y`, `screw_terminal`, `wire_leads`, `pin_meta`; 5 new materials. Report: [[3D Assets Wave 4]]; link in [[00 Home]]. Wave 3 note marked reviewed.
+- **Left:** Mico to review wave 4. The 40-part list is complete; Pi 4/5 (wave 5) waits on the Phase 8 decision. Part SDK schema (3.1) must add pin types `spi`/`pwm`, sense kinds `rfid`/`ir_reflect`/`ir_rx`/`ir_tx`/`gas`, classes `tag`/`driver`/`power`.
+- **Gotchas:** `decal(facing="-z")` mirrors the layout x axis (layout +x lands on model -x). MB102 pins use `breadboard.RAIL_Y`; change both together.
+- **Verify:** `blender -b --factory-startup -P tools/blender/build_family.py -- all` prints 80 `"ok": true` lines, exit 0.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D assets wave 3
+- **Steps:** none from the phase plan (prepares Phase 5); wave 3 of [[3D Asset Plan]]. Mico approved wave 2 ("good, next").
+- **Changed:** 8 boards, all validated (55 models total): ESP32 DevKit V1 (30-pin), ESP8266 dev board (NodeMCU v2 style), ESP-01, Pico, Pico W, Nano, Pro Mini 5 V, Mega 2560. New `boards/devboards.py` (`Board` helper: pin rows + labels, unique ids, USB, buttons, LEDs, Wi-Fi module with antenna) and `boards/mega.py`. Report: [[3D Assets Wave 3]]; link in [[00 Home]].
+- **Left:** Mico to review wave 3. Check the Mega extra headers and ESP-01 pin order against drawings. Next is wave 4 (LCD 16x2 + I2C backpack, RC522 + card/tag, TTP223, IR obstacle, IR receiver + remote, MQ-135, DC motor, L298N, solenoid lock, MB102 PSU, 9 V battery, LM2596, keypad, 7-segment, switches, batteries) with `module.py`.
+- **Gotchas:** duplicate pin labels (GND, 3V3) become `GND_1`, `GND_2` in board order across all rows; `label` keeps the printed name.
+- **Verify:** `blender -b --factory-startup -P tools/blender/build_family.py -- all` prints 55 `"ok": true` lines, exit 0.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D assets wave 2
+- **Steps:** none from the phase plan (prepares Phase 3.2–3.3); wave 2 of [[3D Asset Plan]]. Mico approved wave 1 ("good, next").
+- **Changed:** 19 new models, all validated (47 total): DHT11, DHT22, LDR, LDR module, PIR, HC-SR04, soil probe + module, relay, SG90-style servo, active/passive buzzers, pump, 40 mm fan, 0.96" OLED, NeoPixel single/stick/ring/strip. New `module.py` (module_pcb family), `sensors.py`, `actuators.py`, `displays.py`; `decal(facing="+z")`; `Layout.render` caps the longer side. Report: [[3D Assets Wave 2]]; link in [[00 Home]].
+- **Left:** Mico to review wave 2. Next is wave 3 (network boards: ESP32 DevKit, NodeMCU, ESP-01, Pico/Pico W, Nano, Mega, Pro Mini), which reuses `module.py` + the Uno approach. Add `moisture` sense kind, `rgb` light channel and `terminal`/`passive`/`anchor` pin types to the Part SDK schema (3.1).
+- **Gotchas:** `pcb()` takes the mask colour from the `Silk` object; pass the same mask to both or edges get the wrong colour. Tall textures used to exceed budget (validator caught it).
+- **Verify:** `blender -b --factory-startup -P tools/blender/build_family.py -- all` prints 47 `"ok": true` lines, exit 0.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D assets wave 1
+- **Steps:** none from the phase plan (prepares Phase 2); wave 1 of [[3D Asset Plan]]. Mico approved the wave 0 look ("next").
+- **Changed:** 19 new models, all validated: rotary pot + trimmer, RGB LED (CA/CC), 1N4007, 1N4148, Zener 5.1 V, 2N2222A, 2N2907A, TIP120, logic-level MOSFET, 7805, ceramic 100 nF, electrolytic 10/100/1000 µF, jumper ends (male, female, bent lead). New scripts `pot.py`, `to_package.py`, `capacitor.py`, `wire_end.py`; `build_rgb`, `build_diode`; `MeshBuilder.decal/wrap_uv`, `label_texture`. Report: [[3D Assets Wave 1]]; link in [[00 Home]].
+- **Left:** Mico to review the wave 1 sheet. Then wave 2 (sensors and actuators: DHT11/22, LDR, PIR, HC-SR04, soil moisture, relay, SG90, buzzers, OLED, NeoPixel, pump/fan) which needs the `module_pcb` script first.
+- **Gotchas:** wire ends are `asset_only` (no part.json). Label decals need a UV layer, created in bmesh by `decal()`.
+- **Verify:** `blender -b --factory-startup -P tools/blender/build_family.py -- all` prints 28 `"ok": true` lines.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D assets wave 0
+- **Steps:** none from the phase plan (prepares 1.4 and 1.8); wave 0 of [[3D Asset Plan]].
+- **Changed:** new Blender pipeline in `tools/blender/` (materials library, pin header, LED, resistor, tact switch, breadboard and Uno-compatible generators, validator, GLB export, thumbnails, contact sheet, README). 9 models in `packages/parts/src/<category>/<id>/` (model.glb, thumbnail.png, part.json), sources in `assets-src/`. Report with previews: [[3D Assets Wave 0]]. [[Decisions]] ADR-006 (metres, `.blend` in repo with LFS, licence TBD). Build command added to [[blender-part-asset]]; link in [[00 Home]].
+- **Left:** Mico to review the previews. Check the Uno layout against the official drawing; add bevels; jumper wire ends (Dupont M/F, bent lead); `gltf-transform` meshopt step once the pnpm workspace exists; add pin types `passive`/`anchor` to the Part SDK schema (3.1). Wave 1 next (pot, RGB LED, diodes, transistors, capacitors).
+- **Gotchas:** Blender 5.3 at `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe` runs headless with `-b --factory-startup` (5.1 is also installed; the MCP server uses the interactive one). `bmesh.ops.create_cone/uvsphere` sizes are scaled by the matrix, so pass mm sizes with the mm→m matrix, never both (the validator now flags degenerate faces). Texture-render cameras need `clip_start` below their 5 cm height. `ctrl_` `axis` is in Blender's frame.
+- **Verify:** run the build command: it prints 9 `"ok": true` lines and exits 0; open a `model.glb` in https://gltf-viewer.donmccurdy.com/ and check `pin_` nodes and extras.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D asset plan update (Mico's feedback)
+- **Changed:** [[3D Asset Plan]]: 40-part component list (section 0), buzzer active + passive confirmed, CRUMB-like jumper wire behaviour (section 3), section 7 custom components made by the user's AI. [[Decisions]] ADR-004 (no logos), ADR-005 (AI-made custom parts, local first, opt-in upload). New steps 3.9, 4.9, 6.8 in [[Implementation Phases]].
+- **Left:** Mico to confirm the 40-part reading (31 + 9 must-haves) and decisions 1, 3, 4 in the plan's section 6.
+- **Verify:** links resolve in Obsidian.
+
+---
+## 2026-12-15 — Claude (Opus 5.5) — 3D asset plan
+- **Steps:** none from the phase plan (prepares 1.4 and 3.1–3.3).
+- **Changed:** new [[3D Asset Plan]] (build waves tied to phases, modelling approach per family, GLB node/pin/control standard, poly budgets, parts to add) and skill [[blender-part-asset]]; rows in [[00 Home]] and [[Skills Index]]; one link line in [[add-part]].
+- **Left:** Mico to confirm the 4 decisions in section 6 of the plan and the assumptions about ambiguous parts. Next: wave 0 (materials library, family scripts, validator/export, then LED, resistor, button, breadboard, Uno). Scripts go in the repo `tools/blender/` once it exists.
+- **Gotchas:** Blender MCP server on Mico's PC works (Blender 5.1.2, interactive). KiCad 3D models are CC-BY-SA 4.0: shipping them needs attribution + same licence.
+- **Verify:** open [[3D Asset Plan]] in Obsidian; links resolve.
+
+---
+## 2026-12-14 — Claude (Opus 5.5) — save-output-to-vault skill
+- **Steps:** none from the phase plan.
+- **Changed:** new skill [[save-output-to-vault]] (where each output goes, naming, frontmatter with `author`/`status`, linking, logging); row in [[Skills Index]]; rule added to `AGENTS.md`, [[Agent Guide]] placement table and [[end-session-handoff]] step 6; [[00 Home]] now links [[ERD]] and [[Market Analysis]]; both got `author`/`status: reviewed` (Mico said they look good). Orca bots Ken and Ethan copied the skill into their own skills and memory.
+- **Left:** nothing.
+- **Verify:** open [[00 Home]]; every output note is linked from it.
+
+---
+## 2026-12-14 — Claude (Opus 5.5) via Orca bot Ethan — ERD in DBML
+- **Steps:** none from the phase plan.
+- **Changed:** Mico wants every ERD in dbdiagram.io DBML. Ethan wrote `01 Plan/cirku.dbml`, switched [[ERD]] from Mermaid to DBML, added skill [[erd-dbml]] and its row in [[Skills Index]].
+- **Left:** nothing; Mico to review.
+- **Verify:** `cirku.dbml` parses with `@dbml/core` (checked by Claude: 18 tables, 28 refs); paste it into https://dbdiagram.io/d.
+
+---
+## 2026-12-14 — Claude (Opus 5.5) via Orca bots — market analysis and ERD
+- **Steps:** none from the phase plan (research/design support for Phase 4 and [[Open Questions]]).
+- **Changed:** Orca bot Ken wrote [[Market Analysis]]; Orca bot Ethan wrote [[ERD]] (base = the seven tables in [[Architecture]], extra tables kept under "Suggested additions").
+- **Left:** Mico to review both. Market figures come from Ken's web research and were not re-checked by Claude; its sources are named by site, not full links.
+- **Gotchas:** Orca bots are messaged from outside Orca with `orca agent send --id orca_session_id:<home chat id>` (from `orca bot chats --bot <name>`), run through Bash, not PowerShell 5.1, which breaks quoted text. `orca orchestration send` needs a live Orca terminal.
+- **Verify:** open both files in Obsidian; the ERD's Mermaid block renders.
+
+---
+## 2026-12-14 — Claude (Opus 5.5) — vault setup
+- **Steps:** none from the phase plan (pre-Phase 0 planning).
+- **Changed:** created `AGENTS.md`, `CLAUDE.md`, and the whole `vault/` (plan, tech stack, architecture, phases, agent guide, skills, memory, templates).
+- **Left:** everything from Phase 0.1.
+- **Gotchas:** Obsidian vault is `vault/`, not the repo root, so `node_modules` won't be indexed. Add `vault/.obsidian/workspace*.json` to `.gitignore`.
+- **Verify:** open `Cirku/vault` in Obsidian ("Open folder as vault"); `00 Home.md` links resolve.

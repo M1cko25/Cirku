@@ -1,0 +1,35 @@
+{
+  "id": "neopixel_strip_8",
+  "name": "NeoPixel strip 8 x WS2812B (60/m)",
+  "category": "lights",
+  "fidelity": "behavioural",
+  "properties": {
+    "pixels": 8,
+    "order": "GRB",
+    "pitch_mm": 16.667
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "DIN",
+      "label": "DIN",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

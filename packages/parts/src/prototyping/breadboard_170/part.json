@@ -1,0 +1,25 @@
+{
+  "id": "breadboard_170",
+  "name": "Breadboard 170",
+  "category": "prototyping",
+  "fidelity": "logic-level",
+  "properties": {
+    "holes": "from grid extras"
+  },
+  "pins": [
+    {
+      "id": "a1",
+      "label": "a1",
+      "type": "anchor"
+    },
+    {
+      "id": "j17",
+      "label": "j17",
+      "type": "anchor"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

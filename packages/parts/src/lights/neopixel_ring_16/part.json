@@ -1,0 +1,40 @@
+{
+  "id": "neopixel_ring_16",
+  "name": "NeoPixel ring 16 x WS2812B",
+  "category": "lights",
+  "fidelity": "behavioural",
+  "properties": {
+    "pixels": 16,
+    "order": "GRB"
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "DIN",
+      "label": "DIN",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "DOUT",
+      "label": "DOUT",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

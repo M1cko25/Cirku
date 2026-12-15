@@ -1,0 +1,27 @@
+{
+  "id": "zener_5v1",
+  "name": "Zener diode 5.1 V",
+  "category": "basic",
+  "fidelity": "logic-level",
+  "properties": {
+    "model": "1N4733A",
+    "zener_voltage": 5.1,
+    "forward_voltage": 0.7
+  },
+  "pins": [
+    {
+      "id": "anode",
+      "label": "A",
+      "type": "passive"
+    },
+    {
+      "id": "cathode",
+      "label": "K",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

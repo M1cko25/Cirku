@@ -1,0 +1,40 @@
+{
+  "id": "neopixel_stick_8",
+  "name": "NeoPixel stick 8 x WS2812B",
+  "category": "lights",
+  "fidelity": "behavioural",
+  "properties": {
+    "pixels": 8,
+    "order": "GRB"
+  },
+  "pins": [
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "DIN",
+      "label": "DIN",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "VCC",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

@@ -1,0 +1,28 @@
+{
+  "id": "buzzer_passive",
+  "name": "Buzzer (passive, needs a tone)",
+  "category": "actuators",
+  "fidelity": "behavioural",
+  "properties": {
+    "kind": "passive",
+    "resonant_hz": 2700
+  },
+  "pins": [
+    {
+      "id": "positive",
+      "label": "+",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "negative",
+      "label": "-",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

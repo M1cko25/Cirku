@@ -1,0 +1,65 @@
+{
+  "id": "rfid_rc522",
+  "name": "RFID reader RC522 (13.56 MHz)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "protocol": "ISO14443A",
+    "interface": "spi",
+    "range_mm": 50
+  },
+  "pins": [
+    {
+      "id": "SDA",
+      "label": "SDA (SS)",
+      "type": "spi",
+      "voltage": 3.3
+    },
+    {
+      "id": "SCK",
+      "label": "SCK",
+      "type": "spi",
+      "voltage": 3.3
+    },
+    {
+      "id": "MOSI",
+      "label": "MOSI",
+      "type": "spi",
+      "voltage": 3.3
+    },
+    {
+      "id": "MISO",
+      "label": "MISO",
+      "type": "spi",
+      "voltage": 3.3
+    },
+    {
+      "id": "IRQ",
+      "label": "IRQ",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "RST",
+      "label": "RST",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "VCC",
+      "label": "3.3V",
+      "type": "power",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

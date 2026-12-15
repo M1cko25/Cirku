@@ -1,0 +1,36 @@
+{
+  "id": "servo_sg90",
+  "name": "Micro servo 9 g (SG90 compatible)",
+  "category": "actuators",
+  "fidelity": "behavioural",
+  "properties": {
+    "min_pulse_us": 500,
+    "max_pulse_us": 2400,
+    "range_deg": 180,
+    "speed_s_per_60deg": 0.1
+  },
+  "pins": [
+    {
+      "id": "GND",
+      "label": "GND (brown)",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "VCC",
+      "label": "VCC (red)",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "SIG",
+      "label": "SIG (orange)",
+      "type": "digital",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

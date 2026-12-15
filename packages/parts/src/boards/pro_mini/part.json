@@ -1,0 +1,199 @@
+{
+  "id": "pro_mini",
+  "name": "Pro Mini compatible 5 V (ATmega328P)",
+  "category": "boards",
+  "fidelity": "cycle-accurate",
+  "properties": {
+    "mcu": "atmega328p",
+    "family": "avr",
+    "logic_v": 5,
+    "clock_hz": 16000000,
+    "builtin_led": "D13"
+  },
+  "pins": [
+    {
+      "id": "RAW",
+      "label": "RAW",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "RST_1",
+      "label": "RST",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "D13",
+      "label": "D13",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D12",
+      "label": "D12",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D11",
+      "label": "D11",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D10",
+      "label": "D10",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "D1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "D0",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "RST_2",
+      "label": "RST",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "D2",
+      "label": "D2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "D3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "D4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "D5",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "D6",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "D7",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "D8",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D9",
+      "label": "D9",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "FTDI_GND",
+      "label": "FTDI GND",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "FTDI_CTS",
+      "label": "FTDI CTS",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "FTDI_VCC",
+      "label": "FTDI VCC",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "FTDI_RXI",
+      "label": "FTDI RXI",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "FTDI_TXO",
+      "label": "FTDI TXO",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "FTDI_DTR",
+      "label": "FTDI DTR",
+      "type": "digital",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

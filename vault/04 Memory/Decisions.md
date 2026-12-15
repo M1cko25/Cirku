@@ -1,0 +1,71 @@
+---
+tags: [memory, decisions, adr]
+---
+# Decisions
+
+Architecture Decision Records. Append new ones at the bottom. Template: [[Decision Template]].
+
+## ADR-001 — Stack: Tauri 2 + Vue 3 + Three.js (TresJS) + Supabase
+- **Date:** 2026-12-14 · **Status:** accepted · **Decided by:** Mico
+- **Context:** First plan proposed React + React Three Fiber, Tauri 2, and a custom Node/Postgres backend.
+- **Decision:** Use Vue 3 + Vite for the UI, Three.js via TresJS for 3D, Tauri 2 for desktop, Supabase (Auth, Postgres+RLS, Storage, Edge Functions, Queues, Realtime) for backend and storage.
+- **Consequences:** Less custom backend code. Compile workers still need their own container host (Edge Functions can't run toolchains). *(Compile workers dropped by ADR-008: compiling is local.)* R3F-specific libraries are replaced by TresJS/cientos or raw Three.js.
+
+## ADR-002 — Obsidian vault at `Cirku/vault`, agent entry at root `AGENTS.md`
+- **Date:** 2026-12-14 · **Status:** accepted · **Decided by:** Claude (Mico asked for a vault agents can use)
+- **Context:** The repo root will contain `node_modules`, Rust `target/`, etc., which Obsidian would index if the root were the vault.
+- **Decision:** The vault is the `vault/` subfolder, committed with the code. `AGENTS.md` (read by Codex, Cursor, others) and `CLAUDE.md` (imports AGENTS.md) at the root point into it.
+- **Consequences:** Docs version with the code; any agent finds them from the root.
+
+## ADR-003 — Web MVP first, desktop kept building
+- **Date:** 2026-12-14 · **Status:** superseded by ADR-008 (2026-12-15)
+- **Decision:** Launch target for the MVP is the web app; the Tauri build stays green in CI from Phase 0 and ships as a beta. Desktop-only depth (QEMU, serial, local MCP, offline) is Phase 8.
+
+## ADR-004 — No brand logos on part models
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico
+- **Context:** Boards like Arduino, Raspberry Pi and Espressif modules carry trademarked logos.
+- **Decision:** No brand logos or wordmarks on Cirku's 3D models or uploaded parts; palette names may say "compatible" (e.g. "Uno-compatible").
+- **Consequences:** Silkscreen textures use generic text. See [[3D Asset Plan]].
+
+## ADR-005 — Users' own AI can make custom components, saved locally, upload optional
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico
+- **Context:** The built-in library (40 parts) will never cover every board, e.g. gizDuino.
+- **Decision:** A user's AI (built-in assistant or their own over MCP) creates a part from a datasheet or a prompt as a `.cirkupart` package (part.json + geometry spec + optional behaviour/GLB). Cirku builds the 3D model from the spec in-app. Parts are stored locally; uploading to Supabase is opt-in (private / unlisted / public).
+- **Consequences:** The part SDK needs a geometry spec shared by the Blender scripts and an in-app builder; sandboxed behaviour scripts; new MCP commands; a `parts` bucket and `custom_parts` table; moderation for public parts. Details: [[3D Asset Plan]] section 7.
+
+## ADR-006 — 3D asset defaults: metres, sources in repo (LFS), licence TBD
+- **Date:** 2026-12-15 · **Status:** accepted as default, open for Mico to change · **Decided by:** Claude (asked to pick sensible defaults)
+- **Context:** The [[3D Asset Plan]] section 6 left units, asset licence and where `.blend` files live open; wave 0 needed answers to start.
+- **Decision:** (1) 1 Blender unit = 1 m at real size, origin at the seating plane. (2) Source `.blend` files and textures in the repo under `assets-src/`, tracked with Git LFS. (3) Licence of our own models: TBD until [[Open Questions]] 2 is settled; KiCad-derived models stay CC-BY-SA 4.0 either way.
+- **Consequences:** Pipeline in `tools/blender/` writes to `assets-src/` and `packages/parts/src/`. Changing (2) means moving one folder and the path in `build_family.py`. See [[3D Assets Wave 0]].
+
+## ADR-007 — Linux boards: Python-on-Pi runtime first, full Linux VM later
+- **Date:** 2026-12-15 · **Status:** accepted, amended by ADR-008 · **Decided by:** Mico ("update the plan", 2026-12-15; approach proposed by Claude)
+- **Context:** Pi 4 / Pi 5 are Linux computers; the MCU emulators cannot run them, and a full ARM VM is slow, heavy and non-deterministic.
+- **Decision:** Two runtimes behind one board model. Tier 1 (Phase 5): Pyodide in a worker with shims for gpiozero, RPi.GPIO, smbus2, spidev, serial, paho-mqtt, mapped to the sim bus and virtual network; web + desktop, deterministic. Tier 2 (Phase 8): QEMU aarch64 `virt` machine as a separate process (GPL out of process), Cirku Debian image with `cirku-bridge` (gpio-sim + virtio-serial for GPIO/I2C/SPI/UART, virtio-net into the virtual network), snapshots for fast start; desktop first, web later via cloud runner or qemu-wasm after a prototype.
+- **Consequences:** New worker type and Python shim package in Phase 5; Phase 8 gains the VM runner and guest image. Details: [[Linux Board Simulation]].
+- **Amended by ADR-008 (desktop-only):** Tier 1 runs in the desktop app only (Pyodide ships with the app); the web options for Tier 2 (cloud runner, qemu-wasm) are dropped. Tier 1 = Phase 5 steps 5.8–5.11 in [[Implementation Phases]]; Wave 5 Pi models are needed for Phase 5, not Phase 8.
+
+## ADR-008 — Desktop-only: no web version, same stack
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico
+- **Context:** Raspberry Pi 4/5 support raised the question of running full Linux, which isn't practical in a browser. The web-first plan (ADR-003) also needed a cloud compile service. Mico asked to drop the web version and keep Tauri 2 + Vue 3 + Three.js/TresJS + Supabase.
+- **Decision:** Cirku ships only as a Tauri desktop app for Windows, macOS and Linux. No web build, no web hosting of the app. Arduino/Pico/ESP code compiles **locally** with `arduino-cli` (and a clang/wasi-sdk for ESP32 HAL) run as Tauri sidecars; cores install on first use. Supabase stays for accounts, cloud save/sync, sharing, custom-part uploads and the AI proxy. MCP becomes a local stdio sidecar. A read-only web viewer for shared projects stays a Phase 8 idea.
+- **Consequences:** No compile queue, compile workers, `compile_jobs` / `compile_artifacts` tables or `builds` bucket ([[ERD]] to be trimmed in 4.1). Phases re-timed (compile moves into Phase 2, Pi script level into Phase 5, Phase 7 ships signed installers and an updater). New costs: code-signing certificates, installer size, a download step, and no Chromebook / locked school PC users (goes against the web-first advice in [[Market Analysis]] recommendation 4). Linux boards: ADR-007. Pages updated: [[Product Plan]], [[Tech Stack]], [[Architecture]], [[Implementation Phases]], [[Open Questions]], [[3D Asset Plan]], `AGENTS.md`, [[tauri-command]].
+
+## ADR-009 — Bundle the AVR compiler in the installer; other cores on first use
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico (option proposed by Claude)
+- **Context:** Local compile (ADR-008) needs arduino-cli and a board core. The AVR toolchain is about 100–200 MB. Downloading it on first compile makes the first Blink need internet and a wait, which hurts classrooms with poor internet.
+- **Decision:** Ship `arduino-cli` as a Tauri sidecar and the `arduino:avr` core (Uno, Nano, Mega, Pro Mini) pre-installed as a bundled resource, copied to the app data folder on first launch. ESP32 and RP2040 cores download the first time those boards are used. How-to: [[bundle-arduino-toolchain]].
+- **Consequences:** Larger installer (measure per OS in 7.8); first AVR compile works offline. CI prefetches the core per OS/arch. Every bundled Mach-O must be signed for macOS notarization. GPL tools stay separate processes with licence notices. Answers the bundling item in [[Open Questions]].
+
+## ADR-010 — Open source, in a public GitHub repo
+- **Date:** 2026-12-15 · **Status:** accepted (licence still open) · **Decided by:** Mico
+- **Context:** [[Open Questions]] 2 asked for the business model (open source, open core or closed).
+- **Decision:** Cirku is open source and developed in a public GitHub repository. The licence (code and 3D models) is chosen separately ([[Open Questions]] 2).
+- **Consequences:** The repo (step 0.1) is public, with secret scanning and push protection; only the Supabase anon key may appear in code. The vault is committed with the code, so it is public too: keep personal details out of it. Windows signing can use SignPath Foundation (free for OSI-licensed projects; needs CI-built releases, a code signing policy page and MFA); macOS still needs a paid Apple Developer account. GPL tools (arduino-cli, avr-gcc, QEMU) stay separate processes, which works with any licence choice.
+
+## ADR-011 — npm workspaces instead of pnpm
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico ("stick to npm")
+- **Context:** The stack planned pnpm workspaces for the monorepo. pnpm was not installed; npm ships with Node.
+- **Decision:** Use npm workspaces (`workspaces: ["apps/*", "packages/*"]` in the root `package.json`, one `package-lock.json`). Internal packages depend on each other with `"*"`. Run scripts in one package with `npm run <script> -w @cirku/<name>`.
+- **Consequences:** No extra tool to install; slightly looser dependency isolation than pnpm (hoisting can hide a missing dependency, so list every import in that package's `package.json`). CI uses `npm ci`. Pages updated: `AGENTS.md`, [[Tech Stack]], [[Architecture]], [[Implementation Phases]], [[bundle-arduino-toolchain]].
