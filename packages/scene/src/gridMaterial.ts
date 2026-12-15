@@ -13,9 +13,9 @@ export function createMetricGridMaterial(): ShaderMaterial {
     uniforms: {
       uCellSize: { value: SCENE_DEFAULTS.gridCellM },
       uMajorSize: { value: SCENE_DEFAULTS.gridMajorM },
-      uMinorColor: { value: new Color('#d6d9e0') },
-      uMajorColor: { value: new Color('#c2c6d0') },
-      uAxisColor: { value: new Color('#b3b8c5') },
+      uMinorColor: { value: new Color('#dce0e7') },
+      uMajorColor: { value: new Color('#cdd2dc') },
+      uAxisColor: { value: new Color('#bec4d0') },
       uFadeStart: { value: 0.45 },
       uFadeEnd: { value: 1.85 },
     },

@@ -26,10 +26,10 @@ const { isDragging, onPointerDown } = useResizablePane({
     :aria-label="label"
     :aria-orientation="axis === 'horizontal' ? 'vertical' : 'horizontal'"
     :class="[
-      'relative z-20 shrink-0 transition-colors',
+      'group relative z-20 shrink-0 bg-cirku-border transition-colors hover:bg-brand/60',
       axis === 'horizontal'
-        ? 'w-1 cursor-col-resize bg-cirku-border hover:bg-brand/50'
-        : 'h-1 cursor-row-resize bg-cirku-border hover:bg-brand/50',
+        ? 'w-px cursor-col-resize after:absolute after:inset-y-0 after:-left-1 after:w-2.5 after:content-[\'\']'
+        : 'h-px cursor-row-resize after:absolute after:inset-x-0 after:-top-1 after:h-2.5 after:content-[\'\']',
       isDragging && 'bg-brand',
     ]"
     @pointerdown="onPointerDown"

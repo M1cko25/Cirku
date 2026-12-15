@@ -28,11 +28,20 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="relative h-full w-full overflow-hidden"
-    :style="{ backgroundColor: SCENE_DEFAULTS.background }"
+    :style="{
+      position: 'relative',
+      width: '100%',
+      height: '100%',
+      overflow: 'hidden',
+      backgroundColor: SCENE_DEFAULTS.background,
+    }"
     @contextmenu.prevent
   >
-    <TresCanvas :clear-color="SCENE_DEFAULTS.background" shadows>
+    <TresCanvas
+      :clear-color="SCENE_DEFAULTS.background"
+      shadows
+      style="display: block; width: 100%; height: 100%"
+    >
       <SceneRig
         :camera="camera"
         :camera-request="cameraRequest"

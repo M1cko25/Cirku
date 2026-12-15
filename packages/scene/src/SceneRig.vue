@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useLoop, useTres } from '@tresjs/core'
-import { type DirectionalLight, MOUSE, PlaneGeometry, ShadowMaterial } from 'three'
+import {
+  type DirectionalLight,
+  MOUSE,
+  PerspectiveCamera,
+  PlaneGeometry,
+  ShadowMaterial,
+} from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import {
   easeOutCubic,
@@ -45,8 +51,23 @@ const shadowPlaneMaterial = new ShadowMaterial({ opacity: 0.12 })
 const visibleParts = computed(() => props.parts.filter((p) => p.visible))
 
 let controls: OrbitControls | null = null
+let resizeObserver: ResizeObserver | null = null
 let activePreset: SceneCameraPreset = props.camera.preset
 let isApplyingExternalPose = false
+
+function syncViewportSize() {
+  const parent = renderer.domElement.parentElement
+  const cam = activeCamera.value
+  if (!parent || !cam) return
+  const width = Math.floor(parent.clientWidth)
+  const height = Math.floor(parent.clientHeight)
+  if (width <= 0 || height <= 0) return
+  renderer.setSize(width, height, true)
+  if (cam instanceof PerspectiveCamera) {
+    cam.aspect = width / height
+    cam.updateProjectionMatrix()
+  }
+}
 
 interface CameraTween {
   startTime: number
@@ -142,6 +163,12 @@ onMounted(() => {
   if (keyLight.value) {
     keyLight.value.shadow.mapSize.set(1024, 1024)
   }
+  const parent = renderer.domElement.parentElement
+  if (parent && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => syncViewportSize())
+    resizeObserver.observe(parent)
+  }
+  syncViewportSize()
 })
 
 function vec3Near(a: Vec3, b: Vec3): boolean {
@@ -235,6 +262,8 @@ function onFloorClick() {
 
 onBeforeUnmount(() => {
   off()
+  resizeObserver?.disconnect()
+  resizeObserver = null
   controls?.dispose()
   controls = null
   gridGeometry.dispose()

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@source '../../../packages/scene/src';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -112,5 +113,9 @@ body,
     @apply bg-cirku-app text-cirku-text font-sans antialiased;
     font-size: 13px;
     line-height: 1.45;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d4d4d8 transparent;
   }
 }
