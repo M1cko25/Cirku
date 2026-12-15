@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-1]
-status: waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-15 ("good for me, order Joshua to build that")
 updated: 2026-12-15
 ---
 # Part Placement v1 (step 1.4)
 
-Written UI description for Mico to approve before any UI code ([[Decisions]] ADR-015). Builds on the approved
+Written UI description, **approved by Mico on 2026-12-15** ([[Decisions]] ADR-015). Builds on the approved
 [[Editor Shell v1]]. Visual reference: `ui-proposal/02-placing-part.png` (placing a part) and
 `01-editor-idle.png` (selected part with the move handle). Do not call Figma.
 
