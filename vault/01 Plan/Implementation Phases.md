@@ -57,7 +57,7 @@ total stays about the same (29–36 weeks for one developer).
 - [x] 1.1 `project-format`: zod schema v1 (devices, parts, wires, scene, environment stub, files), `createEmptyProject()`, JSON round-trip tests.
   - done 2026-12-15: `packages/project-format` (schema.ts, create.ts, migrations.ts, io.ts); `parseProject` never throws, newer files refused.
 - [ ] 1.2 App shell layout: top bar, left part palette, center viewport, right inspector, bottom panel (serial/log/terminal) — resizable panes.
-  - UI description written: [[Editor Shell v1]] (covers 1.2 and 1.3). Waiting for Mico's approval before code (ADR-015).
+  - UI description written: [[Editor Shell v1]] (covers 1.2 and 1.3). Approved by Mico 2026-12-15; Joshua (Orca bot) builds 1.2 and 1.3.
 - [ ] 1.3 `scene`: TresJS canvas with orbit camera, grid floor, lights, camera presets (orbit, top-down).
 - [ ] 1.4 Load board/part 3D models (GLB) from `parts`; drag from palette into the scene; select, move, rotate (transform gizmo); snap to grid and surfaces (Rapier raycast).
 - [x] 1.5 Pinia `projectStore` backed by the project document; undo/redo via command pattern (this becomes the Project API later).

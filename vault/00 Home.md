@@ -38,7 +38,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Market Analysis]] — market size, 13 competitors, users, pricing, recommendations (by Ken bot; figures unverified)
 
 ## 06 Design
-- [[Editor Shell v1]] — written UI description of the Phase 1 editor (layout, top bar, parts panel, 3D viewport, inspector); waiting for Mico's approval (ADR-015)
+- [[Editor Shell v1]] — written UI description of the Phase 1 editor (layout, top bar, parts panel, 3D viewport, inspector); approved by Mico 2026-12-15
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
 - [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images
 - [[3D Assets Wave 1]] — 19 more models: pots, RGB LED, diodes, transistors, TO-220 parts, capacitors, jumper wire ends
