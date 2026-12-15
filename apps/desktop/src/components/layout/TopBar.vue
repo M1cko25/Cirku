@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { Play, Redo2, Square, StepForward, Undo2 } from '@lucide/vue'
+import { Loader2, Pause, Play, Redo2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import FileMenu from '@/components/layout/FileMenu.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
+import { SIM_SPEED_OPTIONS, useSimulationStore, type SimSpeed } from '@/stores/simulation'
 
 const platform = usePlatform()
 const projectStore = useProjectStore()
 const filesStore = useProjectFilesStore()
+const simStore = useSimulationStore()
+
+function onSpeedChange(event: Event) {
+  const val = Number((event.target as HTMLSelectElement).value) as SimSpeed
+  if (SIM_SPEED_OPTIONS.includes(val)) {
+    simStore.setSpeed(val)
+  }
+}
 
 const isRenaming = ref(false)
 const draftName = ref('')
@@ -122,47 +131,106 @@ watch(
       </div>
     </div>
 
-    <!-- Middle: Run, Stop, Step + sim time (disabled until Phase 2) -->
+    <!-- Middle: Run / Running pill, Pause, Stop, Step + sim clock & speed selector (2.6) -->
     <div class="pointer-events-auto absolute left-1/2 -translate-x-1/2">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <div class="flex items-center gap-1.5" aria-label="Simulation controls (Phase 2)">
+      <div class="flex items-center gap-1.5" role="group" aria-label="Simulation controls">
+        <!-- Running green pill + Pause when running; orange Run/Resume when idle/paused -->
+        <template v-if="simStore.isRunning">
+          <span
+            class="inline-flex h-7.5 items-center gap-1.5 rounded-full bg-status-run-subtle px-3 text-xs font-medium text-status-run"
+            role="status"
+          >
+            <span class="size-2 rounded-full bg-status-run" aria-hidden="true" />
+            <span>Running</span>
+          </span>
+
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                type="button"
+                aria-label="Pause simulation"
+                class="inline-flex size-7.5 items-center justify-center rounded-md border border-transparent text-cirku-text transition-colors hover:bg-cirku-subtle"
+                @click="simStore.pause()"
+              >
+                <Pause class="size-3.5 fill-current" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Pause simulation</TooltipContent>
+          </Tooltip>
+        </template>
+
+        <Tooltip v-else>
+          <TooltipTrigger as-child>
             <button
               type="button"
-              disabled
-              class="inline-flex h-7.5 cursor-not-allowed items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-medium text-white opacity-55"
+              :disabled="simStore.isCompiling"
+              aria-label="Run simulation"
+              class="inline-flex h-7.5 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-wait disabled:opacity-70"
+              @click="void simStore.startOrResume(platform)"
             >
-              <Play class="size-3 fill-current" />
-              <span>Run</span>
+              <Loader2 v-if="simStore.isCompiling" class="size-3 animate-spin" />
+              <Play v-else class="size-3 fill-current" />
+              <span>
+                {{ simStore.isCompiling ? 'Compiling…' : simStore.isPaused ? 'Resume' : 'Run' }}
+              </span>
             </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {{ simStore.isPaused ? 'Resume simulation' : 'Compile (if needed) and run' }}
+          </TooltipContent>
+        </Tooltip>
 
-            <button
-              type="button"
-              disabled
-              aria-label="Stop simulation"
-              class="inline-flex size-7.5 cursor-not-allowed items-center justify-center rounded-md border border-transparent text-cirku-text opacity-40"
-            >
-              <Square class="size-3 fill-current" />
-            </button>
-
-            <button
-              type="button"
-              disabled
-              aria-label="Step simulation"
-              class="inline-flex size-7.5 cursor-not-allowed items-center justify-center rounded-md border border-transparent text-cirku-text opacity-40"
-            >
-              <StepForward class="size-3.5" />
-            </button>
-
-            <span
-              class="ml-1 inline-flex h-7.5 cursor-not-allowed items-center rounded-md bg-cirku-subtle px-2.5 font-mono text-xs text-cirku-muted opacity-75"
-            >
-              00:00.000 1×
+        <!-- Stop -->
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <span class="inline-flex">
+              <button
+                type="button"
+                :disabled="!simStore.isEditingLocked"
+                aria-label="Stop simulation"
+                class="inline-flex size-7.5 items-center justify-center rounded-md border border-transparent text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-40"
+                @click="simStore.stop()"
+              >
+                <Square class="size-3 fill-current" />
+              </button>
             </span>
-          </div>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Arrives in Phase 2</TooltipContent>
-      </Tooltip>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Stop simulation and unlock editing</TooltipContent>
+        </Tooltip>
+
+        <!-- Step (one time slice) -->
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <span class="inline-flex">
+              <button
+                type="button"
+                :disabled="simStore.isCompiling"
+                aria-label="Step simulation"
+                class="inline-flex size-7.5 items-center justify-center rounded-md border border-transparent text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-40"
+                @click="void simStore.stepOnce(platform)"
+              >
+                <StepForward class="size-3.5" />
+              </button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Step one time slice (1 ms)</TooltipContent>
+        </Tooltip>
+
+        <!-- Sim clock + speed selector -->
+        <div
+          class="ml-1 inline-flex h-7.5 items-center gap-1 rounded-md bg-cirku-subtle px-2 font-mono text-xs text-cirku-text"
+        >
+          <span aria-label="Simulation clock">{{ simStore.formattedSimTime }}</span>
+          <select
+            :value="simStore.speed"
+            aria-label="Simulation speed"
+            class="cursor-pointer bg-transparent font-mono text-[11px] font-medium text-cirku-muted outline-none hover:text-cirku-text"
+            @change="onSpeedChange"
+          >
+            <option v-for="opt in SIM_SPEED_OPTIONS" :key="opt" :value="opt">{{ opt }}×</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <!-- Right: Undo and Redo -->
@@ -174,7 +242,7 @@ watch(
               variant="ghost"
               size="icon-sm"
               aria-label="Undo"
-              :disabled="!projectStore.canUndo"
+              :disabled="simStore.isEditingLocked || !projectStore.canUndo"
               class="size-7.5 text-cirku-text disabled:text-cirku-muted"
               @click="projectStore.undo()"
             >
@@ -182,7 +250,9 @@ watch(
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Undo ({{ modKey }}+Z)</TooltipContent>
+        <TooltipContent side="bottom">
+          {{ simStore.isEditingLocked ? 'Stop the simulation to edit' : `Undo (${modKey}+Z)` }}
+        </TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -192,7 +262,7 @@ watch(
               variant="ghost"
               size="icon-sm"
               aria-label="Redo"
-              :disabled="!projectStore.canRedo"
+              :disabled="simStore.isEditingLocked || !projectStore.canRedo"
               class="size-7.5 text-cirku-text disabled:text-cirku-muted"
               @click="projectStore.redo()"
             >
@@ -200,7 +270,11 @@ watch(
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Redo ({{ modKey }}+Shift+Z)</TooltipContent>
+        <TooltipContent side="bottom">
+          {{
+            simStore.isEditingLocked ? 'Stop the simulation to edit' : `Redo (${modKey}+Shift+Z)`
+          }}
+        </TooltipContent>
       </Tooltip>
     </div>
   </header>

@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { wireSchema, wireStyleSchema, type PinRef, type ProjectDocument } from '@cirku/project-format'
+import {
+  wireSchema,
+  wireStyleSchema,
+  type PinRef,
+  type ProjectDocument,
+} from '@cirku/project-format'
 import { CommandError, defineCommand } from '../command'
 
 function checkPin(project: ProjectDocument, pin: PinRef): void {
@@ -46,7 +51,10 @@ export const updateWire = defineCommand({
     style: wireStyleSchema.nullable().optional(),
     netName: z.string().max(64).nullable().optional(),
     bends: wireSchema.shape.bends.optional(),
-    bends3d: z.array(z.tuple([z.number(), z.number(), z.number()])).nullable().optional(),
+    bends3d: z
+      .array(z.tuple([z.number(), z.number(), z.number()]))
+      .nullable()
+      .optional(),
   }),
   execute(project, patch) {
     const existing = project.wires.find((w) => w.id === patch.id)

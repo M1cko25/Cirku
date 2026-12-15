@@ -57,7 +57,10 @@ export function buildWireControlPoints(
     const clearanceY = Math.max(start[1], end[1], ...bends.map((b) => b[1])) + 0.012
     const pts: Vec3[] = [start, [start[0], clearanceY, start[2]]]
     let prev: Vec3 = [start[0], clearanceY, start[2]]
-    const targets: Vec3[] = [...bends.map((b): Vec3 => [b[0], Math.max(b[1], clearanceY), b[2]]), [end[0], clearanceY, end[2]]]
+    const targets: Vec3[] = [
+      ...bends.map((b): Vec3 => [b[0], Math.max(b[1], clearanceY), b[2]]),
+      [end[0], clearanceY, end[2]],
+    ]
     for (const target of targets) {
       if (Math.abs(target[0] - prev[0]) > 1e-4 && Math.abs(target[2] - prev[2]) > 1e-4) {
         pts.push([target[0], clearanceY, prev[2]])
@@ -214,9 +217,7 @@ export function createDraftWireVisual(
   if (vecs.length < 2) return group
 
   const sampled =
-    vecs.length >= 3
-      ? new CatmullRomCurve3(vecs, false, 'centripetal', 0.45).getPoints(32)
-      : vecs
+    vecs.length >= 3 ? new CatmullRomCurve3(vecs, false, 'centripetal', 0.45).getPoints(32) : vecs
 
   const positions: number[] = []
   for (const p of sampled) {

@@ -74,8 +74,9 @@ export function pickAutoWireColor(options: {
 
 /** Count existing non-power/non-ground wires so signal wire colour cycling advances naturally. */
 export function countSignalWires(wires: readonly Wire[]): number {
-  return wires.filter((w) => w.color.toLowerCase() !== '#e5484d' && w.color.toLowerCase() !== '#18181b')
-    .length
+  return wires.filter(
+    (w) => w.color.toLowerCase() !== '#e5484d' && w.color.toLowerCase() !== '#18181b',
+  ).length
 }
 
 const PIN_TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -91,10 +92,7 @@ const PIN_TYPE_LABELS: Readonly<Record<string, string>> = {
 }
 
 /** Format a compact pin reference like `"Uno 1 D13"` or `"Breadboard 1 e14"`. */
-export function formatPinEndpointLabel(
-  part: PartInstance | undefined,
-  pinId: string,
-): string {
+export function formatPinEndpointLabel(part: PartInstance | undefined, pinId: string): string {
   const partName = part?.name ?? 'Part'
   const custom = part?.pinLabels[pinId]
   return custom ? `${partName} ${pinId} (${custom})` : `${partName} ${pinId}`

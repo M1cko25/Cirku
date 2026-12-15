@@ -135,10 +135,7 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
       let devices = project.devices
       let files = project.files
       if (!devices.some((d) => d.partInstanceId === partInstanceId)) {
-        devices = [
-          ...devices,
-          { id: `dev-${partInstanceId}`, partInstanceId, language, mainFile },
-        ]
+        devices = [...devices, { id: `dev-${partInstanceId}`, partInstanceId, language, mainFile }]
         changed = true
       }
       const device = devices.find((d) => d.partInstanceId === partInstanceId)!

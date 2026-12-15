@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-import { PanelRightOpen } from '@lucide/vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { Loader2, PanelRightOpen } from '@lucide/vue'
+import { usePlatform } from '@cirku/ui'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import DiagnosticsDialog from '@/components/layout/DiagnosticsDialog.vue'
@@ -15,14 +16,36 @@ import ViewportContainer from '@/components/scene/ViewportContainer.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
+import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useSimulationStore } from '@/stores/simulation'
 
+const platform = usePlatform()
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
+const compilerStore = useCompilerStore()
+const simStore = useSimulationStore()
 
 useEditorShortcuts()
 useProjectFileSession()
+
+onMounted(() => {
+  void compilerStore.initToolchain(platform)
+})
+
+onBeforeUnmount(() => {
+  simStore.stop()
+  compilerStore.dispose()
+})
+
+watch(
+  () => projectStore.project.id,
+  () => {
+    simStore.stop()
+    compilerStore.resetAllBuilds()
+  },
+)
 
 // Clear selection and stale problems if parts or wires were removed (e.g. via undo).
 watch(
@@ -115,6 +138,24 @@ watch(
       <StatusBar />
       <DiagnosticsDialog />
       <ProjectFileDialogs />
+
+      <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->
+      <div
+        v-if="compilerStore.isSettingUpToolchain && compilerStore.toolchainProgress"
+        role="status"
+        class="fixed right-4 bottom-9 z-40 w-64 rounded-lg border border-cirku-border bg-cirku-panel p-3 shadow-lg"
+      >
+        <div class="flex items-center gap-2 text-xs font-medium text-cirku-text">
+          <Loader2 class="size-3.5 shrink-0 animate-spin text-brand" />
+          <span class="truncate">{{ compilerStore.toolchainProgress.message }}</span>
+        </div>
+        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-cirku-subtle">
+          <div
+            class="h-full rounded-full bg-brand transition-all duration-150"
+            :style="{ width: `${compilerStore.toolchainProgress.percent}%` }"
+          />
+        </div>
+      </div>
     </div>
   </TooltipProvider>
 </template>

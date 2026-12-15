@@ -1,32 +1,46 @@
 <script setup lang="ts">
 import type { CatalogPartItem } from '@/types/parts'
 
-defineProps<{
+const props = defineProps<{
   part: CatalogPartItem
   dragging?: boolean
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
   dragStart: [partId: string, event: PointerEvent]
   quickPlace: [partId: string]
 }>()
+
+function onPointerDown(event: PointerEvent) {
+  if (props.disabled) return
+  emit('dragStart', props.part.id, event)
+}
+
+function onQuickPlace() {
+  if (props.disabled) return
+  emit('quickPlace', props.part.id)
+}
 </script>
 
 <template>
   <article
     role="button"
-    tabindex="0"
+    :tabindex="disabled ? -1 : 0"
+    :aria-disabled="disabled"
     :aria-label="`Place ${part.displayName}`"
     :class="[
-      'group flex cursor-grab flex-col rounded-lg border bg-cirku-panel p-1.5 transition-colors focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 active:cursor-grabbing',
-      dragging
-        ? 'border-brand bg-brand-subtle/30 ring-2 ring-brand/25'
-        : 'border-cirku-border hover:border-cirku-border-strong',
+      'group flex flex-col rounded-lg border bg-cirku-panel p-1.5 transition-colors focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30',
+      disabled
+        ? 'cursor-not-allowed border-cirku-border opacity-55'
+        : dragging
+          ? 'cursor-grabbing border-brand bg-brand-subtle/30 ring-2 ring-brand/25'
+          : 'cursor-grab border-cirku-border hover:border-cirku-border-strong active:cursor-grabbing',
     ]"
-    :title="part.name"
-    @pointerdown.prevent="emit('dragStart', part.id, $event)"
-    @dblclick="emit('quickPlace', part.id)"
-    @keydown.enter="emit('quickPlace', part.id)"
+    :title="disabled ? 'Stop the simulation to edit' : part.name"
+    @pointerdown.prevent="onPointerDown"
+    @dblclick="onQuickPlace"
+    @keydown.enter="onQuickPlace"
   >
     <div
       class="flex h-17 w-full items-center justify-center overflow-hidden rounded-md bg-cirku-subtle p-1.5"

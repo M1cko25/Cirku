@@ -5,10 +5,22 @@ import PartCard from '@/components/parts/PartCard.vue'
 import { usePartDrag } from '@/composables/usePartDrag'
 import { PART_FILTER_CHIPS, filterAndGroupParts, listCatalogParts } from '@/services/partsCatalog'
 import { useEditorStore } from '@/stores/editor'
+import { useSimulationStore } from '@/stores/simulation'
 import type { PartFilterChip } from '@/types/parts'
 
 const editorStore = useEditorStore()
+const simStore = useSimulationStore()
 const { beginPartDrag } = usePartDrag()
+
+function handleDragStart(partId: string, event: PointerEvent) {
+  if (simStore.isEditingLocked) return
+  beginPartDrag(partId, event)
+}
+
+function handleQuickPlace(partId: string) {
+  if (simStore.isEditingLocked) return
+  editorStore.requestQuickPlace(partId)
+}
 
 const allParts = listCatalogParts()
 const searchQuery = ref('')
@@ -120,8 +132,9 @@ watch(
               :key="part.id"
               :part="part"
               :dragging="editorStore.placing?.partId === part.id"
-              @drag-start="beginPartDrag"
-              @quick-place="editorStore.requestQuickPlace"
+              :disabled="simStore.isEditingLocked"
+              @drag-start="handleDragStart"
+              @quick-place="handleQuickPlace"
             />
           </div>
         </section>

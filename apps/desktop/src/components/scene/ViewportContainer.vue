@@ -24,9 +24,11 @@ import {
 } from '@/services/wireService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useSimulationStore } from '@/stores/simulation'
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
+const simStore = useSimulationStore()
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
@@ -44,6 +46,8 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       category: catalog?.category,
       modelUrl: catalog?.modelUrl,
       ledColor: typeof rawColor === 'string' ? rawColor : undefined,
+      ledBrightness: simStore.ledBrightnessByPartId[part.id] ?? 0,
+      boardLeds: simStore.boardLedsByPartId[part.id],
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
@@ -176,6 +180,7 @@ function onPinHover(pick: ViewportPinPick | null) {
 }
 
 function onWireStart(pick: ViewportPinPick) {
+  if (simStore.isEditingLocked) return
   const from = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
   const color = pickAutoWireColor({
     from,
@@ -186,10 +191,12 @@ function onWireStart(pick: ViewportPinPick) {
 }
 
 function onWireAddBend(point: Vec3) {
+  if (simStore.isEditingLocked) return
   editorStore.addDraftWireBend(point)
 }
 
 function onWireFinish(pick: ViewportPinPick) {
+  if (simStore.isEditingLocked) return
   const draft = editorStore.draftWire
   if (!draft) return
   const to = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
@@ -230,7 +237,7 @@ function onModelError(payload: {
 watch(
   () => editorStore.quickPlaceRequest,
   (req) => {
-    if (!req) return
+    if (!req || simStore.isEditingLocked) return
     const dropPos = viewportRef.value?.resolveCenterDropPosition() ?? [0, 0, 0]
     const payload = createAddPartPayload({
       partId: req.partId,
@@ -261,6 +268,7 @@ watch(
       :active-tool="editorStore.activeTool"
       :grid-snap-m="projectStore.project.scene.gridSnapM"
       :placing="viewportPlacing"
+      :locked="simStore.isEditingLocked"
       @camera-change="onCameraChange"
       @camera-move-start="editorStore.dismissCameraHint()"
       @select-part="editorStore.selectPart"
@@ -324,7 +332,7 @@ watch(
       class="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-2"
     >
       <ViewportHintBar />
-      <ViewportToolbar />
+      <ViewportToolbar :locked="simStore.isEditingLocked" />
     </div>
   </div>
 </template>

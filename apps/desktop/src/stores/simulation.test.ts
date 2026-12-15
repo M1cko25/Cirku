@@ -158,9 +158,9 @@ describe('useSimulationStore', () => {
     simStore.stop()
 
     // Now load Serial-Hello HEX and confirm Serial monitor receives "hello"
-    expect(compilerStore.loadCustomHexForBoard('uno-1', SERIAL_HELLO_ATMEGA328P_HEX, 'hello.hex')).toBe(
-      true,
-    )
+    expect(
+      compilerStore.loadCustomHexForBoard('uno-1', SERIAL_HELLO_ATMEGA328P_HEX, 'hello.hex'),
+    ).toBe(true)
     for (let i = 0; i < 12; i++) {
       await simStore.stepOnce(platform)
     }

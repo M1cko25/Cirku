@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { IDENTITY_TRANSFORM, type PartInstance, type Wire } from '@cirku/project-format'
 import { BREADBOARD_HOLE_TOP_Y, snapPartToBreadboards } from '@cirku/scene'
-import {
-  buildProjectNetsSummary,
-  formatPinHoverTooltip,
-  pickAutoWireColor,
-} from './wireService'
+import { buildProjectNetsSummary, formatPinHoverTooltip, pickAutoWireColor } from './wireService'
 
 function makePart(
   id: string,

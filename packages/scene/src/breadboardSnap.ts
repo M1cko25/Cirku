@@ -260,10 +260,7 @@ export function snapPartToBreadboards(options: {
     const dzWorld = options.worldPosition[2] - bb.position[2]
     const [localX, localZ] = rotateXZ(dxWorld, dzWorld, -bbYaw)
 
-    if (
-      Math.abs(localX) > grid.halfWidth + margin ||
-      Math.abs(localZ) > grid.halfDepth + margin
-    ) {
+    if (Math.abs(localX) > grid.halfWidth + margin || Math.abs(localZ) > grid.halfDepth + margin) {
       continue
     }
 

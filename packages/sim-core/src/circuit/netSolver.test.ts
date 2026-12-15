@@ -350,7 +350,10 @@ describe('solveCircuit — conflict and short-circuit diagnostics', () => {
     const contacts = [
       { from: { partInstanceId: 'r1', pinId: '1' }, to: { partInstanceId: 'bb', pinId: 'e10' } },
       { from: { partInstanceId: 'r1', pinId: '2' }, to: { partInstanceId: 'bb', pinId: 'e14' } },
-      { from: { partInstanceId: 'led', pinId: 'anode' }, to: { partInstanceId: 'bb', pinId: 'd14' } },
+      {
+        from: { partInstanceId: 'led', pinId: 'anode' },
+        to: { partInstanceId: 'bb', pinId: 'd14' },
+      },
       {
         from: { partInstanceId: 'led', pinId: 'cathode' },
         to: { partInstanceId: 'bb', pinId: 'd15' },

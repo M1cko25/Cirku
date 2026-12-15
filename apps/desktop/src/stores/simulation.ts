@@ -277,14 +277,16 @@ export const useSimulationStore = defineStore('simulation', () => {
       if (canUseWorker) {
         const workerHandle: AvrWorkerHandle = createAvrWorker()
         try {
-          await workerHandle.api.init(spec.mcu, board.id)
-          await workerHandle.api.loadHex(hex)
-          nextScheduler.registerDevice(
-            createAvrWorkerSimDevice(workerHandle.api, { id: board.id }),
-          )
+          await workerHandle.api.init({ mcu: spec.mcu, deviceId: board.id })
+          await workerHandle.api.load(hex)
+          nextScheduler.registerDevice(createAvrWorkerSimDevice(workerHandle.api, { id: board.id }))
           boardHandles.push({
             partInstanceId: board.id,
-            sendUart: (bytes) => workerHandle.api.sendUart(bytes),
+            sendUart: async (bytes) => {
+              for (const byte of bytes) {
+                await workerHandle.api.sendUart(byte)
+              }
+            },
             dispose: () => workerHandle.dispose(),
           })
         } catch (err) {
@@ -300,7 +302,11 @@ export const useSimulationStore = defineStore('simulation', () => {
         nextScheduler.registerDevice(createAvrSimDevice(emu, { id: board.id }))
         boardHandles.push({
           partInstanceId: board.id,
-          sendUart: (bytes) => emu.sendUart(bytes),
+          sendUart: (bytes) => {
+            for (const byte of bytes) {
+              emu.sendUart(byte)
+            }
+          },
           dispose: () => {},
         })
       }
