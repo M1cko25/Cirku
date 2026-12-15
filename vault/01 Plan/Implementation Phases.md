@@ -81,7 +81,7 @@ total stays about the same (29–36 weeks for one developer).
 - [x] 2.3 Net solver: wires → nets; digital levels, pull-ups, simple LED current; pin-conflict detection.
   - done 2026-12-15: `packages/sim-core/src/circuit/netSolver.ts` (ADR-018) + pure `@cirku/parts/types` + breadboard `"connectivity"` metadata added to `breadboard_170/400/830/part.json`. Resolves wires, breadboard row strips & power rails, and `internal_pairs` into deterministic nets; computes digital levels (`high`, `low`, `pullup_high`, `floating`, `conflict`); evaluates Ohm's-law LED current & lit/overcurrent state through series resistors; emits typed diagnostics (`short_vcc_gnd`, `driver_conflict`, `voltage_conflict`, `led_no_resistor`, `led_overcurrent`, `invalid_pin`). Headless Blink+LED end-to-end integration test (`packages/emulators/src/integration.test.ts`) proves Uno Blink HEX + scheduler + breadboard + 220 Ω resistor + LED toggles at ~1 Hz with identical event logs across repeated runs.
 - [ ] 2.4 2D wiring view (from the 0.8 choice): board pinouts, drag wires pin→pin; wires mirrored as cables in 3D.
-  - UI description for 2.4 and 2.6–2.11: [[Wiring and Running v1]], waiting for Mico's approval (ADR-015). 2.1–2.3 (no UI) given to Joshua on `phase-2/sim-engine`.
+  - UI description for 2.4 and 2.6–2.11: [[Wiring and Running v1]], approved by Mico 2026-12-15; Joshua builds it on `phase-2/ui-description`.
 - [ ] 2.5 Parts with behaviour: LED (brightness from PWM), push button, potentiometer (ADC).
 - [ ] 2.6 Run controls: start, pause, step, speed; sim time shown in the top bar.
 - [ ] 2.7 Serial monitor panel (UART TX/RX) and a simple plotter.

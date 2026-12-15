@@ -43,7 +43,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Part Placement v1]] — UI description for step 1.4 (3D models, drag parts in, select, move/rotate handles); approved 2026-12-15, implemented in step 1.4 (`06 Design/assets/phase-1-part-placement.png`)
 - [[Save and Open v1]] — UI description for step 1.6 (File menu, save/open .cirku, unsaved prompt, crash recovery); approved 2026-12-15, implemented in step 1.6 (`06 Design/assets/phase-1-save-open.png`)
 - [[Part Inspector v1]] — UI description for step 1.7 (editable header, Rotation, Properties with SI units/swatches/reset/read-only facts, Pins with custom labels & 3D hover highlight, Duplicate & Delete); approved 2026-12-15, implemented in step 1.7 (`06 Design/assets/phase-1-part-inspector.png`)
-- [[Wiring and Running v1]] — Phase 2 screens (wiring, code editor, run controls, serial, plotter, electrical checks, compilers); waiting for Mico's approval
+- [[Wiring and Running v1]] — Phase 2 screens (wiring, code editor, run controls, serial, plotter, electrical checks, compilers); approved 2026-12-15
 - [[Part Inspector v1]] — UI description for step 1.7 (edit name, properties, LED colour, pin labels, duplicate); approved 2026-12-15
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
 - [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images
