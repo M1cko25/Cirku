@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Claude (Opus 5.5) — silver ports and chips on the part models
+- **Steps:** none from the phase plan (asset fix). Mico: ports and chips on the controllers look black; make them silver like the real boards.
+- **Changed:** cause was metallic 1.0 materials under the app light rig (ambient + hemisphere + key light, no environment map), which renders them near-black. Library metals (`M_Metal_Steel/Tin/Gold/Brass`) now metallic 0.4 with lighter base colours; textured metal lids (Wi-Fi shields, Pico W can, Pi SoC, sensor meshes) 0.4 too; `M_Aluminium` 0.3. Rebuilt and re-exported all 82 models, thumbnails and `materials.blend` on branch `assets/silver-metals`. Convention added to `tools/blender/README.md`.
+- **Left:** Mico to check in the app. Black epoxy IC packages (RP2040, ATmega, RAM) stay black as on real boards. Optional app-side improvement: add an environment map (e.g. three.js RoomEnvironment) to the scene for real reflections.
+- **Verify:** `blender -b --factory-startup -P tools/blender/build_family.py -- all` prints 82 `"ok": true`, exit 0; load a board in the app, its USB/Ethernet ports and module shields are silver.
+
+---
 ## 2026-12-15 — Gemini 4 Neon (High) — Save and Open v1 (step 1.6, partial)
 - **Steps:** 1.6 (partial — installer OS double-click file association left to verify from CI installers) on branch `phase-1/save-open`.
 - **Changed:**

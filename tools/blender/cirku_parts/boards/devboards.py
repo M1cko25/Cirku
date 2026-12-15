@@ -149,7 +149,7 @@ class Board:
         mb.box_z0(sx, y, self.top + 0.8, shield_l - 0.6, mod_w - 1.0, 2.4, "M_Metal_Tin")
         img = label_texture(f"{self.part_id}_shield", shield_l - 2.0, mod_w - 3.0, label, self.tex_dir,
                             bg="#c9ccce", fg="#4a4c4f", px=256)
-        textured(f"M_{self.part_id}_Shield", img, 0.9, 0.3)
+        textured(f"M_{self.part_id}_Shield", img, 0.4, 0.35)
         mb.decal((sx, y, self.top + 3.21), (shield_l - 2.0, mod_w - 3.0), f"M_{self.part_id}_Shield", facing="+z")
         # antenna meander drawn on a decal over the module PCB end
         ax = x + antenna_toward * (shield_l / 2)
@@ -307,7 +307,7 @@ def build_pico(part_id="pico", wireless=False, tex_dir=None):
     if wireless:  # wireless chip under a metal can + antenna at the -X end
         b.mb.box_z0(-12.0, 0, b.top, 10.0, 10.0, 1.4, "M_Metal_Tin")
         img = label_texture(f"{part_id}_can", 8.0, 8.0, ["WIFI"], tex_dir, bg="#c9ccce", fg="#4a4c4f", px=128)
-        textured(f"M_{part_id}_Can", img, 0.9, 0.3)
+        textured(f"M_{part_id}_Can", img, 0.4, 0.35)
         b.mb.decal((-12.0, 0, b.top + 1.41), (8.0, 8.0), f"M_{part_id}_Can", facing="+z")
         b.mb.box_z0(-L / 2 + 4.0, 0, b.top, 3.0, 12.0, 0.6, "M_Ceramic_Tan")  # antenna
         led_name = "led"

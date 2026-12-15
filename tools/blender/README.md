@@ -62,6 +62,8 @@ Results go to `assets-src/build_report.json`; the command exits with 1 if any pa
 
 ## Conventions the app relies on
 
+- **Metals are metallic 0.4, not 1.0.** The app lights scenes with lamps only (no environment map), and a fully metallic surface with nothing to reflect renders near-black. Ports, shields, heat spreaders and pins use the 0.4 library metals so they read as silver / gold in the app.
+
 - Metres, real size. Root origin: seating plane (through-hole parts: board surface, legs below;
   boards and breadboards: underside centre).
 - `pin_<id>` empties at the contact point. Header/breadboard holes point up (+Z → glTF +Y). Legs of
