@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-1]
-status: waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-15 ("good for me")
 updated: 2026-12-15
 ---
 # Part Inspector v1 (step 1.7)
 
-Written UI description for Mico to approve before any UI code ([[Decisions]] ADR-015). Builds on
+Written UI description, **approved by Mico on 2026-12-15** ([[Decisions]] ADR-015). Builds on
 [[Editor Shell v1]], [[Part Placement v1]] and [[Save and Open v1]]. No Figma calls.
 
 When one part is selected, the right-hand inspector shows these sections, top to bottom. Every edit is one
