@@ -1,18 +1,15 @@
-export interface PartPin {
-  id: string
-  label: string
-  type: string
-  voltage?: number
-}
+import type { PartManifest } from './types'
 
-export interface PartManifest {
-  id: string
-  name: string
-  category: string
-  fidelity: string
-  properties?: Record<string, unknown>
-  pins: PartPin[]
-}
+export {
+  isValidPartPin,
+  resolveBreadboardHoleNet,
+  type BreadboardConnectivity,
+  type BreadboardRailConnectivity,
+  type InternalGroupsConnectivity,
+  type PartConnectivity,
+  type PartManifest,
+  type PartPin,
+} from './types'
 
 const manifests = import.meta.glob<PartManifest>('./*/*/part.json', {
   eager: true,

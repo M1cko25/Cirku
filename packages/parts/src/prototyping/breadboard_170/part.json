@@ -6,6 +6,12 @@
   "properties": {
     "holes": "from grid extras"
   },
+  "connectivity": {
+    "kind": "breadboard",
+    "columns": 17,
+    "rowGroups": ["abcde", "fghij"],
+    "rails": []
+  },
   "pins": [
     {
       "id": "a1",

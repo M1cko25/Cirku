@@ -6,6 +6,17 @@
   "properties": {
     "holes": "from grid extras"
   },
+  "connectivity": {
+    "kind": "breadboard",
+    "columns": 63,
+    "rowGroups": ["abcde", "fghij"],
+    "rails": [
+      { "id": "bottom_neg", "polarity": "neg", "holes": 50 },
+      { "id": "bottom_pos", "polarity": "pos", "holes": 50 },
+      { "id": "top_pos", "polarity": "pos", "holes": 50 },
+      { "id": "top_neg", "polarity": "neg", "holes": 50 }
+    ]
+  },
   "pins": [
     {
       "id": "a1",

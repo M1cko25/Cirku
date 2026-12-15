@@ -24,3 +24,21 @@ export {
   type SliceSyncContext,
   type SliceSyncHook,
 } from './scheduler'
+export {
+  DEFAULT_PULLUP_RESISTANCE_OHM,
+  DEFAULT_SUPPLY_VOLTAGE,
+  LED_MIN_LIT_CURRENT_MA,
+  makePinKey,
+  solveCircuit,
+  type CircuitDiagnostic,
+  type CircuitDiagnosticCode,
+  type CircuitDiagnosticSeverity,
+  type LedEvaluation,
+  type NetDriver,
+  type NetDriverKind,
+  type NetLevel,
+  type NetSolverInput,
+  type NetSolverResult,
+  type PinDriveInput,
+  type ResolvedNet,
+} from './circuit/netSolver'
