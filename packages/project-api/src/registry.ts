@@ -1,4 +1,5 @@
 import type { CommandDef } from './command'
+import { registerDevice, unregisterDevice, writeFile } from './commands/files'
 import { renameProject } from './commands/project'
 import {
   addPart,
@@ -10,7 +11,7 @@ import {
   setPartProperty,
   setPinLabel,
 } from './commands/parts'
-import { addWire, removeWire } from './commands/wires'
+import { addWire, removeWire, updateWire } from './commands/wires'
 
 /** Every command the UI, assistant and MCP server can call. */
 export const commands: readonly CommandDef[] = [
@@ -24,7 +25,11 @@ export const commands: readonly CommandDef[] = [
   setPartProperty,
   setPinLabel,
   addWire,
+  updateWire,
   removeWire,
+  writeFile,
+  registerDevice,
+  unregisterDevice,
 ] as CommandDef[]
 
 export const registry: ReadonlyMap<string, CommandDef> = new Map(commands.map((c) => [c.name, c]))

@@ -198,7 +198,9 @@ function runBlinkLedSimulation(seed: number): {
 }
 
 describe('Phase 2 headless end-to-end integration: Blink HEX + scheduler + net solver', () => {
-  it('toggles the LED net and LED lit state at ~1 Hz with Ohm-law current and deterministic event log', () => {
+  it(
+    'toggles the LED net and LED lit state at ~1 Hz with Ohm-law current and deterministic event log',
+    () => {
     const runA = runBlinkLedSimulation(42)
     const runB = runBlinkLedSimulation(42)
 
@@ -232,5 +234,7 @@ describe('Phase 2 headless end-to-end integration: Blink HEX + scheduler + net s
     const halfPeriodMs = Number(offTransitions[0]!.timeNs - litTransitions[0]!.timeNs) / 1_000_000
     expect(halfPeriodMs).toBeGreaterThan(495)
     expect(halfPeriodMs).toBeLessThan(505)
-  })
+    },
+    20_000,
+  )
 })

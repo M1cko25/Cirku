@@ -48,5 +48,27 @@ export {
   type CachedPartModel,
   type ModelBounds,
 } from './modelCache'
+export {
+  BREADBOARD_GRIDS,
+  BREADBOARD_HOLE_TOP_Y,
+  BREADBOARD_PITCH_M,
+  breadboardHoleToWorld,
+  computeBreadboardContacts,
+  findNearestHoleLocal,
+  getBreadboardGrid,
+  isBreadboardPartId,
+  isThroughHolePinSet,
+  KNOWN_THROUGH_HOLE_PINS,
+  rotateXZ,
+  snapPartToBreadboards,
+  yawRadFromQuat,
+  type BreadboardGridSpec,
+  type BreadboardHole,
+  type BreadboardPinContact,
+  type BreadboardSnapMatch,
+  type LocalPinOffset,
+  type PartTransformSummary,
+  type PlacedBreadboardRef,
+} from './breadboardSnap'
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'

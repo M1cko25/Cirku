@@ -41,6 +41,8 @@ export const pinRefSchema = z.object({
   pinId: z.string().min(1),
 })
 
+export const wireStyleSchema = z.enum(['curved', 'straight', 'bent'])
+
 export const wireSchema = z.object({
   id,
   from: pinRefSchema,
@@ -48,6 +50,12 @@ export const wireSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   /** Optional bend points in the 2D wiring view, in millimetres. */
   bends: z.array(z.tuple([z.number(), z.number()])),
+  /** 3D visual cable style (default: 'curved'). */
+  style: wireStyleSchema.optional(),
+  /** Optional user-defined net label (defaults to the board/source pin name in the UI). */
+  netName: z.string().max(64).optional(),
+  /** Optional 3D bend waypoints in world metres for 3D cable routing. */
+  bends3d: z.array(vec3).optional(),
 })
 
 export const cameraPresetSchema = z.enum(['orbit', 'top', 'front'])
@@ -94,6 +102,7 @@ export type Transform = z.infer<typeof transformSchema>
 export type PartInstance = z.infer<typeof partInstanceSchema>
 export type Device = z.infer<typeof deviceSchema>
 export type PinRef = z.infer<typeof pinRefSchema>
+export type WireStyle = z.infer<typeof wireStyleSchema>
 export type Wire = z.infer<typeof wireSchema>
 export type CameraPreset = z.infer<typeof cameraPresetSchema>
 export type CameraState = z.infer<typeof cameraSchema>

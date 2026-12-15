@@ -67,7 +67,29 @@ const cases: [string, Invocation][] = [
       },
     },
   ],
+  [
+    'update_wire',
+    {
+      name: 'update_wire',
+      input: { id: 'w1', color: '#2563eb', style: 'bent', netName: 'LED_DRIVE' },
+    },
+  ],
   ['remove_wire', { name: 'remove_wire', input: { id: 'w1' } }],
+  [
+    'write_file',
+    {
+      name: 'write_file',
+      input: { path: 'uno-1/sketch.ino', content: 'void setup() {} void loop() {}' },
+    },
+  ],
+  [
+    'register_device',
+    {
+      name: 'register_device',
+      input: { id: 'd2', partInstanceId: 'led-1', language: 'arduino', mainFile: 'led.ino' },
+    },
+  ],
+  ['unregister_device', { name: 'unregister_device', input: { partInstanceId: 'uno-1' } }],
 ]
 
 describe('commands: execute, undo, redo', () => {

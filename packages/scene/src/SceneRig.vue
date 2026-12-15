@@ -44,6 +44,13 @@ import {
   type ModelBounds,
 } from './modelCache'
 import {
+  isBreadboardPartId,
+  snapPartToBreadboards,
+  yawRadFromQuat,
+  type LocalPinOffset,
+  type PlacedBreadboardRef,
+} from './breadboardSnap'
+import {
   clampAboveFloor,
   estimateStandInSize,
   pickSurfaceHit,
@@ -136,6 +143,7 @@ interface PlacedPartEntry {
   group: Group
   content: Group | null
   contentOwned: boolean
+  localPins: LocalPinOffset[]
   overrideMaterials: Material[]
   bounds: ModelBounds
   outline: LineSegments | null
@@ -178,11 +186,47 @@ let pointerClick: PointerClickState | null = null
 // Ghost visual resources for cleanup
 let ghostContent: Group | null = null
 let ghostContentOwned = false
+let ghostLocalPins: LocalPinOffset[] = []
 let ghostClonedMaterials: Material[] = []
 let ghostOutline: LineSegments | null = null
 let ghostFootprint: Group | null = null
 let ghostLoadToken = 0
 let lastGhostKey = ''
+
+function extractLocalPinsFromGroup(content: Group): LocalPinOffset[] {
+  const pins: LocalPinOffset[] = []
+  content.updateMatrixWorld(true)
+  content.traverse((obj) => {
+    if (!obj.name.startsWith('pin_')) return
+    const pinId = obj.name.slice(4)
+    if (!pinId) return
+    // Compute position relative to `content` root
+    const p = obj.position.clone()
+    let parent = obj.parent
+    while (parent && parent !== content) {
+      p.applyMatrix4(parent.matrix)
+      parent = parent.parent
+    }
+    pins.push({ pinId, x: p.x, y: p.y, z: p.z })
+  })
+  return pins
+}
+
+function getPlacedBreadboards(excludeId?: string): PlacedBreadboardRef[] {
+  const result: PlacedBreadboardRef[] = []
+  for (const entry of partEntries.values()) {
+    if (entry.id === excludeId || !entry.group.visible) continue
+    if (!isBreadboardPartId(entry.partId)) continue
+    const t = readGroupTransform(entry.group)
+    result.push({
+      id: entry.id,
+      partId: entry.partId,
+      position: t.position,
+      rotation: t.rotation,
+    })
+  }
+  return result
+}
 
 function readGroupTransform(group: Object3D): PartTransform {
   return {
@@ -302,6 +346,7 @@ function setEntryContent(
   clearEntryOverrideMaterials(entry)
   entry.content = content
   entry.contentOwned = owned
+  entry.localPins = owned ? [] : extractLocalPinsFromGroup(content)
   entry.bounds = bounds
   if (!owned && entry.ledColor) {
     applyLedLensTint(content, entry.ledColor, entry.overrideMaterials)
@@ -367,6 +412,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         group,
         content: null,
         contentOwned: false,
+        localPins: [],
         overrideMaterials: [],
         bounds: boundsFromStandInSize(estimateStandInSize(part.partId, part.category)),
         outline: null,
@@ -468,6 +514,7 @@ function setGhostVisuals(
   clearGhostVisuals()
   ghostContent = content
   ghostContentOwned = owned
+  ghostLocalPins = owned ? [] : extractLocalPinsFromGroup(content)
   ghostClonedMaterials = clonedMaterials
   ghostRoot.add(content)
 
@@ -611,7 +658,19 @@ function updateGhostPose() {
     return
   }
 
-  const snapped = snapPlacementPosition(hit, props.gridSnapM, spec.freeSnap)
+  let snapped = snapPlacementPosition(hit, props.gridSnapM, spec.freeSnap)
+  if (!spec.freeSnap) {
+    const bbSnap = snapPartToBreadboards({
+      partId: spec.partId,
+      worldPosition: hit,
+      yawRad: spec.rotationY,
+      breadboards: getPlacedBreadboards(),
+      localPins: ghostLocalPins.length > 0 ? ghostLocalPins : undefined,
+    })
+    if (bbSnap) {
+      snapped = bbSnap.snappedPosition
+    }
+  }
   ghostRoot.position.set(snapped[0], snapped[1], snapped[2])
   ghostRoot.rotation.set(0, spec.rotationY, 0)
   ghostRoot.visible = true
@@ -900,7 +959,20 @@ function onWindowSlideMove(event: PointerEvent) {
     surfaceHit[1],
     surfaceHit[2] + surfaceSlide.offsetZ,
   ]
-  const snapped = snapPlacementPosition(rawPos, props.gridSnapM, event.shiftKey || shiftHeld)
+  const freeSnap = event.shiftKey || shiftHeld
+  let snapped = snapPlacementPosition(rawPos, props.gridSnapM, freeSnap)
+  if (!freeSnap) {
+    const bbSnap = snapPartToBreadboards({
+      partId: entry.partId,
+      worldPosition: rawPos,
+      yawRad: yawRadFromQuat(readGroupTransform(entry.group).rotation),
+      breadboards: getPlacedBreadboards(entry.id),
+      localPins: entry.localPins.length > 0 ? entry.localPins : undefined,
+    })
+    if (bbSnap) {
+      snapped = bbSnap.snappedPosition
+    }
+  }
   entry.group.position.set(snapped[0], snapped[1], snapped[2])
   emit('partTransformPreview', surfaceSlide.partId, readGroupTransform(entry.group))
 }
