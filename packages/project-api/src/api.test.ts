@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest'
+import { createEmptyProject, projectSchema } from '@cirku/project-format'
+import { CommandError, commands, createProjectApi, type Invocation } from './index'
+
+const NOW = '2026-12-15T00:00:00.000Z'
+const fresh = () => createEmptyProject({ id: 'p1', name: 'Test', now: NOW })
+
+/** A project with an Uno, an LED, a wire and a device, built through the API. */
+function populated() {
+  const api = createProjectApi(fresh())
+  api.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno' })
+  api.run('add_part', {
+    id: 'led-1',
+    partId: 'led_5mm',
+    name: 'LED',
+    transform: { position: [0.05, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+  })
+  api.run('add_wire', {
+    id: 'w1',
+    from: { partInstanceId: 'uno-1', pinId: 'D13' },
+    to: { partInstanceId: 'led-1', pinId: 'anode' },
+  })
+  const withDevice = {
+    ...api.project,
+    devices: [
+      { id: 'd1', partInstanceId: 'uno-1', language: 'arduino' as const, mainFile: 'main.ino' },
+    ],
+  }
+  return createProjectApi(withDevice)
+}
+
+const cases: [string, Invocation][] = [
+  ['rename_project', { name: 'rename_project', input: { name: 'Greenhouse' } }],
+  ['add_part', { name: 'add_part', input: { id: 'btn-1', partId: 'button_6x6', name: 'Button' } }],
+  ['remove_part', { name: 'remove_part', input: { id: 'uno-1' } }],
+  [
+    'move_part',
+    {
+      name: 'move_part',
+      input: {
+        id: 'led-1',
+        transform: { position: [0.1, 0, 0.02], rotation: [0, 0.7071, 0, 0.7071], scale: 1 },
+      },
+    },
+  ],
+  ['rename_part', { name: 'rename_part', input: { id: 'led-1', name: 'Status LED' } }],
+  [
+    'set_part_property',
+    { name: 'set_part_property', input: { id: 'led-1', key: 'color', value: 'green' } },
+  ],
+  ['set_pin_label', { name: 'set_pin_label', input: { id: 'uno-1', pinId: 'D2', label: 'BTN' } }],
+  [
+    'add_wire',
+    {
+      name: 'add_wire',
+      input: {
+        id: 'w2',
+        from: { partInstanceId: 'uno-1', pinId: 'GND' },
+        to: { partInstanceId: 'led-1', pinId: 'cathode' },
+      },
+    },
+  ],
+  ['remove_wire', { name: 'remove_wire', input: { id: 'w1' } }],
+]
+
+describe('commands: execute, undo, redo', () => {
+  it.each(cases)('%s round-trips', (_, call) => {
+    const api = populated()
+    const before = api.project
+    api.run(call.name, call.input)
+    const after = api.project
+    expect(after).not.toEqual(before)
+    expect(projectSchema.safeParse(after).success).toBe(true)
+    expect(api.undo()).toBe(true)
+    expect(api.project).toEqual(before)
+    expect(api.redo()).toBe(true)
+    expect(api.project).toEqual(after)
+  })
+
+  it('remove_part takes its wires and device with it, and undo brings them back in place', () => {
+    const api = populated()
+    const before = api.project
+    api.run('remove_part', { id: 'uno-1' })
+    expect(api.project.wires).toEqual([])
+    expect(api.project.devices).toEqual([])
+    api.undo()
+    expect(api.project).toEqual(before)
+  })
+
+  it('every mutating command is covered by a test case', () => {
+    const tested = new Set(cases.map(([n]) => n))
+    const untested = commands.filter(
+      (c) => c.mutates && !tested.has(c.name) && c.name !== 'restore_part',
+    )
+    expect(untested.map((c) => c.name)).toEqual([])
+  })
+})
+
+describe('validation and history', () => {
+  it('rejects unknown commands, bad input and duplicate ids', () => {
+    const api = populated()
+    expect(() => api.run('fly_to_moon', {})).toThrow(CommandError)
+    expect(() => api.run('rename_part', { id: 'led-1', name: '' })).toThrow(/Invalid input/)
+    expect(() => api.run('add_part', { id: 'led-1', partId: 'x', name: 'x' })).toThrow(
+      /already exists/,
+    )
+    expect(() =>
+      api.run('add_wire', {
+        id: 'w9',
+        from: { partInstanceId: 'nope', pinId: 'A' },
+        to: { partInstanceId: 'led-1', pinId: 'B' },
+      }),
+    ).toThrow(/No part/)
+  })
+
+  it('a new change clears redo; load clears history; listeners hear changes', () => {
+    const api = createProjectApi(fresh())
+    const seen: string[] = []
+    const off = api.subscribe((p) => seen.push(p.name))
+    api.run('rename_project', { name: 'A' })
+    api.undo()
+    api.run('rename_project', { name: 'B' })
+    expect(api.canRedo).toBe(false)
+    api.load(fresh())
+    expect(api.canUndo).toBe(false)
+    off()
+    api.run('rename_project', { name: 'C' })
+    expect(seen).toEqual(['A', 'Test', 'B', 'Test'])
+  })
+
+  it('never changes the document it was given', () => {
+    const start = fresh()
+    const copy = JSON.parse(JSON.stringify(start)) as typeof start
+    const api = createProjectApi(start)
+    api.run('add_part', { id: 'x', partId: 'uno', name: 'Uno' })
+    api.run('rename_project', { name: 'Z' })
+    expect(start).toEqual(copy)
+  })
+})

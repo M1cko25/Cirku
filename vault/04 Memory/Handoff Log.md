@@ -6,6 +6,14 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Claude (Opus 5.5) — Phase 1 start: file format, Project API
+- **Steps:** 1.1 and 1.5 done; 1.2/1.3 described in [[Editor Shell v1]], waiting for approval (ADR-015).
+- **Changed:** `packages/project-format` (zod 4 schema v1, `createEmptyProject({id, now})`, `migrate`, `parseProject`, `serializeProject`), `packages/project-api` (`defineCommand`, `registry`, `createProjectApi` with undo/redo; commands rename_project, add_part, remove_part, restore_part, move_part, rename_part, set_part_property, set_pin_label, add_wire, remove_wire), desktop Pinia store now runs commands. Branch `phase-1/editor` rebased on `main` after PR #1 merged.
+- **Left:** Mico's approval of [[Editor Shell v1]], then 1.2–1.4, 1.6–1.8.
+- **Gotchas:** `createEmptyProject` takes `id` and `now` so tests and sim stay deterministic; commands are pure and return an inverse invocation (serialisable, so MCP/AI undo works the same). Ids are chosen by the caller. `structuredClone` is not in the packages' TS lib (no DOM); use JSON copies in tests.
+- **Verify:** `npm test` (30 tests), `npm run typecheck`, `npm run lint`.
+
+---
 ## 2026-12-15 — Claude (Opus 5.5) — Phase 0 scaffold
 - **Steps:** 0.2, 0.5 done; 0.1, 0.3, 0.4, 0.6, 0.7 partial (notes in [[Implementation Phases]]). Mico chose npm over pnpm (ADR-011).
 - **Changed:** git repo (branch `phase-0/groundwork`), root `package.json` workspaces, `tsconfig.base.json`, `eslint.config.js` (blocks Vue/DOM/`Math.random`/`Date.now` in sim-core), `vitest.config.ts` (projects), `.gitattributes` (LFS: `*.blend`, `*.glb`, PNGs in assets-src, parts and vault design assets), `apps/desktop` + `src-tauri`, `packages/*`, `supabase/`, `.github/workflows/ci.yml`, `README.md`; vault: ADR-011, pnpm → npm in `AGENTS.md`, [[Tech Stack]], [[Architecture]], [[bundle-arduino-toolchain]], [[3D Assets Wave 0]]; licence note in [[Open Questions]].

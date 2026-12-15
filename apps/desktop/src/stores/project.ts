@@ -1,9 +1,36 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import { createEmptyProject } from '@cirku/project-format'
+import { computed, shallowRef } from 'vue'
+import { createEmptyProject, type ProjectDocument } from '@cirku/project-format'
+import { createProjectApi } from '@cirku/project-api'
 
-/** Holds the open project. Becomes the command-backed store in step 1.5. */
+function newProject(name?: string): ProjectDocument {
+  return createEmptyProject({ id: crypto.randomUUID(), name, now: new Date().toISOString() })
+}
+
+/**
+ * The open project. Every change goes through the Project API (step 1.5), so the UI, undo/redo,
+ * the assistant and MCP share one path. Components read `project` and call `run`.
+ */
 export const useProjectStore = defineStore('project', () => {
-  const project = ref(createEmptyProject())
-  return { project }
+  const api = createProjectApi(newProject())
+  const project = shallowRef<ProjectDocument>(api.project)
+  const version = shallowRef(0)
+  api.subscribe((next) => {
+    project.value = next
+    version.value++
+  })
+
+  const canUndo = computed(() => (version.value, api.canUndo))
+  const canRedo = computed(() => (version.value, api.canRedo))
+
+  return {
+    project,
+    canUndo,
+    canRedo,
+    run: <O = unknown>(name: string, input: unknown) => api.run<O>(name, input).output,
+    undo: () => api.undo(),
+    redo: () => api.redo(),
+    load: (doc: ProjectDocument) => api.load(doc),
+    reset: (name?: string) => api.load(newProject(name)),
+  }
 })
