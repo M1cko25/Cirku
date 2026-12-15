@@ -81,3 +81,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** Step 2.4 needs a 2D view where wires run pin to pin on board pinouts and breadboards. Vue Flow is a node-graph editor (nodes with a few handles, auto-routed edges).
 - **Decision:** A custom SVG canvas in `packages/ui`: part outlines and pin positions come from each `part.json`, wires are polylines with bend points, snapping to pins and breadboard holes, pan/zoom with a small helper. Hundreds of pins per breadboard and free-form wire routing fit poorly into Vue Flow's node/handle model.
 - **Consequences:** More code in 2.4 (hit-testing, snapping, pan/zoom), full control over looks and performance. Revisit if a node-graph view is ever needed (e.g. a dataflow/dashboard editor), where Vue Flow fits well.
+
+## ADR-014 — Code licence: GPL-3.0-or-later
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico ("I forgot to change it to GPL 3.0. can you update it?")
+- **Context:** ADR-010 made Cirku open source; [[Open Questions]] 2 left the licence open. The repo was created with an MIT `LICENSE` by mistake.
+- **Decision:** Cirku's code is licensed **GPL-3.0-or-later** (SPDX). `LICENSE` holds the GNU GPL v3 text from gnu.org; `license` fields in every `package.json` and `Cargo.toml` say `GPL-3.0-or-later`.
+- **Consequences:** Forks and redistributed builds must stay GPL and publish their source. Dependencies under MIT/Apache/BSD are compatible; check new dependencies for GPL compatibility (no GPL-incompatible licences such as SSPL or proprietary SDKs linked into the app). arduino-cli/avr-gcc/QEMU (GPL) can still run as sidecars. SignPath Foundation (Windows signing) accepts GPL. The 3D model licence (ADR-006) is still open. "Or later" lets the project move to a future GPL version; if Mico wants exactly v3, change to `GPL-3.0-only`.

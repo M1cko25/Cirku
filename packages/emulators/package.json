@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "MCU emulators (avr8js and others) running in Web Workers.",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

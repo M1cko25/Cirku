@@ -38,5 +38,7 @@ Contributors and AI agents: start with [AGENTS.md](AGENTS.md) and [vault/00 Home
 
 ## License
 
-Code: [MIT](LICENSE). Some 3D models are derived from KiCad libraries and stay CC-BY-SA 4.0; see the
-vault's 3D Asset Plan.
+Cirku is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License v3.0](LICENSE) or (at your option) any later version.
+
+Some 3D models are derived from KiCad libraries and stay CC-BY-SA 4.0; see the vault's 3D Asset Plan.

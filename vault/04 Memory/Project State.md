@@ -11,7 +11,7 @@ updated: 2026-12-15
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
-2026-12-15 — Claude (Opus 5.5): Phase 0 scaffold on branch `phase-0/groundwork`. npm workspaces monorepo, `apps/desktop` (Vue 3 + Vite 8 + Router + Pinia + Tailwind 4 + TresJS test scene), `src-tauri` (Tauri 2), 8 packages each with a test, ESLint/Prettier/vue-tsc, `supabase/` config, `.env.example`, GitHub Actions CI (check + 3-OS installer builds). Tests, lint, typecheck and the Vite build pass locally; the scene renders in a browser. Then Rust 1.100 installed (Mico's OK) and `npm run dev` opens the desktop window on Windows (0.4 done). Supabase linked by Mico and checked (0.6); 0.8 decided (ADR-012, ADR-013); 0.9 webview check passes on Windows. Supabase env switched to the publishable key; new skill [[connect-supabase]]. ADR-011 (npm).
+2026-12-15 — Claude (Opus 5.5): Phase 0 scaffold on branch `phase-0/groundwork`. npm workspaces monorepo, `apps/desktop` (Vue 3 + Vite 8 + Router + Pinia + Tailwind 4 + TresJS test scene), `src-tauri` (Tauri 2), 8 packages each with a test, ESLint/Prettier/vue-tsc, `supabase/` config, `.env.example`, GitHub Actions CI (check + 3-OS installer builds). Tests, lint, typecheck and the Vite build pass locally; the scene renders in a browser. Then Rust 1.100 installed (Mico's OK) and `npm run dev` opens the desktop window on Windows (0.4 done). Supabase linked by Mico and checked (0.6); 0.8 decided (ADR-012, ADR-013); 0.9 webview check passes on Windows. Licence switched to GPL-3.0-or-later (ADR-014). Supabase env switched to the publishable key; new skill [[connect-supabase]]. ADR-011 (npm).
 
 Earlier, 2026-12-15 — Claude (Opus 5.5): switched the whole plan to desktop-only. Updated [[Product Plan]], [[Tech Stack]],
 [[Architecture]], [[Implementation Phases]] (re-timed: local compile in 2.10–2.11, Pi script level in 5.8–5.11,
@@ -27,7 +27,6 @@ Phase 0 is done except things only Mico or other machines can do: open the PR so
 
 ## Blockers / waiting on Mico
 - Optional GitHub CLI (to open PRs from the PC).
-- Confirm the MIT licence the repo was created with ([[Open Questions]] 2).
 - GitHub settings: `main` protection, secret scanning + push protection (0.1).
 - Supabase is linked; `.env` in the repo root. Docker Desktop only if we want `supabase start` locally (0.6).
 - Open the Phase 0 PR (no `gh` on the PC). Optionally confirm ADR-012 (shadcn-vue) and ADR-013 (custom SVG wiring).

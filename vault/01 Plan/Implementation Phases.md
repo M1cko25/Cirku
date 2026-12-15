@@ -35,7 +35,7 @@ total stays about the same (29–36 weeks for one developer).
 
 ## Phase 0 — Groundwork
 - [ ] 0.1 Create **public** GitHub repo `cirku` (ADR-010), `main` protected, secret scanning + push protection on, `LICENSE` from the [[Open Questions]] 2 choice, short `README.md`, add `.gitignore` (node, rust/target, `.env*`, `vault/.obsidian/workspace*.json`, `apps/desktop/src-tauri/binaries/`); Git LFS for `assets-src/`.
-  - partial: repo exists (SHA-256 object format, MIT `LICENSE` from GitHub), `.gitignore`, `.gitattributes` + LFS and `README.md` on branch `phase-0/groundwork`. Left: `main` branch protection, secret scanning + push protection (GitHub settings, Mico), confirm the licence.
+  - partial: repo exists (SHA-256 object format, GPL-3.0 `LICENSE`, ADR-014), `.gitignore`, `.gitattributes` + LFS and `README.md` on branch `phase-0/groundwork`. Left: `main` branch protection, secret scanning + push protection (GitHub settings, Mico).
 - [x] 0.2 Init npm workspace (ADR-011): root `package.json` `workspaces` with `apps/*`, `packages/*`; root `package.json` scripts (`dev` = `tauri dev`, `build`, `lint`, `test`, `typecheck`).
 - [x] 0.3 Scaffold `apps/desktop`: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind; ESLint + Prettier + `vue-tsc`.
   - partial: Vite + Vue 3 + TS + Vue Router + Pinia + Tailwind 4 + ESLint (flat) + Prettier + `vue-tsc` done. shadcn-vue (ADR-012) gets initialised in 1.2.
