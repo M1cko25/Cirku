@@ -13,7 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cirku/project-format": "*"
+    "@cirku/project-format": "*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import {
+  PROJECT_SCHEMA_VERSION,
+  createEmptyProject,
+  parseProject,
+  serializeProject,
+  type ProjectDocument,
+} from './index'
+
+const NOW = '2026-12-15T00:00:00.000Z'
+
+function sampleProject(): ProjectDocument {
+  const p = createEmptyProject({ id: 'p1', name: 'Blink', now: NOW })
+  p.parts.push(
+    {
+      id: 'uno-1',
+      partId: 'uno',
+      name: 'Uno',
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+      properties: {},
+      pinLabels: { D13: 'LED' },
+    },
+    {
+      id: 'led-1',
+      partId: 'led_5mm',
+      name: 'Red LED',
+      transform: { position: [0.05, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+      properties: { color: 'red' },
+      pinLabels: {},
+    },
+  )
+  p.devices.push({
+    id: 'dev-1',
+    partInstanceId: 'uno-1',
+    language: 'arduino',
+    mainFile: 'uno-1/main.ino',
+  })
+  p.wires.push({
+    id: 'w1',
+    from: { partInstanceId: 'uno-1', pinId: 'D13' },
+    to: { partInstanceId: 'led-1', pinId: 'anode' },
+    color: '#ff0000',
+    bends: [],
+  })
+  p.files.push({ path: 'uno-1/main.ino', content: 'void setup() {}\nvoid loop() {}\n' })
+  return p
+}
+
+describe('project format v1', () => {
+  it('creates a valid empty project', () => {
+    const p = createEmptyProject({ id: 'p1', now: NOW })
+    expect(p.schemaVersion).toBe(PROJECT_SCHEMA_VERSION)
+    expect(parseProject(serializeProject(p))).toEqual({ ok: true, project: p })
+  })
+
+  it('survives a save/open round trip with parts, wires, devices and files', () => {
+    const p = sampleProject()
+    const text = serializeProject(p)
+    const back = parseProject(text)
+    expect(back).toEqual({ ok: true, project: p })
+    if (back.ok) expect(serializeProject(back.project)).toBe(text)
+  })
+
+  it('reports invalid JSON and invalid data without throwing', () => {
+    expect(parseProject('{nope')).toMatchObject({ ok: false, error: 'The file is not valid JSON.' })
+    const bad = JSON.parse(serializeProject(sampleProject()))
+    bad.parts[0].transform.position = [0, 'x', 0]
+    const result = parseProject(JSON.stringify(bad))
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.issues[0]).toContain('parts.0.transform.position.1')
+  })
+
+  it('refuses files from a newer Cirku', () => {
+    const future = { ...sampleProject(), schemaVersion: PROJECT_SCHEMA_VERSION + 1 }
+    const result = parseProject(JSON.stringify(future))
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error).toContain('newer Cirku')
+  })
+})

@@ -1,22 +1,10 @@
-import type { ProjectDocument } from '@cirku/project-format'
-
-/** A command changes a project and knows how to undo itself. Grows in step 1.5. */
-export interface ProjectCommand {
-  readonly type: string
-  apply(project: ProjectDocument): ProjectDocument
-  undo(project: ProjectDocument): ProjectDocument
-}
-
-export function renameProject(name: string): ProjectCommand {
-  let previous = ''
-  return {
-    type: 'project.rename',
-    apply(project) {
-      previous = project.name
-      return { ...project, name }
-    },
-    undo(project) {
-      return { ...project, name: previous }
-    },
-  }
-}
+export {
+  CommandError,
+  defineCommand,
+  type CommandDef,
+  type CommandGroup,
+  type ExecuteResult,
+  type Invocation,
+} from './command'
+export { commands, registry } from './registry'
+export { createProjectApi, type ProjectApi, type RunResult } from './api'
