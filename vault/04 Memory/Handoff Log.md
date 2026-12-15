@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Claude (Opus 5.5) — 50-part perf check (step 1.8, partial)
+- **Steps:** 1.8 (partial: Windows only).
+- **Changed:** `tools/perf/make-perf-project.mjs` + generated `apps/desktop/perf/fifty-parts.cirku`; results page [[Perf Check 50 Parts]]; screenshot `06 Design/assets/phase-1-perf-50-parts-windows.png`.
+- **Result:** Windows 11 WebView2 158, release build, i5-12450H with Intel UHD: 144 fps (screen limit) with 50 parts.
+- **Left:** macOS (WKWebView) and Linux (WebKitGTK) runs; need those machines. `.cirku` double-click from installers (1.6).
+- **Verify:** `node tools/perf/make-perf-project.mjs`, `npm run build -- --no-bundle`, open the file, read the status-bar fps.
+
 ## 2026-12-15 — Gemini 4 Neon (High) — Part Inspector v1 (step 1.7)
 - **Steps:** 1.7 done on branch `phase-1/inspector-edit`.
 - **Changed:**
