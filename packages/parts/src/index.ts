@@ -64,3 +64,22 @@ export function getPartThumbnail(partId: string): string | undefined {
 export function getPartModelUrl(partId: string): string | undefined {
   return partModels.get(partId)
 }
+
+export {
+  getLedColorSwatch,
+  getPropertyMeta,
+  humanizePropertyKey,
+  LED_COLOR_SWATCHES,
+  PROPERTY_META,
+  READ_ONLY_PROPERTY_KEYS,
+  type BooleanPropertyMeta,
+  type ChoiceOption,
+  type ChoicePropertyMeta,
+  type ColorPropertyMeta,
+  type LedColorName,
+  type LedColorSwatch,
+  type NumberPropertyMeta,
+  type PropertyKind,
+  type PropertyMeta,
+  type ReadOnlyPropertyMeta,
+} from './propertyMeta'
