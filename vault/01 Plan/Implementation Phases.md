@@ -61,6 +61,7 @@ total stays about the same (29–36 weeks for one developer).
 - [x] 1.3 `scene`: TresJS canvas with orbit camera, grid floor, lights, camera presets (orbit, top-down).
   - done 2026-12-15: `packages/scene` `CirkuViewport.vue` + `SceneRig.vue` + fading 1 cm/10 cm shader grid floor, ambient/hemisphere/directional light with shadows, OrbitControls (left-drag orbit, right-drag pan, scroll zoom, `F` focus, `H` home), 300 ms animated Perspective/Top/Front presets + fullscreen (`Esc`), camera saved in `scene.camera`, synchronous `ResizeObserver` canvas sizing.
 - [ ] 1.4 Load board/part 3D models (GLB) from `parts`; drag from palette into the scene; select, move, rotate (transform gizmo); snap to grid and surfaces (Rapier raycast).
+  - UI description: [[Part Placement v1]], waiting for Mico's approval (ADR-015).
 - [x] 1.5 Pinia `projectStore` backed by the project document; undo/redo via command pattern (this becomes the Project API later).
   - done 2026-12-15: `packages/project-api` (defineCommand + zod input, registry, 10 commands with inverses, 200-step history) and the Pinia store in `apps/desktop/src/stores/project.ts`.
 - [ ] 1.6 Local save/open: `.cirku` files through Tauri dialog + fs plugin; autosave and crash recovery in the app data folder; recent files; file association and double-click to open.
