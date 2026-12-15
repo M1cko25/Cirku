@@ -173,7 +173,7 @@ def build_mq135(part_id="mq135", tex_dir=None):
             if i * i + j * j <= 25:
                 lay.disc(i * 1.2, j * 1.2, 0.38, "#202224")
     img = lay.render(f"{tex_dir}/{part_id}_mesh.png", 256)
-    textured(f"M_{part_id}_Mesh", img, 0.8, 0.35)
+    textured(f"M_{part_id}_Mesh", img, 0.4, 0.35)
     mb = MeshBuilder("components")
     contacts = header_down_y(mb, hx, ys)
     sx = 4.0

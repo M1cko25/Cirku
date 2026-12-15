@@ -112,7 +112,7 @@ def _ffc(mb, top, x, y, length, along_x=True):
 
 def _soc(b, x, y, size, label_lines):
     img = label_texture(f"{b.part_id}_soc", size - 2.0, size - 2.0, label_lines, b.tex_dir, bg="#b8bcc0", fg="#55585c", px=256)
-    textured(f"M_{b.part_id}_SoC", img, 0.9, 0.3)
+    textured(f"M_{b.part_id}_SoC", img, 0.4, 0.35)
     b.mb.box_z0(x, y, b.top, size, size, 1.4, "M_Metal_Steel")
     b.mb.decal((x, y, b.top + 1.41), (size - 2.0, size - 2.0), f"M_{b.part_id}_SoC", facing="+z")
 

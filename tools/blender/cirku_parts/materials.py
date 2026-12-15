@@ -7,14 +7,16 @@ ensure_materials() so they run without it.
 import bpy
 
 # name: (base colour sRGB hex, metallic, roughness, extra)
+# Metals use metallic 0.4, not 1.0: the app lights scenes with lamps only (no environment map), and a
+# fully metallic surface with nothing to reflect renders near-black. 0.4 keeps a silver sheen everywhere.
 LIBRARY = {
     "M_PCB_Blue":      ("#0f6f8f", 0.0, 0.45, {}),
     "M_PCB_Green":     ("#1f6b3a", 0.0, 0.45, {}),
     "M_PCB_Black":     ("#1a1a1a", 0.0, 0.45, {}),
     "M_PCB_Purple":    ("#5b2a86", 0.0, 0.45, {}),
-    "M_Metal_Tin":     ("#c9ccce", 1.0, 0.30, {}),
-    "M_Metal_Gold":    ("#d4a63a", 1.0, 0.25, {}),
-    "M_Metal_Steel":   ("#a7abb0", 1.0, 0.35, {}),
+    "M_Metal_Tin":     ("#d2d5d8", 0.4, 0.35, {}),
+    "M_Metal_Gold":    ("#dcb04a", 0.4, 0.30, {}),
+    "M_Metal_Steel":   ("#c4c8cc", 0.4, 0.35, {}),
     "M_Plastic_Black": ("#141414", 0.0, 0.55, {}),
     "M_Plastic_White": ("#e8e8e4", 0.0, 0.50, {}),
     "M_Plastic_Blue":  ("#1d4fa8", 0.0, 0.45, {}),
@@ -32,7 +34,7 @@ LIBRARY = {
     "M_LED_Diffused":  ("#f4f4f2", 0.0, 0.40, {"alpha": 0.85}),
     "M_Cap_Ceramic":   ("#d9822b", 0.0, 0.55, {}),
     "M_Glass_Diode":   ("#c8542a", 0.0, 0.08, {"alpha": 0.75}),
-    "M_Metal_Brass":   ("#c9a24a", 1.0, 0.30, {}),
+    "M_Metal_Brass":   ("#d2aa55", 0.4, 0.35, {}),
     "M_Screen":        ("#06080a", 0.0, 0.12, {}),
     "M_Servo_Blue":    ("#2a62c9", 0.0, 0.30, {"alpha": 0.88}),
     "M_Fresnel":       ("#efeee8", 0.0, 0.55, {"alpha": 0.92}),
@@ -45,7 +47,7 @@ LIBRARY = {
     "M_Plastic_Yellow": ("#f2c230", 0.0, 0.45, {}),
     "M_LED_Clear":     ("#e8f0f4", 0.0, 0.10, {"alpha": 0.70}),
     "M_Battery_Wrap":  ("#2b6fc0", 0.0, 0.35, {}),
-    "M_Aluminium":     ("#2a2b2e", 0.6, 0.45, {}),
+    "M_Aluminium":     ("#2a2b2e", 0.3, 0.45, {}),
 }
 
 

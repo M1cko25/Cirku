@@ -9,7 +9,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 2,
-    "glb_bytes": 16396,
+    "glb_bytes": 16464,
     "blend": "assets-src\\basic\\led_5mm.blend",
     "out": "packages\\parts\\src\\basic\\led_5mm"
   },
@@ -23,7 +23,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 2,
-    "glb_bytes": 16396,
+    "glb_bytes": 16464,
     "blend": "assets-src\\basic\\led_3mm.blend",
     "out": "packages\\parts\\src\\basic\\led_3mm"
   },
@@ -37,7 +37,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 14340,
+    "glb_bytes": 14372,
     "blend": "assets-src\\basic\\resistor.blend",
     "out": "packages\\parts\\src\\basic\\resistor"
   },
@@ -51,7 +51,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 4,
-    "glb_bytes": 16796,
+    "glb_bytes": 16860,
     "blend": "assets-src\\input\\button_6x6.blend",
     "out": "packages\\parts\\src\\input\\button_6x6"
   },
@@ -65,7 +65,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 4,
-    "glb_bytes": 20948,
+    "glb_bytes": 21012,
     "blend": "assets-src\\input\\button_12x12.blend",
     "out": "packages\\parts\\src\\input\\button_12x12"
   },
@@ -121,7 +121,7 @@
     "max_triangles": 40000,
     "max_texture_px": 2048,
     "pins": 38,
-    "glb_bytes": 1612980,
+    "glb_bytes": 1613096,
     "blend": "assets-src\\boards\\uno.blend",
     "out": "packages\\parts\\src\\boards\\uno"
   },
@@ -135,7 +135,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 3,
-    "glb_bytes": 22024,
+    "glb_bytes": 22124,
     "blend": "assets-src\\input\\pot_rotary_10k.blend",
     "out": "packages\\parts\\src\\input\\pot_rotary_10k"
   },
@@ -149,7 +149,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 3,
-    "glb_bytes": 16252,
+    "glb_bytes": 16320,
     "blend": "assets-src\\input\\pot_trimmer_10k.blend",
     "out": "packages\\parts\\src\\input\\pot_trimmer_10k"
   },
@@ -163,7 +163,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 4,
-    "glb_bytes": 25336,
+    "glb_bytes": 25404,
     "blend": "assets-src\\basic\\rgb_led_cc.blend",
     "out": "packages\\parts\\src\\basic\\rgb_led_cc"
   },
@@ -177,7 +177,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 4,
-    "glb_bytes": 25336,
+    "glb_bytes": 25404,
     "blend": "assets-src\\basic\\rgb_led_ca.blend",
     "out": "packages\\parts\\src\\basic\\rgb_led_ca"
   },
@@ -191,7 +191,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 2,
-    "glb_bytes": 11408,
+    "glb_bytes": 11440,
     "blend": "assets-src\\basic\\diode_1n4007.blend",
     "out": "packages\\parts\\src\\basic\\diode_1n4007"
   },
@@ -205,7 +205,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 2,
-    "glb_bytes": 11524,
+    "glb_bytes": 11556,
     "blend": "assets-src\\basic\\diode_1n4148.blend",
     "out": "packages\\parts\\src\\basic\\diode_1n4148"
   },
@@ -219,7 +219,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 2,
-    "glb_bytes": 11524,
+    "glb_bytes": 11556,
     "blend": "assets-src\\basic\\zener_5v1.blend",
     "out": "packages\\parts\\src\\basic\\zener_5v1"
   },
@@ -233,7 +233,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 3,
-    "glb_bytes": 22844,
+    "glb_bytes": 22880,
     "blend": "assets-src\\basic\\npn_2n2222.blend",
     "out": "packages\\parts\\src\\basic\\npn_2n2222"
   },
@@ -247,7 +247,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 3,
-    "glb_bytes": 22956,
+    "glb_bytes": 22992,
     "blend": "assets-src\\basic\\pnp_2n2907.blend",
     "out": "packages\\parts\\src\\basic\\pnp_2n2907"
   },
@@ -261,7 +261,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 3,
-    "glb_bytes": 32532,
+    "glb_bytes": 32564,
     "blend": "assets-src\\basic\\tip120.blend",
     "out": "packages\\parts\\src\\basic\\tip120"
   },
@@ -275,7 +275,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 3,
-    "glb_bytes": 33140,
+    "glb_bytes": 33172,
     "blend": "assets-src\\basic\\mosfet_irlz44n.blend",
     "out": "packages\\parts\\src\\basic\\mosfet_irlz44n"
   },
@@ -289,7 +289,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 3,
-    "glb_bytes": 33108,
+    "glb_bytes": 33140,
     "blend": "assets-src\\power\\regulator_7805.blend",
     "out": "packages\\parts\\src\\power\\regulator_7805"
   },
@@ -303,7 +303,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 2,
-    "glb_bytes": 17804,
+    "glb_bytes": 17836,
     "blend": "assets-src\\basic\\cap_ceramic_100nf.blend",
     "out": "packages\\parts\\src\\basic\\cap_ceramic_100nf"
   },
@@ -317,7 +317,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 48240,
+    "glb_bytes": 48304,
     "blend": "assets-src\\basic\\cap_elec_10uf.blend",
     "out": "packages\\parts\\src\\basic\\cap_elec_10uf"
   },
@@ -331,7 +331,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 43820,
+    "glb_bytes": 43884,
     "blend": "assets-src\\basic\\cap_elec_100uf.blend",
     "out": "packages\\parts\\src\\basic\\cap_elec_100uf"
   },
@@ -345,7 +345,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 41476,
+    "glb_bytes": 41540,
     "blend": "assets-src\\basic\\cap_elec_1000uf.blend",
     "out": "packages\\parts\\src\\basic\\cap_elec_1000uf"
   },
@@ -359,7 +359,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 0,
-    "glb_bytes": 3992,
+    "glb_bytes": 4044,
     "blend": "assets-src\\wiring\\wire_end_male.blend",
     "out": "packages\\parts\\src\\wiring\\wire_end_male"
   },
@@ -387,7 +387,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 0,
-    "glb_bytes": 1972,
+    "glb_bytes": 2004,
     "blend": "assets-src\\wiring\\wire_end_lead.blend",
     "out": "packages\\parts\\src\\wiring\\wire_end_lead"
   },
@@ -401,7 +401,7 @@
     "max_triangles": 8000,
     "max_texture_px": 256,
     "pins": 4,
-    "glb_bytes": 36344,
+    "glb_bytes": 36376,
     "blend": "assets-src\\sensors\\dht11.blend",
     "out": "packages\\parts\\src\\sensors\\dht11"
   },
@@ -415,7 +415,7 @@
     "max_triangles": 8000,
     "max_texture_px": 256,
     "pins": 4,
-    "glb_bytes": 31460,
+    "glb_bytes": 31496,
     "blend": "assets-src\\sensors\\dht22.blend",
     "out": "packages\\parts\\src\\sensors\\dht22"
   },
@@ -429,7 +429,7 @@
     "max_triangles": 1500,
     "max_texture_px": 128,
     "pins": 2,
-    "glb_bytes": 20952,
+    "glb_bytes": 20984,
     "blend": "assets-src\\sensors\\ldr.blend",
     "out": "packages\\parts\\src\\sensors\\ldr"
   },
@@ -443,7 +443,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 115680,
+    "glb_bytes": 115800,
     "blend": "assets-src\\sensors\\ldr_module.blend",
     "out": "packages\\parts\\src\\sensors\\ldr_module"
   },
@@ -457,7 +457,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 3,
-    "glb_bytes": 123196,
+    "glb_bytes": 123280,
     "blend": "assets-src\\sensors\\pir_hcsr501.blend",
     "out": "packages\\parts\\src\\sensors\\pir_hcsr501"
   },
@@ -471,7 +471,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 151184,
+    "glb_bytes": 151284,
     "blend": "assets-src\\sensors\\ultrasonic_hcsr04.blend",
     "out": "packages\\parts\\src\\sensors\\ultrasonic_hcsr04"
   },
@@ -485,7 +485,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 2,
-    "glb_bytes": 63540,
+    "glb_bytes": 63592,
     "blend": "assets-src\\sensors\\soil_probe.blend",
     "out": "packages\\parts\\src\\sensors\\soil_probe"
   },
@@ -499,7 +499,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 6,
-    "glb_bytes": 93888,
+    "glb_bytes": 94008,
     "blend": "assets-src\\sensors\\soil_module.blend",
     "out": "packages\\parts\\src\\sensors\\soil_module"
   },
@@ -513,7 +513,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 6,
-    "glb_bytes": 145392,
+    "glb_bytes": 145508,
     "blend": "assets-src\\actuators\\relay_1ch.blend",
     "out": "packages\\parts\\src\\actuators\\relay_1ch"
   },
@@ -541,7 +541,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 46608,
+    "glb_bytes": 46640,
     "blend": "assets-src\\actuators\\buzzer_active.blend",
     "out": "packages\\parts\\src\\actuators\\buzzer_active"
   },
@@ -555,7 +555,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 2,
-    "glb_bytes": 15348,
+    "glb_bytes": 15380,
     "blend": "assets-src\\actuators\\buzzer_passive.blend",
     "out": "packages\\parts\\src\\actuators\\buzzer_passive"
   },
@@ -569,7 +569,7 @@
     "max_triangles": 8000,
     "max_texture_px": 0,
     "pins": 2,
-    "glb_bytes": 22920,
+    "glb_bytes": 22952,
     "blend": "assets-src\\actuators\\pump_mini.blend",
     "out": "packages\\parts\\src\\actuators\\pump_mini"
   },
@@ -583,7 +583,7 @@
     "max_triangles": 8000,
     "max_texture_px": 128,
     "pins": 2,
-    "glb_bytes": 46708,
+    "glb_bytes": 46740,
     "blend": "assets-src\\actuators\\fan_5v_40mm.blend",
     "out": "packages\\parts\\src\\actuators\\fan_5v_40mm"
   },
@@ -597,7 +597,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 139904,
+    "glb_bytes": 139956,
     "blend": "assets-src\\displays\\oled_096_i2c.blend",
     "out": "packages\\parts\\src\\displays\\oled_096_i2c"
   },
@@ -611,7 +611,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 131016,
+    "glb_bytes": 131068,
     "blend": "assets-src\\lights\\neopixel_single.blend",
     "out": "packages\\parts\\src\\lights\\neopixel_single"
   },
@@ -625,7 +625,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 63400,
+    "glb_bytes": 63452,
     "blend": "assets-src\\lights\\neopixel_stick_8.blend",
     "out": "packages\\parts\\src\\lights\\neopixel_stick_8"
   },
@@ -639,7 +639,7 @@
     "max_triangles": 8000,
     "max_texture_px": 0,
     "pins": 4,
-    "glb_bytes": 88396,
+    "glb_bytes": 88448,
     "blend": "assets-src\\lights\\neopixel_ring_16.blend",
     "out": "packages\\parts\\src\\lights\\neopixel_ring_16"
   },
@@ -653,7 +653,7 @@
     "max_triangles": 8000,
     "max_texture_px": 0,
     "pins": 3,
-    "glb_bytes": 43716,
+    "glb_bytes": 43764,
     "blend": "assets-src\\lights\\neopixel_strip_8.blend",
     "out": "packages\\parts\\src\\lights\\neopixel_strip_8"
   },
@@ -667,7 +667,7 @@
     "max_triangles": 20000,
     "max_texture_px": 1024,
     "pins": 30,
-    "glb_bytes": 419076,
+    "glb_bytes": 419192,
     "blend": "assets-src\\boards\\esp32_devkit_v1.blend",
     "out": "packages\\parts\\src\\boards\\esp32_devkit_v1"
   },
@@ -681,7 +681,7 @@
     "max_triangles": 20000,
     "max_texture_px": 1024,
     "pins": 30,
-    "glb_bytes": 420568,
+    "glb_bytes": 420684,
     "blend": "assets-src\\boards\\esp8266_nodemcu.blend",
     "out": "packages\\parts\\src\\boards\\esp8266_nodemcu"
   },
@@ -695,7 +695,7 @@
     "max_triangles": 20000,
     "max_texture_px": 512,
     "pins": 8,
-    "glb_bytes": 117516,
+    "glb_bytes": 117632,
     "blend": "assets-src\\boards\\esp01.blend",
     "out": "packages\\parts\\src\\boards\\esp01"
   },
@@ -709,7 +709,7 @@
     "max_triangles": 20000,
     "max_texture_px": 1024,
     "pins": 40,
-    "glb_bytes": 321868,
+    "glb_bytes": 321984,
     "blend": "assets-src\\boards\\pico.blend",
     "out": "packages\\parts\\src\\boards\\pico"
   },
@@ -723,7 +723,7 @@
     "max_triangles": 20000,
     "max_texture_px": 1024,
     "pins": 40,
-    "glb_bytes": 351276,
+    "glb_bytes": 351392,
     "blend": "assets-src\\boards\\pico_w.blend",
     "out": "packages\\parts\\src\\boards\\pico_w"
   },
@@ -737,7 +737,7 @@
     "max_triangles": 20000,
     "max_texture_px": 1024,
     "pins": 30,
-    "glb_bytes": 308412,
+    "glb_bytes": 308528,
     "blend": "assets-src\\boards\\nano.blend",
     "out": "packages\\parts\\src\\boards\\nano"
   },
@@ -751,7 +751,7 @@
     "max_triangles": 20000,
     "max_texture_px": 1024,
     "pins": 30,
-    "glb_bytes": 361964,
+    "glb_bytes": 362080,
     "blend": "assets-src\\boards\\pro_mini.blend",
     "out": "packages\\parts\\src\\boards\\pro_mini"
   },
@@ -765,7 +765,7 @@
     "max_triangles": 40000,
     "max_texture_px": 2048,
     "pins": 92,
-    "glb_bytes": 1174756,
+    "glb_bytes": 1174872,
     "blend": "assets-src\\boards\\mega2560.blend",
     "out": "packages\\parts\\src\\boards\\mega2560"
   },
@@ -779,7 +779,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 16,
-    "glb_bytes": 82884,
+    "glb_bytes": 82964,
     "blend": "assets-src\\displays\\lcd_1602.blend",
     "out": "packages\\parts\\src\\displays\\lcd_1602"
   },
@@ -793,7 +793,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 156884,
+    "glb_bytes": 157036,
     "blend": "assets-src\\displays\\lcd_1602_i2c.blend",
     "out": "packages\\parts\\src\\displays\\lcd_1602_i2c"
   },
@@ -807,7 +807,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 10,
-    "glb_bytes": 23128,
+    "glb_bytes": 23160,
     "blend": "assets-src\\displays\\seg7_1digit.blend",
     "out": "packages\\parts\\src\\displays\\seg7_1digit"
   },
@@ -821,7 +821,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 129712,
+    "glb_bytes": 129764,
     "blend": "assets-src\\displays\\seg7_4digit_tm1637.blend",
     "out": "packages\\parts\\src\\displays\\seg7_4digit_tm1637"
   },
@@ -849,7 +849,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 3,
-    "glb_bytes": 115400,
+    "glb_bytes": 115452,
     "blend": "assets-src\\input\\touch_ttp223.blend",
     "out": "packages\\parts\\src\\input\\touch_ttp223"
   },
@@ -863,7 +863,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 3,
-    "glb_bytes": 7436,
+    "glb_bytes": 7500,
     "blend": "assets-src\\input\\switch_slide.blend",
     "out": "packages\\parts\\src\\input\\switch_slide"
   },
@@ -877,7 +877,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 3,
-    "glb_bytes": 12004,
+    "glb_bytes": 12068,
     "blend": "assets-src\\input\\switch_toggle.blend",
     "out": "packages\\parts\\src\\input\\switch_toggle"
   },
@@ -891,7 +891,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 8,
-    "glb_bytes": 29548,
+    "glb_bytes": 29584,
     "blend": "assets-src\\input\\dip_switch_4.blend",
     "out": "packages\\parts\\src\\input\\dip_switch_4"
   },
@@ -919,7 +919,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 8,
-    "glb_bytes": 139136,
+    "glb_bytes": 139252,
     "blend": "assets-src\\sensors\\rfid_rc522.blend",
     "out": "packages\\parts\\src\\sensors\\rfid_rc522"
   },
@@ -961,7 +961,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 3,
-    "glb_bytes": 98552,
+    "glb_bytes": 98672,
     "blend": "assets-src\\sensors\\ir_obstacle.blend",
     "out": "packages\\parts\\src\\sensors\\ir_obstacle"
   },
@@ -975,7 +975,7 @@
     "max_triangles": 1500,
     "max_texture_px": 0,
     "pins": 3,
-    "glb_bytes": 7184,
+    "glb_bytes": 7216,
     "blend": "assets-src\\sensors\\ir_receiver_vs1838b.blend",
     "out": "packages\\parts\\src\\sensors\\ir_receiver_vs1838b"
   },
@@ -989,7 +989,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 165564,
+    "glb_bytes": 165648,
     "blend": "assets-src\\sensors\\mq135.blend",
     "out": "packages\\parts\\src\\sensors\\mq135"
   },
@@ -1003,7 +1003,7 @@
     "max_triangles": 8000,
     "max_texture_px": 0,
     "pins": 2,
-    "glb_bytes": 18328,
+    "glb_bytes": 18392,
     "blend": "assets-src\\actuators\\motor_130.blend",
     "out": "packages\\parts\\src\\actuators\\motor_130"
   },
@@ -1017,7 +1017,7 @@
     "max_triangles": 8000,
     "max_texture_px": 0,
     "pins": 2,
-    "glb_bytes": 47152,
+    "glb_bytes": 47216,
     "blend": "assets-src\\actuators\\tt_motor.blend",
     "out": "packages\\parts\\src\\actuators\\tt_motor"
   },
@@ -1031,7 +1031,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 13,
-    "glb_bytes": 201468,
+    "glb_bytes": 201588,
     "blend": "assets-src\\drivers\\l298n.blend",
     "out": "packages\\parts\\src\\drivers\\l298n"
   },
@@ -1045,7 +1045,7 @@
     "max_triangles": 8000,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 47228,
+    "glb_bytes": 47292,
     "blend": "assets-src\\actuators\\solenoid_lock_12v.blend",
     "out": "packages\\parts\\src\\actuators\\solenoid_lock_12v"
   },
@@ -1059,7 +1059,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 5,
-    "glb_bytes": 112836,
+    "glb_bytes": 112920,
     "blend": "assets-src\\power\\psu_mb102.blend",
     "out": "packages\\parts\\src\\power\\psu_mb102"
   },
@@ -1073,7 +1073,7 @@
     "max_triangles": 8000,
     "max_texture_px": 512,
     "pins": 4,
-    "glb_bytes": 96348,
+    "glb_bytes": 96448,
     "blend": "assets-src\\power\\buck_lm2596.blend",
     "out": "packages\\parts\\src\\power\\buck_lm2596"
   },
@@ -1087,7 +1087,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 34236,
+    "glb_bytes": 34268,
     "blend": "assets-src\\power\\battery_9v.blend",
     "out": "packages\\parts\\src\\power\\battery_9v"
   },
@@ -1101,7 +1101,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 45208,
+    "glb_bytes": 45272,
     "blend": "assets-src\\power\\battery_aa_2x.blend",
     "out": "packages\\parts\\src\\power\\battery_aa_2x"
   },
@@ -1115,7 +1115,7 @@
     "max_triangles": 1500,
     "max_texture_px": 256,
     "pins": 2,
-    "glb_bytes": 36808,
+    "glb_bytes": 36876,
     "blend": "assets-src\\power\\battery_18650.blend",
     "out": "packages\\parts\\src\\power\\battery_18650"
   },
@@ -1129,7 +1129,7 @@
     "max_triangles": 40000,
     "max_texture_px": 2048,
     "pins": 42,
-    "glb_bytes": 1358676,
+    "glb_bytes": 1358792,
     "blend": "assets-src\\boards\\pi4b.blend",
     "out": "packages\\parts\\src\\boards\\pi4b"
   },
@@ -1143,7 +1143,7 @@
     "max_triangles": 40000,
     "max_texture_px": 2048,
     "pins": 42,
-    "glb_bytes": 1358672,
+    "glb_bytes": 1358784,
     "blend": "assets-src\\boards\\pi5.blend",
     "out": "packages\\parts\\src\\boards\\pi5"
   }

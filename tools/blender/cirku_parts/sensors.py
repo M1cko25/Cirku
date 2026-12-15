@@ -289,7 +289,7 @@ def build_ultrasonic(part_id="ultrasonic_hcsr04", tex_dir=None):
         grille.line(-8, i, 8, i, 0.25, "#8a8d90")
         grille.line(i, -8, i, 8, 0.25, "#8a8d90")
     gimg = grille.render(f"{tex_dir}/{part_id}_mesh.png", 256)
-    textured(f"M_{part_id}_Mesh", gimg, 0.6, 0.5)
+    textured(f"M_{part_id}_Mesh", gimg, 0.4, 0.45)
     for sx in (-1, 1):
         x = sx * 13.0
         parts.cylinder((x, -T / 2 - 6.0, zb + h / 2), 8.0, 12.0, "M_Metal_Steel", segments=28, rot_deg=(90, 0, 0))
