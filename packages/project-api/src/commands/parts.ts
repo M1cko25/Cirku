@@ -190,3 +190,48 @@ export const setPinLabel = defineCommand({
     }
   },
 })
+
+export const DUPLICATE_OFFSET_M = 0.02
+
+export const duplicatePart = defineCommand({
+  name: 'duplicate_part',
+  description:
+    'Duplicate a placed part with its overridden properties and pin labels, offset 2 cm to the side by default.',
+  group: 'build',
+  mutates: true,
+  costly: false,
+  input: z.object({
+    sourceId: z.string().min(1),
+    newId: z.string().min(1).max(64),
+    name: z.string().min(1).max(100),
+    transform: transformSchema.optional(),
+  }),
+  execute(project, { sourceId, newId, name, transform }) {
+    const source = findPart(project, sourceId)
+    if (project.parts.some((p) => p.id === newId)) {
+      throw new CommandError(`A part with id "${newId}" already exists.`)
+    }
+    const nextTransform = transform ?? {
+      position: [
+        Math.round((source.transform.position[0] + DUPLICATE_OFFSET_M) * 1_000_000) / 1_000_000,
+        source.transform.position[1],
+        source.transform.position[2],
+      ] as [number, number, number],
+      rotation: [...source.transform.rotation] as [number, number, number, number],
+      scale: source.transform.scale,
+    }
+    const copy: PartInstance = {
+      id: newId,
+      partId: source.partId,
+      name,
+      transform: nextTransform,
+      properties: JSON.parse(JSON.stringify(source.properties)) as Record<string, unknown>,
+      pinLabels: { ...source.pinLabels },
+    }
+    return {
+      project: { ...project, parts: [...project.parts, copy] },
+      output: { part: copy },
+      inverse: { name: 'remove_part', input: { id: copy.id } },
+    }
+  },
+})

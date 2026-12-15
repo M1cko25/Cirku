@@ -11,7 +11,9 @@ updated: 2026-12-15
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
-2026-12-15 — Gemini 4 Neon (High): Implemented Save and Open v1 (step **1.6**, partial: installer double-click file association left to verify from CI installers) on branch `phase-1/save-open`. Added `tauri-plugin-dialog`, `tauri-plugin-fs`, `tauri-plugin-opener`, and `tauri-plugin-single-instance` (desktop-only) plus `.cirku` `fileAssociations` in `tauri.conf.json`, narrow `capabilities/default.json` permissions (`$APPDATA/recent-files.json`, `$APPDATA/recovery/**`, `$DOCUMENT/Cirku/**`, dialog open/save, window title/close/destroy), and Rust commands in `apps/desktop/src-tauri/src/commands/project_files.rs` (`take_pending_open_files`, `check_recent_files`, `reveal_project_file`) with `#[cfg(target_os = "macos")]` `RunEvent::Opened` and CLI/single-instance `.cirku` forwarding. Extended `ProjectApi.load(doc, { dirty })`, `@cirku/ui` `Platform` (desktop + mock), and added `apps/desktop/src/types/projectFile.ts`, `services/projectFileService.ts`, `stores/projectFiles.ts`, `composables/useProjectFileSession.ts`, shadcn-vue `dropdown-menu`, `FileMenu.vue`, `ProjectFileDialogs.vue`, updated `TopBar.vue`, `EditorShell.vue`, and `useEditorShortcuts.ts`. Verified `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test` (23 files, 89 tests), `npm run build:web`, `cargo check`, `cargo test` (3 tests), `cargo clippy --all-targets -- -D warnings`, `npm run dev:web`, and native `npm run dev` on Windows 11 (confirmed title sync, single-instance CLI `.cirku` open, and `$APPDATA/recent-files.json` write). Saved File menu screenshot to `vault/06 Design/assets/phase-1-save-open.png`.
+2026-12-15 — Gemini 4 Neon (High): Implemented Part Inspector v1 (step **1.7**) on branch `phase-1/inspector-edit`. Added typed property metadata table covering all 79 part manifests + 6 LED color swatches (`packages/parts/src/propertyMeta.ts`), undoable `duplicate_part` command (`packages/project-api`), runtime LED lens tinting (`M_LED_Lens` / `lens` mesh) + `pin_<id>` 3D pin-hover highlight marker + quaternion yaw degree helpers (`packages/scene`), pure SI unit/prefix parsing & formatting (`apps/desktop/src/services/propertyUnits.ts`), duplicate naming & payload helpers (`partPlacement.ts`), shadcn-vue `Switch` & `Select` primitives, editable `PartInspector.vue` / `PartPropertiesSection.vue` / `PartPinsSection.vue` (duplicate-name amber note, Rotation in degrees, unit-aware number inputs with red invalid feedback, choice dropdowns, switches, LED color swatches, modified dots + hover Reset to default, grey read-only hardware facts, custom pin labels + 3D pin hover highlight, Duplicate `Ctrl+D` + Delete actions), and wired `ViewportContainer.vue` and `useEditorShortcuts.ts`. Verified `npm run lint`, `npm run typecheck`, `npm test` (26 files, 114 tests), `npm run format:check`, `npm run build:web`, `npm run dev:web` (138 fps, zero console errors), and native Windows `npm run dev`. Saved verified LED inspector screenshot to `vault/06 Design/assets/phase-1-part-inspector.png`.
+
+Earlier, 2026-12-15 — Gemini 4 Neon (High): Built Save and Open v1 (step **1.6**, partial: installer double-click file association left to verify from CI installers) on branch `phase-1/save-open`, merged into `main` (PR #5).
 
 Earlier, 2026-12-15 — Gemini 4 Neon (High): Built Part Placement v1 (step **1.4**) on branch `phase-1/place-parts`, merged into `main` (PR #4).
 
@@ -20,7 +22,7 @@ Earlier, 2026-12-15 — Gemini 4 Neon (High): Built Editor Shell v1 (steps **1.2
 Earlier, 2026-12-15 — Claude (Opus 5.5): Phase 1 on branch `phase-1/editor` (1.1 project file format v1, 1.5 Project API + undo/redo, ADR-015/016/017) and Phase 0 scaffold merged to `main` (PR #1).
 
 ## Next step
-Review and merge `phase-1/save-open` into `main` (and verify `.cirku` double-click file association from the CI-built Windows/macOS/Linux installers to tick 1.6), then describe and build **1.7** (inspector property editor & custom pin labels) per ADR-015.
+Review and merge `phase-1/inspector-edit` into `main`, then run **1.8** (50-part 60 fps perf check on Windows WebView2, macOS WKWebView, and Linux WebKitGTK) and verify `.cirku` double-click file association from the CI installers (1.6) to pass the Phase 1 exit gate.
 
 ## Blockers / waiting on Mico
 - Optional GitHub CLI (to open PRs from the PC).
@@ -35,4 +37,5 @@ Review and merge `phase-1/save-open` into `main` (and verify `.cirku` double-cli
 - `phase-0/groundwork`: merged into `main` (PR #1).
 - `phase-1/editor-shell`: merged into `main` (PR #3; includes 1.1–1.3, 1.5).
 - `phase-1/place-parts`: merged into `main` (PR #4; step 1.4).
-- `phase-1/save-open`: Phase 1 local save/open, recent files, crash recovery (step 1.6, partial: installer double-click left to verify), pushed to `origin`.
+- `phase-1/save-open`: merged into `main` (PR #5; step 1.6, partial: installer double-click left to verify).
+- `phase-1/inspector-edit`: Phase 1 editable part inspector, LED lens tinting, pin labels & hover highlight, duplicate/delete (step 1.7), pushed to `origin`.

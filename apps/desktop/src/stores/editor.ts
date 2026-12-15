@@ -8,6 +8,7 @@ import type {
   CameraPresetId,
   CameraRequest,
   EditorProblem,
+  HoveredPinTarget,
   LayoutPreferences,
   LeftTab,
   LiveTransformState,
@@ -41,6 +42,7 @@ export const useEditorStore = defineStore('editor', () => {
   const placingLandingPose = shallowRef<PlacingLandingPose | null>(null)
   const quickPlaceRequest = shallowRef<QuickPlaceRequest | null>(null)
   const liveTransform = shallowRef<LiveTransformState | null>(null)
+  const hoveredPin = shallowRef<HoveredPinTarget | null>(null)
   const problems = ref<EditorProblem[]>([])
 
   const partsSearchFocusTick = ref(0)
@@ -125,6 +127,17 @@ export const useEditorStore = defineStore('editor', () => {
     if (liveTransform.value && liveTransform.value.partId !== id) {
       liveTransform.value = null
     }
+    if (hoveredPin.value && hoveredPin.value.partInstanceId !== id) {
+      hoveredPin.value = null
+    }
+  }
+
+  function setHoveredPin(partInstanceId: string, pinId: string) {
+    hoveredPin.value = { partInstanceId, pinId }
+  }
+
+  function clearHoveredPin() {
+    hoveredPin.value = null
   }
 
   function setActiveTool(tool: ViewportTool) {
@@ -302,6 +315,7 @@ export const useEditorStore = defineStore('editor', () => {
     placingLandingPose,
     quickPlaceRequest,
     liveTransform,
+    hoveredPin,
     problems,
     partsSearchFocusTick,
     cameraRequest,
@@ -336,6 +350,8 @@ export const useEditorStore = defineStore('editor', () => {
     requestQuickPlace,
     setLiveTransform,
     clearLiveTransform,
+    setHoveredPin,
+    clearHoveredPin,
     reportModelError,
     clearPartProblems,
     pruneProblemsForParts,

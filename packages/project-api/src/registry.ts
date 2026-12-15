@@ -2,6 +2,7 @@ import type { CommandDef } from './command'
 import { renameProject } from './commands/project'
 import {
   addPart,
+  duplicatePart,
   movePart,
   removePart,
   renamePart,
@@ -15,6 +16,7 @@ import { addWire, removeWire } from './commands/wires'
 export const commands: readonly CommandDef[] = [
   renameProject,
   addPart,
+  duplicatePart,
   removePart,
   restorePart,
   movePart,

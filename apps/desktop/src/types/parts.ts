@@ -17,6 +17,7 @@ export interface CatalogPartItem {
   modelUrl?: string
   pinCount: number
   pins: readonly PartPin[]
+  properties: Readonly<Record<string, unknown>>
 }
 
 export interface PartGroupSection {

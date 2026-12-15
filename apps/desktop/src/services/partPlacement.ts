@@ -112,3 +112,62 @@ export function createAddPartPayload(options: {
     transform,
   }
 }
+
+export const DUPLICATE_OFFSET_M = 0.02
+
+/**
+ * Generate the next sequential name for a duplicated part ("LED 1" -> "LED 2",
+ * "Status LED" -> "Status LED 2"), avoiding case-insensitive collisions.
+ */
+export function generateDuplicatePartName(
+  sourceName: string,
+  existingParts: readonly Pick<PartInstance, 'name'>[],
+): string {
+  const trimmedSource = sourceName.trim()
+  const stripped = trimmedSource.replace(/\s+\d+$/, '').trim()
+  const base = stripped || trimmedSource || 'Part'
+  const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`^${escaped}\\s+(\\d+)$`, 'i')
+
+  let maxNum = 1
+  const takenLower = new Set<string>()
+  for (const part of existingParts) {
+    const trimmed = part.name.trim()
+    takenLower.add(trimmed.toLowerCase())
+    const match = pattern.exec(trimmed)
+    if (match?.[1]) {
+      const n = Number.parseInt(match[1], 10)
+      if (Number.isFinite(n) && n > maxNum) {
+        maxNum = n
+      }
+    }
+  }
+
+  let candidateNum = maxNum + 1
+  while (takenLower.has(`${base} ${candidateNum}`.toLowerCase())) {
+    candidateNum++
+  }
+  return `${base} ${candidateNum}`
+}
+
+/** Build a `duplicate_part` command payload placing a copy 2 cm to the side. */
+export function createDuplicatePartPayload(options: {
+  source: Pick<PartInstance, 'id' | 'name' | 'transform'>
+  existingParts: readonly Pick<PartInstance, 'name'>[]
+  newId?: string
+}): { sourceId: string; newId: string; name: string; transform: Transform } {
+  const newId = options.newId ?? crypto.randomUUID()
+  const name = generateDuplicatePartName(options.source.name, options.existingParts)
+  const [x, y, z] = options.source.transform.position
+  const transform: Transform = {
+    position: [Math.round((x + DUPLICATE_OFFSET_M) * 1_000_000) / 1_000_000, y, z],
+    rotation: [...options.source.transform.rotation] as [number, number, number, number],
+    scale: options.source.transform.scale,
+  }
+  return {
+    sourceId: options.source.id,
+    newId,
+    name,
+    transform,
+  }
+}

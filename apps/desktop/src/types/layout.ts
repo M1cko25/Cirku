@@ -45,6 +45,11 @@ export interface LiveTransformState {
   transform: Transform
 }
 
+export interface HoveredPinTarget {
+  partInstanceId: string
+  pinId: string
+}
+
 export interface EditorProblem {
   id: string
   partInstanceId?: string

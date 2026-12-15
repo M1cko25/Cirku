@@ -32,6 +32,13 @@ function populated() {
 const cases: [string, Invocation][] = [
   ['rename_project', { name: 'rename_project', input: { name: 'Greenhouse' } }],
   ['add_part', { name: 'add_part', input: { id: 'btn-1', partId: 'button_6x6', name: 'Button' } }],
+  [
+    'duplicate_part',
+    {
+      name: 'duplicate_part',
+      input: { sourceId: 'led-1', newId: 'led-2', name: 'LED 2' },
+    },
+  ],
   ['remove_part', { name: 'remove_part', input: { id: 'uno-1' } }],
   [
     'move_part',
@@ -83,6 +90,31 @@ describe('commands: execute, undo, redo', () => {
     api.run('remove_part', { id: 'uno-1' })
     expect(api.project.wires).toEqual([])
     expect(api.project.devices).toEqual([])
+    api.undo()
+    expect(api.project).toEqual(before)
+  })
+
+  it('duplicate_part clones properties and pinLabels, offsets 2 cm by default, and undoes in one step', () => {
+    const api = populated()
+    api.run('set_part_property', { id: 'led-1', key: 'color', value: 'blue' })
+    api.run('set_pin_label', { id: 'led-1', pinId: 'anode', label: 'Status' })
+    const before = api.project
+
+    api.run('duplicate_part', { sourceId: 'led-1', newId: 'led-2', name: 'LED 2' })
+    const copy = api.project.parts.find((p) => p.id === 'led-2')
+    expect(copy).toBeDefined()
+    expect(copy?.partId).toBe('led_5mm')
+    expect(copy?.name).toBe('LED 2')
+    expect(copy?.transform.position).toEqual([0.07, 0, 0])
+    expect(copy?.properties).toEqual({ color: 'blue' })
+    expect(copy?.pinLabels).toEqual({ anode: 'Status' })
+
+    // Mutating the copy does not touch the original
+    api.run('set_part_property', { id: 'led-2', key: 'color', value: 'green' })
+    expect(api.project.parts.find((p) => p.id === 'led-1')?.properties.color).toBe('blue')
+
+    // Undo property change, then undo duplicate_part
+    api.undo()
     api.undo()
     expect(api.project).toEqual(before)
   })

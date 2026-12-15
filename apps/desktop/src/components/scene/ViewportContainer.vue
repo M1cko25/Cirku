@@ -25,12 +25,16 @@ const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
 const viewportParts = computed<ViewportPartItem[]>(() =>
   projectStore.project.parts.map((part) => {
     const catalog = getCatalogPart(part.partId)
+    const rawColor = Object.hasOwn(part.properties, 'color')
+      ? part.properties.color
+      : catalog?.properties.color
     return {
       id: part.id,
       partId: part.partId,
       name: part.name,
       category: catalog?.category,
       modelUrl: catalog?.modelUrl,
+      ledColor: typeof rawColor === 'string' ? rawColor : undefined,
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
@@ -150,6 +154,7 @@ watch(
       :camera-request="editorStore.cameraRequest"
       :parts="viewportParts"
       :selected-part-id="editorStore.selectedPartId"
+      :highlighted-pin="editorStore.hoveredPin"
       :active-tool="editorStore.activeTool"
       :grid-snap-m="projectStore.project.scene.gridSnapM"
       :placing="viewportPlacing"
