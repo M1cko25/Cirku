@@ -1,3 +1,5 @@
+import '@fontsource-variable/inter'
+import '@fontsource-variable/jetbrains-mono'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createDesktopPlatform, createMockPlatform, installPlatform, isTauri } from '@cirku/ui'

@@ -93,3 +93,19 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** Mico first asked for Figma designs before UI code ("make 1st in figma for me to approve it"). The Figma Starter plan limits MCP tool calls, and the limit ran out after the first proposal, so Mico changed the rule to a written description. The existing Figma file "Cirku UI Proposal" and the screenshots in `06 Design/ui-proposal/` remain the reference for the overall look.
 - **Decision:** No UI code (Vue components, panels, screens, dialogs, visual changes) is written until the agent has described the UI in text (layout, controls, states, behaviour) and Mico has approved it. Do not use Figma MCP calls unless Mico asks for them. Link or quote the approved description in the commit/PR.
 - **Consequences:** UI steps in [[Implementation Phases]] get a "describe the UI → Mico approves" step before coding. Non-visual code (sim-core, emulators, project-api, Rust) is not affected. Small fixes that keep an approved design as-is do not need a new approval.
+
+## ADR-016 — ReUI as a visual reference; components stay shadcn-vue
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Claude, following Mico's "use https://reui.io/components for component library if possible"
+- **Context:** Mico asked to use ReUI (reui.io) if possible. ReUI is a shadcn/ui registry built for **React** 19 + Tailwind 4 (some items premium, behind a licence key). Cirku's UI is Vue 3 (ADR-002 stack), so ReUI's components cannot be installed or run in it.
+- **Decision:** Keep shadcn-vue on Reka UI (ADR-012) as the component library. Use ReUI's free components as a **visual and behaviour reference**: when a ReUI component fits (for example a data grid, tree, stepper, or filter chips), rebuild it in Vue with shadcn-vue primitives and Tailwind, matching its look. Never copy premium ReUI code.
+- **Consequences:** Same look Mico wanted, no React in the app. Porting takes more work per component than `npx shadcn add`. Revisit if a Vue port of ReUI appears.
+
+## ADR-017 — Frontend folder structure: components, types, services apart
+- **Date:** 2026-12-15 · **Status:** accepted · **Decided by:** Mico ("for components, types, and services, separate them by folder")
+- **Decision:** In `apps/desktop/src` (and the same idea inside `packages/ui/src`):
+  - `components/` — Vue components only, grouped by area: `components/ui/` (shadcn-vue generated), `components/layout/` (app shell, panels), `components/parts/`, `components/scene/`, `components/inspector/` and so on.
+  - `types/` — shared TypeScript types and interfaces (no runtime code).
+  - `services/` — logic that talks to something: Tauri/platform calls, file save/open, Supabase, the Project API wrapper. No Vue templates.
+  - `stores/` (Pinia), `composables/` (`useX` hooks), `views/` (routed screens), `assets/`, `diagnostics/` stay as they are.
+  - Components never call Tauri, Supabase or `invoke` directly; they go through a service or the platform layer.
+- **Consequences:** Easier for several agents to work at once. The Agent Guide carries the rule.

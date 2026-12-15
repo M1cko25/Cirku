@@ -1,8 +1,121 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@source '../../../packages/scene/src';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono:
+    'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Cirku semantic tokens (06-design-tokens.png) */
+  --color-cirku-app: var(--cirku-bg-app);
+  --color-cirku-panel: var(--cirku-bg-panel);
+  --color-cirku-subtle: var(--cirku-bg-subtle);
+  --color-cirku-viewport: var(--cirku-bg-viewport);
+  --color-cirku-inverse: var(--cirku-bg-inverse);
+  --color-cirku-border: var(--cirku-border-default);
+  --color-cirku-border-strong: var(--cirku-border-strong);
+  --color-cirku-text: var(--cirku-text-primary);
+  --color-cirku-muted: var(--cirku-text-muted);
+  --color-brand: var(--cirku-brand-primary);
+  --color-brand-subtle: var(--cirku-brand-subtle);
+  --color-status-run: var(--cirku-status-run);
+  --color-status-run-subtle: var(--cirku-status-run-subtle);
+  --color-status-warn: var(--cirku-status-warn);
+  --color-status-error: var(--cirku-status-error);
+  --color-status-info: var(--cirku-status-info);
+
+  /* shadcn-vue tokens */
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+}
+
+:root {
+  --radius: 0.5rem;
+
+  /* Cirku Light design tokens */
+  --cirku-bg-app: #f6f6f7;
+  --cirku-bg-panel: #ffffff;
+  --cirku-bg-subtle: #f1f1f3;
+  --cirku-bg-viewport: #eceef1;
+  --cirku-bg-inverse: #18181b;
+  --cirku-border-default: #e4e4e7;
+  --cirku-border-strong: #d4d4d8;
+  --cirku-text-primary: #18181b;
+  --cirku-text-muted: #71717a;
+  --cirku-text-inverse: #ffffff;
+  --cirku-brand-primary: #e0501f;
+  --cirku-brand-subtle: #fdede6;
+  --cirku-status-run: #16a34a;
+  --cirku-status-run-subtle: #dcfce7;
+  --cirku-status-warn: #d97706;
+  --cirku-status-error: #dc2626;
+  --cirku-status-info: #2563eb;
+
+  /* shadcn-vue mappings to Cirku Light */
+  --background: #f6f6f7;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #e0501f;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f1f3;
+  --secondary-foreground: #18181b;
+  --muted: #f1f1f3;
+  --muted-foreground: #71717a;
+  --accent: #f1f1f3;
+  --accent-foreground: #18181b;
+  --destructive: #dc2626;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #e0501f;
+}
 
 html,
 body,
 #app {
   height: 100%;
   margin: 0;
+  overflow: hidden;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-cirku-app text-cirku-text font-sans antialiased;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d4d4d8 transparent;
+  }
 }

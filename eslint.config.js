@@ -34,5 +34,13 @@ export default defineConfigWithVueTs(
       ],
     },
   },
+  {
+    // shadcn-vue generated primitives use single-word names and optional class props
+    files: ['apps/desktop/src/components/ui/**/*.vue'],
+    rules: {
+      'vue/multi-word-component-names': 'off',
+      'vue/require-default-prop': 'off',
+    },
+  },
   prettier,
 )

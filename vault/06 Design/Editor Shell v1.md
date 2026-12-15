@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-1]
-status: waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-15 ("follow the figma design its good to me")
 updated: 2026-12-15
 ---
 # Editor Shell v1 (steps 1.2 and 1.3)
 
-Written UI description for Mico to approve before any UI code ([[Decisions]] ADR-015). Visual reference:
+Written UI description, **approved by Mico on 2026-12-15** ([[Decisions]] ADR-015): follow the Figma proposal. Folder rule ADR-017; components shadcn-vue with ReUI as reference (ADR-016). Visual reference:
 the Figma proposal screenshots in `ui-proposal/` (`01-editor-idle.png`, `07-scene-nav-focus.png`,
 `06-design-tokens.png`). This page says which parts of that proposal get built **now** and how they behave.
 

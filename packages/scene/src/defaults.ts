@@ -4,5 +4,9 @@ export const SCENE_DEFAULTS = {
   cameraTarget: [0, 0, 0] as [number, number, number],
   gridSizeM: 1,
   gridDivisions: 20,
-  background: '#14161a',
+  gridCellM: 0.01,
+  gridMajorM: 0.1,
+  gridPlaneSizeM: 6,
+  cameraAnimationMs: 300,
+  background: '#eceef1',
 } as const

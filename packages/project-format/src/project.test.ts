@@ -76,4 +76,13 @@ describe('project format v1', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.error).toContain('newer Cirku')
   })
+
+  it('supports orbit, top, and front camera presets', () => {
+    for (const preset of ['orbit', 'top', 'front'] as const) {
+      const p = createEmptyProject({ id: 'p1', now: NOW })
+      p.scene.camera = { preset, position: [0, 0.2, 0.4], target: [0, 0, 0] }
+      const back = parseProject(serializeProject(p))
+      expect(back).toEqual({ ok: true, project: p })
+    }
+  })
 })

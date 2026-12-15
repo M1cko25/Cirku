@@ -1,7 +1,7 @@
 ---
 tags: [plan, phases, roadmap]
 updated: 2026-12-15
-current_phase: 0
+current_phase: 1
 ---
 # Implementation Phases
 
@@ -56,9 +56,10 @@ total stays about the same (29–36 weeks for one developer).
 ## Phase 1 — Editor skeleton
 - [x] 1.1 `project-format`: zod schema v1 (devices, parts, wires, scene, environment stub, files), `createEmptyProject()`, JSON round-trip tests.
   - done 2026-12-15: `packages/project-format` (schema.ts, create.ts, migrations.ts, io.ts); `parseProject` never throws, newer files refused.
-- [ ] 1.2 App shell layout: top bar, left part palette, center viewport, right inspector, bottom panel (serial/log/terminal) — resizable panes.
-  - UI description written: [[Editor Shell v1]] (covers 1.2 and 1.3). Waiting for Mico's approval before code (ADR-015).
-- [ ] 1.3 `scene`: TresJS canvas with orbit camera, grid floor, lights, camera presets (orbit, top-down).
+- [x] 1.2 App shell layout: top bar, left part palette, center viewport, right inspector, bottom panel (serial/log/terminal) — resizable panes.
+  - done 2026-12-15: built per approved [[Editor Shell v1]] on branch `phase-1/editor-shell` (ADR-012 shadcn-vue, ADR-016 ReUI reference, ADR-017 components/types/services split). Top bar with inline rename + disabled Phase 2 run controls + undo/redo, Parts/Scene rail & searchable/filterable 2-col parts catalog, collapsible bottom panel, Inspector (project summary + part name/position in cm via `move_part`/`rename_part`), status bar with Diagnostics dialog, persisted resizable panels. Screenshot: `06 Design/assets/phase-1-editor-shell.png`.
+- [x] 1.3 `scene`: TresJS canvas with orbit camera, grid floor, lights, camera presets (orbit, top-down).
+  - done 2026-12-15: `packages/scene` `CirkuViewport.vue` + `SceneRig.vue` + fading 1 cm/10 cm shader grid floor, ambient/hemisphere/directional light with shadows, OrbitControls (left-drag orbit, right-drag pan, scroll zoom, `F` focus, `H` home), 300 ms animated Perspective/Top/Front presets + fullscreen (`Esc`), camera saved in `scene.camera`, synchronous `ResizeObserver` canvas sizing.
 - [ ] 1.4 Load board/part 3D models (GLB) from `parts`; drag from palette into the scene; select, move, rotate (transform gizmo); snap to grid and surfaces (Rapier raycast).
 - [x] 1.5 Pinia `projectStore` backed by the project document; undo/redo via command pattern (this becomes the Project API later).
   - done 2026-12-15: `packages/project-api` (defineCommand + zod input, registry, 10 commands with inverses, 200-step history) and the Pinia store in `apps/desktop/src/stores/project.ts`.

@@ -1,0 +1,99 @@
+import { SCENE_DEFAULTS } from './defaults'
+
+export type Vec3 = [number, number, number]
+export type SceneCameraPreset = 'orbit' | 'top' | 'front'
+
+export interface SceneCameraPose {
+  preset: SceneCameraPreset
+  position: Vec3
+  target: Vec3
+}
+
+export type ViewportCameraRequest =
+  | { kind: 'preset'; preset: SceneCameraPreset; seq: number }
+  | { kind: 'focus'; target: Vec3; seq: number }
+  | { kind: 'home'; seq: number }
+
+export interface ViewportPartItem {
+  id: string
+  partId: string
+  name: string
+  position: Vec3
+  rotation: [number, number, number, number]
+  scale: number
+  visible: boolean
+}
+
+const PRESET_OFFSETS: Record<SceneCameraPreset, Vec3> = {
+  orbit: [...SCENE_DEFAULTS.cameraPosition],
+  // Tiny +Z offset avoids OrbitControls polar singularity at straight-down 0 rad.
+  top: [0, 0.55, 0.001],
+  front: [0, 0.12, 0.5],
+}
+
+export function getPresetPose(
+  preset: SceneCameraPreset,
+  target: Vec3 = [...SCENE_DEFAULTS.cameraTarget],
+): SceneCameraPose {
+  const offset = PRESET_OFFSETS[preset]
+  return {
+    preset,
+    position: [target[0] + offset[0], target[1] + offset[1], target[2] + offset[2]],
+    target: [target[0], target[1], target[2]],
+  }
+}
+
+export function getHomePose(): SceneCameraPose {
+  return getPresetPose('orbit', [...SCENE_DEFAULTS.cameraTarget])
+}
+
+/** Frame `target` while keeping the camera's current viewing direction. */
+export function getFocusPose(
+  target: Vec3,
+  currentPosition: Vec3,
+  currentTarget: Vec3,
+  distanceM = 0.24,
+): SceneCameraPose {
+  const dx = currentPosition[0] - currentTarget[0]
+  const dy = currentPosition[1] - currentTarget[1]
+  const dz = currentPosition[2] - currentTarget[2]
+  const len = Math.hypot(dx, dy, dz)
+
+  let dir: Vec3
+  if (len > 1e-4) {
+    dir = [dx / len, Math.max(dy / len, 0.15), dz / len]
+    const n = Math.hypot(dir[0], dir[1], dir[2])
+    dir = [dir[0] / n, dir[1] / n, dir[2] / n]
+  } else {
+    const [ox, oy, oz] = PRESET_OFFSETS.orbit
+    const olen = Math.hypot(ox, oy, oz)
+    dir = [ox / olen, oy / olen, oz / olen]
+  }
+
+  return {
+    preset: 'orbit',
+    position: [
+      target[0] + dir[0] * distanceM,
+      target[1] + dir[1] * distanceM,
+      target[2] + dir[2] * distanceM,
+    ],
+    target: [target[0], target[1], target[2]],
+  }
+}
+
+export function easeOutCubic(t: number): number {
+  const clamped = Math.min(1, Math.max(0, t))
+  return 1 - (1 - clamped) ** 3
+}
+
+export function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+export function roundVec3(v: Vec3): Vec3 {
+  return [
+    Math.round(v[0] * 10000) / 10000,
+    Math.round(v[1] * 10000) / 10000,
+    Math.round(v[2] * 10000) / 10000,
+  ]
+}
