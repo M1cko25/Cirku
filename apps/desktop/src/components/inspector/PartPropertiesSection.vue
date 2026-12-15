@@ -178,6 +178,11 @@ function revertNumber(row: EditablePropertyRow, event: KeyboardEvent) {
   ;(event.target as HTMLInputElement | null)?.blur()
 }
 
+function selectedChoiceLabel(row: EditablePropertyRow): string {
+  if (row.meta.kind !== 'choice') return String(row.value ?? '')
+  return row.meta.options.find((o) => o.value === row.value)?.label ?? String(row.value ?? '')
+}
+
 function commitChoice(row: EditablePropertyRow, nextVal: unknown) {
   if (typeof nextVal !== 'string' || nextVal === row.value) return
   projectStore.run('set_part_property', {
@@ -267,7 +272,7 @@ function resetProperty(key: string) {
               @update:model-value="commitChoice(row, $event)"
             >
               <SelectTrigger :aria-label="row.meta.label">
-                <SelectValue />
+                <SelectValue>{{ selectedChoiceLabel(row) }}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="opt in row.meta.options" :key="opt.value" :value="opt.value">
@@ -316,7 +321,7 @@ function resetProperty(key: string) {
         <!-- Hover-revealed Reset to default link for modified rows -->
         <div
           v-if="row.isOverridden"
-          class="mt-1 flex justify-end opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          class="mt-1 hidden justify-end group-focus-within:flex group-hover:flex"
         >
           <button
             type="button"

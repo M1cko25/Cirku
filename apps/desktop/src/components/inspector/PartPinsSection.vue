@@ -96,17 +96,17 @@ function onPinHoverEnd(pinId: string) {
 
     <p v-if="pins.length === 0" class="text-xs text-cirku-muted">No electrical pins</p>
 
-    <ul v-else class="max-h-60 space-y-1 overflow-y-auto pr-0.5">
+    <ul v-else class="max-h-60 space-y-1 overflow-x-hidden overflow-y-auto">
       <li
         v-for="pin in pins"
         :key="pin.id"
-        class="flex items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 transition-colors hover:bg-cirku-subtle/75"
+        class="flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-cirku-subtle/75"
         @mouseenter="onPinHoverStart(pin.id)"
         @mouseleave="onPinHoverEnd(pin.id)"
         @focusin="onPinHoverStart(pin.id)"
         @focusout="onPinHoverEnd(pin.id)"
       >
-        <span class="flex w-[76px] shrink-0 items-center gap-1.5">
+        <span class="flex w-[64px] shrink-0 items-center gap-1.5">
           <span
             :class="['size-2 shrink-0 rounded-full', pinDotClass(pin)]"
             :title="pin.type"
