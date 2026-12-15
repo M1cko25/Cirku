@@ -1,0 +1,685 @@
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_shell::ShellExt;
+
+pub const TOOLCHAIN_PROGRESS_EVENT: &str = "toolchain://progress";
+
+const ADDITIONAL_BOARD_URLS: &[&str] = &[
+    "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+    "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainStatus {
+    pub ready: bool,
+    pub avr_version: Option<String>,
+    pub cli_version: Option<String>,
+    pub offline: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainProgress {
+    pub stage: String,
+    pub percent: u8,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CompileDiagnostic {
+    pub file: String,
+    pub line: u32,
+    pub column: u32,
+    pub severity: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompileSketchRequest {
+    pub fqbn: String,
+    pub source: String,
+    pub sketch_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompileSketchResult {
+    pub success: bool,
+    pub cached: bool,
+    pub duration_ms: u64,
+    pub hex: Option<String>,
+    pub size_bytes: Option<u64>,
+    pub diagnostics: Vec<CompileDiagnostic>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+struct BundleMeta {
+    cli: String,
+    avr: String,
+    #[serde(default)]
+    triple: String,
+}
+
+/// Strictly validate an Arduino FQBN (e.g. `arduino:avr:uno` or `arduino:avr:nano:cpu=atmega328old`).
+/// Prevents any CLI flag or path injection when constructing arduino-cli arguments in Rust.
+pub fn validate_fqbn(fqbn: &str) -> Result<String, String> {
+    let trimmed = fqbn.trim();
+    if trimmed.is_empty() || trimmed.len() > 128 || trimmed.starts_with('-') {
+        return Err(format!("Invalid FQBN: \"{fqbn}\""));
+    }
+    let parts: Vec<&str> = trimmed.split(':').collect();
+    if parts.len() < 3 || parts.len() > 4 {
+        return Err(format!("Invalid FQBN format: \"{fqbn}\""));
+    }
+    for (idx, part) in parts.iter().enumerate() {
+        if part.is_empty() {
+            return Err(format!("Empty segment in FQBN: \"{fqbn}\""));
+        }
+        let valid = part.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || c == '_'
+                || c == '-'
+                || (idx == 3 && (c == '=' || c == ','))
+        });
+        if !valid {
+            return Err(format!("Disallowed character in FQBN: \"{fqbn}\""));
+        }
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Compute a deterministic SHA-256 hex digest for build caching.
+pub fn compute_source_hash(fqbn: &str, avr_version: &str, source: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(fqbn.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(avr_version.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(source.as_bytes());
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut hex, "{b:02x}");
+    }
+    hex
+}
+
+/// Count total program bytes encoded in an Intel HEX string (record type 0x00 data records).
+pub fn count_intel_hex_bytes(hex_text: &str) -> u64 {
+    let mut total: u64 = 0;
+    for raw_line in hex_text.lines() {
+        let line = raw_line.trim();
+        if !line.starts_with(':') || line.len() < 11 {
+            continue;
+        }
+        let byte_count = u64::from_str_radix(&line[1..3], 16).unwrap_or(0);
+        let record_type = u8::from_str_radix(&line[7..9], 16).unwrap_or(0xFF);
+        if record_type == 0x00 {
+            total += byte_count;
+        }
+    }
+    total
+}
+
+/// Parse GCC / avr-gcc diagnostic lines such as:
+/// `C:\...\sketch.ino:4:3: error: 'foo' was not declared in this scope`
+pub fn parse_gcc_diagnostics(text: &str, default_file: &str) -> Vec<CompileDiagnostic> {
+    let mut out = Vec::new();
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(diag) = parse_single_gcc_line(line, default_file) {
+            out.push(diag);
+        }
+    }
+    out
+}
+
+fn parse_single_gcc_line(line: &str, default_file: &str) -> Option<CompileDiagnostic> {
+    // Match `...:<line>:<col>: <severity>: <message>` or `...:<line>: <severity>: <message>`
+    let (prefix, severity, message) = if let Some(idx) = line.find(": fatal error: ") {
+        (&line[..idx], "error", line[idx + ": fatal error: ".len()..].trim())
+    } else if let Some(idx) = line.find(": error: ") {
+        (&line[..idx], "error", line[idx + ": error: ".len()..].trim())
+    } else {
+        let idx = line.find(": warning: ")?;
+        (&line[..idx], "warning", line[idx + ": warning: ".len()..].trim())
+    };
+
+    if message.is_empty() {
+        return None;
+    }
+
+    // Split trailing `:line:col` or `:line` from prefix (handles Windows `C:\...` drive colons).
+    let mut segments = prefix.rsplitn(3, ':');
+    let last = segments.next()?;
+    let second = segments.next();
+    let rest = segments.next();
+
+    let (file_raw, line_num, col_num) = match (last.parse::<u32>(), second.and_then(|s| s.parse::<u32>().ok())) {
+        (Ok(col), Some(ln)) => (rest.unwrap_or(default_file), ln, col),
+        (Ok(ln), None) => {
+            let file_part = match (second, rest) {
+                (Some(s), Some(r)) => format!("{r}:{s}"),
+                (Some(s), None) => s.to_string(),
+                _ => default_file.to_string(),
+            };
+            return Some(CompileDiagnostic {
+                file: extract_basename(&file_part, default_file),
+                line: ln.max(1),
+                column: 1,
+                severity: severity.to_string(),
+                message: message.to_string(),
+            });
+        }
+        _ => (prefix, 1, 1),
+    };
+
+    Some(CompileDiagnostic {
+        file: extract_basename(file_raw, default_file),
+        line: line_num.max(1),
+        column: col_num.max(1),
+        severity: severity.to_string(),
+        message: message.to_string(),
+    })
+}
+
+fn extract_basename(path_str: &str, fallback: &str) -> String {
+    let trimmed = path_str.trim();
+    if trimmed.is_empty() {
+        return fallback.to_string();
+    }
+    trimmed
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+fn find_bundled_arduino_data(app: &AppHandle) -> Option<PathBuf> {
+    if let Ok(res_dir) = app.path().resource_dir() {
+        let candidate = res_dir.join("arduino-data");
+        if candidate.join("cirku-bundle.json").is_file() {
+            return Some(candidate);
+        }
+    }
+    // Dev fallback: `apps/desktop/src-tauri/resources/arduino-data`
+    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("arduino-data");
+    if dev_candidate.join("cirku-bundle.json").is_file() {
+        return Some(dev_candidate);
+    }
+    None
+}
+
+fn read_bundle_meta(dir: &Path) -> Option<BundleMeta> {
+    let content = fs::read_to_string(dir.join("cirku-bundle.json")).ok()?;
+    serde_json::from_str(&content).ok()
+}
+
+fn count_files_recursive(dir: &Path) -> usize {
+    let mut count = 0;
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                count += count_files_recursive(&path);
+            } else {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+fn copy_dir_recursive_with_progress(
+    src: &Path,
+    dst: &Path,
+    total_files: usize,
+    copied: &mut usize,
+    last_percent: &mut u8,
+    app: &AppHandle,
+) -> Result<(), String> {
+    fs::create_dir_all(dst).map_err(|e| format!("Failed to create {}: {e}", dst.display()))?;
+    let entries = fs::read_dir(src).map_err(|e| format!("Failed to read {}: {e}", src.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("Directory entry error: {e}"))?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if src_path.is_dir() {
+            copy_dir_recursive_with_progress(
+                &src_path,
+                &dst_path,
+                total_files,
+                copied,
+                last_percent,
+                app,
+            )?;
+        } else {
+            fs::copy(&src_path, &dst_path)
+                .map_err(|e| format!("Failed to copy {}: {e}", src_path.display()))?;
+            *copied += 1;
+            if let Some(raw_pct) = (*copied * 100).checked_div(total_files) {
+                let pct = raw_pct.min(99) as u8;
+                if pct >= last_percent.saturating_add(5) || pct == 99 {
+                    *last_percent = pct;
+                    let _ = app.emit(
+                        TOOLCHAIN_PROGRESS_EVENT,
+                        ToolchainProgress {
+                            stage: "copying".to_string(),
+                            percent: pct,
+                            message: format!("Setting up the Arduino compiler… {pct} %"),
+                        },
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn yaml_escape_path(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+fn write_arduino_cli_config(app: &AppHandle, data_dir: &Path) -> Result<PathBuf, String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
+    let app_cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| format!("Unable to resolve app cache dir: {e}"))?;
+
+    let toolchains_dir = app_data.join("toolchains");
+    let user_dir = toolchains_dir.join("arduino-user");
+    let downloads_dir = app_cache.join("arduino-downloads");
+
+    fs::create_dir_all(&user_dir)
+        .map_err(|e| format!("Failed to create arduino-user dir: {e}"))?;
+    fs::create_dir_all(&downloads_dir)
+        .map_err(|e| format!("Failed to create arduino-downloads dir: {e}"))?;
+
+    let urls_yaml = ADDITIONAL_BOARD_URLS
+        .iter()
+        .map(|u| format!("    - \"{u}\""))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let yaml = format!(
+        "directories:\n  data: \"{}\"\n  downloads: \"{}\"\n  user: \"{}\"\nboard_manager:\n  additional_urls:\n{}\nnetwork:\n  connection_timeout: 30s\n",
+        yaml_escape_path(data_dir),
+        yaml_escape_path(&downloads_dir),
+        yaml_escape_path(&user_dir),
+        urls_yaml
+    );
+
+    let cfg_path = toolchains_dir.join("arduino-cli.yaml");
+    fs::write(&cfg_path, yaml).map_err(|e| format!("Failed to write arduino-cli.yaml: {e}"))?;
+    Ok(cfg_path)
+}
+
+fn ensure_avr_toolchain_sync(app: &AppHandle) -> Result<(ToolchainStatus, PathBuf), String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
+    let target_data = app_data.join("toolchains").join("arduino-data");
+
+    let bundled_dir = find_bundled_arduino_data(app);
+    let bundled_meta = bundled_dir.as_deref().and_then(read_bundle_meta);
+    let installed_meta = read_bundle_meta(&target_data);
+
+    let needs_copy = match (&bundled_meta, &installed_meta) {
+        (Some(b), Some(i)) => b.avr != i.avr || b.cli != i.cli,
+        (Some(_), None) => true,
+        (None, Some(_)) => false,
+        (None, None) => {
+            return Ok((
+                ToolchainStatus {
+                    ready: false,
+                    avr_version: None,
+                    cli_version: None,
+                    offline: true,
+                    error: Some(
+                        "Bundled AVR toolchain not found. Run `node apps/desktop/scripts/prefetch-toolchains.mjs` or use Upload .hex…."
+                            .to_string(),
+                    ),
+                },
+                target_data,
+            ));
+        }
+    };
+
+    if needs_copy {
+        if let Some(src_dir) = bundled_dir.as_deref() {
+            let _ = app.emit(
+                TOOLCHAIN_PROGRESS_EVENT,
+                ToolchainProgress {
+                    stage: "copying".to_string(),
+                    percent: 1,
+                    message: "Setting up the Arduino compiler… 1 %".to_string(),
+                },
+            );
+            let total = count_files_recursive(src_dir);
+            let mut copied = 0usize;
+            let mut last_percent = 0u8;
+            copy_dir_recursive_with_progress(
+                src_dir,
+                &target_data,
+                total,
+                &mut copied,
+                &mut last_percent,
+                app,
+            )?;
+            let _ = app.emit(
+                TOOLCHAIN_PROGRESS_EVENT,
+                ToolchainProgress {
+                    stage: "ready".to_string(),
+                    percent: 100,
+                    message: "AVR core ready · offline".to_string(),
+                },
+            );
+        }
+    }
+
+    let cfg_path = write_arduino_cli_config(app, &target_data)?;
+    let final_meta = read_bundle_meta(&target_data).or(bundled_meta);
+    Ok((
+        ToolchainStatus {
+            ready: final_meta.is_some(),
+            avr_version: final_meta.as_ref().map(|m| m.avr.clone()),
+            cli_version: final_meta.as_ref().map(|m| m.cli.clone()),
+            offline: true,
+            error: None,
+        },
+        cfg_path,
+    ))
+}
+
+#[tauri::command]
+pub async fn get_toolchain_status(app: AppHandle) -> Result<ToolchainStatus, String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
+    let target_data = app_data.join("toolchains").join("arduino-data");
+    if let Some(meta) = read_bundle_meta(&target_data) {
+        return Ok(ToolchainStatus {
+            ready: true,
+            avr_version: Some(meta.avr),
+            cli_version: Some(meta.cli),
+            offline: true,
+            error: None,
+        });
+    }
+    if let Some(bundled) = find_bundled_arduino_data(&app).and_then(|d| read_bundle_meta(&d)) {
+        return Ok(ToolchainStatus {
+            ready: false,
+            avr_version: Some(bundled.avr),
+            cli_version: Some(bundled.cli),
+            offline: true,
+            error: None,
+        });
+    }
+    Ok(ToolchainStatus {
+        ready: false,
+        avr_version: None,
+        cli_version: None,
+        offline: true,
+        error: Some("AVR toolchain not bundled yet".to_string()),
+    })
+}
+
+#[tauri::command]
+pub async fn ensure_avr_toolchain(app: AppHandle) -> Result<ToolchainStatus, String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || ensure_avr_toolchain_sync(&handle))
+        .await
+        .map_err(|e| format!("Toolchain setup task failed: {e}"))?
+        .map(|(status, _)| status)
+}
+
+#[tauri::command]
+pub async fn compile_arduino_sketch(
+    app: AppHandle,
+    request: CompileSketchRequest,
+) -> Result<CompileSketchResult, String> {
+    let started = Instant::now();
+    let fqbn = validate_fqbn(&request.fqbn)?;
+    let sketch_file = request
+        .sketch_name
+        .as_deref()
+        .map(|s| extract_basename(s, "sketch.ino"))
+        .filter(|s| s.ends_with(".ino"))
+        .unwrap_or_else(|| "sketch.ino".to_string());
+
+    let handle = app.clone();
+    let (status, cfg_path) =
+        tauri::async_runtime::spawn_blocking(move || ensure_avr_toolchain_sync(&handle))
+            .await
+            .map_err(|e| format!("Toolchain setup task failed: {e}"))??;
+
+    if !status.ready {
+        return Err(status
+            .error
+            .unwrap_or_else(|| "Arduino AVR toolchain is not ready.".to_string()));
+    }
+
+    let avr_version = status.avr_version.as_deref().unwrap_or("unknown");
+    let source_hash = compute_source_hash(&fqbn, avr_version, &request.source);
+
+    let app_cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| format!("Unable to resolve app cache dir: {e}"))?;
+    let build_root = app_cache.join("builds").join(&source_hash);
+    let cached_hex_path = build_root.join("cached.hex");
+
+    if cached_hex_path.is_file() {
+        if let Ok(hex) = fs::read_to_string(&cached_hex_path) {
+            if !hex.trim().is_empty() {
+                let size_bytes = count_intel_hex_bytes(&hex);
+                return Ok(CompileSketchResult {
+                    success: true,
+                    cached: true,
+                    duration_ms: started.elapsed().as_millis() as u64,
+                    hex: Some(hex),
+                    size_bytes: Some(size_bytes),
+                    diagnostics: Vec::new(),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                });
+            }
+        }
+    }
+
+    // arduino-cli requires the sketch folder name to match the .ino filename stem
+    let sketch_stem = sketch_file.strip_suffix(".ino").unwrap_or("sketch");
+    let sketch_dir = build_root.join(sketch_stem);
+    let build_out = build_root.join("out");
+    fs::create_dir_all(&sketch_dir)
+        .map_err(|e| format!("Failed to create sketch build dir: {e}"))?;
+    fs::create_dir_all(&build_out)
+        .map_err(|e| format!("Failed to create compile output dir: {e}"))?;
+
+    let sketch_path = sketch_dir.join(&sketch_file);
+    fs::write(&sketch_path, &request.source)
+        .map_err(|e| format!("Failed to write temporary sketch file: {e}"))?;
+
+    let output = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args([
+            "--config-file",
+            &cfg_path.to_string_lossy(),
+            "compile",
+            "--fqbn",
+            &fqbn,
+            "--build-path",
+            &build_out.to_string_lossy(),
+            "--format",
+            "json",
+            &sketch_dir.to_string_lossy(),
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to run arduino-cli: {e}"))?;
+
+    let stdout_str = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr_str = String::from_utf8_lossy(&output.stderr).to_string();
+
+    // Extract compiler stderr text from JSON output when present
+    let mut combined_err = stderr_str.clone();
+    if let Ok(json_val) = serde_json::from_str::<serde_json::Value>(&stdout_str) {
+        if let Some(compiler_err) = json_val
+            .get("builder_result")
+            .and_then(|br| br.get("compiler_err"))
+            .and_then(|v| v.as_str())
+        {
+            if !compiler_err.is_empty() {
+                if !combined_err.is_empty() {
+                    combined_err.push('\n');
+                }
+                combined_err.push_str(compiler_err);
+            }
+        } else if let Some(compiler_err) = json_val.get("compiler_err").and_then(|v| v.as_str()) {
+            if !compiler_err.is_empty() {
+                if !combined_err.is_empty() {
+                    combined_err.push('\n');
+                }
+                combined_err.push_str(compiler_err);
+            }
+        }
+        if let Some(top_err) = json_val.get("error").and_then(|v| v.as_str()) {
+            if !top_err.is_empty() && !combined_err.contains(top_err) {
+                if !combined_err.is_empty() {
+                    combined_err.push('\n');
+                }
+                combined_err.push_str(top_err);
+            }
+        }
+    }
+
+    let mut diagnostics = parse_gcc_diagnostics(&combined_err, &sketch_file);
+
+    if output.status.success() {
+        let hex_path = build_out.join(format!("{sketch_file}.hex"));
+        let hex = fs::read_to_string(&hex_path)
+            .map_err(|e| format!("Compile succeeded but HEX file was not found at {}: {e}", hex_path.display()))?;
+        let size_bytes = count_intel_hex_bytes(&hex);
+        let _ = fs::write(&cached_hex_path, &hex);
+        return Ok(CompileSketchResult {
+            success: true,
+            cached: false,
+            duration_ms: started.elapsed().as_millis() as u64,
+            hex: Some(hex),
+            size_bytes: Some(size_bytes),
+            diagnostics,
+            stdout: stdout_str,
+            stderr: combined_err,
+        });
+    }
+
+    if diagnostics.is_empty() {
+        let fallback_msg = combined_err
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("Compilation failed")
+            .trim()
+            .to_string();
+        diagnostics.push(CompileDiagnostic {
+            file: sketch_file,
+            line: 1,
+            column: 1,
+            severity: "error".to_string(),
+            message: fallback_msg,
+        });
+    }
+
+    Ok(CompileSketchResult {
+        success: false,
+        cached: false,
+        duration_ms: started.elapsed().as_millis() as u64,
+        hex: None,
+        size_bytes: None,
+        diagnostics,
+        stdout: stdout_str,
+        stderr: combined_err,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_fqbn_strictly() {
+        assert_eq!(validate_fqbn("arduino:avr:uno").unwrap(), "arduino:avr:uno");
+        assert_eq!(
+            validate_fqbn("arduino:avr:nano:cpu=atmega328old").unwrap(),
+            "arduino:avr:nano:cpu=atmega328old"
+        );
+        assert!(validate_fqbn("--help").is_err());
+        assert!(validate_fqbn("arduino:avr:uno; rm -rf /").is_err());
+        assert!(validate_fqbn("arduino:avr").is_err());
+        assert!(validate_fqbn("").is_err());
+    }
+
+    #[test]
+    fn hashes_source_deterministically() {
+        let h1 = compute_source_hash("arduino:avr:uno", "1.8.6", "void setup() {}");
+        let h2 = compute_source_hash("arduino:avr:uno", "1.8.6", "void setup() {}");
+        let h3 = compute_source_hash("arduino:avr:nano", "1.8.6", "void setup() {}");
+        assert_eq!(h1, h2);
+        assert_ne!(h1, h3);
+        assert_eq!(h1.len(), 64);
+    }
+
+    #[test]
+    fn parses_windows_and_unix_gcc_diagnostics() {
+        let err = concat!(
+            "C:\\Users\\dev\\AppData\\Local\\Cirku\\builds\\abc\\sketch\\sketch.ino: In function 'void loop()':\n",
+            "C:\\Users\\dev\\AppData\\Local\\Cirku\\builds\\abc\\sketch\\sketch.ino:8:3: error: 'digitalWrit' was not declared in this scope\n",
+            "/tmp/sketch/sketch.ino:12:5: warning: unused variable 'x' [-Wunused-variable]\n"
+        );
+        let diags = parse_gcc_diagnostics(err, "sketch.ino");
+        assert_eq!(diags.len(), 2);
+        assert_eq!(
+            diags[0],
+            CompileDiagnostic {
+                file: "sketch.ino".to_string(),
+                line: 8,
+                column: 3,
+                severity: "error".to_string(),
+                message: "'digitalWrit' was not declared in this scope".to_string(),
+            }
+        );
+        assert_eq!(diags[1].severity, "warning");
+        assert_eq!(diags[1].line, 12);
+        assert_eq!(diags[1].column, 5);
+    }
+
+    #[test]
+    fn counts_intel_hex_program_bytes() {
+        let hex = ":100000000C9434000C943E000C943E000C943E0082\n:040010001122334442\n:00000001FF\n";
+        assert_eq!(count_intel_hex_bytes(hex), 20);
+    }
+}

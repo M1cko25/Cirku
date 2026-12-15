@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-2]
-status: waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-15 ("build it")
 updated: 2026-12-15
 ---
 # Wiring and Running v1 (Phase 2 screens: steps 2.4, 2.6–2.9, 2.11)
 
-Written UI description for Mico to approve before any UI code ([[Decisions]] ADR-015). Builds on the
+Written UI description, **approved by Mico on 2026-12-15** ([[Decisions]] ADR-015). Builds on the
 Phase 1 screens. Visual reference: `ui-proposal/03-wiring.png` (wiring) and `04-running-serial.png`
 (running with code and serial). No Figma calls. The engine underneath (2.1–2.3) has no UI.
 

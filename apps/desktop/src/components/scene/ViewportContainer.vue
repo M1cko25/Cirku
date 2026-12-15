@@ -6,18 +6,29 @@ import {
   type SceneCameraPose,
   type Vec3,
   type ViewportPartItem,
+  type ViewportPinHighlight,
+  type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportWireItem,
 } from '@cirku/scene'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
 import { createAddPartPayload } from '@/services/partPlacement'
 import { getCatalogPart } from '@/services/partsCatalog'
+import {
+  buildProjectNetsSummary,
+  countSignalWires,
+  formatPinHoverTooltip,
+  pickAutoWireColor,
+} from '@/services/wireService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useSimulationStore } from '@/stores/simulation'
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
+const simStore = useSimulationStore()
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
@@ -35,6 +46,8 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       category: catalog?.category,
       modelUrl: catalog?.modelUrl,
       ledColor: typeof rawColor === 'string' ? rawColor : undefined,
+      ledBrightness: simStore.ledBrightnessByPartId[part.id] ?? 0,
+      boardLeds: simStore.boardLedsByPartId[part.id],
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
@@ -42,6 +55,49 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
     }
   }),
 )
+
+const viewportWires = computed<ViewportWireItem[]>(() =>
+  projectStore.project.wires.map((wire) => ({
+    id: wire.id,
+    from: wire.from,
+    to: wire.to,
+    color: wire.color,
+    style: wire.style ?? 'curved',
+    bends3d: wire.bends3d ?? [],
+  })),
+)
+
+const projectNets = computed(() => buildProjectNetsSummary(projectStore.project))
+
+const activeHighlightedNet = computed(() =>
+  editorStore.highlightedNetId
+    ? (projectNets.value.find((n) => n.id === editorStore.highlightedNetId) ?? null)
+    : null,
+)
+
+const highlightedWireIds = computed<readonly string[]>(
+  () => activeHighlightedNet.value?.wireIds ?? [],
+)
+
+const highlightedNetPins = computed<readonly ViewportPinHighlight[]>(
+  () => activeHighlightedNet.value?.pins ?? [],
+)
+
+const hoveredPinTooltip = computed(() => {
+  const pick = editorStore.hoveredWirePin
+  if (!pick) return null
+  const part = projectStore.project.parts.find((p) => p.id === pick.partInstanceId)
+  const info = formatPinHoverTooltip(part, pick.pinId)
+  const el = containerRef.value
+  const maxW = el ? el.clientWidth : 800
+  const maxH = el ? el.clientHeight : 500
+  const left = Math.min(Math.max(pick.screenX + 14, 12), Math.max(12, maxW - 280))
+  const top = Math.min(Math.max(pick.screenY - 46, 12), Math.max(12, maxH - 56))
+  return {
+    ...info,
+    style: { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` },
+  }
+})
 
 const localPlacingPointer = computed<{
   x: number
@@ -119,6 +175,55 @@ function onPlacingPoseChange(pose: { position: Vec3; yawRad: number } | null) {
   editorStore.setPlacingLandingPose(pose)
 }
 
+function onPinHover(pick: ViewportPinPick | null) {
+  editorStore.setHoveredWirePin(pick)
+}
+
+function onWireStart(pick: ViewportPinPick) {
+  if (simStore.isEditingLocked) return
+  const from = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
+  const color = pickAutoWireColor({
+    from,
+    parts: projectStore.project.parts,
+    existingSignalWireCount: countSignalWires(projectStore.project.wires),
+  })
+  editorStore.startDraftWire(from, color)
+}
+
+function onWireAddBend(point: Vec3) {
+  if (simStore.isEditingLocked) return
+  editorStore.addDraftWireBend(point)
+}
+
+function onWireFinish(pick: ViewportPinPick) {
+  if (simStore.isEditingLocked) return
+  const draft = editorStore.draftWire
+  if (!draft) return
+  const to = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
+  const color = pickAutoWireColor({
+    from: draft.from,
+    to,
+    parts: projectStore.project.parts,
+    existingSignalWireCount: countSignalWires(projectStore.project.wires),
+  })
+  const bends2d: [number, number][] = draft.bends3d.map((p) => [
+    Math.round(p[0] * 1000 * 10) / 10,
+    Math.round(p[2] * 1000 * 10) / 10,
+  ])
+  const wireId = crypto.randomUUID()
+  projectStore.run('add_wire', {
+    id: wireId,
+    from: draft.from,
+    to,
+    color,
+    style: 'curved',
+    bends: bends2d,
+    bends3d: draft.bends3d,
+  })
+  editorStore.cancelDraftWire()
+  editorStore.selectWire(wireId)
+}
+
 function onModelError(payload: {
   partInstanceId: string
   partId: string
@@ -132,7 +237,7 @@ function onModelError(payload: {
 watch(
   () => editorStore.quickPlaceRequest,
   (req) => {
-    if (!req) return
+    if (!req || simStore.isEditingLocked) return
     const dropPos = viewportRef.value?.resolveCenterDropPosition() ?? [0, 0, 0]
     const payload = createAddPartPayload({
       partId: req.partId,
@@ -153,14 +258,25 @@ watch(
       :camera="projectStore.project.scene.camera"
       :camera-request="editorStore.cameraRequest"
       :parts="viewportParts"
+      :wires="viewportWires"
       :selected-part-id="editorStore.selectedPartId"
+      :selected-wire-id="editorStore.selectedWireId"
       :highlighted-pin="editorStore.hoveredPin"
+      :highlighted-wire-ids="highlightedWireIds"
+      :highlighted-net-pins="highlightedNetPins"
+      :draft-wire="editorStore.draftWire"
       :active-tool="editorStore.activeTool"
       :grid-snap-m="projectStore.project.scene.gridSnapM"
       :placing="viewportPlacing"
+      :locked="simStore.isEditingLocked"
       @camera-change="onCameraChange"
       @camera-move-start="editorStore.dismissCameraHint()"
       @select-part="editorStore.selectPart"
+      @select-wire="editorStore.selectWire"
+      @pin-hover="onPinHover"
+      @wire-start="onWireStart"
+      @wire-add-bend="onWireAddBend"
+      @wire-finish="onWireFinish"
       @part-transform-preview="onPartTransformPreview"
       @part-transform-commit="onPartTransformCommit"
       @part-transform-end="onPartTransformEnd"
@@ -168,6 +284,26 @@ watch(
       @model-error="onModelError"
       @fps="editorStore.setFps"
     />
+
+    <!-- Dark pin/hole hover tooltip (Wire tool) -->
+    <div
+      v-if="hoveredPinTooltip"
+      :style="hoveredPinTooltip.style"
+      class="pointer-events-none absolute z-20 flex flex-col rounded-lg bg-cirku-inverse/95 px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none"
+    >
+      <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
+      <span v-if="hoveredPinTooltip.detail" class="text-[10px] text-white/75">
+        {{ hoveredPinTooltip.detail }}
+      </span>
+    </div>
+
+    <!-- Wire-drawing hint badge -->
+    <div
+      v-if="editorStore.draftWire"
+      class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
+    >
+      Click a pin or hole to finish · Click space to bend · Backspace undo bend · Esc cancel
+    </div>
 
     <!-- Placing cursor tooltip -->
     <div
@@ -196,7 +332,7 @@ watch(
       class="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-2"
     >
       <ViewportHintBar />
-      <ViewportToolbar />
+      <ViewportToolbar :locked="simStore.isEditingLocked" />
     </div>
   </div>
 </template>

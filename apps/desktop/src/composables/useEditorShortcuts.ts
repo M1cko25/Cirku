@@ -4,6 +4,7 @@ import { createDuplicatePartPayload } from '@/services/partPlacement'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
+import { useSimulationStore } from '@/stores/simulation'
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -17,6 +18,7 @@ export function useEditorShortcuts() {
   const projectStore = useProjectStore()
   const editorStore = useEditorStore()
   const filesStore = useProjectFilesStore()
+  const simStore = useSimulationStore()
 
   function hasBlockingModal(): boolean {
     return Boolean(
@@ -65,11 +67,16 @@ export function useEditorShortcuts() {
       }
     }
 
-    // Esc cancels placement first, then exits fullscreen, then deselects.
+    // Esc cancels placement or draft wire first, then exits fullscreen, then deselects.
     if (event.key === 'Escape') {
       if (editorStore.placing) {
         event.preventDefault()
         editorStore.cancelPlacing()
+        return
+      }
+      if (editorStore.draftWire) {
+        event.preventDefault()
+        editorStore.cancelDraftWire()
         return
       }
       if (!isEditableTarget(event.target)) {
@@ -78,9 +85,19 @@ export function useEditorShortcuts() {
           editorStore.exitFullscreen()
           return
         }
+        if (editorStore.selectedWireId !== null) {
+          event.preventDefault()
+          editorStore.selectWire(null)
+          return
+        }
         if (editorStore.selectedPartId !== null) {
           event.preventDefault()
           editorStore.selectPart(null)
+          return
+        }
+        if (editorStore.activeTool === 'wire') {
+          event.preventDefault()
+          editorStore.setActiveTool('select')
           return
         }
       }
@@ -102,21 +119,24 @@ export function useEditorShortcuts() {
 
     if (isEditableTarget(event.target)) return
 
-    // Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y)
+    // Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) — locked while simulation is active
     if (mod && key === 'z') {
       event.preventDefault()
+      if (simStore.isEditingLocked) return
       if (event.shiftKey) projectStore.redo()
       else projectStore.undo()
       return
     }
     if (mod && key === 'y') {
       event.preventDefault()
+      if (simStore.isEditingLocked) return
       projectStore.redo()
       return
     }
 
     // Duplicate selected part (Ctrl+D / Cmd+D), 2 cm to the side.
     if (mod && !event.shiftKey && !event.altKey && key === 'd') {
+      if (simStore.isEditingLocked) return
       const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
       if (selected) {
         event.preventDefault()
@@ -132,7 +152,26 @@ export function useEditorShortcuts() {
 
     if (mod || event.altKey) return
 
-    // Tool shortcuts: V Select, G Move, R Rotate (when a part is selected).
+    // F focuses the selected part; H goes to Home view (camera moves stay active while running!).
+    if (key === 'f') {
+      const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
+      if (selected) {
+        event.preventDefault()
+        editorStore.requestCameraFocus([...selected.transform.position])
+      }
+      return
+    }
+
+    if (key === 'h') {
+      event.preventDefault()
+      editorStore.requestCameraHome()
+      return
+    }
+
+    // All remaining shortcuts mutate or switch editing tools — locked while running/paused.
+    if (simStore.isEditingLocked) return
+
+    // Tool shortcuts: V Select, G Move, R Rotate (when a part is selected), W Wire.
     if (key === 'v') {
       event.preventDefault()
       editorStore.setActiveTool('select')
@@ -151,23 +190,26 @@ export function useEditorShortcuts() {
       return
     }
 
-    // F focuses the selected part; H goes to Home view.
-    if (key === 'f') {
-      const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
-      if (selected) {
-        event.preventDefault()
-        editorStore.requestCameraFocus([...selected.transform.position])
-      }
+    if (key === 'w') {
+      event.preventDefault()
+      editorStore.setActiveTool('wire')
       return
     }
 
-    if (key === 'h') {
+    if (event.key === 'Backspace' && editorStore.draftWire) {
       event.preventDefault()
-      editorStore.requestCameraHome()
+      editorStore.popDraftWireBend()
       return
     }
 
     if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (editorStore.selectedWireId) {
+        event.preventDefault()
+        const id = editorStore.selectedWireId
+        projectStore.run('remove_wire', { id })
+        editorStore.selectWire(null)
+        return
+      }
       if (editorStore.selectedPartId) {
         event.preventDefault()
         const id = editorStore.selectedPartId

@@ -12,9 +12,17 @@ import {
   remove,
   writeTextFile,
 } from '@tauri-apps/plugin-fs'
-import type { Platform, PlatformOs, RecentFileCheck } from './types'
+import type {
+  CompileSketchResult,
+  Platform,
+  PlatformOs,
+  RecentFileCheck,
+  ToolchainProgress,
+  ToolchainStatus,
+} from './types'
 
 const OPEN_FILE_EVENT = 'cirku://open-file'
+const TOOLCHAIN_PROGRESS_EVENT = 'toolchain://progress'
 
 function detectPlatformOs(): PlatformOs {
   if (typeof navigator === 'undefined') return 'windows'
@@ -135,5 +143,14 @@ export function createDesktopPlatform(): Platform {
     takePendingOpenFiles: () => invoke<string[]>('take_pending_open_files'),
 
     onOpenFile: (handler) => listen<string>(OPEN_FILE_EVENT, (event) => handler(event.payload)),
+
+    getToolchainStatus: () => invoke<ToolchainStatus>('get_toolchain_status'),
+
+    ensureAvrToolchain: () => invoke<ToolchainStatus>('ensure_avr_toolchain'),
+
+    onToolchainProgress: (handler) =>
+      listen<ToolchainProgress>(TOOLCHAIN_PROGRESS_EVENT, (event) => handler(event.payload)),
+
+    compileSketch: (request) => invoke<CompileSketchResult>('compile_arduino_sketch', { request }),
   }
 }

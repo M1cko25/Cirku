@@ -335,4 +335,49 @@ describe('solveCircuit — conflict and short-circuit diagnostics', () => {
     })
     expect(result.diagnostics.some((d) => d.code === 'voltage_conflict')).toBe(true)
   })
+
+  it('joins breadboard-plugged pins via implicit contacts and scales LED brightness by pwmDuty', () => {
+    const parts = [
+      makePart('uno', 'uno'),
+      makePart('bb', 'breadboard_400'),
+      makePart('r1', 'resistor', { resistance: 220 }),
+      makePart('led', 'led_5mm', { forward_voltage: 2.0, max_current_ma: 20 }),
+    ]
+    const wires = [
+      makeWire('w1', 'uno', 'D13', 'bb', 'a10'),
+      makeWire('w2', 'bb', 'a15', 'uno', 'GND_1'),
+    ]
+    const contacts = [
+      { from: { partInstanceId: 'r1', pinId: '1' }, to: { partInstanceId: 'bb', pinId: 'e10' } },
+      { from: { partInstanceId: 'r1', pinId: '2' }, to: { partInstanceId: 'bb', pinId: 'e14' } },
+      {
+        from: { partInstanceId: 'led', pinId: 'anode' },
+        to: { partInstanceId: 'bb', pinId: 'd14' },
+      },
+      {
+        from: { partInstanceId: 'led', pinId: 'cathode' },
+        to: { partInstanceId: 'bb', pinId: 'd15' },
+      },
+    ]
+
+    const full = solveCircuit({
+      parts,
+      wires,
+      contacts,
+      catalog: TEST_CATALOG,
+      pinDrivers: [{ partInstanceId: 'uno', pinId: 'D13', mode: 'output_high' }],
+    })
+    expect(full.diagnostics).toEqual([])
+    expect(full.leds[0]!.lit).toBe(true)
+
+    const halfPwm = solveCircuit({
+      parts,
+      wires,
+      contacts,
+      catalog: TEST_CATALOG,
+      pinDrivers: [{ partInstanceId: 'uno', pinId: 'D13', mode: 'output_high', pwmDuty: 0.5 }],
+    })
+    expect(halfPwm.leds[0]!.lit).toBe(true)
+    expect(halfPwm.leds[0]!.brightness).toBeCloseTo(full.leds[0]!.brightness * 0.5, 4)
+  })
 })

@@ -32,7 +32,7 @@ function isLeftTab(value: unknown): value is LeftTab {
 }
 
 function isBottomTab(value: unknown): value is BottomTab {
-  return value === 'serial' || value === 'problems'
+  return value === 'code' || value === 'serial' || value === 'problems'
 }
 
 export function clampLayout(partial: Partial<LayoutPreferences>): LayoutPreferences {

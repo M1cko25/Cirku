@@ -35,6 +35,13 @@ export const useProjectStore = defineStore('project', () => {
     redo: () => api.redo(),
     markSaved: () => api.markSaved(),
     setCamera: (camera: CameraState) => api.setCamera(camera),
+    setFileContent: (path: string, content: string) => api.setFileContent(path, content),
+    ensureDeviceSketch: (
+      partInstanceId: string,
+      language: 'arduino' | 'micropython' | 'python',
+      mainFile: string,
+      defaultContent: string,
+    ) => api.ensureDeviceSketch(partInstanceId, language, mainFile, defaultContent),
     load: (doc: ProjectDocument, options?: LoadProjectOptions) => api.load(doc, options),
     reset: (name?: string) => api.load(newProject(name)),
   }

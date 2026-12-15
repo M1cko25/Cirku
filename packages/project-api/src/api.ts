@@ -35,6 +35,21 @@ export interface ProjectApi {
   markSaved(): void
   /** Persist the viewport camera in the project without polluting undo history or dirty state. */
   setCamera(camera: CameraState): void
+  /**
+   * Update a firmware source file in-place (marks project dirty without polluting scene undo,
+   * since Monaco maintains its own per-file text undo stack).
+   */
+  setFileContent(path: string, content: string): void
+  /**
+   * Ensure a programmable board part has a `Device` entry and default sketch file without
+   * adding a separate undo entry (called lazily when opening the Code tab or placing a board).
+   */
+  ensureDeviceSketch(
+    partInstanceId: string,
+    language: 'arduino' | 'micropython' | 'python',
+    mainFile: string,
+    defaultContent: string,
+  ): void
   /** Replace the whole document (open a file) and clear history. */
   load(project: ProjectDocument, options?: LoadProjectOptions): void
   /** Called after every change with the new document. Returns an unsubscribe function. */
@@ -101,6 +116,35 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
           camera: parsed.data,
         },
       }
+      notify()
+    },
+    setFileContent(path, content) {
+      if (!path) throw new CommandError('File path must be non-empty.')
+      const existing = project.files.find((f) => f.path === path)
+      if (existing && existing.content === content) return
+      const files = existing
+        ? project.files.map((f) => (f.path === path ? { path, content } : f))
+        : [...project.files, { path, content }]
+      project = { ...project, files }
+      currentRev = nextRev++
+      notify()
+    },
+    ensureDeviceSketch(partInstanceId, language, mainFile, defaultContent) {
+      if (!project.parts.some((p) => p.id === partInstanceId)) return
+      let changed = false
+      let devices = project.devices
+      let files = project.files
+      if (!devices.some((d) => d.partInstanceId === partInstanceId)) {
+        devices = [...devices, { id: `dev-${partInstanceId}`, partInstanceId, language, mainFile }]
+        changed = true
+      }
+      const device = devices.find((d) => d.partInstanceId === partInstanceId)!
+      if (!files.some((f) => f.path === device.mainFile)) {
+        files = [...files, { path: device.mainFile, content: defaultContent }]
+        changed = true
+      }
+      if (!changed) return
+      project = { ...project, devices, files }
       notify()
     },
     run(name, input) {

@@ -39,6 +39,7 @@ export {
   type NetLevel,
   type NetSolverInput,
   type NetSolverResult,
+  type PinContact,
   type PinDriveInput,
   type ResolvedNet,
 } from './circuit/netSolver'

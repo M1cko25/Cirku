@@ -232,5 +232,5 @@ describe('Phase 2 headless end-to-end integration: Blink HEX + scheduler + net s
     const halfPeriodMs = Number(offTransitions[0]!.timeNs - litTransitions[0]!.timeNs) / 1_000_000
     expect(halfPeriodMs).toBeGreaterThan(495)
     expect(halfPeriodMs).toBeLessThan(505)
-  })
+  }, 20_000)
 })

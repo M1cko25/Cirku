@@ -94,4 +94,34 @@ describe('TopBar', () => {
     expect(store.project.name).toBe('Untitled')
     expect(redoBtn.attributes('disabled')).toBeUndefined()
   })
+
+  it('steps, changes speed, locks undo while paused, and unlocks on Stop', async () => {
+    const store = useProjectStore()
+    store.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno 1' })
+    const wrapper = mountTopBar()
+
+    const stepBtn = wrapper.get('button[aria-label="Step simulation"]')
+    const stopBtn = wrapper.get('button[aria-label="Stop simulation"]')
+    const undoBtn = wrapper.get('button[aria-label="Undo"]')
+    const speedSelect = wrapper.get<HTMLSelectElement>('select[aria-label="Simulation speed"]')
+
+    expect(stopBtn.attributes('disabled')).toBeDefined()
+    expect(undoBtn.attributes('disabled')).toBeUndefined()
+
+    await speedSelect.setValue('2')
+    await stepBtn.trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.get('[aria-label="Simulation clock"]').text()).toBe('00:00.001')
+    })
+
+    // Editing / undo locked while simulation is paused
+    expect(stopBtn.attributes('disabled')).toBeUndefined()
+    expect(undoBtn.attributes('disabled')).toBeDefined()
+
+    // Stop resets clock and unlocks undo
+    await stopBtn.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[aria-label="Simulation clock"]').text()).toBe('00:00.000')
+    expect(undoBtn.attributes('disabled')).toBeUndefined()
+  })
 })

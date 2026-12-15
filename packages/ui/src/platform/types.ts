@@ -22,6 +22,45 @@ export interface RecentFileCheck {
   exists: boolean
 }
 
+export interface ToolchainStatus {
+  ready: boolean
+  avrVersion: string | null
+  cliVersion: string | null
+  offline: boolean
+  error: string | null
+}
+
+export interface ToolchainProgress {
+  stage: string
+  percent: number
+  message: string
+}
+
+export interface CompileDiagnostic {
+  file: string
+  line: number
+  column: number
+  severity: 'error' | 'warning'
+  message: string
+}
+
+export interface CompileSketchRequest {
+  fqbn: string
+  source: string
+  sketchName?: string
+}
+
+export interface CompileSketchResult {
+  success: boolean
+  cached: boolean
+  durationMs: number
+  hex: string | null
+  sizeBytes: number | null
+  diagnostics: CompileDiagnostic[]
+  stdout: string
+  stderr: string
+}
+
 /** Everything the UI needs from the operating system goes through this interface (tauri-command skill). */
 export interface Platform {
   readonly kind: 'desktop' | 'mock'
@@ -46,4 +85,8 @@ export interface Platform {
   closeWindow(): Promise<void>
   takePendingOpenFiles(): Promise<string[]>
   onOpenFile(handler: (path: string) => void): Promise<() => void>
+  getToolchainStatus(): Promise<ToolchainStatus>
+  ensureAvrToolchain(): Promise<ToolchainStatus>
+  onToolchainProgress(handler: (progress: ToolchainProgress) => void): Promise<() => void>
+  compileSketch(request: CompileSketchRequest): Promise<CompileSketchResult>
 }

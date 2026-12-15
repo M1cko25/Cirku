@@ -29,6 +29,14 @@ export interface PinDriveInput {
   readonly mode: PinDriverMode
   /** Optional nominal high voltage in volts (defaults to pin manifest voltage or 5 V). */
   readonly voltage?: number
+  /** Optional PWM duty cycle in `[0, 1]` when driven by hardware PWM. */
+  readonly pwmDuty?: number
+}
+
+/** Implicit physical electrical contact (e.g. a part lead plugged into a breadboard hole). */
+export interface PinContact {
+  readonly from: PinRef
+  readonly to: PinRef
 }
 
 export interface NetDriver {
@@ -36,6 +44,7 @@ export interface NetDriver {
   readonly pinId: string
   readonly kind: NetDriverKind
   readonly voltage: number
+  readonly pwmDuty?: number
 }
 
 export interface ResolvedNet {
@@ -91,6 +100,8 @@ export interface CircuitDiagnostic {
 export interface NetSolverInput {
   readonly parts: readonly PartInstance[]
   readonly wires: readonly Wire[]
+  /** Optional implicit physical contacts (e.g. component pins inserted into breadboard holes). */
+  readonly contacts?: readonly PinContact[]
   readonly catalog: ReadonlyMap<string, PartManifest>
   /** Dynamic runtime pin states (e.g. from MCU emulators). */
   readonly pinDrivers?: readonly PinDriveInput[]
@@ -188,6 +199,7 @@ interface DrivenPath {
   readonly netId: string
   readonly voltage: number
   readonly totalResistanceOhm: number
+  readonly pwmDuty: number
 }
 
 /**
@@ -223,12 +235,14 @@ function findDrivenPath(
     if (net && net.voltage !== null && net.level !== 'conflict' && net.level !== 'floating') {
       const sourceResistance = net.level === 'pullup_high' ? pullupResistanceOhm : 0
       const totalResistanceOhm = current.resistanceOhm + sourceResistance
+      const pwmDriver = net.drivers.find((d) => typeof d.pwmDuty === 'number')
+      const pwmDuty = pwmDriver?.pwmDuty ?? 1
       if (
         best === null ||
         totalResistanceOhm < best.totalResistanceOhm ||
         (totalResistanceOhm === best.totalResistanceOhm && compareAscii(net.id, best.netId) < 0)
       ) {
-        best = { netId: net.id, voltage: net.voltage, totalResistanceOhm }
+        best = { netId: net.id, voltage: net.voltage, totalResistanceOhm, pwmDuty }
       }
       // Do not traverse past a strongly driven node
       if (net.level === 'high' || net.level === 'low') {
@@ -311,10 +325,15 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     return key
   }
 
-  // 1. Register and union all wires
+  // 1. Register and union all wires and implicit physical contacts (e.g. breadboard pins)
   for (const wire of input.wires) {
     const fromKey = registerPin(wire.from)
     const toKey = registerPin(wire.to)
+    uf.union(fromKey, toKey)
+  }
+  for (const contact of input.contacts ?? []) {
+    const fromKey = registerPin(contact.from)
+    const toKey = registerPin(contact.to)
     uf.union(fromKey, toKey)
   }
 
@@ -441,7 +460,19 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
         const nominalV =
           dyn.voltage ??
           (typeof manifestPin?.voltage === 'number' ? manifestPin.voltage : defaultSupplyVoltage)
-        if (dyn.mode === 'output_high') {
+        const pwmDuty =
+          typeof dyn.pwmDuty === 'number' && Number.isFinite(dyn.pwmDuty)
+            ? Math.min(1, Math.max(0, dyn.pwmDuty))
+            : undefined
+        if (pwmDuty !== undefined && pwmDuty > 0) {
+          drivers.push({
+            partInstanceId: ref.partInstanceId,
+            pinId: ref.pinId,
+            kind: 'output_high',
+            voltage: nominalV,
+            pwmDuty,
+          })
+        } else if (dyn.mode === 'output_high') {
           drivers.push({
             partInstanceId: ref.partInstanceId,
             pinId: ref.pinId,
@@ -680,7 +711,8 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
       continue
     }
 
-    const currentA = (voltageAcross - forwardVoltage) / totalResistanceOhm
+    const effectiveDuty = Math.min(anodePath.pwmDuty, cathodePath.pwmDuty)
+    const currentA = ((voltageAcross - forwardVoltage) / totalResistanceOhm) * effectiveDuty
     const currentMa = currentA * 1000
     const lit = currentMa >= LED_MIN_LIT_CURRENT_MA
     const brightness = maxCurrentMa > 0 ? Math.min(1, currentMa / maxCurrentMa) : lit ? 1 : 0

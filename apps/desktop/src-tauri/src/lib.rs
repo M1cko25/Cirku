@@ -11,7 +11,8 @@ pub fn run() {
         .manage(PendingOpenFiles::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_opener::init());
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_shell::init());
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
@@ -36,6 +37,9 @@ pub fn run() {
             commands::project_files::take_pending_open_files,
             commands::project_files::check_recent_files,
             commands::project_files::reveal_project_file,
+            commands::compile::get_toolchain_status,
+            commands::compile::ensure_avr_toolchain,
+            commands::compile::compile_arduino_sketch,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Cirku");

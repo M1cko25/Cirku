@@ -12,6 +12,7 @@ import { formatRotationDeg, parseRotationDeg } from '@/services/propertyUnits'
 import { formatCm, parseCmInput } from '@/services/units'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useSimulationStore } from '@/stores/simulation'
 
 const props = defineProps<{
   part: PartInstance
@@ -19,6 +20,7 @@ const props = defineProps<{
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
+const simStore = useSimulationStore()
 
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 
@@ -78,6 +80,10 @@ watch(
 )
 
 function commitName() {
+  if (simStore.isEditingLocked) {
+    nameDraft.value = props.part.name
+    return
+  }
   const trimmed = nameDraft.value.trim()
   if (!trimmed) {
     nameDraft.value = props.part.name
@@ -95,6 +101,10 @@ function revertName(event: KeyboardEvent) {
 }
 
 function commitAxis(axis: 0 | 1 | 2) {
+  if (simStore.isEditingLocked) {
+    posDraft.value[axis] = formatCm(props.part.transform.position[axis])
+    return
+  }
   const raw = posDraft.value[axis]
   const parsedMetres = parseCmInput(raw)
   if (parsedMetres === null) {
@@ -129,6 +139,10 @@ function onRotationInput(value: string) {
 }
 
 function commitRotation() {
+  if (simStore.isEditingLocked) {
+    rotationDraft.value = formatRotationDeg(quaternionToYawDeg(props.part.transform.rotation))
+    return
+  }
   const parsedDeg = parseRotationDeg(rotationDraft.value)
   if (parsedDeg === null) {
     rotationInvalid.value = true
@@ -158,6 +172,7 @@ function revertRotation(event: KeyboardEvent) {
 }
 
 function duplicateCurrentPart() {
+  if (simStore.isEditingLocked) return
   const payload = createDuplicatePartPayload({
     source: props.part,
     existingParts: projectStore.project.parts,
@@ -167,6 +182,7 @@ function duplicateCurrentPart() {
 }
 
 function deleteCurrentPart() {
+  if (simStore.isEditingLocked) return
   const id = props.part.id
   projectStore.run('remove_part', { id })
   editorStore.selectPart(null)
@@ -202,8 +218,9 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
             v-model="nameDraft"
             type="text"
             maxlength="100"
+            :disabled="simStore.isEditingLocked"
             aria-label="Part name"
-            class="h-7 w-full rounded-md border border-transparent bg-transparent px-1.5 -ml-1.5 text-[14px] font-semibold text-cirku-text transition-colors hover:border-cirku-border focus:border-brand focus:bg-cirku-panel focus:outline-none focus:ring-2 focus:ring-brand/15"
+            class="h-7 w-full rounded-md border border-transparent bg-transparent px-1.5 -ml-1.5 text-[14px] font-semibold text-cirku-text transition-colors hover:border-cirku-border focus:border-brand focus:bg-cirku-panel focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-65"
             @keydown.enter="($event.target as HTMLInputElement).blur()"
             @keydown.esc.prevent="revertName"
             @blur="commitName"
@@ -247,8 +264,9 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
               v-model="posDraft[axis.index]"
               type="text"
               inputmode="decimal"
+              :disabled="simStore.isEditingLocked"
               :aria-label="`Position ${axis.label} (cm)`"
-              class="w-full min-w-0 bg-transparent font-mono text-xs text-cirku-text focus:outline-none"
+              class="w-full min-w-0 bg-transparent font-mono text-xs text-cirku-text focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
               @keydown.esc.prevent="revertAxis(axis.index, $event)"
               @blur="commitAxis(axis.index)"
@@ -263,10 +281,11 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
           type="text"
           inputmode="decimal"
           :value="rotationDraft"
+          :disabled="simStore.isEditingLocked"
           aria-label="Rotation (degrees)"
           :aria-invalid="rotationInvalid"
           :class="[
-            'h-7 w-[112px] shrink-0 rounded-md border bg-cirku-panel px-2 text-right font-mono text-xs transition-colors outline-none',
+            'h-7 w-[112px] shrink-0 rounded-md border bg-cirku-panel px-2 text-right font-mono text-xs transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-60',
             rotationInvalid
               ? 'border-status-error bg-red-50/70 text-status-error focus:border-status-error focus:ring-2 focus:ring-status-error/20'
               : 'border-cirku-border text-cirku-text focus:border-brand focus:ring-2 focus:ring-brand/15',
@@ -300,8 +319,11 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
     <div class="grid grid-cols-2 gap-2 pt-0.5">
       <button
         type="button"
-        title="Duplicate part (Ctrl+D)"
-        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-xs font-medium text-cirku-text transition-colors hover:bg-cirku-subtle focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20"
+        :disabled="simStore.isEditingLocked"
+        :title="
+          simStore.isEditingLocked ? 'Stop the simulation to edit' : 'Duplicate part (Ctrl+D)'
+        "
+        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-xs font-medium text-cirku-text transition-colors hover:bg-cirku-subtle focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-45"
         @click="duplicateCurrentPart"
       >
         <Copy class="size-3.5 text-cirku-muted" aria-hidden="true" />
@@ -310,8 +332,9 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
 
       <button
         type="button"
-        title="Delete part (Delete)"
-        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50/70 px-2.5 text-xs font-medium text-status-error transition-colors hover:border-red-300 hover:bg-red-100/80 focus:outline-none focus-visible:border-status-error focus-visible:ring-2 focus-visible:ring-status-error/20"
+        :disabled="simStore.isEditingLocked"
+        :title="simStore.isEditingLocked ? 'Stop the simulation to edit' : 'Delete part (Delete)'"
+        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50/70 px-2.5 text-xs font-medium text-status-error transition-colors hover:border-red-300 hover:bg-red-100/80 focus:outline-none focus-visible:border-status-error focus-visible:ring-2 focus-visible:ring-status-error/20 disabled:cursor-not-allowed disabled:opacity-45"
         @click="deleteCurrentPart"
       >
         <Trash2 class="size-3.5" aria-hidden="true" />

@@ -53,6 +53,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - name: Cache prefetched Arduino toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/binaries
+            apps/desktop/src-tauri/resources/arduino-data
+          key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json') }}
+      - name: Prefetch arduino-cli and AVR core
+        run: node apps/desktop/scripts/prefetch-toolchains.mjs
       - name: Build unsigned installers
         run: npm run build -- --ci
       - uses: actions/upload-artifact@v7

@@ -1,4 +1,12 @@
-import type { Platform, PlatformOs, RecentFileCheck } from './types'
+import type {
+  CompileDiagnostic,
+  CompileSketchRequest,
+  CompileSketchResult,
+  Platform,
+  PlatformOs,
+  RecentFileCheck,
+  ToolchainStatus,
+} from './types'
 
 export interface MockPlatformOptions extends Partial<Platform> {
   /** Initial virtual project files for tests or dev:web sessions. */
@@ -106,6 +114,82 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
 
     async onOpenFile() {
       return () => {}
+    },
+
+    async getToolchainStatus(): Promise<ToolchainStatus> {
+      return {
+        ready: true,
+        avrVersion: '1.8.6-mock',
+        cliVersion: '1.6.0-mock',
+        offline: true,
+        error: null,
+      }
+    },
+
+    async ensureAvrToolchain(): Promise<ToolchainStatus> {
+      return {
+        ready: true,
+        avrVersion: '1.8.6-mock',
+        cliVersion: '1.6.0-mock',
+        offline: true,
+        error: null,
+      }
+    },
+
+    async onToolchainProgress() {
+      return () => {}
+    },
+
+    async compileSketch(request: CompileSketchRequest): Promise<CompileSketchResult> {
+      const diagnostics: CompileDiagnostic[] = []
+      const sketchFile = request.sketchName ?? 'sketch.ino'
+      const lines = request.source.split(/\r?\n/)
+      lines.forEach((line, idx) => {
+        if (line.includes('#error')) {
+          diagnostics.push({
+            file: sketchFile,
+            line: idx + 1,
+            column: 1,
+            severity: 'error',
+            message: line.trim(),
+          })
+        }
+      })
+      if (!request.source.includes('void setup') || !request.source.includes('void loop')) {
+        diagnostics.push({
+          file: sketchFile,
+          line: 1,
+          column: 1,
+          severity: 'error',
+          message: 'Sketch must define void setup() and void loop()',
+        })
+      }
+      if (diagnostics.length > 0) {
+        return {
+          success: false,
+          cached: false,
+          durationMs: 12,
+          hex: null,
+          sizeBytes: null,
+          diagnostics,
+          stdout: '',
+          stderr: diagnostics
+            .map((d) => `${d.file}:${d.line}:${d.column}: error: ${d.message}`)
+            .join('\n'),
+        }
+      }
+      // Minimal valid Intel HEX placeholder for mock/dev:web (desktop compiles real firmware via arduino-cli;
+      // compilerService in apps/desktop also maps mock mode to real prebuilt Blink/Serial HEX fixtures).
+      return {
+        success: true,
+        cached: false,
+        durationMs: 15,
+        hex: ':00000001FF\n',
+        sizeBytes: 924,
+        diagnostics: [],
+        stdout: '',
+        stderr: '',
+      }
     },
 
     ...overrides,
