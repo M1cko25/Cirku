@@ -16,6 +16,7 @@ Run the [[start-session]] skill. In short:
 5. [[Skills Index]] — use a skill if one fits
 
 ## Working rules
+- **UI needs approval first:** describe any new or changed UI in text (layout, controls, states) and get Mico's approval before writing UI code. Don't use Figma MCP calls unless Mico asks ([[Decisions]] ADR-015).
 - One step from [[Implementation Phases]] at a time. Small, reviewable commits; branch per step (`phase1/1.3-tres-canvas`).
 - Commit messages: `type(scope): summary` (feat, fix, chore, docs, test, refactor). Mention the step id, e.g. `feat(scene): orbit camera presets [1.3]`.
 - If the plan is wrong, don't silently diverge: change the plan page, and log why in [[Decisions]].
