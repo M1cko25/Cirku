@@ -163,4 +163,19 @@ describe('validation and history', () => {
     api.run('rename_project', { name: 'Diverged' })
     expect(api.isDirty).toBe(true)
   })
+
+  it('supports loading a recovered project as dirty while clearing undo history', () => {
+    const api = createProjectApi(fresh())
+    api.run('rename_project', { name: 'Before' })
+    expect(api.canUndo).toBe(true)
+
+    api.load(createEmptyProject({ id: 'p2', name: 'Recovered', now: NOW }), { dirty: true })
+    expect(api.project.name).toBe('Recovered')
+    expect(api.canUndo).toBe(false)
+    expect(api.canRedo).toBe(false)
+    expect(api.isDirty).toBe(true)
+
+    api.markSaved()
+    expect(api.isDirty).toBe(false)
+  })
 })

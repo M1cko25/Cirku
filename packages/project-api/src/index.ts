@@ -7,4 +7,4 @@ export {
   type Invocation,
 } from './command'
 export { commands, registry } from './registry'
-export { createProjectApi, type ProjectApi, type RunResult } from './api'
+export { createProjectApi, type LoadProjectOptions, type ProjectApi, type RunResult } from './api'

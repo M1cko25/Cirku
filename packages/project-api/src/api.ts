@@ -17,6 +17,11 @@ export interface RunResult<O = unknown> {
   output: O
 }
 
+export interface LoadProjectOptions {
+  /** Keep the loaded project marked as having unsaved changes (e.g. crash recovery restore). */
+  dirty?: boolean
+}
+
 export interface ProjectApi {
   readonly project: ProjectDocument
   run<O = unknown>(name: string, input: unknown): RunResult<O>
@@ -31,7 +36,7 @@ export interface ProjectApi {
   /** Persist the viewport camera in the project without polluting undo history or dirty state. */
   setCamera(camera: CameraState): void
   /** Replace the whole document (open a file) and clear history. */
-  load(project: ProjectDocument): void
+  load(project: ProjectDocument, options?: LoadProjectOptions): void
   /** Called after every change with the new document. Returns an unsubscribe function. */
   subscribe(listener: (project: ProjectDocument) => void): () => void
 }
@@ -141,12 +146,12 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
       notify()
       return true
     },
-    load(next) {
+    load(next, options) {
       project = next
       undoStack = []
       redoStack = []
       currentRev = nextRev++
-      cleanRev = currentRev
+      cleanRev = options?.dirty ? -1 : currentRev
       notify()
     },
     subscribe(listener) {
