@@ -1,7 +1,7 @@
 ---
 tags: [plan, phases, roadmap]
 updated: 2026-12-15
-current_phase: 1
+current_phase: 2
 ---
 # Implementation Phases
 
@@ -74,9 +74,12 @@ total stays about the same (29–36 weeks for one developer).
 **Exit gate:** place an Uno, LED and button in 3D, save, reopen, undo/redo works, on Windows and macOS.
 
 ## Phase 2 — First board runs (the "blink" milestone)
-- [ ] 2.1 `sim-core`: virtual clock, scheduler with time slices, typed event bus, seeded RNG; headless tests in Node.
-- [ ] 2.2 `emulators`: avr8js wrapper in a Web Worker (Comlink) — load .hex, run slices, expose GPIO/UART/ADC/PWM events.
-- [ ] 2.3 Net solver: wires → nets; digital levels, pull-ups, simple LED current; pin-conflict detection.
+- [x] 2.1 `sim-core`: virtual clock, scheduler with time slices, typed event bus, seeded RNG; headless tests in Node.
+  - done 2026-12-15: `packages/sim-core` (`VirtualClock`, `createRng` + `deriveSeed`, `SimEventBus` covering `pin:change` / `uart:tx` / `uart:rx` / `adc:read` / `pwm:change`, `SimScheduler` with deterministic `(priority, ASCII id)` device & after-slice hook ordering, sync & async stepping, `scheduleAt`, and deterministic reset). Verified headless determinism in `scheduler.test.ts` and `index.test.ts`.
+- [x] 2.2 `emulators`: avr8js wrapper in a Web Worker (Comlink) — load .hex, run slices, expose GPIO/UART/ADC/PWM events.
+  - done 2026-12-15: `packages/emulators` (`avr8js@0.21.1` MIT + `comlink@4.4.2` Apache-2.0, both GPL-3.0 compatible; ADR-019). Strict IHEX8/32 parser (`intelHex.ts`), `AvrEmulator` supporting **ATmega328P** (Uno/Nano/Pro Mini: Ports B/C/D, Timers 0–2 PWM, USART0 TX/RX, 8-ch ADC) and **ATmega2560** (Mega 2560: Ports A–L, Timers 0–2 PWM, USART0 TX/RX, 16-ch ADC; Mega Timers 3–5 & USART1–3 left for later if needed), Comlink worker (`avr.worker.ts`, `avrWorkerApi.ts`, `avrWorkerClient.ts`), `SimScheduler` adapters (`avrSimDevice.ts`), and original hand-assembled prebuilt Intel HEX fixtures (`blink-atmega328p.hex` ~1 Hz PB5/D13, `serial-hello-atmega328p.hex` `"hello\n"` @ 9600 baud).
+- [x] 2.3 Net solver: wires → nets; digital levels, pull-ups, simple LED current; pin-conflict detection.
+  - done 2026-12-15: `packages/sim-core/src/circuit/netSolver.ts` (ADR-018) + pure `@cirku/parts/types` + breadboard `"connectivity"` metadata added to `breadboard_170/400/830/part.json`. Resolves wires, breadboard row strips & power rails, and `internal_pairs` into deterministic nets; computes digital levels (`high`, `low`, `pullup_high`, `floating`, `conflict`); evaluates Ohm's-law LED current & lit/overcurrent state through series resistors; emits typed diagnostics (`short_vcc_gnd`, `driver_conflict`, `voltage_conflict`, `led_no_resistor`, `led_overcurrent`, `invalid_pin`). Headless Blink+LED end-to-end integration test (`packages/emulators/src/integration.test.ts`) proves Uno Blink HEX + scheduler + breadboard + 220 Ω resistor + LED toggles at ~1 Hz with identical event logs across repeated runs.
 - [ ] 2.4 2D wiring view (from the 0.8 choice): board pinouts, drag wires pin→pin; wires mirrored as cables in 3D.
 - [ ] 2.5 Parts with behaviour: LED (brightness from PWM), push button, potentiometer (ADC).
 - [ ] 2.6 Run controls: start, pause, step, speed; sim time shown in the top bar.

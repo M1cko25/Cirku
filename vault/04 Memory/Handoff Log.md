@@ -6,6 +6,31 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Gemini 4 Neon (High) — Phase 2 simulation engine (steps 2.1, 2.2, 2.3)
+- **Steps:** 2.1, 2.2, 2.3 done (pure engine, zero `.vue` files modified) on branch `phase-2/sim-engine`.
+- **Changed:**
+  - `packages/sim-core` (2.1 & 2.3):
+    - Added `VirtualClock.reset()` (`src/clock.ts`) and `deriveSeed()` FNV-1a child seed derivation (`src/rng.ts`).
+    - Added typed `SimEventBus` (`src/events.ts`) covering `pin:change`, `uart:tx`, `uart:rx`, `adc:read`, and `pwm:change`.
+    - Added deterministic `SimScheduler` (`src/scheduler.ts`, + 5 tests in `src/scheduler.test.ts`) running registered devices and after-slice sync hooks in fixed `(priority, ASCII id)` order, supporting sync & async slices, `scheduleAt`, and deterministic `reset()`.
+    - Added circuit net solver (`src/circuit/netSolver.ts`, + 7 tests in `src/circuit/netSolver.test.ts`) resolving wires, breadboard row strips & power rails, and `internal_pairs`; computing per-net digital levels (`high`, `low`, `pullup_high`, `floating`, `conflict`); evaluating Ohm's-law LED current/brightness/overcurrent through series resistors; and emitting typed diagnostics (`short_vcc_gnd`, `driver_conflict`, `voltage_conflict`, `led_no_resistor`, `led_overcurrent`, `invalid_pin`).
+  - `packages/parts` (2.3 breadboard connectivity):
+    - Extracted pure manifest types and breadboard hole helpers (`PartManifest`, `BreadboardConnectivity`, `resolveBreadboardHoleNet`, `isValidPartPin`) into `src/types.ts`, exported as `@cirku/parts/types` (zero Vite `import.meta.glob` globals).
+    - Added top-level `"connectivity"` metadata (columns, `rowGroups: ["abcde", "fghij"]`, edge rails) to `breadboard_170/part.json`, `breadboard_400/part.json`, and `breadboard_830/part.json` (+ test in `src/index.test.ts`).
+  - `packages/emulators` (2.2 & E2E):
+    - Installed `avr8js@0.21.1` (MIT, 0 runtime deps) and `comlink@4.4.2` (Apache-2.0, 0 runtime deps) — both verified GPL-3.0 compatible.
+    - Added strict IHEX8/32 parser & encoder (`src/intelHex.ts`), MCU hardware profiles (`src/avr/profiles.ts`) for **ATmega328P** (Uno/Nano/Pro Mini) and **ATmega2560** (Mega 2560: Ports A–L, USART0, 16-ch ADC, Timers 0–2; Timers 3–5 & USART1–3 deferred until needed), pure `AvrEmulator` (`src/avr/AvrEmulator.ts`), `SimScheduler` adapters (`src/avr/avrSimDevice.ts`), and Comlink Web Worker boundary (`src/worker/avrWorkerApi.ts`, `src/worker/avr.worker.ts` exported as `@cirku/emulators/avr-worker`, `src/worker/avrWorkerClient.ts`).
+    - Committed prebuilt Intel HEX fixtures (`src/fixtures/blink-atmega328p.hex`, `src/fixtures/serial-hello-atmega328p.hex`, and `src/fixtures/index.ts`). **Provenance:** 100% original hand-assembled ATmega328P AVR machine code authored directly for Cirku (GPL-3.0-only) against the Microchip AVR Instruction Set Manual (DS40002198), with full word-by-word disassembly in comments; no third-party binaries.
+    - Added 12 unit tests (`src/avr.test.ts`, including Blink ~1 Hz, Serial `"hello\n"`, UART RX echo, GPIO `setPin`, ADC `setAdc`, Timer0 Fast PWM, ATmega2560 smoke test, Comlink RPC over Node `MessageChannel`, and determinism) and the headless Blink+LED end-to-end integration test (`src/integration.test.ts`).
+  - Vault: recorded **ADR-018** (net solver in `packages/sim-core` + `@cirku/parts/types`) and **ADR-019** (emulator/worker separation & slice-returned events) in [[Decisions]]; ticked 2.1–2.3 in [[Implementation Phases]]; updated [[Project State]].
+- **Left:** Merge `phase-2/sim-engine` into `main`, get Mico's approval on Phase 2 UI descriptions (`phase-2/ui-description`, ADR-015), then build 2.4–2.9 UI/wiring/behaviours/editor/ERC and 2.10–2.11 local `arduino-cli` compile. Optional follow-up for Mega 2560: add Timers 3–5 and USART1–3 configs if Mega sketches need them.
+- **Gotchas:**
+  - Breadboard `"connectivity"` is stored as a top-level key on `part.json` (not inside `"properties"`) so `PartInspector` does not display nested connectivity objects as property rows and `propertyMeta.test.ts` stays green.
+  - `@cirku/sim-core` imports `@cirku/parts/types` (not `@cirku/parts`) to stay free of Vite's `import.meta.glob` and `vite/client` globals; `avr.worker.ts` is kept out of `@cirku/emulators`'s barrel `src/index.ts` so importing `@cirku/emulators` in Node tests never triggers `Comlink.expose()` on global scope.
+  - `package-lock.json` was resynced after adding workspace dependencies so GitHub Actions `npm ci` stays green.
+- **Verify:** `npm run lint`, `npm run typecheck`, `npm test` (30 files, 140 tests passed), `npm run format:check`, `npm run build:web`, and `git diff origin/main -- '*.vue'` (empty).
+
+---
 ## 2026-12-15 — Claude (Opus 5.5) — 50-part perf check (step 1.8, partial)
 - **Steps:** 1.8 (partial: Windows only).
 - **Changed:** `tools/perf/make-perf-project.mjs` + generated `apps/desktop/perf/fifty-parts.cirku`; results page [[Perf Check 50 Parts]]; screenshot `06 Design/assets/phase-1-perf-50-parts-windows.png`.
