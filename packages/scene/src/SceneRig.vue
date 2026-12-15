@@ -1,14 +1,24 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useLoop, useTres } from '@tresjs/core'
 import {
   type DirectionalLight,
+  Group,
+  type LineSegments,
+  type Material,
+  Matrix3,
   MOUSE,
+  type Object3D,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
+  Raycaster,
   ShadowMaterial,
+  Vector2,
+  Vector3,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import {
   easeOutCubic,
   getFocusPose,
@@ -21,25 +31,69 @@ import {
   type Vec3,
   type ViewportCameraRequest,
   type ViewportPartItem,
+  type ViewportPlacingSpec,
+  type ViewportToolMode,
 } from './camera'
 import { SCENE_DEFAULTS } from './defaults'
 import { createMetricGridMaterial } from './gridMaterial'
+import {
+  instantiateGhostModel,
+  instantiatePartModel,
+  loadPartModel,
+  type ModelBounds,
+} from './modelCache'
+import {
+  clampAboveFloor,
+  estimateStandInSize,
+  pickSurfaceHit,
+  ROTATE_SNAP_RAD,
+  snapPlacementPosition,
+  transformsEqual,
+  type PartTransform,
+  type SurfaceHitCandidate,
+} from './placementMath'
+import {
+  boundsFromStandInSize,
+  createErrorStandIn,
+  createLandingFootprint,
+  createLoadingStandIn,
+  createOutlineBox,
+  disposeOwnedVisual,
+} from './partVisuals'
 
-const props = defineProps<{
-  camera: SceneCameraPose
-  cameraRequest: ViewportCameraRequest | null
-  parts: readonly ViewportPartItem[]
-  selectedPartId: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    camera: SceneCameraPose
+    cameraRequest: ViewportCameraRequest | null
+    parts: readonly ViewportPartItem[]
+    selectedPartId: string | null
+    activeTool?: ViewportToolMode
+    gridSnapM?: number
+    placing?: ViewportPlacingSpec | null
+  }>(),
+  {
+    activeTool: 'select',
+    gridSnapM: 0.005,
+    placing: null,
+  },
+)
 
 const emit = defineEmits<{
   cameraChange: [pose: SceneCameraPose]
   cameraMoveStart: []
   selectPart: [id: string | null]
+  partTransformPreview: [id: string, transform: PartTransform]
+  partTransformCommit: [id: string, transform: PartTransform]
+  partTransformEnd: []
+  placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
+  modelError: [
+    payload: { partInstanceId: string; partId: string; partName: string; message: string },
+  ]
+  hoverChange: [id: string | null]
   fps: [fps: number]
 }>()
 
-const { camera: activeCamera, renderer } = useTres()
+const { camera: activeCamera, renderer, scene } = useTres()
 const { onBeforeRender } = useLoop()
 
 const keyLight = shallowRef<DirectionalLight | null>(null)
@@ -48,12 +102,503 @@ const gridMaterial = createMetricGridMaterial()
 const shadowPlaneGeometry = new PlaneGeometry(4, 4)
 const shadowPlaneMaterial = new ShadowMaterial({ opacity: 0.12 })
 
-const visibleParts = computed(() => props.parts.filter((p) => p.visible))
+const partsRoot = new Group()
+partsRoot.name = 'cirku-parts-root'
+
+const ghostRoot = new Group()
+ghostRoot.name = 'cirku-placing-ghost'
+ghostRoot.visible = false
+
+const raycaster = new Raycaster()
+const floorPlane = new Plane(new Vector3(0, 1, 0), 0)
+const tempNdc = new Vector2()
+const tempVec = new Vector3()
+const tempNormal = new Vector3()
+const tempNormalMatrix = new Matrix3()
+
+const MAX_FLOOR_REACH_M = 2.5
+const CLICK_DRAG_THRESHOLD_PX = 4
+
+interface PlacedPartEntry {
+  id: string
+  partId: string
+  name: string
+  category?: string
+  modelUrl?: string
+  group: Group
+  content: Group | null
+  contentOwned: boolean
+  bounds: ModelBounds
+  outline: LineSegments | null
+  outlineKind: 'selected' | 'hovered' | null
+  loadToken: number
+}
+
+const partEntries = new Map<string, PlacedPartEntry>()
 
 let controls: OrbitControls | null = null
+let transformControls: TransformControls | null = null
 let resizeObserver: ResizeObserver | null = null
 let activePreset: SceneCameraPreset = props.camera.preset
 let isApplyingExternalPose = false
+let shiftHeld = false
+let hoveredPartId: string | null = null
+
+let isGizmoDragging = false
+let gizmoStartTransform: PartTransform | null = null
+let gizmoTargetId: string | null = null
+
+interface SurfaceSlideState {
+  partId: string
+  startClientX: number
+  startClientY: number
+  moved: boolean
+  startTransform: PartTransform
+  offsetX: number
+  offsetZ: number
+}
+let surfaceSlide: SurfaceSlideState | null = null
+
+interface PointerClickState {
+  clientX: number
+  clientY: number
+  hitPartId: string | null
+}
+let pointerClick: PointerClickState | null = null
+
+// Ghost visual resources for cleanup
+let ghostContent: Group | null = null
+let ghostContentOwned = false
+let ghostClonedMaterials: Material[] = []
+let ghostOutline: LineSegments | null = null
+let ghostFootprint: Group | null = null
+let ghostLoadToken = 0
+let lastGhostKey = ''
+
+function readGroupTransform(group: Object3D): PartTransform {
+  return {
+    position: [
+      Math.round(group.position.x * 1_000_000) / 1_000_000,
+      clampAboveFloor(group.position.y),
+      Math.round(group.position.z * 1_000_000) / 1_000_000,
+    ],
+    rotation: [
+      Math.round(group.quaternion.x * 1_000_000) / 1_000_000,
+      Math.round(group.quaternion.y * 1_000_000) / 1_000_000,
+      Math.round(group.quaternion.z * 1_000_000) / 1_000_000,
+      Math.round(group.quaternion.w * 1_000_000) / 1_000_000,
+    ],
+    scale: Math.round(group.scale.x * 1_000_000) / 1_000_000,
+  }
+}
+
+function updateCursor() {
+  const el = renderer.domElement
+  if (props.placing) {
+    el.style.cursor = 'grabbing'
+  } else if (surfaceSlide?.moved || isGizmoDragging) {
+    el.style.cursor = 'grabbing'
+  } else if (hoveredPartId && !transformControls?.axis) {
+    el.style.cursor = 'pointer'
+  } else {
+    el.style.cursor = ''
+  }
+}
+
+function setHoveredPart(id: string | null) {
+  if (hoveredPartId === id) return
+  const prev = hoveredPartId
+  hoveredPartId = id
+  if (prev) refreshEntryOutline(partEntries.get(prev))
+  if (id) refreshEntryOutline(partEntries.get(id))
+  updateCursor()
+  emit('hoverChange', id)
+}
+
+function clearEntryOutline(entry: PlacedPartEntry) {
+  if (entry.outline) {
+    entry.group.remove(entry.outline)
+    disposeOwnedVisual(entry.outline)
+    entry.outline = null
+    entry.outlineKind = null
+  }
+}
+
+function refreshEntryOutline(entry: PlacedPartEntry | undefined) {
+  if (!entry) return
+  const desired: 'selected' | 'hovered' | null =
+    entry.id === props.selectedPartId
+      ? 'selected'
+      : entry.id === hoveredPartId && !props.placing
+        ? 'hovered'
+        : null
+
+  if (entry.outlineKind === desired && entry.outline) return
+  clearEntryOutline(entry)
+  if (!desired) return
+
+  const color = desired === 'selected' ? '#e0501f' : '#71717a'
+  const opacity = desired === 'selected' ? 0.95 : 0.65
+  const pad = desired === 'selected' ? 0.0018 : 0.0012
+  const outline = createOutlineBox(entry.bounds, color, opacity, pad)
+  entry.outline = outline
+  entry.outlineKind = desired
+  entry.group.add(outline)
+}
+
+function rebuildEntryOutline(entry: PlacedPartEntry) {
+  clearEntryOutline(entry)
+  refreshEntryOutline(entry)
+}
+
+function setEntryContent(
+  entry: PlacedPartEntry,
+  content: Group,
+  owned: boolean,
+  bounds: ModelBounds,
+) {
+  if (entry.content) {
+    entry.group.remove(entry.content)
+    if (entry.contentOwned) {
+      disposeOwnedVisual(entry.content)
+    }
+  }
+  entry.content = content
+  entry.contentOwned = owned
+  entry.bounds = bounds
+  entry.group.add(content)
+  rebuildEntryOutline(entry)
+}
+
+function loadEntryModel(entry: PlacedPartEntry) {
+  const token = ++entry.loadToken
+  const fallbackSize = estimateStandInSize(entry.partId, entry.category)
+  const fallbackBounds = boundsFromStandInSize(fallbackSize)
+
+  if (!entry.modelUrl) {
+    setEntryContent(entry, createErrorStandIn(fallbackSize, entry.id), true, fallbackBounds)
+    emit('modelError', {
+      partInstanceId: entry.id,
+      partId: entry.partId,
+      partName: entry.name,
+      message: `Model for ${entry.name} could not load`,
+    })
+    return
+  }
+
+  setEntryContent(entry, createLoadingStandIn(fallbackSize, entry.id), true, fallbackBounds)
+
+  loadPartModel(entry.modelUrl)
+    .then((cached) => {
+      if (entry.loadToken !== token || !partEntries.has(entry.id)) return
+      const clone = instantiatePartModel(cached, entry.id)
+      setEntryContent(entry, clone, false, cached.bounds)
+    })
+    .catch(() => {
+      if (entry.loadToken !== token || !partEntries.has(entry.id)) return
+      setEntryContent(entry, createErrorStandIn(fallbackSize, entry.id), true, fallbackBounds)
+      emit('modelError', {
+        partInstanceId: entry.id,
+        partId: entry.partId,
+        partName: entry.name,
+        message: `Model for ${entry.name} could not load`,
+      })
+    })
+}
+
+function syncPlacedParts(parts: readonly ViewportPartItem[]) {
+  const seen = new Set<string>()
+
+  for (const part of parts) {
+    seen.add(part.id)
+    let entry = partEntries.get(part.id)
+    if (!entry) {
+      const group = new Group()
+      group.name = `part-${part.id}`
+      group.userData.partInstanceId = part.id
+      entry = {
+        id: part.id,
+        partId: part.partId,
+        name: part.name,
+        category: part.category,
+        modelUrl: part.modelUrl,
+        group,
+        content: null,
+        contentOwned: false,
+        bounds: boundsFromStandInSize(estimateStandInSize(part.partId, part.category)),
+        outline: null,
+        outlineKind: null,
+        loadToken: 0,
+      }
+      partEntries.set(part.id, entry)
+      partsRoot.add(group)
+      group.position.set(part.position[0], clampAboveFloor(part.position[1]), part.position[2])
+      group.quaternion.set(part.rotation[0], part.rotation[1], part.rotation[2], part.rotation[3])
+      group.scale.set(part.scale, part.scale, part.scale)
+      group.visible = part.visible
+      loadEntryModel(entry)
+    } else {
+      entry.name = part.name
+      entry.group.visible = part.visible
+      const isActiveDragTarget =
+        (isGizmoDragging && gizmoTargetId === part.id) ||
+        (surfaceSlide !== null && surfaceSlide.partId === part.id)
+      if (!isActiveDragTarget) {
+        entry.group.position.set(
+          part.position[0],
+          clampAboveFloor(part.position[1]),
+          part.position[2],
+        )
+        entry.group.quaternion.set(
+          part.rotation[0],
+          part.rotation[1],
+          part.rotation[2],
+          part.rotation[3],
+        )
+        entry.group.scale.set(part.scale, part.scale, part.scale)
+      }
+      if (entry.modelUrl !== part.modelUrl) {
+        entry.modelUrl = part.modelUrl
+        loadEntryModel(entry)
+      }
+    }
+  }
+
+  for (const [id, entry] of partEntries) {
+    if (seen.has(id)) continue
+    entry.loadToken++
+    if (transformControls?.object === entry.group) {
+      transformControls.detach()
+    }
+    if (hoveredPartId === id) {
+      hoveredPartId = null
+      emit('hoverChange', null)
+    }
+    clearEntryOutline(entry)
+    if (entry.content && entry.contentOwned) {
+      disposeOwnedVisual(entry.content)
+    }
+    partsRoot.remove(entry.group)
+    partEntries.delete(id)
+  }
+
+  syncTransformControls()
+}
+
+function clearGhostVisuals() {
+  if (ghostContent) {
+    ghostRoot.remove(ghostContent)
+    if (ghostContentOwned) {
+      disposeOwnedVisual(ghostContent)
+    }
+    ghostContent = null
+    ghostContentOwned = false
+  }
+  for (const mat of ghostClonedMaterials) mat.dispose()
+  ghostClonedMaterials = []
+  if (ghostOutline) {
+    ghostRoot.remove(ghostOutline)
+    disposeOwnedVisual(ghostOutline)
+    ghostOutline = null
+  }
+  if (ghostFootprint) {
+    ghostRoot.remove(ghostFootprint)
+    disposeOwnedVisual(ghostFootprint)
+    ghostFootprint = null
+  }
+}
+
+function setGhostVisuals(
+  content: Group,
+  owned: boolean,
+  clonedMaterials: Material[],
+  bounds: ModelBounds,
+) {
+  clearGhostVisuals()
+  ghostContent = content
+  ghostContentOwned = owned
+  ghostClonedMaterials = clonedMaterials
+  ghostRoot.add(content)
+
+  ghostOutline = createOutlineBox(bounds, '#e0501f', 0.75, 0.0014)
+  ghostRoot.add(ghostOutline)
+
+  ghostFootprint = createLandingFootprint(bounds, 0.002)
+  ghostRoot.add(ghostFootprint)
+}
+
+function syncGhostModel(spec: ViewportPlacingSpec | null) {
+  if (!spec) {
+    lastGhostKey = ''
+    ghostLoadToken++
+    ghostRoot.visible = false
+    clearGhostVisuals()
+    emit('placingPoseChange', null)
+    updateCursor()
+    return
+  }
+
+  const key = `${spec.partId}|${spec.modelUrl ?? ''}`
+  if (key === lastGhostKey) return
+  lastGhostKey = key
+
+  const token = ++ghostLoadToken
+  const fallbackSize = estimateStandInSize(spec.partId, spec.category)
+  const fallbackBounds = boundsFromStandInSize(fallbackSize)
+  setGhostVisuals(createLoadingStandIn(fallbackSize), true, [], fallbackBounds)
+
+  if (!spec.modelUrl) return
+  loadPartModel(spec.modelUrl)
+    .then((cached) => {
+      if (token !== ghostLoadToken || !props.placing) return
+      const { group, clonedMaterials } = instantiateGhostModel(cached)
+      setGhostVisuals(group, false, clonedMaterials, cached.bounds)
+    })
+    .catch(() => {
+      // Stand-in box stays visible for the ghost if GLB cannot be loaded.
+    })
+}
+
+function raycastParts(ndcX: number, ndcY: number, excludePartId?: string): string | null {
+  const cam = activeCamera.value
+  if (!cam) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+
+  const targets: Object3D[] = []
+  for (const entry of partEntries.values()) {
+    if (!entry.group.visible || entry.id === excludePartId) continue
+    if (entry.content) targets.push(entry.content)
+  }
+  if (targets.length === 0) return null
+
+  const hits = raycaster.intersectObjects(targets, true)
+  for (const hit of hits) {
+    let cur: Object3D | null = hit.object
+    while (cur) {
+      if (typeof cur.userData.partInstanceId === 'string') {
+        return cur.userData.partInstanceId
+      }
+      cur = cur.parent
+    }
+  }
+  return null
+}
+
+function raycastSurface(ndcX: number, ndcY: number, excludePartId?: string): Vec3 | null {
+  const cam = activeCamera.value
+  if (!cam) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+
+  const targets: Object3D[] = []
+  for (const entry of partEntries.values()) {
+    if (!entry.group.visible || entry.id === excludePartId) continue
+    if (entry.content) targets.push(entry.content)
+  }
+
+  if (targets.length > 0) {
+    const hits = raycaster.intersectObjects(targets, true)
+    const candidates: SurfaceHitCandidate[] = []
+    for (const hit of hits) {
+      if (!hit.object.userData.isPartMesh) continue
+      let normalY = 1
+      if (hit.face) {
+        tempNormalMatrix.getNormalMatrix(hit.object.matrixWorld)
+        tempNormal.copy(hit.face.normal).applyMatrix3(tempNormalMatrix).normalize()
+        normalY = tempNormal.y
+      }
+      candidates.push({
+        point: [hit.point.x, hit.point.y, hit.point.z],
+        normalY,
+      })
+    }
+    const surfaceHit = pickSurfaceHit(candidates)
+    if (surfaceHit) return surfaceHit
+  }
+
+  // Fallback to mathematical floor plane (y = 0)
+  const floorHit = raycaster.ray.intersectPlane(floorPlane, tempVec)
+  if (!floorHit) return null
+  if (Math.hypot(floorHit.x, floorHit.z) > MAX_FLOOR_REACH_M) {
+    const scale = MAX_FLOOR_REACH_M / Math.hypot(floorHit.x, floorHit.z)
+    return [floorHit.x * scale, 0, floorHit.z * scale]
+  }
+  return [floorHit.x, 0, floorHit.z]
+}
+
+function clientToNdc(clientX: number, clientY: number): { x: number; y: number } | null {
+  const rect = renderer.domElement.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return null
+  return {
+    x: ((clientX - rect.left) / rect.width) * 2 - 1,
+    y: -((clientY - rect.top) / rect.height) * 2 + 1,
+  }
+}
+
+function updateGhostPose() {
+  const spec = props.placing
+  if (!spec || !spec.pointer) {
+    ghostRoot.visible = false
+    emit('placingPoseChange', null)
+    return
+  }
+
+  const rect = renderer.domElement.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) {
+    ghostRoot.visible = false
+    emit('placingPoseChange', null)
+    return
+  }
+
+  const ndcX = (spec.pointer.x / rect.width) * 2 - 1
+  const ndcY = -(spec.pointer.y / rect.height) * 2 + 1
+  const hit = raycastSurface(ndcX, ndcY)
+  if (!hit) {
+    ghostRoot.visible = false
+    emit('placingPoseChange', null)
+    return
+  }
+
+  const snapped = snapPlacementPosition(hit, props.gridSnapM, spec.freeSnap)
+  ghostRoot.position.set(snapped[0], snapped[1], snapped[2])
+  ghostRoot.rotation.set(0, spec.rotationY, 0)
+  ghostRoot.visible = true
+  emit('placingPoseChange', { position: snapped, yawRad: spec.rotationY })
+}
+
+function resolveCenterDropPosition(): Vec3 {
+  const hit = raycastSurface(0, 0)
+  if (hit) {
+    return snapPlacementPosition(hit, props.gridSnapM, false)
+  }
+  const fallback: Vec3 = controls ? [controls.target.x, 0, controls.target.z] : [0, 0, 0]
+  return snapPlacementPosition(fallback, props.gridSnapM, false)
+}
+
+function updateTransformSnap() {
+  if (!transformControls) return
+  transformControls.setTranslationSnap(shiftHeld ? null : props.gridSnapM)
+  transformControls.setRotationSnap(shiftHeld ? null : ROTATE_SNAP_RAD)
+}
+
+function syncTransformControls() {
+  if (!transformControls) return
+  if (props.placing || props.activeTool === 'select' || !props.selectedPartId) {
+    transformControls.detach()
+    return
+  }
+  const entry = partEntries.get(props.selectedPartId)
+  if (!entry || !entry.group.visible) {
+    transformControls.detach()
+    return
+  }
+  transformControls.setMode(props.activeTool === 'rotate' ? 'rotate' : 'translate')
+  updateTransformSnap()
+  if (transformControls.object !== entry.group) {
+    transformControls.attach(entry.group)
+  }
+}
 
 function syncViewportSize() {
   const parent = renderer.domElement.parentElement
@@ -121,6 +666,7 @@ function startTween(targetPose: SceneCameraPose) {
 function setupControls() {
   const cam = activeCamera.value
   if (!cam || controls) return
+
   const nextControls = new OrbitControls(cam, renderer.domElement)
   nextControls.enableDamping = true
   nextControls.dampingFactor = 0.08
@@ -148,6 +694,243 @@ function setupControls() {
 
   controls = nextControls
   applyPoseImmediate(props.camera)
+
+  const tc = new TransformControls(cam, renderer.domElement)
+  tc.setSpace('world')
+  tc.setSize(0.75)
+  tc.setColors('#ef4444', '#16a34a', '#2563eb', '#e0501f')
+  tc.minY = 0
+  tc.showXY = false
+  tc.showYZ = false
+  tc.showXZ = false
+
+  // Remove negative-direction translate arrowheads so only the clean +X/+Y/+Z 3-arrow handle renders
+  // and no downward -Y cone pokes through the floor plane.
+  const helper = tc.getHelper()
+  const gizmoObj = helper.children.find(
+    (child) => (child as { isTransformControlsGizmo?: boolean }).isTransformControlsGizmo,
+  ) as
+    | {
+        gizmo?: { translate?: Group }
+        picker?: { translate?: Group }
+      }
+    | undefined
+  for (const container of [gizmoObj?.gizmo?.translate, gizmoObj?.picker?.translate]) {
+    if (!container) continue
+    const toRemove: Object3D[] = []
+    for (const child of container.children) {
+      const mesh = child as {
+        geometry?: {
+          computeBoundingBox?: () => void
+          boundingBox?: { getCenter: (t: Vector3) => Vector3 }
+        }
+      }
+      if (!mesh.geometry?.computeBoundingBox) continue
+      mesh.geometry.computeBoundingBox()
+      if (!mesh.geometry.boundingBox) continue
+      const c = mesh.geometry.boundingBox.getCenter(tempVec)
+      if (c.x < -0.15 || c.y < -0.15 || c.z < -0.15) {
+        toRemove.push(child)
+      }
+    }
+    for (const obj of toRemove) {
+      container.remove(obj)
+    }
+  }
+  tc.addEventListener('dragging-changed', (event) => {
+    const dragging = Boolean(event.value)
+    isGizmoDragging = dragging
+    if (controls) controls.enabled = !dragging
+    updateCursor()
+
+    const attached = tc.object
+    const partId =
+      typeof attached?.userData.partInstanceId === 'string'
+        ? attached.userData.partInstanceId
+        : null
+
+    if (dragging && attached && partId) {
+      gizmoTargetId = partId
+      gizmoStartTransform = readGroupTransform(attached)
+    } else if (!dragging && gizmoTargetId) {
+      const entry = partEntries.get(gizmoTargetId)
+      const start = gizmoStartTransform
+      const finishedId = gizmoTargetId
+      gizmoTargetId = null
+      gizmoStartTransform = null
+      if (entry && start) {
+        entry.group.position.y = clampAboveFloor(entry.group.position.y)
+        const finalTransform = readGroupTransform(entry.group)
+        if (!transformsEqual(start, finalTransform)) {
+          emit('partTransformCommit', finishedId, finalTransform)
+        }
+      }
+      emit('partTransformEnd')
+    }
+  })
+
+  tc.addEventListener('objectChange', () => {
+    if (!isGizmoDragging || !gizmoTargetId) return
+    const attached = tc.object
+    if (!attached) return
+    attached.position.y = clampAboveFloor(attached.position.y)
+    emit('partTransformPreview', gizmoTargetId, readGroupTransform(attached))
+  })
+
+  transformControls = tc
+  scene.value.add(helper)
+  updateTransformSnap()
+  syncTransformControls()
+}
+
+function onCanvasPointerDown(event: PointerEvent) {
+  if (event.button !== 0 || props.placing) return
+  if (transformControls?.axis || isGizmoDragging) return
+
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  if (!ndc) return
+  const hitId = raycastParts(ndc.x, ndc.y)
+
+  if (props.activeTool === 'move' && hitId) {
+    const entry = partEntries.get(hitId)
+    if (entry) {
+      const surfaceHit = raycastSurface(ndc.x, ndc.y, hitId)
+      const startTransform = readGroupTransform(entry.group)
+      surfaceSlide = {
+        partId: hitId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        moved: false,
+        startTransform,
+        offsetX: surfaceHit ? entry.group.position.x - surfaceHit[0] : 0,
+        offsetZ: surfaceHit ? entry.group.position.z - surfaceHit[2] : 0,
+      }
+      if (controls) controls.enabled = false
+      if (transformControls) transformControls.enabled = false
+      window.addEventListener('pointermove', onWindowSlideMove)
+      window.addEventListener('pointerup', onWindowSlideUp)
+      window.addEventListener('pointercancel', onWindowSlideUp)
+      return
+    }
+  }
+
+  pointerClick = {
+    clientX: event.clientX,
+    clientY: event.clientY,
+    hitPartId: hitId,
+  }
+}
+
+function onWindowSlideMove(event: PointerEvent) {
+  if (!surfaceSlide) return
+  const entry = partEntries.get(surfaceSlide.partId)
+  if (!entry) return
+
+  const dist = Math.hypot(
+    event.clientX - surfaceSlide.startClientX,
+    event.clientY - surfaceSlide.startClientY,
+  )
+  if (!surfaceSlide.moved && dist >= CLICK_DRAG_THRESHOLD_PX) {
+    surfaceSlide.moved = true
+    if (props.selectedPartId !== surfaceSlide.partId) {
+      emit('selectPart', surfaceSlide.partId)
+    }
+    updateCursor()
+  }
+  if (!surfaceSlide.moved) return
+
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  if (!ndc) return
+  const surfaceHit = raycastSurface(ndc.x, ndc.y, surfaceSlide.partId)
+  if (!surfaceHit) return
+
+  const rawPos: Vec3 = [
+    surfaceHit[0] + surfaceSlide.offsetX,
+    surfaceHit[1],
+    surfaceHit[2] + surfaceSlide.offsetZ,
+  ]
+  const snapped = snapPlacementPosition(rawPos, props.gridSnapM, event.shiftKey || shiftHeld)
+  entry.group.position.set(snapped[0], snapped[1], snapped[2])
+  emit('partTransformPreview', surfaceSlide.partId, readGroupTransform(entry.group))
+}
+
+function onWindowSlideUp() {
+  window.removeEventListener('pointermove', onWindowSlideMove)
+  window.removeEventListener('pointerup', onWindowSlideUp)
+  window.removeEventListener('pointercancel', onWindowSlideUp)
+
+  if (controls && !isGizmoDragging) {
+    controls.enabled = true
+  }
+  if (transformControls) {
+    transformControls.enabled = true
+  }
+
+  const slide = surfaceSlide
+  surfaceSlide = null
+  updateCursor()
+  if (!slide) return
+
+  const entry = partEntries.get(slide.partId)
+  if (!slide.moved) {
+    emit('selectPart', slide.partId)
+    return
+  }
+  if (entry) {
+    entry.group.position.y = clampAboveFloor(entry.group.position.y)
+    const finalTransform = readGroupTransform(entry.group)
+    if (!transformsEqual(slide.startTransform, finalTransform)) {
+      emit('partTransformCommit', slide.partId, finalTransform)
+    }
+  }
+  emit('partTransformEnd')
+}
+
+function onCanvasPointerMove(event: PointerEvent) {
+  if (props.placing || isGizmoDragging || surfaceSlide) return
+  if (transformControls?.axis) {
+    setHoveredPart(null)
+    return
+  }
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  if (!ndc) return
+  setHoveredPart(raycastParts(ndc.x, ndc.y))
+}
+
+function onCanvasPointerUp(event: PointerEvent) {
+  if (!pointerClick) return
+  const click = pointerClick
+  pointerClick = null
+  if (event.button !== 0 || isGizmoDragging) return
+
+  const dist = Math.hypot(event.clientX - click.clientX, event.clientY - click.clientY)
+  if (dist >= CLICK_DRAG_THRESHOLD_PX) return
+
+  if (click.hitPartId) {
+    emit('selectPart', click.hitPartId)
+  } else if (props.selectedPartId !== null) {
+    emit('selectPart', null)
+  }
+}
+
+function onCanvasPointerLeave() {
+  setHoveredPart(null)
+}
+
+function onWindowKeyChange(event: KeyboardEvent) {
+  if (event.key !== 'Shift') return
+  const next = event.type === 'keydown'
+  if (shiftHeld !== next) {
+    shiftHeld = next
+    updateTransformSnap()
+  }
+}
+
+function onWindowBlur() {
+  if (shiftHeld) {
+    shiftHeld = false
+    updateTransformSnap()
+  }
 }
 
 watch(
@@ -159,7 +942,13 @@ watch(
 )
 
 onMounted(() => {
+  scene.value.add(partsRoot)
+  scene.value.add(ghostRoot)
   setupControls()
+  syncPlacedParts(props.parts)
+  syncGhostModel(props.placing)
+  updateGhostPose()
+
   if (keyLight.value) {
     keyLight.value.shadow.mapSize.set(1024, 1024)
   }
@@ -169,6 +958,15 @@ onMounted(() => {
     resizeObserver.observe(parent)
   }
   syncViewportSize()
+
+  // Capture phase so Move-mode surface slide disables OrbitControls before OrbitControls starts.
+  renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown, { capture: true })
+  renderer.domElement.addEventListener('pointermove', onCanvasPointerMove)
+  renderer.domElement.addEventListener('pointerup', onCanvasPointerUp)
+  renderer.domElement.addEventListener('pointerleave', onCanvasPointerLeave)
+  window.addEventListener('keydown', onWindowKeyChange)
+  window.addEventListener('keyup', onWindowKeyChange)
+  window.addEventListener('blur', onWindowBlur)
 })
 
 function vec3Near(a: Vec3, b: Vec3): boolean {
@@ -176,6 +974,46 @@ function vec3Near(a: Vec3, b: Vec3): boolean {
     Math.abs(a[0] - b[0]) < 1e-3 && Math.abs(a[1] - b[1]) < 1e-3 && Math.abs(a[2] - b[2]) < 1e-3
   )
 }
+
+watch(
+  () => props.parts,
+  (parts) => syncPlacedParts(parts),
+  { deep: true },
+)
+
+watch(
+  () => props.selectedPartId,
+  (nextId, prevId) => {
+    if (prevId) refreshEntryOutline(partEntries.get(prevId))
+    if (nextId) refreshEntryOutline(partEntries.get(nextId))
+    syncTransformControls()
+  },
+)
+
+watch(
+  () => props.activeTool,
+  () => syncTransformControls(),
+)
+
+watch(
+  () => props.gridSnapM,
+  () => {
+    updateTransformSnap()
+    if (props.placing) updateGhostPose()
+  },
+)
+
+watch(
+  () => props.placing,
+  (spec) => {
+    if (spec) setHoveredPart(null)
+    syncGhostModel(spec)
+    updateGhostPose()
+    syncTransformControls()
+    updateCursor()
+  },
+  { deep: true },
+)
 
 watch(
   () => props.camera,
@@ -249,27 +1087,51 @@ const { off } = onBeforeRender(() => {
   }
 })
 
-function onPartClick(id: string, event: { stopPropagation?: () => void }) {
-  event.stopPropagation?.()
-  emit('selectPart', id)
-}
-
-function onFloorClick() {
-  if (props.selectedPartId !== null) {
-    emit('selectPart', null)
-  }
-}
-
 onBeforeUnmount(() => {
   off()
+  renderer.domElement.removeEventListener('pointerdown', onCanvasPointerDown, { capture: true })
+  renderer.domElement.removeEventListener('pointermove', onCanvasPointerMove)
+  renderer.domElement.removeEventListener('pointerup', onCanvasPointerUp)
+  renderer.domElement.removeEventListener('pointerleave', onCanvasPointerLeave)
+  window.removeEventListener('pointermove', onWindowSlideMove)
+  window.removeEventListener('pointerup', onWindowSlideUp)
+  window.removeEventListener('pointercancel', onWindowSlideUp)
+  window.removeEventListener('keydown', onWindowKeyChange)
+  window.removeEventListener('keyup', onWindowKeyChange)
+  window.removeEventListener('blur', onWindowBlur)
+
   resizeObserver?.disconnect()
   resizeObserver = null
+
+  if (transformControls) {
+    transformControls.detach()
+    scene.value.remove(transformControls.getHelper())
+    transformControls.dispose()
+    transformControls = null
+  }
   controls?.dispose()
   controls = null
+
+  clearGhostVisuals()
+  scene.value.remove(ghostRoot)
+
+  for (const entry of partEntries.values()) {
+    clearEntryOutline(entry)
+    if (entry.content && entry.contentOwned) {
+      disposeOwnedVisual(entry.content)
+    }
+  }
+  partEntries.clear()
+  scene.value.remove(partsRoot)
+
   gridGeometry.dispose()
   gridMaterial.dispose()
   shadowPlaneGeometry.dispose()
   shadowPlaneMaterial.dispose()
+})
+
+defineExpose({
+  resolveCenterDropPosition,
 })
 </script>
 
@@ -299,7 +1161,6 @@ onBeforeUnmount(() => {
     :material="gridMaterial"
     :rotation="[-Math.PI / 2, 0, 0]"
     :position="[0, 0, 0]"
-    @click="onFloorClick"
   />
 
   <!-- Shadow catcher directly beneath the grid -->
@@ -310,27 +1171,4 @@ onBeforeUnmount(() => {
     :position="[0, -0.0003, 0]"
     receive-shadow
   />
-
-  <!-- Lightweight proxy meshes for placed parts until GLB loading arrives in step 1.4 -->
-  <TresGroup
-    v-for="part in visibleParts"
-    :key="part.id"
-    :position="part.position"
-    :quaternion="part.rotation"
-    :scale="[part.scale, part.scale, part.scale]"
-  >
-    <TresMesh
-      :position="[0, 0.008, 0]"
-      cast-shadow
-      receive-shadow
-      @click="onPartClick(part.id, $event)"
-    >
-      <TresBoxGeometry :args="[0.055, 0.016, 0.04]" />
-      <TresMeshStandardMaterial
-        :color="part.id === selectedPartId ? '#e0501f' : '#256b7a'"
-        :roughness="0.45"
-        :metalness="0.1"
-      />
-    </TresMesh>
-  </TresGroup>
 </template>

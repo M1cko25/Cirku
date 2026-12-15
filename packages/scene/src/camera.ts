@@ -14,14 +14,29 @@ export type ViewportCameraRequest =
   | { kind: 'focus'; target: Vec3; seq: number }
   | { kind: 'home'; seq: number }
 
+export type ViewportToolMode = 'select' | 'move' | 'rotate'
+
 export interface ViewportPartItem {
   id: string
   partId: string
   name: string
+  category?: string
+  modelUrl?: string
   position: Vec3
   rotation: [number, number, number, number]
   scale: number
   visible: boolean
+}
+
+export interface ViewportPlacingSpec {
+  partId: string
+  name: string
+  category?: string
+  modelUrl?: string
+  rotationY: number
+  /** Client pointer coordinates (relative to viewport element), or null when cursor is outside. */
+  pointer: { x: number; y: number } | null
+  freeSnap: boolean
 }
 
 const PRESET_OFFSETS: Record<SceneCameraPreset, Vec3> = {
