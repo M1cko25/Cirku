@@ -146,9 +146,7 @@ onMounted(() => {
 
 function vec3Near(a: Vec3, b: Vec3): boolean {
   return (
-    Math.abs(a[0] - b[0]) < 1e-3 &&
-    Math.abs(a[1] - b[1]) < 1e-3 &&
-    Math.abs(a[2] - b[2]) < 1e-3
+    Math.abs(a[0] - b[0]) < 1e-3 && Math.abs(a[1] - b[1]) < 1e-3 && Math.abs(a[2] - b[2]) < 1e-3
   )
 }
 
@@ -247,12 +245,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <TresPerspectiveCamera
-    :position="camera.position"
-    :fov="45"
-    :near="0.005"
-    :far="30"
-  />
+  <TresPerspectiveCamera :position="camera.position" :fov="45" :near="0.005" :far="30" />
 
   <!-- Soft ambient + sky/ground fill + directional key light with shadows -->
   <TresAmbientLight :intensity="0.7" />

@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { Box, Cpu } from '@lucide/vue'
+import { useEditorStore } from '@/stores/editor'
+import type { LeftTab } from '@/types/layout'
+
+const editorStore = useEditorStore()
+
+const items: { id: LeftTab; label: string; icon: typeof Cpu }[] = [
+  { id: 'parts', label: 'Parts', icon: Cpu },
+  { id: 'scene', label: 'Scene', icon: Box },
+]
+
+function isActive(tab: LeftTab): boolean {
+  return !editorStore.leftCollapsed && editorStore.activeLeftTab === tab
+}
+</script>
+
+<template>
+  <nav
+    aria-label="Primary panels"
+    class="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-cirku-border bg-cirku-panel py-2 select-none"
+  >
+    <button
+      v-for="item in items"
+      :key="item.id"
+      type="button"
+      :aria-pressed="isActive(item.id)"
+      :class="[
+        'flex w-11.5 flex-col items-center justify-center gap-1 rounded-lg py-2 transition-colors',
+        isActive(item.id)
+          ? 'bg-brand-subtle text-brand'
+          : 'text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
+      ]"
+      @click="editorStore.selectLeftTab(item.id)"
+    >
+      <component :is="item.icon" class="size-4.5" :stroke-width="1.8" />
+      <span class="text-[9.5px] font-semibold uppercase tracking-wider leading-none">
+        {{ item.label }}
+      </span>
+    </button>
+  </nav>
+</template>

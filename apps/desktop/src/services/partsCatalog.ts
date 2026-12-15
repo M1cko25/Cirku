@@ -1,10 +1,5 @@
 import { getPartThumbnail, partCatalog, type PartManifest } from '@cirku/parts'
-import type {
-  CatalogPartItem,
-  PartFilterChip,
-  PartGroupKey,
-  PartGroupSection,
-} from '@/types/parts'
+import type { CatalogPartItem, PartFilterChip, PartGroupKey, PartGroupSection } from '@/types/parts'
 
 export const PART_FILTER_CHIPS: readonly { key: PartFilterChip; label: string }[] = [
   { key: 'all', label: 'All' },

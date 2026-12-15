@@ -81,7 +81,9 @@ function defaultStorage(): Storage | null {
   }
 }
 
-export function loadLayoutPreferences(storage: Storage | null = defaultStorage()): LayoutPreferences {
+export function loadLayoutPreferences(
+  storage: Storage | null = defaultStorage(),
+): LayoutPreferences {
   if (!storage) return { ...DEFAULT_LAYOUT }
   try {
     const raw = storage.getItem(LAYOUT_STORAGE_KEY)

@@ -1,11 +1,4 @@
-export type PartFilterChip =
-  | 'all'
-  | 'boards'
-  | 'sensors'
-  | 'output'
-  | 'input'
-  | 'power'
-  | 'other'
+export type PartFilterChip = 'all' | 'boards' | 'sensors' | 'output' | 'input' | 'power' | 'other'
 
 export type PartGroupKey = Exclude<PartFilterChip, 'all'>
 

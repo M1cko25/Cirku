@@ -1,10 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import {
-  clampLayout,
-  loadLayoutPreferences,
-  saveLayoutPreferences,
-} from '@/services/layoutStorage'
+import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
 import type {
   BottomTab,
   CameraPresetId,

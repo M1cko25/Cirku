@@ -1,10 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
-import {
-  createEmptyProject,
-  type CameraState,
-  type ProjectDocument,
-} from '@cirku/project-format'
+import { createEmptyProject, type CameraState, type ProjectDocument } from '@cirku/project-format'
 import { createProjectApi } from '@cirku/project-api'
 
 function newProject(name?: string): ProjectDocument {

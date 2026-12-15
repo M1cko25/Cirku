@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { PanelRightClose } from '@lucide/vue'
+import PartInspector from '@/components/inspector/PartInspector.vue'
+import ProjectSummary from '@/components/inspector/ProjectSummary.vue'
+import { useEditorStore } from '@/stores/editor'
+import { useProjectStore } from '@/stores/project'
+
+const projectStore = useProjectStore()
+const editorStore = useEditorStore()
+
+const selectedPart = computed(
+  () => projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId) ?? null,
+)
+</script>
+
+<template>
+  <aside aria-label="Inspector" class="flex h-full min-h-0 flex-col bg-cirku-panel select-none">
+    <div
+      class="flex shrink-0 items-center justify-between border-b border-cirku-border px-3.5 py-2.5"
+    >
+      <h2 class="text-[13px] font-semibold text-cirku-text">
+        {{ selectedPart ? 'Part Inspector' : 'Inspector' }}
+      </h2>
+      <button
+        type="button"
+        aria-label="Collapse inspector"
+        class="inline-flex size-6 items-center justify-center rounded text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
+        @click="editorStore.setRightCollapsed(true)"
+      >
+        <PanelRightClose class="size-3.5" />
+      </button>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <PartInspector v-if="selectedPart" :part="selectedPart" />
+      <ProjectSummary v-else />
+    </div>
+  </aside>
+</template>
