@@ -35,6 +35,15 @@
     ],
     "category": "DeveloperTool",
     "shortDescription": "3D IoT simulator",
-    "longDescription": "Build a whole IoT system (boards running real firmware, sensors, network, MQTT broker and dashboard) in a 3D scene before buying hardware."
+    "longDescription": "Build a whole IoT system (boards running real firmware, sensors, network, MQTT broker and dashboard) in a 3D scene before buying hardware.",
+    "fileAssociations": [
+      {
+        "ext": ["cirku"],
+        "name": "Cirku Project",
+        "description": "Cirku 3D IoT Simulator Project",
+        "mimeType": "application/vnd.cirku.project+json",
+        "role": "Editor"
+      }
+    ]
   }
 }

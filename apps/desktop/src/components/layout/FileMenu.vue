@@ -1,0 +1,158 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import {
+  ChevronDown,
+  Clock,
+  FilePlus2,
+  Folder,
+  FolderOpen,
+  LogOut,
+  Save,
+  SaveAll,
+  Trash2,
+} from '@lucide/vue'
+import { usePlatform } from '@cirku/ui'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useProjectFilesStore } from '@/stores/projectFiles'
+
+const platform = usePlatform()
+const filesStore = useProjectFilesStore()
+
+const modKey = computed(() => (platform.os === 'macos' ? 'Cmd' : 'Ctrl'))
+
+function onOpenChange(open: boolean) {
+  if (open) {
+    void filesStore.refreshRecentFiles(platform)
+  }
+}
+</script>
+
+<template>
+  <DropdownMenu @update:open="onOpenChange">
+    <DropdownMenuTrigger as-child>
+      <button
+        type="button"
+        aria-label="File menu"
+        class="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-cirku-text transition-colors hover:bg-cirku-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-cirku-subtle"
+      >
+        <div
+          class="flex size-6.5 shrink-0 items-center justify-center rounded-md bg-brand text-white shadow-2xs"
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 24 24" class="size-4" fill="none">
+            <path
+              d="M15.8 7.6A5.6 5.6 0 1 0 15.8 16.4"
+              stroke="currentColor"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <span class="text-[15px] font-semibold tracking-tight text-cirku-text">Cirku</span>
+        <ChevronDown class="size-3.5 text-cirku-muted" aria-hidden="true" />
+      </button>
+    </DropdownMenuTrigger>
+
+    <DropdownMenuContent align="start" class="w-60">
+      <DropdownMenuItem @select="void filesStore.newProject(platform)">
+        <FilePlus2 class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>New project</span>
+        <DropdownMenuShortcut>{{ modKey }}+N</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem @select="void filesStore.openProjectDialog(platform)">
+        <FolderOpen class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Open…</span>
+        <DropdownMenuShortcut>{{ modKey }}+O</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <Clock class="size-3.5 shrink-0 text-cirku-muted" />
+          <span>Open recent</span>
+        </DropdownMenuSubTrigger>
+
+        <DropdownMenuSubContent class="w-76">
+          <template v-if="filesStore.recentFiles.length === 0">
+            <DropdownMenuItem disabled class="text-xs text-cirku-muted">
+              No recent projects
+            </DropdownMenuItem>
+          </template>
+
+          <template v-else>
+            <DropdownMenuItem
+              v-for="entry in filesStore.recentFiles"
+              :key="entry.path"
+              :class="[
+                'flex-col items-start gap-0.5 py-1.5',
+                entry.missing && 'text-cirku-muted opacity-60',
+              ]"
+              :title="entry.missing ? `${entry.path} (File not found)` : entry.path"
+              @select="void filesStore.openRecentEntry(platform, entry)"
+            >
+              <div class="flex w-full items-center justify-between gap-2">
+                <span class="truncate text-[13px] font-medium">
+                  {{ entry.name }}
+                </span>
+                <span
+                  v-if="entry.missing"
+                  class="shrink-0 rounded bg-cirku-subtle px-1 py-0.5 text-[10px] font-normal text-cirku-muted"
+                >
+                  Missing
+                </span>
+              </div>
+              <span class="w-full truncate font-mono text-[11px] text-cirku-muted">
+                {{ entry.folder || entry.path }}
+              </span>
+            </DropdownMenuItem>
+
+            <DropdownMenuSeparator />
+
+            <DropdownMenuItem @select="void filesStore.clearRecent(platform)">
+              <Trash2 class="size-3.5 shrink-0 text-cirku-muted" />
+              <span>Clear recent</span>
+            </DropdownMenuItem>
+          </template>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+
+      <DropdownMenuItem @select="void filesStore.saveProject(platform)">
+        <Save class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Save</span>
+        <DropdownMenuShortcut>{{ modKey }}+S</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem @select="void filesStore.saveProjectAs(platform)">
+        <SaveAll class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Save as…</span>
+        <DropdownMenuShortcut>{{ modKey }}+Shift+S</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuSeparator />
+
+      <DropdownMenuItem
+        :disabled="!filesStore.canRevealInFolder"
+        @select="void filesStore.revealCurrentInFolder(platform)"
+      >
+        <Folder class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Show in folder</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem @select="void filesStore.quitApp(platform)">
+        <LogOut class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Quit</span>
+        <DropdownMenuShortcut>{{ modKey }}+Q</DropdownMenuShortcut>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+</template>

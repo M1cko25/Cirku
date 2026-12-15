@@ -1,9 +1,139 @@
 import { getVersion } from '@tauri-apps/api/app'
-import type { Platform } from './types'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { documentDir, join } from '@tauri-apps/api/path'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { open, save } from '@tauri-apps/plugin-dialog'
+import {
+  BaseDirectory,
+  exists,
+  mkdir,
+  readTextFile,
+  remove,
+  writeTextFile,
+} from '@tauri-apps/plugin-fs'
+import type { Platform, PlatformOs, RecentFileCheck } from './types'
+
+const OPEN_FILE_EVENT = 'cirku://open-file'
+
+function detectPlatformOs(): PlatformOs {
+  if (typeof navigator === 'undefined') return 'windows'
+  const ua = `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`.toLowerCase()
+  if (ua.includes('mac')) return 'macos'
+  if (ua.includes('linux')) return 'linux'
+  return 'windows'
+}
+
+function parentRelativeDir(relativePath: string): string {
+  const normalized = relativePath.replace(/\\/g, '/')
+  const idx = normalized.lastIndexOf('/')
+  return idx > 0 ? normalized.slice(0, idx) : ''
+}
 
 export function createDesktopPlatform(): Platform {
+  const os = detectPlatformOs()
+
   return {
     kind: 'desktop',
+    os,
     appVersion: () => getVersion(),
+
+    async openFileDialog(options) {
+      const selected = await open({
+        multiple: false,
+        directory: false,
+        title: options?.title,
+        defaultPath: options?.defaultPath,
+        filters: options?.filters,
+      })
+      if (Array.isArray(selected)) return selected[0] ?? null
+      return selected ?? null
+    },
+
+    async saveFileDialog(options) {
+      const selected = await save({
+        title: options?.title,
+        defaultPath: options?.defaultPath,
+        filters: options?.filters,
+      })
+      return selected ?? null
+    },
+
+    readTextFile: (path) => readTextFile(path),
+    writeTextFile: (path, contents) => writeTextFile(path, contents),
+
+    async getDefaultProjectsDir() {
+      try {
+        const docs = await documentDir()
+        try {
+          await mkdir('Cirku', { baseDir: BaseDirectory.Document, recursive: true })
+        } catch {
+          // Directory may already exist or Documents may be read-only; dialog still handles it.
+        }
+        return await join(docs, 'Cirku')
+      } catch {
+        return null
+      }
+    },
+
+    async readAppDataTextFile(relativePath) {
+      const present = await exists(relativePath, { baseDir: BaseDirectory.AppData })
+      if (!present) return null
+      return readTextFile(relativePath, { baseDir: BaseDirectory.AppData })
+    },
+
+    async writeAppDataTextFile(relativePath, contents) {
+      const dir = parentRelativeDir(relativePath)
+      try {
+        await mkdir(dir, { baseDir: BaseDirectory.AppData, recursive: true })
+      } catch {
+        // Parent may already exist.
+      }
+      await writeTextFile(relativePath, contents, { baseDir: BaseDirectory.AppData })
+    },
+
+    async removeAppDataFile(relativePath) {
+      const present = await exists(relativePath, { baseDir: BaseDirectory.AppData })
+      if (present) {
+        await remove(relativePath, { baseDir: BaseDirectory.AppData })
+      }
+    },
+
+    checkRecentFiles: () => invoke<RecentFileCheck[]>('check_recent_files'),
+
+    revealInFolder: (path) => invoke<void>('reveal_project_file', { path }),
+
+    async setWindowTitle(title) {
+      if (typeof document !== 'undefined') {
+        document.title = title
+      }
+      await getCurrentWindow().setTitle(title)
+    },
+
+    async onCloseRequested(handler) {
+      const win = getCurrentWindow()
+      let handling = false
+      return win.onCloseRequested(async (event) => {
+        event.preventDefault()
+        if (handling) return
+        handling = true
+        try {
+          const shouldClose = await handler()
+          if (shouldClose) {
+            await win.destroy()
+          }
+        } finally {
+          handling = false
+        }
+      })
+    },
+
+    async closeWindow() {
+      await getCurrentWindow().destroy()
+    },
+
+    takePendingOpenFiles: () => invoke<string[]>('take_pending_open_files'),
+
+    onOpenFile: (handler) => listen<string>(OPEN_FILE_EVENT, (event) => handler(event.payload)),
   }
 }

@@ -3,5 +3,28 @@
   "identifier": "default",
   "description": "Permissions for the main window. Grant the minimum (tauri-command skill).",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$APPDATA" },
+        { "path": "$APPDATA/recent-files.json" },
+        { "path": "$APPDATA/recovery" },
+        { "path": "$APPDATA/recovery/**" },
+        { "path": "$DOCUMENT/Cirku" },
+        { "path": "$DOCUMENT/Cirku/**" }
+      ]
+    },
+    "fs:allow-read-text-file",
+    "fs:allow-write-text-file",
+    "fs:allow-exists",
+    "fs:allow-mkdir",
+    "fs:allow-remove"
+  ]
 }

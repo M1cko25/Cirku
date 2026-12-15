@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { createEmptyProject, type CameraState, type ProjectDocument } from '@cirku/project-format'
-import { createProjectApi } from '@cirku/project-api'
+import { createProjectApi, type LoadProjectOptions } from '@cirku/project-api'
 
 function newProject(name?: string): ProjectDocument {
   return createEmptyProject({ id: crypto.randomUUID(), name, now: new Date().toISOString() })
@@ -26,6 +26,7 @@ export const useProjectStore = defineStore('project', () => {
 
   return {
     project,
+    version: computed(() => version.value),
     canUndo,
     canRedo,
     isDirty,
@@ -34,7 +35,7 @@ export const useProjectStore = defineStore('project', () => {
     redo: () => api.redo(),
     markSaved: () => api.markSaved(),
     setCamera: (camera: CameraState) => api.setCamera(camera),
-    load: (doc: ProjectDocument) => api.load(doc),
+    load: (doc: ProjectDocument, options?: LoadProjectOptions) => api.load(doc, options),
     reset: (name?: string) => api.load(newProject(name)),
   }
 })

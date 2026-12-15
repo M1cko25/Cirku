@@ -1,15 +1,28 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Play, Redo2, Square, StepForward, Undo2 } from '@lucide/vue'
+import { usePlatform } from '@cirku/ui'
+import FileMenu from '@/components/layout/FileMenu.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useProjectStore } from '@/stores/project'
+import { useProjectFilesStore } from '@/stores/projectFiles'
 
+const platform = usePlatform()
 const projectStore = useProjectStore()
+const filesStore = useProjectFilesStore()
 
 const isRenaming = ref(false)
 const draftName = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
+
+const modKey = computed(() => (platform.os === 'macos' ? 'Cmd' : 'Ctrl'))
+
+const titleButtonTooltip = computed(() =>
+  filesStore.currentFilePath
+    ? `${filesStore.currentFilePath} — Click to rename project`
+    : 'Click to rename project',
+)
 
 function startRename() {
   draftName.value = projectStore.project.name
@@ -46,24 +59,9 @@ watch(
   <header
     class="relative flex h-12 shrink-0 items-center justify-between border-b border-cirku-border bg-cirku-panel px-3 select-none"
   >
-    <!-- Left: Cirku brand + inline editable project name + Saved status -->
-    <div class="flex min-w-0 items-center gap-2.5">
-      <div class="flex items-center gap-2">
-        <div
-          class="flex size-6.5 shrink-0 items-center justify-center rounded-md bg-brand text-white shadow-2xs"
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 24 24" class="size-4" fill="none">
-            <path
-              d="M15.8 7.6A5.6 5.6 0 1 0 15.8 16.4"
-              stroke="currentColor"
-              stroke-width="2.8"
-              stroke-linecap="round"
-            />
-          </svg>
-        </div>
-        <span class="text-[15px] font-semibold tracking-tight text-cirku-text">Cirku</span>
-      </div>
+    <!-- Left: Cirku File menu + file/project name + save status -->
+    <div class="flex min-w-0 items-center gap-2">
+      <FileMenu />
 
       <span class="h-4 w-px bg-cirku-border" aria-hidden="true" />
 
@@ -83,16 +81,44 @@ watch(
         <button
           v-else
           type="button"
-          class="max-w-52 truncate rounded-md px-1.5 py-1 text-[13px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle"
-          title="Click to rename project"
+          class="max-w-56 truncate rounded-md px-1.5 py-1 text-[13px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle"
+          :title="titleButtonTooltip"
           @click="startRename"
         >
-          {{ projectStore.project.name }}
+          {{ filesStore.displayTitle }}
         </button>
 
-        <span class="shrink-0 text-[11px] text-cirku-muted">
-          {{ projectStore.isDirty ? 'Unsaved changes' : 'Saved' }}
+        <span
+          v-if="filesStore.saveStatus === 'saving'"
+          class="shrink-0 text-[11px] text-cirku-muted"
+        >
+          Saving…
         </span>
+
+        <Tooltip v-else-if="filesStore.saveStatus === 'error'">
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="shrink-0 rounded px-1 py-0.5 text-[11px] font-medium text-status-error transition-colors hover:bg-status-error/10"
+              @click="void filesStore.saveProject(platform)"
+            >
+              Couldn't save
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {{ filesStore.saveError || 'Could not save file' }} · Click to retry
+          </TooltipContent>
+        </Tooltip>
+
+        <span
+          v-else-if="filesStore.saveStatus === 'dirty'"
+          class="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-cirku-muted"
+        >
+          <span class="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+          <span>Unsaved changes</span>
+        </span>
+
+        <span v-else class="shrink-0 text-[11px] text-cirku-muted">Saved</span>
       </div>
     </div>
 
@@ -156,7 +182,7 @@ watch(
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Undo (Ctrl+Z)</TooltipContent>
+        <TooltipContent side="bottom">Undo ({{ modKey }}+Z)</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -174,7 +200,7 @@ watch(
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Redo (Ctrl+Shift+Z)</TooltipContent>
+        <TooltipContent side="bottom">Redo ({{ modKey }}+Shift+Z)</TooltipContent>
       </Tooltip>
     </div>
   </header>

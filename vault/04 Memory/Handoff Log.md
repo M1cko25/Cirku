@@ -6,6 +6,22 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Gemini 4 Neon (High) — Save and Open v1 (step 1.6, partial)
+- **Steps:** 1.6 (partial — installer OS double-click file association left to verify from CI installers) on branch `phase-1/save-open`.
+- **Changed:**
+  - `apps/desktop/src-tauri`: added `tauri-plugin-dialog`, `tauri-plugin-fs`, `tauri-plugin-opener`, and desktop-only `tauri-plugin-single-instance` (`Cargo.toml` / `Cargo.lock`); added `.cirku` `fileAssociations` in `tauri.conf.json`; narrowed `capabilities/default.json` to `core:window:allow-set-title/close/destroy`, `dialog:allow-open/save`, and `fs` scoped to `$APPDATA/recent-files.json`, `$APPDATA/recovery/**`, and `$DOCUMENT/Cirku/**`; added `src/commands/project_files.rs` (`take_pending_open_files`, `check_recent_files`, `reveal_project_file`, plus 3 Rust unit tests) and wired startup CLI args, `tauri-plugin-single-instance` forwarding, and `#[cfg(target_os = "macos")]` `RunEvent::Opened` in `src/lib.rs`.
+  - `packages/project-api`: extended `load(project, { dirty?: boolean })` so crash-recovery restore opens with `isDirty = true` while clearing undo/redo history (+ unit test).
+  - `packages/ui`: added `@tauri-apps/plugin-dialog` and `@tauri-apps/plugin-fs` to `package.json`; expanded `Platform` (`desktop.ts` + `mock.ts`) with dialog, project file I/O, `$APPDATA` helpers, `checkRecentFiles`, `revealInFolder`, `setWindowTitle`, `onCloseRequested`, `closeWindow`, `takePendingOpenFiles`, and `onOpenFile`.
+  - `apps/desktop`: added `types/projectFile.ts`, `services/projectFileService.ts` (+ 7 tests), `stores/projectFiles.ts` (+ 6 tests), `composables/useProjectFileSession.ts`, shadcn-vue `components/ui/dropdown-menu/*`, `components/layout/FileMenu.vue` (+ 2 tests), `components/layout/ProjectFileDialogs.vue` (unsaved prompt, newer/damaged `.cirku` errors, missing-recent removal, crash recovery), and updated `TopBar.vue` (+ updated `TopBar.test.ts`), `EditorShell.vue`, `stores/project.ts`, and `composables/useEditorShortcuts.ts` (`Ctrl/Cmd+N/O/S/Shift+S/Q`).
+  - Vault: updated [[Implementation Phases]] (1.6 partial note), [[Project State]], [[00 Home]], and saved verified File menu screenshot to `vault/06 Design/assets/phase-1-save-open.png`.
+- **Left:** Verify OS Explorer/Finder double-click `.cirku` file association using the CI-built installers on Windows, macOS (`RunEvent::Opened`), and Linux (not installed system-wide locally), then tick 1.6 and start 1.7.
+- **Gotchas:**
+  - `tauri-plugin-fs` runtime dialog scopes are in-memory and reset across restarts; `check_recent_files` in Rust reads `$APPDATA/recent-files.json` directly (never trusting arbitrary paths from JS), verifies `.cirku` extensions, checks existence, and calls `app.fs_scope().allow_file(&path)` for existing recent files so Open Recent and subsequent `Ctrl+S` work across restarts without widening `capabilities/default.json`.
+  - `tauri::RunEvent::Opened` only exists on macOS/iOS in Tauri 2; guard it with `#[cfg(target_os = "macos")]` and silence unused vars on non-macOS so Windows/Linux CI stays `-D warnings` clean.
+  - `desktop.ts` calls `event.preventDefault()` synchronously inside `onCloseRequested`, awaits the async Vue unsaved-changes dialog, and calls `win.destroy()` only if confirmed — avoiding Tauri's close-race and preventing `onCloseRequested` re-entry loops.
+- **Verify:** `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test` (23 files, 89 tests), `npm run build:web`, `cargo check`, `cargo test` (3 tests), `cargo clippy --all-targets -- -D warnings`, `npm run dev:web` (verified File menu, Open recent, Save, Unsaved prompt), and `npm run dev` on Windows 11 (verified native `cirku.exe` window title sync, single-instance CLI `.cirku` open, and `$APPDATA/recent-files.json` write). Screenshot: `vault/06 Design/assets/phase-1-save-open.png`.
+
+---
 ## 2026-12-15 — Gemini 4 Neon (High) — Part Placement v1 (step 1.4)
 - **Steps:** 1.4 done on branch `phase-1/place-parts` (based on `origin/phase-1/place-parts`).
 - **Changed:**

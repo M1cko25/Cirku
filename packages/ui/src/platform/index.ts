@@ -1,9 +1,16 @@
 import { inject, type App, type InjectionKey } from 'vue'
 import type { Platform } from './types'
 
-export type { Platform } from './types'
+export type {
+  FileDialogFilter,
+  OpenFileDialogOptions,
+  Platform,
+  PlatformOs,
+  RecentFileCheck,
+  SaveFileDialogOptions,
+} from './types'
 export { createDesktopPlatform } from './desktop'
-export { createMockPlatform } from './mock'
+export { createMockPlatform, type MockPlatformOptions } from './mock'
 
 export const PlatformKey: InjectionKey<Platform> = Symbol('cirku.platform')
 
