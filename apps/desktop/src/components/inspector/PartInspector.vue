@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { PartInstance } from '@cirku/project-format'
+import { clampAboveFloor } from '@cirku/scene'
 import { Separator } from '@/components/ui/separator'
 import { getCatalogPart } from '@/services/partsCatalog'
 import { formatCm, parseCmInput } from '@/services/units'
+import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{
@@ -11,28 +13,39 @@ const props = defineProps<{
 }>()
 
 const projectStore = useProjectStore()
+const editorStore = useEditorStore()
 
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 
+const displayedPosition = computed(() =>
+  editorStore.liveTransform?.partId === props.part.id
+    ? editorStore.liveTransform.transform.position
+    : props.part.transform.position,
+)
+
 const nameDraft = ref(props.part.name)
 const posDraft = ref<[string, string, string]>([
-  formatCm(props.part.transform.position[0]),
-  formatCm(props.part.transform.position[1]),
-  formatCm(props.part.transform.position[2]),
+  formatCm(displayedPosition.value[0]),
+  formatCm(displayedPosition.value[1]),
+  formatCm(displayedPosition.value[2]),
 ])
 
-function syncFromPart(part: PartInstance) {
-  nameDraft.value = part.name
-  posDraft.value = [
-    formatCm(part.transform.position[0]),
-    formatCm(part.transform.position[1]),
-    formatCm(part.transform.position[2]),
-  ]
+function syncPositionFrom(pos: readonly [number, number, number]) {
+  posDraft.value = [formatCm(pos[0]), formatCm(pos[1]), formatCm(pos[2])]
 }
 
 watch(
-  () => props.part,
-  (next) => syncFromPart(next),
+  () => props.part.name,
+  (nextName) => {
+    nameDraft.value = nextName
+  },
+)
+
+watch(
+  displayedPosition,
+  (nextPos) => {
+    syncPositionFrom(nextPos)
+  },
   { deep: true },
 )
 
@@ -59,13 +72,14 @@ function commitAxis(axis: 0 | 1 | 2) {
     posDraft.value[axis] = formatCm(props.part.transform.position[axis])
     return
   }
+  const valueMetres = axis === 1 ? clampAboveFloor(parsedMetres) : parsedMetres
   const current = props.part.transform.position
-  if (Math.abs(parsedMetres - current[axis]) < 1e-6) {
+  if (Math.abs(valueMetres - current[axis]) < 1e-6) {
     posDraft.value[axis] = formatCm(current[axis])
     return
   }
   const nextPosition: [number, number, number] = [current[0], current[1], current[2]]
-  nextPosition[axis] = parsedMetres
+  nextPosition[axis] = valueMetres
   projectStore.run('move_part', {
     id: props.part.id,
     transform: {
@@ -116,7 +130,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
           @blur="commitName"
         />
         <p class="truncate text-[11px] text-cirku-muted">
-          {{ catalogEntry?.name ?? part.partId }}
+          {{ catalogEntry?.displayName ?? part.partId }}
         </p>
       </div>
     </div>

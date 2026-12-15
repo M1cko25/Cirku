@@ -2,11 +2,13 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { PanelLeftClose, Search, X } from '@lucide/vue'
 import PartCard from '@/components/parts/PartCard.vue'
+import { usePartDrag } from '@/composables/usePartDrag'
 import { PART_FILTER_CHIPS, filterAndGroupParts, listCatalogParts } from '@/services/partsCatalog'
 import { useEditorStore } from '@/stores/editor'
 import type { PartFilterChip } from '@/types/parts'
 
 const editorStore = useEditorStore()
+const { beginPartDrag } = usePartDrag()
 
 const allParts = listCatalogParts()
 const searchQuery = ref('')
@@ -113,7 +115,14 @@ watch(
             {{ section.label }}
           </h3>
           <div class="grid grid-cols-2 gap-2">
-            <PartCard v-for="part in section.parts" :key="part.id" :part="part" />
+            <PartCard
+              v-for="part in section.parts"
+              :key="part.id"
+              :part="part"
+              :dragging="editorStore.placing?.partId === part.id"
+              @drag-start="beginPartDrag"
+              @quick-place="editorStore.requestQuickPlace"
+            />
           </div>
         </section>
       </div>

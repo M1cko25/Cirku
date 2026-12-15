@@ -1,4 +1,5 @@
-import type { CameraPreset } from '@cirku/project-format'
+import type { CameraPreset, Transform } from '@cirku/project-format'
+import type { Vec3 } from '@cirku/scene'
 
 export type LeftTab = 'parts' | 'scene'
 export type BottomTab = 'serial' | 'problems'
@@ -20,3 +21,33 @@ export type CameraRequest =
   | { kind: 'preset'; preset: CameraPresetId; seq: number }
   | { kind: 'focus'; target: [number, number, number]; seq: number }
   | { kind: 'home'; seq: number }
+
+export interface PlacingLandingPose {
+  position: Vec3
+  yawRad: number
+}
+
+export interface PlacingState {
+  partId: string
+  rotationY: number
+  clientX: number
+  clientY: number
+  freeSnap: boolean
+}
+
+export interface QuickPlaceRequest {
+  partId: string
+  seq: number
+}
+
+export interface LiveTransformState {
+  partId: string
+  transform: Transform
+}
+
+export interface EditorProblem {
+  id: string
+  partInstanceId?: string
+  severity: 'error' | 'warning'
+  message: string
+}

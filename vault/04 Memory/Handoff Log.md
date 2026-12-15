@@ -6,6 +6,22 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-15 — Gemini 4 Neon (High) — Part Placement v1 (step 1.4)
+- **Steps:** 1.4 done on branch `phase-1/place-parts` (based on `origin/phase-1/place-parts`).
+- **Changed:**
+  - `packages/parts`: exported `partModels` and `getPartModelUrl(id)` via `import.meta.glob('./*/*/model.glb', { eager: true, query: '?url', import: 'default' })` (+ unit test); added `assetsInclude: ['**/*.glb']` in `apps/desktop/vite.config.ts`.
+  - `packages/scene`: added `placementMath.ts` (+ 9 unit tests for 5 mm grid snap, 15°/90° rotation snap, floor clamping `y >= 0`, upward-surface hit selection, ghost-to-transform quaternions, transform equality), `modelCache.ts` (`GLTFLoader` caching sharing geometries/materials across instances), `partVisuals.ts` (light-grey loading stand-in, red-outlined error stand-in, orange/grey selection & hover bounding outlines, orange dashed landing footprint), and upgraded `SceneRig.vue` + `CirkuViewport.vue` with real GLB rendering, surface-snapping placement ghost, `TransformControls` Move/Rotate handles (clean 3-arrow `+X/+Y/+Z` handle with `minY = 0`), direct surface-slide dragging in Move mode, and `resolveCenterDropPosition()` for double-click drop.
+  - `apps/desktop`: added `services/partPlacement.ts` (+ unit tests for sequential naming `"LED 1"`/`"LED 2"` and `add_part` payloads), `composables/usePartDrag.ts` (pointer-based drag with 5 px threshold + Shift tracking), `components/inspector/PlacingInspector.vue` (+ test), and updated `PartCard.vue` (orange drag outline, double-click drop, readable `"Raspberry Pi 4 B compatible"` / `"Raspberry Pi 5 compatible"` display names via `partsCatalog.ts`), `InspectorPanel.vue`, `PartInspector.vue` (live cm updates during drag + Y >= 0 clamp), `ViewportContainer.vue` (cursor tooltip, quick-place, `move_part` on drag end), `ViewportToolbar.vue` (enabled Move & Rotate tools), `BottomPanel.vue` (Problems tab lists `"Model for <part> could not load"`), `EditorShell.vue` (prunes stale problems), `stores/editor.ts` (+ test), and `composables/useEditorShortcuts.ts` (`V`/`G`/`R`/`F`/`Delete`/`Esc`).
+  - Vault: ticked 1.4 in [[Implementation Phases]], updated [[Project State]] and [[00 Home]], saved verified screenshot to `vault/06 Design/assets/phase-1-part-placement.png`.
+- **Left:** Review and merge `phase-1/place-parts` into `main`, then implement 1.6 (local `.cirku` save/open + autosave), 1.7 (inspector property editor & custom pin labels), and 1.8 (50-part 60 fps perf check across OSes).
+- **Gotchas:**
+  - Keep `placingLandingPose` in its own `shallowRef` separate from `placing` in `editorStore`; storing `landingPose` inside `placing` caused a Vue recursive update loop when `SceneRig` emitted `placingPoseChange` in response to `props.placing`.
+  - Disable `transformControls.enabled` while direct surface-sliding a part in Move mode so `TransformControls` and `surfaceSlide` cannot both fire on the same drag and emit two `move_part` undo steps.
+  - Three.js 0.187 `TransformControls` includes negative-axis translate arrowheads (`-0.5`), causing a downward green `-Y` cone to poke through the floor when `minY = 0`; `SceneRig.vue` trims negative-side translate arrowheads and hides the plane squares for a clean 3-arrow handle matching `01-editor-idle.png`.
+  - Parts use seating-plane origins (`y = 0`, ADR-006), so through-hole parts (LEDs, DHT22) naturally seat their bodies flush on top of breadboards (`y = 0.85 cm`) with leads entering the board; surface raycasting filters `worldNormal.y >= 0.35` so parts never stick to vertical side walls.
+- **Verify:** `npm test` (20 files, 72 tests), `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build:web`, `npm run dev:web` (21 placed parts sustained **144 fps** with zero console errors), `npm run dev` (native `cirku.exe` on Windows 11). Screenshot: `vault/06 Design/assets/phase-1-part-placement.png`.
+
+---
 ## 2026-12-15 — Gemini 4 Neon (High) — Editor Shell v1 & 3D Viewport (steps 1.2, 1.3)
 - **Steps:** 1.2 and 1.3 done on branch `phase-1/editor-shell` (based on `origin/phase-1/editor`).
 - **Changed:**

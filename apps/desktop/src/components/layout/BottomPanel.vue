@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircle2, ChevronDown, ChevronUp, Terminal } from '@lucide/vue'
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Terminal } from '@lucide/vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import { useEditorStore } from '@/stores/editor'
 import type { BottomTab } from '@/types/layout'
@@ -48,14 +48,20 @@ function isTabActive(id: BottomTab): boolean {
           role="tab"
           :aria-selected="isTabActive(tab.id)"
           :class="[
-            'relative flex h-full items-center px-2.5 text-xs transition-colors',
+            'relative flex h-full items-center gap-1.5 px-2.5 text-xs transition-colors',
             isTabActive(tab.id)
               ? 'font-medium text-cirku-text'
               : 'text-cirku-muted hover:text-cirku-text',
           ]"
           @click="editorStore.selectBottomTab(tab.id)"
         >
-          {{ tab.label }}
+          <span>{{ tab.label }}</span>
+          <span
+            v-if="tab.id === 'problems' && editorStore.problems.length > 0"
+            class="inline-flex min-w-4 items-center justify-center rounded-full bg-status-error/15 px-1.5 font-mono text-[10px] font-semibold text-status-error"
+          >
+            {{ editorStore.problems.length }}
+          </span>
           <span
             v-if="isTabActive(tab.id)"
             class="absolute right-2 bottom-0 left-2 h-0.5 rounded-full bg-brand"
@@ -75,22 +81,37 @@ function isTabActive(id: BottomTab): boolean {
     </div>
 
     <!-- Expanded body -->
-    <div
-      v-if="!editorStore.bottomCollapsed"
-      class="flex min-h-0 flex-1 items-center justify-center p-4"
-    >
+    <div v-if="!editorStore.bottomCollapsed" class="min-h-0 flex-1 overflow-y-auto">
       <div
         v-if="editorStore.activeBottomTab === 'serial'"
-        class="flex flex-col items-center gap-1.5 text-center text-cirku-muted"
+        class="flex h-full items-center justify-center p-4"
       >
-        <Terminal class="size-4.5 opacity-60" />
-        <p class="text-xs">Run a board to see its serial output</p>
+        <div class="flex flex-col items-center gap-1.5 text-center text-cirku-muted">
+          <Terminal class="size-4.5 opacity-60" />
+          <p class="text-xs">Run a board to see its serial output</p>
+        </div>
       </div>
 
-      <div v-else class="flex flex-col items-center gap-1.5 text-center text-cirku-muted">
-        <CheckCircle2 class="size-4.5 opacity-60" />
-        <p class="text-xs">No problems</p>
+      <div
+        v-else-if="editorStore.problems.length === 0"
+        class="flex h-full items-center justify-center p-4"
+      >
+        <div class="flex flex-col items-center gap-1.5 text-center text-cirku-muted">
+          <CheckCircle2 class="size-4.5 opacity-60" />
+          <p class="text-xs">No problems</p>
+        </div>
       </div>
+
+      <ul v-else class="divide-y divide-cirku-border p-2" role="list" aria-label="Problems list">
+        <li
+          v-for="problem in editorStore.problems"
+          :key="problem.id"
+          class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-cirku-text hover:bg-cirku-subtle/60"
+        >
+          <AlertCircle class="size-3.5 shrink-0 text-status-error" />
+          <span>{{ problem.message }}</span>
+        </li>
+      </ul>
     </div>
   </section>
 </template>

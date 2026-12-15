@@ -37,6 +37,21 @@ describe('partsCatalog', () => {
     const uno = getCatalogPart('uno')
     expect(uno?.group).toBe('boards')
     expect(uno?.thumbnailUrl).toBeTruthy()
+    expect(uno?.modelUrl).toBeTruthy()
+    expect(uno?.pins.length).toBeGreaterThan(0)
+  })
+
+  it('uses readable display names for Raspberry Pi cards while keeping manifest names searchable', () => {
+    const pi4 = getCatalogPart('pi4b')
+    const pi5 = getCatalogPart('pi5')
+    expect(pi4?.displayName).toBe('Raspberry Pi 4 B compatible')
+    expect(pi5?.displayName).toBe('Raspberry Pi 5 compatible')
+    expect(pi4?.displayName).not.toMatch(/^Single-board computer/i)
+    expect(pi5?.displayName).not.toMatch(/^Single-board computer/i)
+
+    const all = listCatalogParts()
+    const bySbc = filterAndGroupParts(all, 'boards', 'single-board')
+    expect(bySbc[0]?.parts.map((p) => p.id)).toEqual(expect.arrayContaining(['pi4b', 'pi5']))
   })
 
   it('filters by chip and search query and groups results in canonical order', () => {
