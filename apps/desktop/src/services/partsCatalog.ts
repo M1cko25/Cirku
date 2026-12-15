@@ -76,6 +76,7 @@ const catalogItems: CatalogPartItem[] = Array.from(partCatalog.values())
     modelUrl: getPartModelUrl(manifest.id),
     pinCount: manifest.pins.length,
     pins: manifest.pins,
+    properties: manifest.properties ?? {},
   }))
   .sort((a, b) => a.displayName.localeCompare(b.displayName))
 

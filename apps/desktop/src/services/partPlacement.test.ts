@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createAddPartPayload, generateNextPartName, getPartBaseLabel } from './partPlacement'
+import {
+  createAddPartPayload,
+  createDuplicatePartPayload,
+  generateDuplicatePartName,
+  generateNextPartName,
+  getPartBaseLabel,
+} from './partPlacement'
 
 describe('partPlacement', () => {
   it('derives concise base labels for built-in parts and fallbacks', () => {
@@ -38,5 +44,31 @@ describe('partPlacement', () => {
     expect(payload.transform.scale).toBe(1)
     expect(payload.transform.rotation[1]).toBeCloseTo(Math.SQRT1_2, 5)
     expect(payload.transform.rotation[3]).toBeCloseTo(Math.SQRT1_2, 5)
+  })
+
+  it('generates duplicate part names like LED 2 and Status LED 2 without collisions', () => {
+    expect(generateDuplicatePartName('LED 1', [{ name: 'LED 1' }])).toBe('LED 2')
+    expect(generateDuplicatePartName('LED 1', [{ name: 'LED 1' }, { name: 'LED 2' }])).toBe('LED 3')
+    expect(generateDuplicatePartName('Status LED', [{ name: 'Status LED' }])).toBe('Status LED 2')
+    expect(
+      generateDuplicatePartName('Status LED', [{ name: 'Status LED' }, { name: 'Status LED 2' }]),
+    ).toBe('Status LED 3')
+  })
+
+  it('builds a duplicate_part payload offset 2 cm to the side', () => {
+    const payload = createDuplicatePartPayload({
+      newId: 'led-copy-1',
+      source: {
+        id: 'led-1',
+        name: 'LED 1',
+        transform: { position: [0.05, 0.0085, -0.02], rotation: [0, 0.7071, 0, 0.7071], scale: 1 },
+      },
+      existingParts: [{ name: 'LED 1' }],
+    })
+    expect(payload.sourceId).toBe('led-1')
+    expect(payload.newId).toBe('led-copy-1')
+    expect(payload.name).toBe('LED 2')
+    expect(payload.transform.position).toEqual([0.07, 0.0085, -0.02])
+    expect(payload.transform.rotation).toEqual([0, 0.7071, 0, 0.7071])
   })
 })
