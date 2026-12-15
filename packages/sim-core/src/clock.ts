@@ -10,4 +10,8 @@ export class VirtualClock {
     if (ns < 0n) throw new RangeError('Cannot move the clock backwards')
     this.#nowNs += ns
   }
+
+  reset(): void {
+    this.#nowNs = 0n
+  }
 }
