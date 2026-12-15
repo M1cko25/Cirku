@@ -79,6 +79,28 @@ export function yawToQuaternion(yawRad: number): Quat {
   return [0, cleanZero(sy), 0, cleanZero(cy)]
 }
 
+/** Convert a Y-axis yaw rotation in degrees into a normalized quaternion [x, y, z, w]. */
+export function yawDegToQuaternion(yawDeg: number): Quat {
+  if (!Number.isFinite(yawDeg)) return [0, 0, 0, 1]
+  return yawToQuaternion((yawDeg * Math.PI) / 180)
+}
+
+/**
+ * Extract the vertical-axis (Y) yaw angle in degrees from a quaternion [x, y, z, w],
+ * normalized into [0, 360) with tiny floating-point noise rounded away.
+ */
+export function quaternionToYawDeg(q: Quat): number {
+  const [x, y, z, w] = q
+  const siny = 2 * (w * y + x * z)
+  const cosy = 1 - 2 * (y * y + x * x)
+  const rad = Math.atan2(siny, cosy)
+  const rawDeg = (rad * 180) / Math.PI
+  const wrapped = ((rawDeg % 360) + 360) % 360
+  const rounded = Math.round(wrapped * 100) / 100
+  if (rounded >= 360 || Math.abs(rounded) < 1e-4) return 0
+  return rounded
+}
+
 /** Convert a ghost's landing position and Y yaw into a floor-clamped project Transform. */
 export function ghostPoseToTransform(position: Vec3, yawRad: number, scale = 1): PartTransform {
   return {

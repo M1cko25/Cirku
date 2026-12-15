@@ -11,6 +11,7 @@ export {
   type Vec3,
   type ViewportCameraRequest,
   type ViewportPartItem,
+  type ViewportPinHighlight,
   type ViewportPlacingSpec,
   type ViewportToolMode,
 } from './camera'
@@ -20,6 +21,7 @@ export {
   GHOST_ROTATE_STEP_RAD,
   ghostPoseToTransform,
   pickSurfaceHit,
+  quaternionToYawDeg,
   ROTATE_SNAP_RAD,
   rotateYawStep,
   snapAngle,
@@ -28,11 +30,18 @@ export {
   snapValue,
   transformsEqual,
   UPWARD_SURFACE_MIN_NORMAL_Y,
+  yawDegToQuaternion,
   yawToQuaternion,
   type PartTransform,
   type Quat,
   type SurfaceHitCandidate,
 } from './placementMath'
+export {
+  applyLedLensTint,
+  LED_LENS_APPEARANCE,
+  LED_LENS_MATERIAL_NAME,
+  LED_LENS_MESH_NAME,
+} from './partVisuals'
 export {
   clearModelCache,
   loadPartModel,

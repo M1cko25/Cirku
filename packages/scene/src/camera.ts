@@ -16,12 +16,19 @@ export type ViewportCameraRequest =
 
 export type ViewportToolMode = 'select' | 'move' | 'rotate'
 
+export interface ViewportPinHighlight {
+  partInstanceId: string
+  pinId: string
+}
+
 export interface ViewportPartItem {
   id: string
   partId: string
   name: string
   category?: string
   modelUrl?: string
+  /** Optional LED color name ('red' | 'green' | 'blue' | 'yellow' | 'white' | 'orange') for runtime lens tinting. */
+  ledColor?: string
   position: Vec3
   rotation: [number, number, number, number]
   scale: number

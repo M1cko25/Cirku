@@ -8,6 +8,7 @@ import type {
   Vec3,
   ViewportCameraRequest,
   ViewportPartItem,
+  ViewportPinHighlight,
   ViewportPlacingSpec,
   ViewportToolMode,
 } from './camera'
@@ -19,6 +20,7 @@ withDefaults(
     cameraRequest?: ViewportCameraRequest | null
     parts?: readonly ViewportPartItem[]
     selectedPartId?: string | null
+    highlightedPin?: ViewportPinHighlight | null
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
@@ -27,6 +29,7 @@ withDefaults(
     cameraRequest: null,
     parts: () => [],
     selectedPartId: null,
+    highlightedPin: null,
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
@@ -81,6 +84,7 @@ defineExpose({
         :camera-request="cameraRequest"
         :parts="parts"
         :selected-part-id="selectedPartId"
+        :highlighted-pin="highlightedPin"
         :active-tool="activeTool"
         :grid-snap-m="gridSnapM"
         :placing="placing"

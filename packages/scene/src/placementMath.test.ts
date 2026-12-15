@@ -5,6 +5,7 @@ import {
   GHOST_ROTATE_STEP_RAD,
   ghostPoseToTransform,
   pickSurfaceHit,
+  quaternionToYawDeg,
   ROTATE_SNAP_RAD,
   rotateYawStep,
   snapAngle,
@@ -12,6 +13,7 @@ import {
   snapPosition3D,
   snapValue,
   transformsEqual,
+  yawDegToQuaternion,
   yawToQuaternion,
 } from './placementMath'
 
@@ -107,5 +109,16 @@ describe('placementMath', () => {
   it('returns sensible stand-in dimensions for parts and categories', () => {
     expect(estimateStandInSize('breadboard_830', 'prototyping')[0]).toBeCloseTo(0.165, 3)
     expect(estimateStandInSize('unknown_board', 'boards')[0]).toBeGreaterThan(0.04)
+  })
+
+  it('round-trips yaw degrees and quaternions cleanly into [0, 360)', () => {
+    expect(quaternionToYawDeg([0, 0, 0, 1])).toBe(0)
+    expect(quaternionToYawDeg(yawDegToQuaternion(0))).toBe(0)
+    expect(quaternionToYawDeg(yawDegToQuaternion(90))).toBe(90)
+    expect(quaternionToYawDeg(yawDegToQuaternion(180))).toBe(180)
+    expect(quaternionToYawDeg(yawDegToQuaternion(270))).toBe(270)
+    expect(quaternionToYawDeg(yawDegToQuaternion(-90))).toBe(270)
+    expect(quaternionToYawDeg(yawDegToQuaternion(360))).toBe(0)
+    expect(quaternionToYawDeg(yawDegToQuaternion(45.5))).toBeCloseTo(45.5, 2)
   })
 })

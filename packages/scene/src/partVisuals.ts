@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  Color,
   DoubleSide,
   EdgesGeometry,
   Float32BufferAttribute,
@@ -9,15 +10,129 @@ import {
   LineBasicMaterial,
   LineDashedMaterial,
   LineSegments,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  SphereGeometry,
 } from 'three'
 import type { Vec3 } from './camera'
 import type { ModelBounds } from './modelCache'
 
 const NOOP_RAYCAST = () => {}
+
+/** Material and mesh names matched in LED GLB models (`led_3mm`, `led_5mm`) for runtime lens tinting. */
+export const LED_LENS_MATERIAL_NAME = 'M_LED_Lens'
+export const LED_LENS_MESH_NAME = 'lens'
+
+interface LedLensAppearance {
+  hex: string
+  opacity: number
+}
+
+export const LED_LENS_APPEARANCE: Readonly<Record<string, LedLensAppearance>> = {
+  red: { hex: '#d01f19', opacity: 0.8 },
+  green: { hex: '#16a34a', opacity: 0.8 },
+  blue: { hex: '#2563eb', opacity: 0.8 },
+  yellow: { hex: '#eab308', opacity: 0.82 },
+  white: { hex: '#f4f4f5', opacity: 0.68 },
+  orange: { hex: '#f97316', opacity: 0.8 },
+}
+
+function isColorMaterial(mat: Material): mat is Material & { color: Color; opacity: number } {
+  return 'color' in mat && mat.color instanceof Color
+}
+
+function tintOneMaterial(
+  mat: Material,
+  appearance: LedLensAppearance,
+  clonedMaterials: Material[],
+): Material {
+  let target = mat
+  if (!mat.userData.cirkuTintCloned) {
+    target = mat.clone()
+    target.userData.cirkuTintCloned = true
+    clonedMaterials.push(target)
+  }
+  if (isColorMaterial(target)) {
+    target.color.set(appearance.hex)
+    target.opacity = appearance.opacity
+    target.transparent = true
+    target.needsUpdate = true
+  }
+  return target
+}
+
+/**
+ * Dynamically tint the LED lens material (`M_LED_Lens`, falling back to mesh name `lens`)
+ * on an instantiated GLB clone without mutating the shared template material.
+ * Any cloned materials are appended to `clonedMaterials` so the caller can dispose them.
+ */
+export function applyLedLensTint(
+  root: Group,
+  ledColor: string | undefined,
+  clonedMaterials: Material[],
+): boolean {
+  if (!ledColor) return false
+  const appearance = LED_LENS_APPEARANCE[ledColor.trim().toLowerCase()]
+  if (!appearance) return false
+
+  let matched = false
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const isLensMesh = obj.name === LED_LENS_MESH_NAME
+    if (Array.isArray(obj.material)) {
+      let changed = false
+      const next = obj.material.map((m) => {
+        if (m.name === LED_LENS_MATERIAL_NAME || isLensMesh) {
+          changed = true
+          matched = true
+          return tintOneMaterial(m, appearance, clonedMaterials)
+        }
+        return m
+      })
+      if (changed) obj.material = next
+    } else if (obj.material.name === LED_LENS_MATERIAL_NAME || isLensMesh) {
+      obj.material = tintOneMaterial(obj.material, appearance, clonedMaterials)
+      matched = true
+    }
+  })
+  return matched
+}
+
+/** High-contrast pin highlight marker positioned on `pin_<id>` GLB nodes when hovering a pin row. */
+export function createPinHighlightMarker(): Group {
+  const group = new Group()
+  group.name = 'cirku-pin-highlight'
+  group.visible = false
+
+  const haloGeo = new SphereGeometry(0.0028, 16, 16)
+  const haloMat = new MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.7,
+    depthTest: false,
+    depthWrite: false,
+  })
+  const halo = new Mesh(haloGeo, haloMat)
+  halo.renderOrder = 11
+  halo.raycast = NOOP_RAYCAST
+  group.add(halo)
+
+  const coreGeo = new SphereGeometry(0.0017, 16, 16)
+  const coreMat = new MeshBasicMaterial({
+    color: '#e0501f',
+    depthTest: false,
+    depthWrite: false,
+  })
+  const core = new Mesh(coreGeo, coreMat)
+  core.renderOrder = 12
+  core.raycast = NOOP_RAYCAST
+  group.add(core)
+
+  return group
+}
 
 export function boundsFromStandInSize(size: Vec3): ModelBounds {
   const [w, h, d] = size

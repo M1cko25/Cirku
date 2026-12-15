@@ -31,6 +31,7 @@ import {
   type Vec3,
   type ViewportCameraRequest,
   type ViewportPartItem,
+  type ViewportPinHighlight,
   type ViewportPlacingSpec,
   type ViewportToolMode,
 } from './camera'
@@ -53,11 +54,13 @@ import {
   type SurfaceHitCandidate,
 } from './placementMath'
 import {
+  applyLedLensTint,
   boundsFromStandInSize,
   createErrorStandIn,
   createLandingFootprint,
   createLoadingStandIn,
   createOutlineBox,
+  createPinHighlightMarker,
   disposeOwnedVisual,
 } from './partVisuals'
 
@@ -67,11 +70,13 @@ const props = withDefaults(
     cameraRequest: ViewportCameraRequest | null
     parts: readonly ViewportPartItem[]
     selectedPartId: string | null
+    highlightedPin?: ViewportPinHighlight | null
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
   }>(),
   {
+    highlightedPin: null,
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
@@ -109,6 +114,8 @@ const ghostRoot = new Group()
 ghostRoot.name = 'cirku-placing-ghost'
 ghostRoot.visible = false
 
+const pinHighlightMarker = createPinHighlightMarker()
+
 const raycaster = new Raycaster()
 const floorPlane = new Plane(new Vector3(0, 1, 0), 0)
 const tempNdc = new Vector2()
@@ -125,9 +132,11 @@ interface PlacedPartEntry {
   name: string
   category?: string
   modelUrl?: string
+  ledColor?: string
   group: Group
   content: Group | null
   contentOwned: boolean
+  overrideMaterials: Material[]
   bounds: ModelBounds
   outline: LineSegments | null
   outlineKind: 'selected' | 'hovered' | null
@@ -251,6 +260,33 @@ function rebuildEntryOutline(entry: PlacedPartEntry) {
   refreshEntryOutline(entry)
 }
 
+function clearEntryOverrideMaterials(entry: PlacedPartEntry) {
+  for (const mat of entry.overrideMaterials) mat.dispose()
+  entry.overrideMaterials = []
+}
+
+function syncPinHighlight() {
+  const target = props.highlightedPin
+  if (!target) {
+    pinHighlightMarker.visible = false
+    return
+  }
+  const entry = partEntries.get(target.partInstanceId)
+  if (!entry || !entry.content || !entry.group.visible) {
+    pinHighlightMarker.visible = false
+    return
+  }
+  const pinNode = entry.content.getObjectByName(`pin_${target.pinId}`)
+  if (!pinNode) {
+    pinHighlightMarker.visible = false
+    return
+  }
+  entry.group.updateMatrixWorld(true)
+  pinNode.getWorldPosition(tempVec)
+  pinHighlightMarker.position.copy(tempVec)
+  pinHighlightMarker.visible = true
+}
+
 function setEntryContent(
   entry: PlacedPartEntry,
   content: Group,
@@ -263,11 +299,16 @@ function setEntryContent(
       disposeOwnedVisual(entry.content)
     }
   }
+  clearEntryOverrideMaterials(entry)
   entry.content = content
   entry.contentOwned = owned
   entry.bounds = bounds
+  if (!owned && entry.ledColor) {
+    applyLedLensTint(content, entry.ledColor, entry.overrideMaterials)
+  }
   entry.group.add(content)
   rebuildEntryOutline(entry)
+  syncPinHighlight()
 }
 
 function loadEntryModel(entry: PlacedPartEntry) {
@@ -322,9 +363,11 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         name: part.name,
         category: part.category,
         modelUrl: part.modelUrl,
+        ledColor: part.ledColor,
         group,
         content: null,
         contentOwned: false,
+        overrideMaterials: [],
         bounds: boundsFromStandInSize(estimateStandInSize(part.partId, part.category)),
         outline: null,
         outlineKind: null,
@@ -359,7 +402,13 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
       }
       if (entry.modelUrl !== part.modelUrl) {
         entry.modelUrl = part.modelUrl
+        entry.ledColor = part.ledColor
         loadEntryModel(entry)
+      } else if (entry.ledColor !== part.ledColor) {
+        entry.ledColor = part.ledColor
+        if (entry.content && !entry.contentOwned && entry.ledColor) {
+          applyLedLensTint(entry.content, entry.ledColor, entry.overrideMaterials)
+        }
       }
     }
   }
@@ -375,6 +424,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
       emit('hoverChange', null)
     }
     clearEntryOutline(entry)
+    clearEntryOverrideMaterials(entry)
     if (entry.content && entry.contentOwned) {
       disposeOwnedVisual(entry.content)
     }
@@ -383,6 +433,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
   }
 
   syncTransformControls()
+  syncPinHighlight()
 }
 
 function clearGhostVisuals() {
@@ -944,10 +995,12 @@ watch(
 onMounted(() => {
   scene.value.add(partsRoot)
   scene.value.add(ghostRoot)
+  scene.value.add(pinHighlightMarker)
   setupControls()
   syncPlacedParts(props.parts)
   syncGhostModel(props.placing)
   updateGhostPose()
+  syncPinHighlight()
 
   if (keyLight.value) {
     keyLight.value.shadow.mapSize.set(1024, 1024)
@@ -988,6 +1041,12 @@ watch(
     if (nextId) refreshEntryOutline(partEntries.get(nextId))
     syncTransformControls()
   },
+)
+
+watch(
+  () => props.highlightedPin,
+  () => syncPinHighlight(),
+  { deep: true },
 )
 
 watch(
@@ -1115,8 +1174,12 @@ onBeforeUnmount(() => {
   clearGhostVisuals()
   scene.value.remove(ghostRoot)
 
+  scene.value.remove(pinHighlightMarker)
+  disposeOwnedVisual(pinHighlightMarker)
+
   for (const entry of partEntries.values()) {
     clearEntryOutline(entry)
+    clearEntryOverrideMaterials(entry)
     if (entry.content && entry.contentOwned) {
       disposeOwnedVisual(entry.content)
     }
