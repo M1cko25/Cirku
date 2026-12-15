@@ -1,5 +1,15 @@
-import { getPartThumbnail, partCatalog, type PartManifest } from '@cirku/parts'
+import { getPartModelUrl, getPartThumbnail, partCatalog, type PartManifest } from '@cirku/parts'
 import type { CatalogPartItem, PartFilterChip, PartGroupKey, PartGroupSection } from '@/types/parts'
+
+/** Concise card display names for parts whose manifest name would truncate unreadably. */
+const CARD_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  pi4b: 'Raspberry Pi 4 B compatible',
+  pi5: 'Raspberry Pi 5 compatible',
+}
+
+export function resolvePartDisplayName(manifest: Pick<PartManifest, 'id' | 'name'>): string {
+  return CARD_DISPLAY_NAMES[manifest.id] ?? manifest.name
+}
 
 export const PART_FILTER_CHIPS: readonly { key: PartFilterChip; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -58,13 +68,16 @@ const catalogItems: CatalogPartItem[] = Array.from(partCatalog.values())
   .map((manifest) => ({
     id: manifest.id,
     name: manifest.name,
+    displayName: resolvePartDisplayName(manifest),
     category: manifest.category,
     group: resolvePartGroup(manifest),
     fidelity: manifest.fidelity,
     thumbnailUrl: getPartThumbnail(manifest.id),
+    modelUrl: getPartModelUrl(manifest.id),
     pinCount: manifest.pins.length,
+    pins: manifest.pins,
   }))
-  .sort((a, b) => a.name.localeCompare(b.name))
+  .sort((a, b) => a.displayName.localeCompare(b.displayName))
 
 const catalogById = new Map<string, CatalogPartItem>(catalogItems.map((item) => [item.id, item]))
 
@@ -87,6 +100,7 @@ export function filterAndGroupParts(
     if (!normalizedQuery) return true
     return (
       part.name.toLowerCase().includes(normalizedQuery) ||
+      part.displayName.toLowerCase().includes(normalizedQuery) ||
       part.id.toLowerCase().includes(normalizedQuery) ||
       part.category.toLowerCase().includes(normalizedQuery)
     )

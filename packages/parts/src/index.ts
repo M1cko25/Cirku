@@ -24,8 +24,15 @@ const thumbnails = import.meta.glob<string>('./*/*/thumbnail.png', {
   import: 'default',
 })
 
+const models = import.meta.glob<string>('./*/*/model.glb', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
 const catalogEntries: [string, PartManifest][] = []
 const thumbnailEntries: [string, string][] = []
+const modelEntries: [string, string][] = []
 
 for (const [manifestPath, manifest] of Object.entries(manifests)) {
   catalogEntries.push([manifest.id, manifest])
@@ -33,6 +40,11 @@ for (const [manifestPath, manifest] of Object.entries(manifests)) {
   const thumbUrl = thumbnails[thumbPath]
   if (thumbUrl) {
     thumbnailEntries.push([manifest.id, thumbUrl])
+  }
+  const modelPath = manifestPath.replace(/part\.json$/, 'model.glb')
+  const modelUrl = models[modelPath]
+  if (modelUrl) {
+    modelEntries.push([manifest.id, modelUrl])
   }
 }
 
@@ -42,6 +54,13 @@ export const partCatalog: ReadonlyMap<string, PartManifest> = new Map(catalogEnt
 /** Resolved thumbnail asset URLs for every part in the library, keyed by part id. */
 export const partThumbnails: ReadonlyMap<string, string> = new Map(thumbnailEntries)
 
+/** Resolved GLB model asset URLs for every part in the library, keyed by part id. */
+export const partModels: ReadonlyMap<string, string> = new Map(modelEntries)
+
 export function getPartThumbnail(partId: string): string | undefined {
   return partThumbnails.get(partId)
+}
+
+export function getPartModelUrl(partId: string): string | undefined {
+  return partModels.get(partId)
 }
