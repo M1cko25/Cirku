@@ -65,6 +65,7 @@ total stays about the same (29–36 weeks for one developer).
 - [x] 1.5 Pinia `projectStore` backed by the project document; undo/redo via command pattern (this becomes the Project API later).
   - done 2026-12-15: `packages/project-api` (defineCommand + zod input, registry, 10 commands with inverses, 200-step history) and the Pinia store in `apps/desktop/src/stores/project.ts`.
 - [ ] 1.6 Local save/open: `.cirku` files through Tauri dialog + fs plugin; autosave and crash recovery in the app data folder; recent files; file association and double-click to open.
+  - UI description: [[Save and Open v1]], waiting for Mico's approval (ADR-015).
 - [ ] 1.7 Inspector edits part properties (name, color, pin labels) from the part definition.
 - [ ] 1.8 Perf check: 50 placed parts stay above 60 fps on a mid-range laptop in WebView2 (Windows) and WKWebView (macOS); note WebKitGTK result.
 
