@@ -78,6 +78,7 @@ total stays about the same (29–36 weeks for one developer).
 - [ ] 2.2 `emulators`: avr8js wrapper in a Web Worker (Comlink) — load .hex, run slices, expose GPIO/UART/ADC/PWM events.
 - [ ] 2.3 Net solver: wires → nets; digital levels, pull-ups, simple LED current; pin-conflict detection.
 - [ ] 2.4 2D wiring view (from the 0.8 choice): board pinouts, drag wires pin→pin; wires mirrored as cables in 3D.
+  - UI description for 2.4 and 2.6–2.11: [[Wiring and Running v1]], waiting for Mico's approval (ADR-015). 2.1–2.3 (no UI) given to Joshua on `phase-2/sim-engine`.
 - [ ] 2.5 Parts with behaviour: LED (brightness from PWM), push button, potentiometer (ADC).
 - [ ] 2.6 Run controls: start, pause, step, speed; sim time shown in the top bar.
 - [ ] 2.7 Serial monitor panel (UART TX/RX) and a simple plotter.
