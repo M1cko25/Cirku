@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { AlertTriangle, Copy, Trash2 } from '@lucide/vue'
 import type { PartInstance } from '@cirku/project-format'
-import { clampAboveFloor } from '@cirku/scene'
+import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
+import PartPinsSection from '@/components/inspector/PartPinsSection.vue'
+import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.vue'
 import { Separator } from '@/components/ui/separator'
+import { createDuplicatePartPayload } from '@/services/partPlacement'
 import { getCatalogPart } from '@/services/partsCatalog'
+import { formatRotationDeg, parseRotationDeg } from '@/services/propertyUnits'
 import { formatCm, parseCmInput } from '@/services/units'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -17,11 +22,14 @@ const editorStore = useEditorStore()
 
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 
-const displayedPosition = computed(() =>
+const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id
-    ? editorStore.liveTransform.transform.position
-    : props.part.transform.position,
+    ? editorStore.liveTransform.transform
+    : props.part.transform,
 )
+
+const displayedPosition = computed(() => displayedTransform.value.position)
+const displayedYawDeg = computed(() => quaternionToYawDeg(displayedTransform.value.rotation))
 
 const nameDraft = ref(props.part.name)
 const posDraft = ref<[string, string, string]>([
@@ -29,14 +37,26 @@ const posDraft = ref<[string, string, string]>([
   formatCm(displayedPosition.value[1]),
   formatCm(displayedPosition.value[2]),
 ])
+const rotationDraft = ref(formatRotationDeg(displayedYawDeg.value))
+const rotationInvalid = ref(false)
+
+const duplicateNameWarning = computed(() => {
+  const current = nameDraft.value.trim() || props.part.name.trim()
+  if (!current) return null
+  const normalized = current.toLowerCase()
+  const hasOther = projectStore.project.parts.some(
+    (other) => other.id !== props.part.id && other.name.trim().toLowerCase() === normalized,
+  )
+  return hasOther ? `Another part is called ${current}` : null
+})
 
 function syncPositionFrom(pos: readonly [number, number, number]) {
   posDraft.value = [formatCm(pos[0]), formatCm(pos[1]), formatCm(pos[2])]
 }
 
 watch(
-  () => props.part.name,
-  (nextName) => {
+  () => [props.part.id, props.part.name] as const,
+  ([, nextName]) => {
     nameDraft.value = nextName
   },
 )
@@ -49,12 +69,21 @@ watch(
   { deep: true },
 )
 
+watch(
+  () => [props.part.id, displayedYawDeg.value] as const,
+  ([, nextYaw]) => {
+    rotationDraft.value = formatRotationDeg(nextYaw)
+    rotationInvalid.value = false
+  },
+)
+
 function commitName() {
   const trimmed = nameDraft.value.trim()
   if (!trimmed) {
     nameDraft.value = props.part.name
     return
   }
+  nameDraft.value = trimmed
   if (trimmed !== props.part.name) {
     projectStore.run('rename_part', { id: props.part.id, name: trimmed })
   }
@@ -94,6 +123,55 @@ function revertAxis(axis: 0 | 1 | 2, event: KeyboardEvent) {
   ;(event.target as HTMLInputElement | null)?.blur()
 }
 
+function onRotationInput(value: string) {
+  rotationDraft.value = value
+  if (rotationInvalid.value) rotationInvalid.value = false
+}
+
+function commitRotation() {
+  const parsedDeg = parseRotationDeg(rotationDraft.value)
+  if (parsedDeg === null) {
+    rotationInvalid.value = true
+    return
+  }
+  rotationInvalid.value = false
+  const normalizedTarget = ((parsedDeg % 360) + 360) % 360
+  const currentYaw = quaternionToYawDeg(props.part.transform.rotation)
+  rotationDraft.value = formatRotationDeg(normalizedTarget)
+
+  const diff = Math.abs(normalizedTarget - currentYaw)
+  if (Math.min(diff, 360 - diff) < 1e-3) return
+
+  projectStore.run('move_part', {
+    id: props.part.id,
+    transform: {
+      ...props.part.transform,
+      rotation: yawDegToQuaternion(normalizedTarget),
+    },
+  })
+}
+
+function revertRotation(event: KeyboardEvent) {
+  rotationDraft.value = formatRotationDeg(quaternionToYawDeg(props.part.transform.rotation))
+  rotationInvalid.value = false
+  ;(event.target as HTMLInputElement | null)?.blur()
+}
+
+function duplicateCurrentPart() {
+  const payload = createDuplicatePartPayload({
+    source: props.part,
+    existingParts: projectStore.project.parts,
+  })
+  projectStore.run('duplicate_part', payload)
+  editorStore.selectPart(payload.newId)
+}
+
+function deleteCurrentPart() {
+  const id = props.part.id
+  projectStore.run('remove_part', { id })
+  editorStore.selectPart(null)
+}
+
 const axes: { index: 0 | 1 | 2; label: string }[] = [
   { index: 0, label: 'X' },
   { index: 1, label: 'Y' },
@@ -103,68 +181,142 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
 
 <template>
   <div class="space-y-4 p-3.5">
-    <!-- Part header: thumbnail, editable name, part type -->
-    <div class="flex items-start gap-2.5">
-      <div
-        class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-cirku-subtle p-1"
-      >
-        <img
-          v-if="catalogEntry?.thumbnailUrl"
-          :src="catalogEntry.thumbnailUrl"
-          :alt="catalogEntry.name"
-          draggable="false"
-          class="max-h-full max-w-full object-contain"
-        />
-        <span v-else class="font-mono text-[10px] text-cirku-muted">{{ part.partId }}</span>
+    <!-- 1. Header: thumbnail, editable name, part type, optional duplicate-name note -->
+    <div class="space-y-1.5">
+      <div class="flex items-start gap-2.5">
+        <div
+          class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-cirku-subtle p-1"
+        >
+          <img
+            v-if="catalogEntry?.thumbnailUrl"
+            :src="catalogEntry.thumbnailUrl"
+            :alt="catalogEntry.name"
+            draggable="false"
+            class="max-h-full max-w-full object-contain"
+          />
+          <span v-else class="font-mono text-[10px] text-cirku-muted">{{ part.partId }}</span>
+        </div>
+
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <input
+            v-model="nameDraft"
+            type="text"
+            maxlength="100"
+            aria-label="Part name"
+            class="h-7 w-full rounded-md border border-transparent bg-transparent px-1.5 -ml-1.5 text-[14px] font-semibold text-cirku-text transition-colors hover:border-cirku-border focus:border-brand focus:bg-cirku-panel focus:outline-none focus:ring-2 focus:ring-brand/15"
+            @keydown.enter="($event.target as HTMLInputElement).blur()"
+            @keydown.esc.prevent="revertName"
+            @blur="commitName"
+          />
+          <p class="truncate text-[11px] text-cirku-muted">
+            {{ catalogEntry?.displayName ?? part.partId }}
+          </p>
+        </div>
       </div>
 
-      <div class="min-w-0 flex-1 space-y-0.5">
-        <input
-          v-model="nameDraft"
-          type="text"
-          maxlength="100"
-          aria-label="Part name"
-          class="h-7 w-full rounded-md border border-transparent bg-transparent px-1.5 -ml-1.5 text-[14px] font-semibold text-cirku-text transition-colors hover:border-cirku-border focus:border-brand focus:bg-cirku-panel focus:outline-none focus:ring-2 focus:ring-brand/15"
-          @keydown.enter="($event.target as HTMLInputElement).blur()"
-          @keydown.esc.prevent="revertName"
-          @blur="commitName"
-        />
-        <p class="truncate text-[11px] text-cirku-muted">
-          {{ catalogEntry?.displayName ?? part.partId }}
-        </p>
-      </div>
+      <p
+        v-if="duplicateNameWarning"
+        role="status"
+        class="flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-status-warn"
+      >
+        <AlertTriangle class="size-3.5 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ duplicateNameWarning }}</span>
+      </p>
     </div>
 
     <Separator class="bg-cirku-border" />
 
-    <!-- Position X / Y / Z in cm -->
-    <section class="space-y-2">
-      <div class="flex items-center justify-between">
-        <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
-          Position
-        </h3>
-        <span class="font-mono text-[10px] text-cirku-muted">cm</span>
+    <!-- 2. Position (X / Y / Z in cm) & Rotation (vertical axis in degrees) -->
+    <section class="space-y-2.5">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
+            Position
+          </h3>
+          <span class="font-mono text-[10px] text-cirku-muted">cm</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <label
+            v-for="axis in axes"
+            :key="axis.label"
+            class="flex items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2 py-1.5 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"
+          >
+            <span class="text-[11px] font-medium text-cirku-muted">{{ axis.label }}</span>
+            <input
+              v-model="posDraft[axis.index]"
+              type="text"
+              inputmode="decimal"
+              :aria-label="`Position ${axis.label} (cm)`"
+              class="w-full min-w-0 bg-transparent font-mono text-xs text-cirku-text focus:outline-none"
+              @keydown.enter="($event.target as HTMLInputElement).blur()"
+              @keydown.esc.prevent="revertAxis(axis.index, $event)"
+              @blur="commitAxis(axis.index)"
+            />
+          </label>
+        </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-1.5">
-        <label
-          v-for="axis in axes"
-          :key="axis.label"
-          class="flex items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2 py-1.5 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"
-        >
-          <span class="text-[11px] font-medium text-cirku-muted">{{ axis.label }}</span>
-          <input
-            v-model="posDraft[axis.index]"
-            type="text"
-            inputmode="decimal"
-            :aria-label="`Position ${axis.label} (cm)`"
-            class="w-full min-w-0 bg-transparent font-mono text-xs text-cirku-text focus:outline-none"
-            @keydown.enter="($event.target as HTMLInputElement).blur()"
-            @keydown.esc.prevent="revertAxis(axis.index, $event)"
-            @blur="commitAxis(axis.index)"
-          />
-        </label>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs text-cirku-text">Rotation</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          :value="rotationDraft"
+          aria-label="Rotation (degrees)"
+          :aria-invalid="rotationInvalid"
+          :class="[
+            'h-7 w-[112px] shrink-0 rounded-md border bg-cirku-panel px-2 text-right font-mono text-xs transition-colors outline-none',
+            rotationInvalid
+              ? 'border-status-error bg-red-50/70 text-status-error focus:border-status-error focus:ring-2 focus:ring-status-error/20'
+              : 'border-cirku-border text-cirku-text focus:border-brand focus:ring-2 focus:ring-brand/15',
+          ]"
+          @input="onRotationInput(($event.target as HTMLInputElement).value)"
+          @keydown.enter="commitRotation"
+          @keydown.esc.prevent="revertRotation"
+          @blur="commitRotation"
+        />
       </div>
     </section>
+
+    <Separator class="bg-cirku-border" />
+
+    <!-- 3. Properties (editable controls + read-only hardware facts) -->
+    <PartPropertiesSection
+      :part="part"
+      :manifest-properties="catalogEntry?.properties ?? {}"
+      :pin-count="catalogEntry?.pinCount ?? 0"
+      :fidelity="catalogEntry?.fidelity ?? 'unknown'"
+    />
+
+    <Separator class="bg-cirku-border" />
+
+    <!-- 4. Pins (type dot, pin name, custom label, 3D hover highlight) -->
+    <PartPinsSection :part="part" :pins="catalogEntry?.pins ?? []" />
+
+    <Separator class="bg-cirku-border" />
+
+    <!-- 5. Bottom actions: Duplicate (Ctrl+D) & Delete (red) -->
+    <div class="grid grid-cols-2 gap-2 pt-0.5">
+      <button
+        type="button"
+        title="Duplicate part (Ctrl+D)"
+        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-xs font-medium text-cirku-text transition-colors hover:bg-cirku-subtle focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20"
+        @click="duplicateCurrentPart"
+      >
+        <Copy class="size-3.5 text-cirku-muted" aria-hidden="true" />
+        <span>Duplicate</span>
+      </button>
+
+      <button
+        type="button"
+        title="Delete part (Delete)"
+        class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50/70 px-2.5 text-xs font-medium text-status-error transition-colors hover:border-red-300 hover:bg-red-100/80 focus:outline-none focus-visible:border-status-error focus-visible:ring-2 focus-visible:ring-status-error/20"
+        @click="deleteCurrentPart"
+      >
+        <Trash2 class="size-3.5" aria-hidden="true" />
+        <span>Delete</span>
+      </button>
+    </div>
   </div>
 </template>

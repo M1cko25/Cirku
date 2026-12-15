@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { usePlatform } from '@cirku/ui'
+import { createDuplicatePartPayload } from '@/services/partPlacement'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
@@ -111,6 +112,21 @@ export function useEditorShortcuts() {
     if (mod && key === 'y') {
       event.preventDefault()
       projectStore.redo()
+      return
+    }
+
+    // Duplicate selected part (Ctrl+D / Cmd+D), 2 cm to the side.
+    if (mod && !event.shiftKey && !event.altKey && key === 'd') {
+      const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
+      if (selected) {
+        event.preventDefault()
+        const payload = createDuplicatePartPayload({
+          source: selected,
+          existingParts: projectStore.project.parts,
+        })
+        projectStore.run('duplicate_part', payload)
+        editorStore.selectPart(payload.newId)
+      }
       return
     }
 
