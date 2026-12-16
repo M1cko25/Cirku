@@ -63,11 +63,10 @@ jobs:
       - name: Prefetch arduino-cli and AVR core
         run: node apps/desktop/scripts/prefetch-toolchains.mjs
       - name: Build unsigned installers
-        run: npm run build -- --ci
-        env:
-          # The bundled AVR toolchain contains AVR (non-x86) ELF files; linuxdeploy's strip
-          # step cannot read them and fails the AppImage. Skip stripping (no effect on Windows/macOS).
-          NO_STRIP: true
+        # Linux: .deb and .rpm only for now. linuxdeploy (AppImage) segfaults while scanning the
+        # AVR ELF files in the bundled arduino-data resource; fix planned in Implementation Phases 7.8
+        # (ship arduino-data as one archive and extract it on first launch).
+        run: npm run build -- --ci ${{ runner.os == 'Linux' && '--bundles deb,rpm' || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: cirku-${{ runner.os }}

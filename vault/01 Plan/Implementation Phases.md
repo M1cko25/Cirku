@@ -164,6 +164,7 @@ total stays about the same (29–36 weeks for one developer).
 - [ ] 7.6 Release pipeline: production Supabase project, backups, rate limits; **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
 - [ ] 7.7 Landing page with downloads per OS, docs site, pricing/limits (depends on [[Open Questions]] 2).
 - [ ] 7.8 Install budget: measure installer size per OS with the bundled AVR core (ADR-009); switch to a single archive if install time is slow; sign the bundled toolchain binaries for macOS notarization.
+  - Linux AppImage is off in CI since Phase 2 (2026-12-16): linuxdeploy segfaults scanning the AVR ELF files in `usr/lib/Cirku/arduino-data` (reproduced in WSL; removing that folder makes it pass). Fix: ship arduino-data as a single archive resource and extract it on first launch (the 2.11 first-launch copy already shows progress), then re-enable AppImage (`--bundles` in `.github/workflows/ci.yml`).
 
 **Exit gate:** the three MVP success measures in [[Product Plan]] pass with outside testers who install from the download page on Windows and macOS.
 
