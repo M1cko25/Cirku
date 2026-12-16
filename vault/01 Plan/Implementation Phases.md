@@ -93,6 +93,7 @@ total stays about the same (29–36 weeks for one developer).
 **Exit gate:** Blink and a button-controlled LED written in Monaco compile locally and run; same seed gives identical serial output in a headless test; compile works offline after the first core install.
 
 ## Phase 3 — Parts and world
+- [ ] 3.0 Fix from Mico's Phase 2 test (2026-12-16): a pin or breadboard hole accepts **only one wire end**. The wire tool refuses a pin/hole that already has a wire (red highlight + tooltip "Already connected — use another hole in this row"); a part leg in a breadboard hole also counts as occupied. Check in `add_wire` validation too, so files and the API can't create it; old projects with doubled holes open with a Problems warning.
 - [ ] 3.1 Part SDK v1: part JSON schema (pins, 3D model, 2D symbol, properties, fidelity label) + behaviour script interface; doc it as a skill.
 - [ ] 3.2 Sensors: DHT22 (one-wire timing), LDR, PIR, HC-SR04, soil moisture.
 - [ ] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
