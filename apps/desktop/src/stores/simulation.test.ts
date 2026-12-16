@@ -451,4 +451,39 @@ describe('useSimulationStore', () => {
     await simStore.setBenchSupplySetting('psu', { vSet: 12 })
     expect(projectStore.project.parts.find((p) => p.id === 'psu')!.properties.v_set).toBe(12)
   })
+  it('bench supply -> buck -> LED lights only while the buck input is powered (step 4.0b)', async () => {
+    const platform = createMockPlatform()
+    const projectStore = useProjectStore()
+    const simStore = useSimulationStore()
+
+    projectStore.run('add_part', { id: 'psu', partId: 'bench_psu', name: 'PSU 1' })
+    projectStore.run('set_part_property', { id: 'psu', key: 'v_set', value: 12 })
+    projectStore.run('add_part', { id: 'buck', partId: 'buck_lm2596', name: 'Buck 1' })
+    projectStore.run('add_part', { id: 'r1', partId: 'resistor', name: 'R1' })
+    projectStore.run('set_part_property', { id: 'r1', key: 'resistance', value: 220 })
+    projectStore.run('add_part', { id: 'led', partId: 'led_5mm', name: 'LED 1' })
+    const wires: [string, string, string, string][] = [
+      ['psu', 'positive', 'buck', 'IN_P'],
+      ['psu', 'negative', 'buck', 'IN_N'],
+      ['buck', 'OUT_P', 'r1', '1'],
+      ['r1', '2', 'led', 'anode'],
+      ['led', 'cathode', 'buck', 'OUT_N'],
+    ]
+    wires.forEach(([a, ap, b, bp], i) =>
+      projectStore.run('add_wire', {
+        id: `w${i}`,
+        from: { partInstanceId: a, pinId: ap },
+        to: { partInstanceId: b, pinId: bp },
+      }),
+    )
+
+    expect(await simStore.stepOnce(platform)).toBe(true)
+    expect(simStore.ledBrightnessByPartId.led!).toBeGreaterThan(0.5)
+    expect(simStore.livePinReadingsByPartId.buck?.OUT_P?.label).toBe('HIGH')
+
+    await simStore.setBenchSupplySetting('psu', { outputOn: false })
+    expect(simStore.ledBrightnessByPartId.led ?? 0).toBe(0)
+    expect(simStore.livePinReadingsByPartId.buck?.OUT_P?.label).toBe('FLOAT')
+    simStore.stop()
+  })
 })

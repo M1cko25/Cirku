@@ -28,7 +28,10 @@ export {
   BENCH_SUPPLY_NEGATIVE_PIN,
   BENCH_SUPPLY_POSITIVE_PIN,
   DEFAULT_PULLUP_RESISTANCE_OHM,
+  DEFAULT_REGULATOR_DROPOUT_V,
+  evaluateRegulatorOutput,
   isBenchSupplyManifest,
+  isRegulatorManifest,
   resolveBenchSupplySettings,
   type BenchSupplyEvaluation,
   type BenchSupplyMode,
@@ -48,6 +51,8 @@ export {
   type NetSolverResult,
   type PinContact,
   type PinDriveInput,
+  type RegulatorEvaluation,
+  type RegulatorMode,
   type ResolvedNet,
 } from './circuit/netSolver'
 export {

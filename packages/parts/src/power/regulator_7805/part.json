@@ -8,6 +8,7 @@
     "vin_min": 7,
     "vin_max": 35,
     "iout_max_a": 1,
+    "dropout_v": 2,
     "package": "TO-220"
   },
   "pins": [

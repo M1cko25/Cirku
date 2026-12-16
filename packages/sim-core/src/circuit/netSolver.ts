@@ -177,9 +177,59 @@ export interface NetSolverResult {
   readonly analogNetVoltages: ReadonlyMap<string, number>
   /** Operating point of every bench power supply (CV / CC / off), sorted by part instance ID. */
   readonly supplies: readonly BenchSupplyEvaluation[]
+  /** State of every voltage regulator (buck, 7805), sorted by part instance ID (ADR-032). */
+  readonly regulators: readonly RegulatorEvaluation[]
   /** Helper to read the resolved net for a specific part pin. */
   getPinNet(partInstanceId: string, pinId: string): ResolvedNet | undefined
 }
+
+export type RegulatorMode = 'off' | 'dropout' | 'regulating'
+
+/** Solved state of one voltage regulator (a `power` part with a `direction: "input"` pin). */
+export interface RegulatorEvaluation {
+  readonly partInstanceId: string
+  /** `off` = input unpowered, `dropout` = output follows IN − dropout, `regulating` = set output. */
+  readonly mode: RegulatorMode
+  /** Voltage on the IN pin's net (null when unpowered / floating). */
+  readonly inputVoltage: number | null
+  /** Voltage driven on the output pin (null when off). */
+  readonly outputVoltage: number | null
+}
+
+/** Dropout used when a regulator has no `dropout_v` property. */
+export const DEFAULT_REGULATOR_DROPOUT_V = 2
+
+/**
+ * A regulator is a `power` part with a power pin marked `direction: "input"` (buck IN+, 7805 IN)
+ * and a power output pin. Its output only drives while the input is powered (ADR-032).
+ */
+export function isRegulatorManifest(manifest: PartManifest | undefined): boolean {
+  if (!manifest || manifest.category !== 'power' || isBenchSupplyManifest(manifest)) return false
+  const hasInput = manifest.pins.some((p) => p.type === 'power' && p.direction === 'input')
+  return hasInput && manifest.pins.some((p) => isPowerSourcePin(manifest, p))
+}
+
+/**
+ * Regulator output for a given input voltage: the set output when IN − OUT ≥ dropout; below that
+ * the output follows IN − dropout (as a real 7805 / buck at full duty does); off when the input is
+ * unpowered or too low to give a positive output.
+ */
+export function evaluateRegulatorOutput(
+  inputVoltage: number | null,
+  setVoltage: number,
+  dropoutV: number,
+): { mode: RegulatorMode; outputVoltage: number | null } {
+  if (inputVoltage === null || !Number.isFinite(inputVoltage)) {
+    return { mode: 'off', outputVoltage: null }
+  }
+  const headroom = inputVoltage - dropoutV
+  if (headroom >= setVoltage) return { mode: 'regulating', outputVoltage: setVoltage }
+  if (headroom > REGULATOR_MIN_OUTPUT_V) return { mode: 'dropout', outputVoltage: headroom }
+  return { mode: 'off', outputVoltage: null }
+}
+
+/** Below this output the regulator counts as off (no useful output). */
+const REGULATOR_MIN_OUTPUT_V = 0.05
 
 export function makePinKey(partInstanceId: string, pinId: string): string {
   return `${partInstanceId}:${pinId}`
@@ -393,7 +443,7 @@ interface SupplyDrive {
 }
 
 interface SolvePass {
-  readonly result: Omit<NetSolverResult, 'supplies'>
+  readonly result: Omit<NetSolverResult, 'supplies' | 'regulators'>
   /** Load current drawn from each supply at this pass's drive voltage (Infinity on a hard short). */
   readonly supplyCurrents: ReadonlyMap<string, number>
 }
@@ -504,12 +554,60 @@ function resistiveCurrentFromNet(
  * until the load current equals the limit (CC). A short gives the limit at 0 V instead of an error.
  */
 export function solveCircuit(input: NetSolverInput): NetSolverResult {
+  const regulatorParts = input.parts
+    .filter((p) => isRegulatorManifest(input.catalog.get(p.partId)))
+    .sort((a, b) => compareAscii(a.id, b.id))
+  if (regulatorParts.length === 0) return { ...solveWithSupplies(input, new Map()), regulators: [] }
+
+  // Regulators start off; each round turns on the ones whose input is now powered (a chain such as
+  // bench supply -> buck -> 7805 settles in one round per stage). Inputs draw no modelled current.
+  const regulatorDrive = new Map<string, number | null>()
+  for (const part of regulatorParts) regulatorDrive.set(part.id, null)
+  let result = solveWithSupplies(input, regulatorDrive)
+  let evaluations: RegulatorEvaluation[] = []
+  for (let round = 0; round <= regulatorParts.length + 1; round++) {
+    let changed = false
+    evaluations = regulatorParts.map((part) => {
+      const manifest = input.catalog.get(part.partId)!
+      const inPin = manifest.pins.find((p) => p.type === 'power' && p.direction === 'input')!
+      const outPin = manifest.pins.find((p) => isPowerSourcePin(manifest, p))!
+      const inNet = result.getPinNet(part.id, inPin.id)
+      const inputVoltage = inNet && inNet.level !== 'floating' ? inNet.voltage : null
+      const setVoltage =
+        typeof outPin.voltage === 'number'
+          ? outPin.voltage
+          : getNumericProperty(
+              part,
+              manifest,
+              'vout',
+              input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE,
+            )
+      const dropoutV = getNumericProperty(part, manifest, 'dropout_v', DEFAULT_REGULATOR_DROPOUT_V)
+      const out = evaluateRegulatorOutput(inputVoltage, setVoltage, dropoutV)
+      const prev = regulatorDrive.get(part.id) ?? null
+      const next = out.outputVoltage
+      if ((prev === null) !== (next === null) || (prev !== null && Math.abs(prev - next!) > 1e-6)) {
+        regulatorDrive.set(part.id, next)
+        changed = true
+      }
+      return { partInstanceId: part.id, mode: out.mode, inputVoltage, outputVoltage: next }
+    })
+    if (!changed) break
+    result = solveWithSupplies(input, regulatorDrive)
+  }
+  return { ...result, regulators: evaluations }
+}
+
+function solveWithSupplies(
+  input: NetSolverInput,
+  regulatorDrive: ReadonlyMap<string, number | null>,
+): Omit<NetSolverResult, 'regulators'> {
   const supplyParts = input.parts
     .filter((p) => isBenchSupplyManifest(input.catalog.get(p.partId)))
     .sort((a, b) => compareAscii(a.id, b.id))
 
   if (supplyParts.length === 0) {
-    return { ...solvePass(input, new Map()).result, supplies: [] }
+    return { ...solvePass(input, new Map(), regulatorDrive).result, supplies: [] }
   }
 
   const settingsById = new Map<string, BenchSupplySettings>()
@@ -525,7 +623,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
   }
 
   const evaluations = new Map<string, BenchSupplyEvaluation>()
-  let pass = solvePass(input, drive)
+  let pass = solvePass(input, drive, regulatorDrive)
 
   // Gauss-Seidel over supplies in ID order: each one is settled with the others held fixed.
   for (const part of supplyParts) {
@@ -559,7 +657,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     for (let step = 0; step < CC_BISECTION_STEPS; step++) {
       const mid = (lo + hi) / 2
       drive.set(part.id, { voltage: mid, outputOn: true })
-      const trial = solvePass(input, drive)
+      const trial = solvePass(input, drive, regulatorDrive)
       if ((trial.supplyCurrents.get(part.id) ?? 0) > settings.iLimit) hi = mid
       else lo = mid
     }
@@ -567,7 +665,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     // their forward voltage and report as they would on any other supply.
     const settled = hi < 1e-6 ? 0 : hi
     drive.set(part.id, { voltage: settled, outputOn: true })
-    pass = solvePass(input, drive)
+    pass = solvePass(input, drive, regulatorDrive)
     evaluations.set(part.id, {
       partInstanceId: part.id,
       settings,
@@ -586,6 +684,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
 function solvePass(
   input: NetSolverInput,
   supplyDrive: ReadonlyMap<string, SupplyDrive>,
+  regulatorDrive: ReadonlyMap<string, number | null> = new Map(),
 ): SolvePass {
   const defaultSupplyVoltage = input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE
   const pullupResistanceOhm = input.pullupResistanceOhm ?? DEFAULT_PULLUP_RESISTANCE_OHM
@@ -785,14 +884,22 @@ function solvePass(
           voltage: 0,
         })
       } else if (manifestPin !== undefined && isPowerSourcePin(manifest, manifestPin)) {
+        // Regulator outputs follow their input (ADR-032); null = input unpowered, no drive.
+        const regulated = regulatorDrive.get(ref.partInstanceId)
         const voltage =
-          typeof manifestPin.voltage === 'number' ? manifestPin.voltage : defaultSupplyVoltage
-        drivers.push({
-          partInstanceId: ref.partInstanceId,
-          pinId: ref.pinId,
-          kind: 'vcc',
-          voltage,
-        })
+          regulated !== undefined
+            ? regulated
+            : typeof manifestPin.voltage === 'number'
+              ? manifestPin.voltage
+              : defaultSupplyVoltage
+        if (voltage !== null) {
+          drivers.push({
+            partInstanceId: ref.partInstanceId,
+            pinId: ref.pinId,
+            kind: 'vcc',
+            voltage,
+          })
+        }
       }
 
       // Dynamic pin driver from emulator / component behavior
