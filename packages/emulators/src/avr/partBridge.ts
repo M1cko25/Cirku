@@ -53,6 +53,9 @@ interface ManagedPart {
   readonly i2cAddress: number | null
   readonly isImmediatePulse: boolean
   pendingEdges: DigitalEdgeEvent[]
+  /** Pin states built from `pinsSolved`; the same object is reused until the solve changes. */
+  pins: Record<string, PinElectricalState> | null
+  pinsSolved: NetSolverResult | null
   lastVisual: PartVisualState | undefined
   lastBridges: PinContact[]
   lastPinDrives: PinDriveInput[]
@@ -86,6 +89,10 @@ export class AvrPartRuntimeBridge {
   /** Inputs of the last solve; the solver is pure, so equal inputs skip the solve (most slices). */
   #lastSolveKey: string | null = null
   #boardPinModes = new Map<string, PinDriverMode>()
+  /** `emulator.pinStateVersion` at the last full pin read (-1 = never). */
+  #syncedPinVersion = -1
+  /** Board-pin part of the solve key, rebuilt only when `#boardPinModes` changed. */
+  #boardKey: string | null = null
   #boardPinToPartPins = new Map<string, Array<{ partInstanceId: string; pinId: string }>>()
   #partPinToBoardPins = new Map<string, string[]>()
   #partPinToAdcChannels = new Map<string, number[]>()
@@ -147,6 +154,8 @@ export class AvrPartRuntimeBridge {
         i2cAddress,
         isImmediatePulse: IMMEDIATE_PULSE_PART_IDS.has(part.partId),
         pendingEdges: [],
+        pins: null,
+        pinsSolved: null,
         lastVisual: undefined,
         lastBridges: [],
         lastPinDrives: [],
@@ -253,6 +262,8 @@ export class AvrPartRuntimeBridge {
   reset(): void {
     for (const entry of this.#managed) {
       entry.pendingEdges = []
+      entry.pins = null
+      entry.pinsSolved = null
       entry.lastVisual = undefined
       entry.lastBridges = []
       entry.lastPinDrives = []
@@ -292,6 +303,7 @@ export class AvrPartRuntimeBridge {
   #attachEmulatorHooks(): void {
     // 1. Cycle-accurate GPIO listener for immediate 1-wire/ultrasonic pulses & edge buffering
     const offPin = this.#emulator.addPinCycleListener((ev) => {
+      if (this.#boardPinModes.get(ev.pinId) !== ev.mode) this.#boardKey = null
       this.#boardPinModes.set(ev.pinId, ev.mode)
       const targets = this.#boardPinToPartPins.get(ev.pinId)
       if (!targets || targets.length === 0) return
@@ -362,8 +374,13 @@ export class AvrPartRuntimeBridge {
   }
 
   #syncBoardPinSnapshot(): void {
+    // Pin states only change through a GPIO write, which bumps the emulator's pin version.
+    const version = this.#emulator.pinStateVersion
+    if (version === this.#syncedPinVersion) return
+    this.#syncedPinVersion = version
     const all = this.#emulator.getAllPinStates()
     for (const [pinId, mode] of Object.entries(all)) {
+      if (this.#boardPinModes.get(pinId) !== mode) this.#boardKey = null
       this.#boardPinModes.set(pinId, mode)
     }
   }
@@ -381,9 +398,20 @@ export class AvrPartRuntimeBridge {
       for (const d of entry.lastPinDrives) pinDrivers.push(d)
     }
 
-    let key = ''
-    for (const d of pinDrivers)
+    // Same key as before (all drivers, then '#', then dynamic contacts); the board pins' part is
+    // cached because it only changes with a board pin mode.
+    let boardKey = this.#boardKey
+    if (boardKey === null) {
+      boardKey = ''
+      for (const [pinId, mode] of this.#boardPinModes)
+        boardKey += `${this.#boardId}|${pinId}|${mode}|;`
+      this.#boardKey = boardKey
+    }
+    let key = boardKey
+    for (let i = this.#boardPinModes.size; i < pinDrivers.length; i++) {
+      const d = pinDrivers[i]!
       key += `${d.partInstanceId}|${d.pinId}|${d.mode}|${d.voltage ?? ''};`
+    }
     key += '#'
     for (let i = this.#baseContacts.length; i < contacts.length; i++) {
       const c = contacts[i]!
@@ -456,7 +484,9 @@ export class AvrPartRuntimeBridge {
     }
   }
 
+  /** Pin states of a part from the last solve (cached per solve result; behaviours get them read-only). */
   #buildPartPinStates(entry: ManagedPart): Record<string, PinElectricalState> {
+    if (entry.pins !== null && entry.pinsSolved === this.#lastSolved) return entry.pins
     const pins: Record<string, PinElectricalState> = {}
     for (const p of entry.manifest.pins) {
       const net = this.#lastSolved.getPinNet(entry.part.id, p.id)
@@ -472,6 +502,8 @@ export class AvrPartRuntimeBridge {
         }
       }
     }
+    entry.pins = pins
+    entry.pinsSolved = this.#lastSolved
     return pins
   }
 }

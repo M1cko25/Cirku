@@ -167,6 +167,7 @@ export class AvrEmulator {
   #i2cSlaves = new Map<number, AvrI2cSlaveHandler>()
   #i2cTransactions: I2cTransaction[] = []
 
+  #pinStateVersion = 0
   #timeNs = 0n
   #sliceEvents: SimEvent[] = []
   #loadedHex: string | null = null
@@ -194,6 +195,15 @@ export class AvrEmulator {
 
   get timeNs(): bigint {
     return this.#timeNs
+  }
+
+  /**
+   * Increases whenever a GPIO port's output or direction changes (avr8js `writeGpio` ran our
+   * listener) or the machine is re-initialised. `getAllPinStates()` can only return something new
+   * after this changed, so callers can skip re-reading the pins.
+   */
+  get pinStateVersion(): number {
+    return this.#pinStateVersion
   }
 
   /** Expose the underlying avr8js CPU for advanced inspection/debugging in tests. */
@@ -369,6 +379,7 @@ export class AvrEmulator {
   }
 
   #initMachine(): void {
+    this.#pinStateVersion++
     this.#timeNs = 0n
     this.#sliceEvents = []
     this.#i2cTransactions = []
@@ -431,6 +442,7 @@ export class AvrEmulator {
       const port = this.#ports.get(portName)
       if (!port) continue
       port.addListener(() => {
+        this.#pinStateVersion++
         for (let bit = 0; bit < 8; bit++) {
           const binding = this.#pinsByPortBit.get(`${portName}:${bit}`)
           if (!binding) continue
