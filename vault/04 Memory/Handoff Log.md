@@ -6,6 +6,26 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Gemini 4 Neon (High) — Phase 3 Stage A: World panel, walking-person UI, Model Import Worker & Model Setup (steps 3.5 UI, 3.6, 3.7, 3.8)
+- **Steps:** Merged `origin/phase-3/plan`; completed **3.5 (UI)**, **3.6**, **3.7**, and **3.8** on branch `phase-3/parts-world`.
+- **Changed:**
+  - **Merge `origin/phase-3/plan`** (`9b871c7`): resolved single conflict in [[Implementation Phases]] keeping both sides cleanly; confirmed unique sequential ADRs (`ADR-001`–`ADR-024`).
+  - **3.5 (UI) & 3.6 — World Panel, Environment Zones, Day/Night & Walking-Person UI** (`1e26c5e`):
+    - Backwards-compatibly extended `environmentSchema` in `packages/project-format/src/schema.ts` with `soilMoisturePct`, `dayNight`, `zones`, and `people`.
+    - Added 7 undoable Project API commands in `packages/project-api/src/commands/world.ts` (`update_environment`, `add_zone`, `update_zone`, `remove_zone`, `add_person`, `update_person`, `remove_person`) with unit tests (`world.test.ts`, `api.test.ts`).
+    - Added 3D day/night lighting (`computeDayNightLighting`), translucent resizable zone boxes with 6 draggable face handles (`createZoneVisualGroup`, `applyZoneHandleDrag`), simple grey walking-person figure (`createPersonFigureGroup`), and dashed waypoint path with floor-click draw mode, dot dragging, and right-click dot deletion in `packages/scene/src/{worldVisuals.ts,SceneRig.vue,CirkuViewport.vue}` (+ `worldVisuals.test.ts`).
+    - Added **WORLD** (sun icon) to `LeftRail.vue`, `WorldPanel.vue`, `SparklineChart.vue`, `worldService.ts` (+ `worldService.test.ts`), live `WorldSimulation` sync & 60-second sparklines in `stores/simulation.ts`, and live sensor reading tiles + `"Environment here"` active-zone block in `PartInspector.vue`.
+  - **3.7 & 3.8 — Model Import Web Worker, Meshopt Compression & Model Setup** (`1c1f46b`):
+    - Added GPL-3.0-compatible MIT dependencies in `@cirku/scene`: `@gltf-transform/core@4.5.1`, `@gltf-transform/extensions@4.5.1`, `@gltf-transform/functions@4.5.1`, `meshoptimizer@1.3.0`.
+    - Built pure GLB/glTF/OBJ/STL → centered, floor-seated (`Y = 0`), Meshopt-compressed GLB converter + Web Worker (`packages/scene/src/{modelImport.ts,modelImport.worker.ts,modelImportClient.ts,modelImport.test.ts}`), `MeshoptDecoder` in `modelCache.ts`, 50 k triangle budget warning, and STL/OBJ unit conversion (`mm`/`cm`/`m`/`in`) with live size preview.
+    - Added `scene.models` schema, undoable commands (`add_model`, `update_model`, `remove_model`), `Platform.readBinaryFile` (`packages/ui/src/platform/*`, `fs:allow-read-file` in `capabilities/default.json`), File → **Import model…**, Explorer drag-and-drop onto viewport, `ModelImportDialog.vue`, ScenePanel **Models** list (room models locked by default), `ModelInspector.vue`, 3D scene model rendering + surface snapping + unlocked gizmo transform, `WorldSimulation` AABB obstacle sync for HC-SR04/PIR (`modelImportService.ts` + `modelImportService.test.ts`), and full-window `ModelSetupScreen.vue` + `ModelSetupViewport.vue` (Surfaces, Zones, Mount points, Moving parts with live preview slider, General settings, sidecar `.cirku-model.json`).
+- **Left:** Stage B on `phase-3/parts-world`: step **3.9** Custom Part Builder (`spec.json` DSL, sandboxed worker scripts, `.cirkupart`, `$APPDATA/custom-parts/`), step **3.10** Settings → Graphics (`Low · Medium · High · Auto`) + 50-part World perf check in [[Perf Check 50 Parts]], final Phase 3 exit-gate verification, ADRs, and screenshots (`phase-3-world.png`, `phase-3-part-builder.png`).
+- **Gotchas:**
+  - Sidecar `.cirku-model.json` writes next to the imported source file when the Tauri fs scope allows it and gracefully falls back to `.cirku`-embedded setup metadata if the source folder is outside granted write scope.
+  - `@gltf-transform/core` logs a harmless browser externalization note for optional `node:fs`/`node:path` during Vite bundling (`WebIO` uses pure browser APIs at runtime).
+- **Verify:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (49 files, 236 tests), `npm run build:web`, `cargo check`, `cargo test` (7/7), `cargo clippy --all-targets -- -D warnings`.
+
+---
 ## 2026-12-16 — Gemini 4 Neon (High) — Phase 3 parts, world engine, vendored Adafruit libs & exit gate (steps 3.0–3.5)
 - **Steps:** 3.0, 3.1, 3.2, 3.3, 3.4 done; 3.5 partial (engine complete, path/time UI deferred per ADR-015) on branch `phase-3/parts-world` (from `origin/phase-3/plan`).
 - **Changed:**
