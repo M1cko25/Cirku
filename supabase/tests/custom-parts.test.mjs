@@ -23,7 +23,10 @@ async function upload(user, partId, visibility) {
   if (rowError) throw rowError
   const { error } = await user.client.storage.from('parts').upload(path, pkg, { upsert: true })
   if (error) throw error
-  const { data } = await user.client.from('custom_parts').select('id').eq('part_id', partId).single()
+  const { data } = await user.client.from('custom_parts').select('id')
+    .eq('owner_id', user.id)
+    .eq('part_id', partId)
+    .single()
   return { id: data.id, path }
 }
 
