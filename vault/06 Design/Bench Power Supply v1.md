@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-3, part]
-status: draft, waiting for Mico's approval
+status: approved by Mico 2026-12-16 ("yup")
 updated: 2026-12-16
 ---
 # Bench Power Supply v1 (step 3.11)
 
-Mico asked on 2026-12-16 for "an AC to DC power supply, a controlled one, so the users can control the
+**Approved by Mico on 2026-12-16.** Mico asked on 2026-12-16 for "an AC to DC power supply, a controlled one, so the users can control the
 amperes and volts" before Phase 4. Written UI description per [[Decisions]] ADR-015. No Figma calls.
 
 ## What the part is
