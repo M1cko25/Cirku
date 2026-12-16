@@ -168,4 +168,65 @@ describe('useSimulationStore', () => {
     expect(lines.some((l) => l.text.includes('hello'))).toBe(true)
     simStore.stop()
   })
+
+  it('updates live pin readings for push button press and potentiometer wiper voltage', async () => {
+    const platform = createMockPlatform()
+    const projectStore = useProjectStore()
+    const simStore = useSimulationStore()
+
+    projectStore.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno 1' })
+    projectStore.run('add_part', { id: 'btn-1', partId: 'button_6x6', name: 'Button 1' })
+    projectStore.run('add_part', { id: 'pot-1', partId: 'pot_rotary_10k', name: 'Pot 1' })
+
+    // Wire Uno 5V -> btn:1, btn:3 -> Uno D2; Pot across GND..5V -> Uno A0
+    projectStore.run('add_wire', {
+      id: 'w-b1',
+      from: { partInstanceId: 'uno-1', pinId: '5V' },
+      to: { partInstanceId: 'btn-1', pinId: '1' },
+      color: '#e5484d',
+      bends: [],
+    })
+    projectStore.run('add_wire', {
+      id: 'w-b2',
+      from: { partInstanceId: 'btn-1', pinId: '3' },
+      to: { partInstanceId: 'uno-1', pinId: 'D2' },
+      color: '#eab308',
+      bends: [],
+    })
+    projectStore.run('add_wire', {
+      id: 'w-p1',
+      from: { partInstanceId: 'uno-1', pinId: 'GND_1' },
+      to: { partInstanceId: 'pot-1', pinId: '1' },
+      color: '#18181b',
+      bends: [],
+    })
+    projectStore.run('add_wire', {
+      id: 'w-p2',
+      from: { partInstanceId: 'uno-1', pinId: '5V' },
+      to: { partInstanceId: 'pot-1', pinId: '3' },
+      color: '#e5484d',
+      bends: [],
+    })
+    projectStore.run('add_wire', {
+      id: 'w-p3',
+      from: { partInstanceId: 'pot-1', pinId: 'wiper' },
+      to: { partInstanceId: 'uno-1', pinId: 'A0' },
+      color: '#2563eb',
+      bends: [],
+    })
+
+    await simStore.stepOnce(platform)
+    expect(simStore.livePinReadingsByPartId['uno-1']?.['D2']?.label).toBe('FLOAT')
+    expect(simStore.livePinReadingsByPartId['uno-1']?.['A0']?.label).toBe('ADC 512')
+
+    // Press push button -> D2 reads HIGH; move pot to 100% -> A0 reads ADC 1023
+    await simStore.setButtonPressed('btn-1', true)
+    await simStore.setPotRatio('pot-1', 1)
+    expect(simStore.livePinReadingsByPartId['uno-1']?.['D2']?.label).toBe('HIGH')
+    expect(simStore.livePinReadingsByPartId['uno-1']?.['A0']?.label).toBe('ADC 1023')
+
+    await simStore.setButtonPressed('btn-1', false)
+    expect(simStore.livePinReadingsByPartId['uno-1']?.['D2']?.label).toBe('FLOAT')
+    simStore.stop()
+  })
 })

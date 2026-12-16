@@ -188,6 +188,24 @@ function deleteCurrentPart() {
   editorStore.selectPart(null)
 }
 
+const isButtonPart = computed(
+  () => props.part.partId === 'button_6x6' || props.part.partId === 'button_12x12',
+)
+
+const isPotPart = computed(
+  () => props.part.partId === 'pot_rotary_10k' || props.part.partId === 'pot_trimmer_10k',
+)
+
+const isButtonPressed = computed(() => simStore.pressedButtonIds.has(props.part.id))
+const potRatioPct = computed(() => Math.round(simStore.getPotRatio(props.part.id) * 100))
+
+function onPotSliderInput(event: Event) {
+  const pct = Number((event.target as HTMLInputElement).value)
+  if (Number.isFinite(pct)) {
+    void simStore.setPotRatio(props.part.id, pct / 100)
+  }
+}
+
 const axes: { index: 0 | 1 | 2; label: string }[] = [
   { index: 0, label: 'X' },
   { index: 1, label: 'Y' },
@@ -214,17 +232,25 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
         </div>
 
         <div class="min-w-0 flex-1 space-y-0.5">
-          <input
-            v-model="nameDraft"
-            type="text"
-            maxlength="100"
-            :disabled="simStore.isEditingLocked"
-            aria-label="Part name"
-            class="h-7 w-full rounded-md border border-transparent bg-transparent px-1.5 -ml-1.5 text-[14px] font-semibold text-cirku-text transition-colors hover:border-cirku-border focus:border-brand focus:bg-cirku-panel focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-65"
-            @keydown.enter="($event.target as HTMLInputElement).blur()"
-            @keydown.esc.prevent="revertName"
-            @blur="commitName"
-          />
+          <div class="flex items-center gap-1.5">
+            <input
+              v-model="nameDraft"
+              type="text"
+              maxlength="100"
+              :disabled="simStore.isEditingLocked"
+              aria-label="Part name"
+              class="h-7 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 -ml-1.5 text-[14px] font-semibold text-cirku-text transition-colors hover:border-cirku-border focus:border-brand focus:bg-cirku-panel focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-65"
+              @keydown.enter="($event.target as HTMLInputElement).blur()"
+              @keydown.esc.prevent="revertName"
+              @blur="commitName"
+            />
+            <span
+              v-if="simStore.isEditingLocked"
+              class="shrink-0 rounded-full bg-status-run-subtle px-2 py-0.5 text-[10px] font-semibold text-status-run"
+            >
+              Live
+            </span>
+          </div>
           <p class="truncate text-[11px] text-cirku-muted">
             {{ catalogEntry?.displayName ?? part.partId }}
           </p>
@@ -242,6 +268,51 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
     </div>
 
     <Separator class="bg-cirku-border" />
+
+    <!-- Live interactive controls while running (2.5) -->
+    <template v-if="simStore.isEditingLocked && (isButtonPart || isPotPart)">
+      <section class="space-y-2">
+        <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
+          Live Control
+        </h3>
+
+        <button
+          v-if="isButtonPart"
+          type="button"
+          :aria-pressed="isButtonPressed"
+          :class="[
+            'inline-flex h-8 w-full items-center justify-center rounded-md border text-xs font-medium transition-colors select-none',
+            isButtonPressed
+              ? 'border-brand bg-brand text-white'
+              : 'border-cirku-border bg-cirku-subtle text-cirku-text hover:bg-cirku-subtle/80',
+          ]"
+          @pointerdown.prevent="void simStore.setButtonPressed(part.id, true)"
+          @pointerup="void simStore.setButtonPressed(part.id, false)"
+          @pointerleave="isButtonPressed && void simStore.setButtonPressed(part.id, false)"
+          @pointercancel="void simStore.setButtonPressed(part.id, false)"
+        >
+          {{ isButtonPressed ? 'Pressed (release)' : 'Hold to press' }}
+        </button>
+
+        <div v-else-if="isPotPart" class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-cirku-muted">Wiper</span>
+            <span class="font-mono font-medium text-cirku-text">{{ potRatioPct }} %</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            :value="potRatioPct"
+            aria-label="Potentiometer wiper position"
+            class="h-1.5 w-full cursor-pointer accent-brand"
+            @input="onPotSliderInput"
+          />
+        </div>
+      </section>
+
+      <Separator class="bg-cirku-border" />
+    </template>
 
     <!-- 2. Position (X / Y / Z in cm) & Rotation (vertical axis in degrees) -->
     <section class="space-y-2.5">

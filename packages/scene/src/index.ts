@@ -12,10 +12,12 @@ export {
   type ViewportBoardLedState,
   type ViewportCameraRequest,
   type ViewportDraftWire,
+  type ViewportFloatingBadge,
   type ViewportPartItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportProjectedBadge,
   type ViewportToolMode,
   type ViewportWireItem,
   type WireVisualStyle,
@@ -43,8 +45,10 @@ export {
 } from './placementMath'
 export {
   applyBoardLedStates,
+  applyButtonCapState,
   applyLedGlow,
   applyLedLensTint,
+  applyPotKnobState,
   LED_LENS_APPEARANCE,
   LED_LENS_MATERIAL_NAME,
   LED_LENS_MESH_NAME,

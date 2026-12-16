@@ -32,10 +32,12 @@ import {
   type ViewportBoardLedState,
   type ViewportCameraRequest,
   type ViewportDraftWire,
+  type ViewportFloatingBadge,
   type ViewportPartItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportProjectedBadge,
   type ViewportToolMode,
   type ViewportWireItem,
 } from './camera'
@@ -71,8 +73,10 @@ import {
 } from './placementMath'
 import {
   applyBoardLedStates,
+  applyButtonCapState,
   applyLedGlow,
   applyLedLensTint,
+  applyPotKnobState,
   boundsFromStandInSize,
   createErrorStandIn,
   createLandingFootprint,
@@ -95,6 +99,7 @@ const props = withDefaults(
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
     draftWire?: ViewportDraftWire | null
+    floatingBadges?: readonly ViewportFloatingBadge[]
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
@@ -107,6 +112,7 @@ const props = withDefaults(
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
     draftWire: null,
+    floatingBadges: () => [],
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
@@ -123,6 +129,9 @@ const emit = defineEmits<{
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
   wireFinish: [pick: ViewportPinPick]
+  buttonPress: [partInstanceId: string, pressed: boolean]
+  potChange: [partInstanceId: string, ratio: number]
+  projectedBadges: [badges: ViewportProjectedBadge[]]
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
@@ -180,6 +189,8 @@ interface PlacedPartEntry {
   ledColor?: string
   ledBrightness: number
   boardLeds?: ViewportBoardLedState
+  pressed: boolean
+  potRatio: number
   group: Group
   content: Group | null
   contentOwned: boolean
@@ -227,6 +238,50 @@ interface PointerClickState {
   hitWireId: string | null
 }
 let pointerClick: PointerClickState | null = null
+
+let activeButtonPressId: string | null = null
+let activePotDrag: {
+  partId: string
+  startX: number
+  startY: number
+  startRatio: number
+} | null = null
+
+function isButtonPartId(partId: string): boolean {
+  return partId === 'button_6x6' || partId === 'button_12x12'
+}
+
+function isPotPartId(partId: string): boolean {
+  return partId === 'pot_rotary_10k' || partId === 'pot_trimmer_10k'
+}
+
+function onWindowButtonRelease() {
+  window.removeEventListener('pointerup', onWindowButtonRelease)
+  window.removeEventListener('pointercancel', onWindowButtonRelease)
+  if (controls) controls.enabled = true
+  if (activeButtonPressId) {
+    const id = activeButtonPressId
+    activeButtonPressId = null
+    emit('buttonPress', id, false)
+  }
+}
+
+function onWindowPotMove(event: PointerEvent) {
+  if (!activePotDrag) return
+  const dx = event.clientX - activePotDrag.startX
+  const dy = activePotDrag.startY - event.clientY
+  const delta = (dx + dy) / 140
+  const next = Math.min(1, Math.max(0, Math.round((activePotDrag.startRatio + delta) * 100) / 100))
+  emit('potChange', activePotDrag.partId, next)
+}
+
+function onWindowPotUp() {
+  window.removeEventListener('pointermove', onWindowPotMove)
+  window.removeEventListener('pointerup', onWindowPotUp)
+  window.removeEventListener('pointercancel', onWindowPotUp)
+  if (controls) controls.enabled = true
+  activePotDrag = null
+}
 
 // Ghost visual resources for cleanup
 let ghostContent: Group | null = null
@@ -645,6 +700,12 @@ function setEntryContent(
   if (!owned && entry.boardLeds) {
     applyBoardLedStates(content, entry.boardLeds, entry.overrideMaterials)
   }
+  if (!owned && isButtonPartId(entry.partId)) {
+    applyButtonCapState(content, entry.pressed)
+  }
+  if (!owned && isPotPartId(entry.partId)) {
+    applyPotKnobState(content, entry.potRatio)
+  }
   entry.group.add(content)
   rebuildEntryOutline(entry)
   syncPinHighlight()
@@ -707,6 +768,8 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         ledColor: part.ledColor,
         ledBrightness: part.ledBrightness ?? 0,
         boardLeds: part.boardLeds,
+        pressed: part.pressed ?? false,
+        potRatio: part.potRatio ?? 0.5,
         group,
         content: null,
         contentOwned: false,
@@ -778,6 +841,20 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           entry.boardLeds = nextB
           if (entry.content && !entry.contentOwned) {
             applyBoardLedStates(entry.content, nextB, entry.overrideMaterials)
+          }
+        }
+        const nextPressed = part.pressed ?? false
+        if (entry.pressed !== nextPressed) {
+          entry.pressed = nextPressed
+          if (entry.content && !entry.contentOwned && isButtonPartId(entry.partId)) {
+            applyButtonCapState(entry.content, nextPressed)
+          }
+        }
+        const nextPot = part.potRatio ?? 0.5
+        if (Math.abs(entry.potRatio - nextPot) > 1e-4) {
+          entry.potRatio = nextPot
+          if (entry.content && !entry.contentOwned && isPotPartId(entry.partId)) {
+            applyPotKnobState(entry.content, nextPot)
           }
         }
       }
@@ -1246,6 +1323,34 @@ function onCanvasPointerDown(event: PointerEvent) {
   const hitWireId = raycastWires(ndc.x, ndc.y)
   const hitId = hitWireId ? null : raycastParts(ndc.x, ndc.y)
 
+  // Live 3D part interaction while simulation is running/paused (2.5)
+  if (props.locked && hitId) {
+    const entry = partEntries.get(hitId)
+    if (entry && isButtonPartId(entry.partId)) {
+      activeButtonPressId = entry.id
+      if (controls) controls.enabled = false
+      emit('buttonPress', entry.id, true)
+      emit('selectPart', entry.id)
+      window.addEventListener('pointerup', onWindowButtonRelease)
+      window.addEventListener('pointercancel', onWindowButtonRelease)
+      return
+    }
+    if (entry && isPotPartId(entry.partId)) {
+      activePotDrag = {
+        partId: entry.id,
+        startX: event.clientX,
+        startY: event.clientY,
+        startRatio: entry.potRatio,
+      }
+      if (controls) controls.enabled = false
+      emit('selectPart', entry.id)
+      window.addEventListener('pointermove', onWindowPotMove)
+      window.addEventListener('pointerup', onWindowPotUp)
+      window.addEventListener('pointercancel', onWindowPotUp)
+      return
+    }
+  }
+
   if (!props.locked && props.activeTool === 'move' && hitId) {
     const entry = partEntries.get(hitId)
     if (entry) {
@@ -1327,6 +1432,11 @@ function onWindowSlideUp() {
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)
+  window.removeEventListener('pointerup', onWindowButtonRelease)
+  window.removeEventListener('pointercancel', onWindowButtonRelease)
+  window.removeEventListener('pointermove', onWindowPotMove)
+  window.removeEventListener('pointerup', onWindowPotUp)
+  window.removeEventListener('pointercancel', onWindowPotUp)
 
   if (controls && !isGizmoDragging) {
     controls.enabled = true
@@ -1610,9 +1720,47 @@ watch(
   },
 )
 
-// Smooth FPS reporting (every 500 ms) + camera tween & OrbitControls damping update.
+// Smooth FPS reporting (every 500 ms) + camera tween, OrbitControls damping, & live pin badge projection.
 let frameCount = 0
 let fpsWindowStart = performance.now()
+let lastBadgeDigest = ''
+const badgeProjVec = new Vector3()
+
+function projectFloatingBadges(cam: Object3D) {
+  const badges = props.floatingBadges
+  if (!badges || badges.length === 0) {
+    if (lastBadgeDigest !== '') {
+      lastBadgeDigest = ''
+      emit('projectedBadges', [])
+    }
+    return
+  }
+  const rect = renderer.domElement.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+
+  const projected: ViewportProjectedBadge[] = []
+  let digest = ''
+  for (const badge of badges) {
+    const pos = resolvePinWorldPosition(badge.partInstanceId, badge.pinId)
+    if (!pos) continue
+    badgeProjVec.set(pos[0], pos[1] + 0.012, pos[2]).project(cam as PerspectiveCamera)
+    if (badgeProjVec.z < -1 || badgeProjVec.z > 1) continue
+    const sx = Math.round(((badgeProjVec.x + 1) / 2) * rect.width)
+    const sy = Math.round(((-badgeProjVec.y + 1) / 2) * rect.height)
+    projected.push({
+      id: badge.id,
+      text: badge.text,
+      tone: badge.tone,
+      screenX: sx,
+      screenY: sy,
+    })
+    digest += `${badge.id}:${badge.text}:${sx},${sy}|`
+  }
+  if (digest !== lastBadgeDigest) {
+    lastBadgeDigest = digest
+    emit('projectedBadges', projected)
+  }
+}
 
 const { off } = onBeforeRender(() => {
   const now = performance.now()
@@ -1647,6 +1795,8 @@ const { off } = onBeforeRender(() => {
   } else {
     controls.update()
   }
+
+  projectFloatingBadges(cam)
 })
 
 onBeforeUnmount(() => {
@@ -1658,6 +1808,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)
+  window.removeEventListener('pointerup', onWindowButtonRelease)
+  window.removeEventListener('pointercancel', onWindowButtonRelease)
+  window.removeEventListener('pointermove', onWindowPotMove)
+  window.removeEventListener('pointerup', onWindowPotUp)
+  window.removeEventListener('pointercancel', onWindowPotUp)
   window.removeEventListener('keydown', onWindowKeyChange)
   window.removeEventListener('keyup', onWindowKeyChange)
   window.removeEventListener('blur', onWindowBlur)

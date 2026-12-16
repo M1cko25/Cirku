@@ -9,6 +9,7 @@ import {
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportProjectedBadge,
   type ViewportWireItem,
 } from '@cirku/scene'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
@@ -32,6 +33,7 @@ const simStore = useSimulationStore()
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
+const projectedBadges = ref<ViewportProjectedBadge[]>([])
 
 const viewportParts = computed<ViewportPartItem[]>(() =>
   projectStore.project.parts.map((part) => {
@@ -48,6 +50,8 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       ledColor: typeof rawColor === 'string' ? rawColor : undefined,
       ledBrightness: simStore.ledBrightnessByPartId[part.id] ?? 0,
       boardLeds: simStore.boardLedsByPartId[part.id],
+      pressed: simStore.pressedButtonIds.has(part.id),
+      potRatio: simStore.getPotRatio(part.id),
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
@@ -224,6 +228,18 @@ function onWireFinish(pick: ViewportPinPick) {
   editorStore.selectWire(wireId)
 }
 
+function onButtonPress(partInstanceId: string, pressed: boolean) {
+  void simStore.setButtonPressed(partInstanceId, pressed)
+}
+
+function onPotChange(partInstanceId: string, ratio: number) {
+  void simStore.setPotRatio(partInstanceId, ratio)
+}
+
+function onProjectedBadges(badges: ViewportProjectedBadge[]) {
+  projectedBadges.value = badges
+}
+
 function onModelError(payload: {
   partInstanceId: string
   partId: string
@@ -265,6 +281,7 @@ watch(
       :highlighted-wire-ids="highlightedWireIds"
       :highlighted-net-pins="highlightedNetPins"
       :draft-wire="editorStore.draftWire"
+      :floating-badges="simStore.floatingBadges"
       :active-tool="editorStore.activeTool"
       :grid-snap-m="projectStore.project.scene.gridSnapM"
       :placing="viewportPlacing"
@@ -277,6 +294,9 @@ watch(
       @wire-start="onWireStart"
       @wire-add-bend="onWireAddBend"
       @wire-finish="onWireFinish"
+      @button-press="onButtonPress"
+      @pot-change="onPotChange"
+      @projected-badges="onProjectedBadges"
       @part-transform-preview="onPartTransformPreview"
       @part-transform-commit="onPartTransformCommit"
       @part-transform-end="onPartTransformEnd"
@@ -284,6 +304,23 @@ watch(
       @model-error="onModelError"
       @fps="editorStore.setFps"
     />
+
+    <!-- Live floating pin change badges (2.5, 04-running-serial.png) -->
+    <div
+      v-for="badge in projectedBadges"
+      :key="badge.id"
+      :style="{ left: `${badge.screenX}px`, top: `${badge.screenY}px` }"
+      :class="[
+        'pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap shadow-sm select-none',
+        badge.tone === 'high'
+          ? 'bg-status-run text-white'
+          : badge.tone === 'info'
+            ? 'bg-status-info text-white'
+            : 'bg-cirku-inverse/90 text-white',
+      ]"
+    >
+      {{ badge.text }}
+    </div>
 
     <!-- Dark pin/hole hover tooltip (Wire tool) -->
     <div

@@ -380,4 +380,94 @@ describe('solveCircuit — conflict and short-circuit diagnostics', () => {
     expect(halfPwm.leds[0]!.lit).toBe(true)
     expect(halfPwm.leds[0]!.brightness).toBeCloseTo(full.leds[0]!.brightness * 0.5, 4)
   })
+
+  it('closes push button contacts when pressed, solves potentiometer wiper voltage, and detects 5V into 3.3V pin', () => {
+    const extCatalog = new Map(TEST_CATALOG)
+    extCatalog.set('button_6x6', {
+      id: 'button_6x6',
+      name: 'Push button 6x6',
+      category: 'input',
+      fidelity: 'logic-level',
+      properties: {
+        internal_pairs: [
+          ['1', '2'],
+          ['3', '4'],
+        ],
+      },
+      pins: [
+        { id: '1', label: '1', type: 'passive' },
+        { id: '2', label: '2', type: 'passive' },
+        { id: '3', label: '3', type: 'passive' },
+        { id: '4', label: '4', type: 'passive' },
+      ],
+    })
+    extCatalog.set('pot_rotary_10k', {
+      id: 'pot_rotary_10k',
+      name: 'Potentiometer 10 kΩ',
+      category: 'input',
+      fidelity: 'logic-level',
+      properties: { resistance: 10000, angle_deg: 135 },
+      pins: [
+        { id: '1', label: '1', type: 'passive' },
+        { id: 'wiper', label: 'W', type: 'passive' },
+        { id: '3', label: '3', type: 'passive' },
+      ],
+    })
+    extCatalog.set('esp32_devkit_v1', {
+      id: 'esp32_devkit_v1',
+      name: 'ESP32',
+      category: 'boards',
+      fidelity: 'cycle-accurate',
+      pins: [{ id: 'GPIO4', label: '4', type: 'digital', voltage: 3.3 }],
+    })
+
+    // 1. Button connects D2 (INPUT_PULLUP) to GND when pressed
+    const btnParts = [makePart('uno', 'uno'), makePart('btn', 'button_6x6')]
+    const btnWires = [
+      makeWire('w1', 'uno', 'D2', 'btn', '1'),
+      makeWire('w2', 'btn', '3', 'uno', 'GND_1'),
+    ]
+    const released = solveCircuit({
+      parts: btnParts,
+      wires: btnWires,
+      catalog: extCatalog,
+      pinDrivers: [{ partInstanceId: 'uno', pinId: 'D2', mode: 'input_pullup' }],
+    })
+    expect(released.getPinNet('uno', 'D2')?.digitalValue).toBe(true)
+
+    const pressed = solveCircuit({
+      parts: btnParts,
+      wires: btnWires,
+      catalog: extCatalog,
+      pinDrivers: [{ partInstanceId: 'uno', pinId: 'D2', mode: 'input_pullup' }],
+      pressedButtons: new Set(['btn']),
+    })
+    expect(pressed.getPinNet('uno', 'D2')?.digitalValue).toBe(false)
+
+    // 2. Potentiometer divides 0..5 V onto A0
+    const potParts = [makePart('uno', 'uno'), makePart('pot', 'pot_rotary_10k')]
+    const potWires = [
+      makeWire('p1', 'uno', 'GND_1', 'pot', '1'),
+      makeWire('p2', 'uno', '5V', 'pot', '3'),
+      makeWire('p3', 'pot', 'wiper', 'uno', 'A0'),
+    ]
+    const potSolved = solveCircuit({
+      parts: potParts,
+      wires: potWires,
+      catalog: extCatalog,
+      potRatios: { pot: 0.75 },
+    })
+    const a0NetId = potSolved.pinToNetId.get('uno:A0')!
+    expect(potSolved.analogNetVoltages.get(a0NetId)).toBeCloseTo(3.75, 4)
+
+    // 3. 5 V wired into a 3.3 V ESP32 GPIO4 pin
+    const ov = solveCircuit({
+      parts: [makePart('uno', 'uno'), makePart('esp', 'esp32_devkit_v1')],
+      wires: [makeWire('ov1', 'uno', '5V', 'esp', 'GPIO4')],
+      catalog: extCatalog,
+    })
+    expect(ov.diagnostics.some((d) => d.code === 'overvoltage_pin' && d.severity === 'error')).toBe(
+      true,
+    )
+  })
 })
