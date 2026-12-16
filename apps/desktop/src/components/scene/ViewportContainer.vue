@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   CirkuViewport,
   detectModelFormat,
@@ -33,6 +33,7 @@ import {
   isPinOccupied,
   pickAutoWireColor,
 } from '@/services/wireService'
+import { setViewportCapture } from '@/services/viewportCapture'
 import { useEditorStore } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
@@ -51,6 +52,12 @@ function onFps(fps: number) {
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
+
+// Cloud thumbnails (step 4.4) are grabbed from the 3D view after a sync.
+onMounted(() => {
+  setViewportCapture(() => viewportRef.value?.captureThumbnail() ?? Promise.resolve(null))
+})
+onBeforeUnmount(() => setViewportCapture(null))
 const isFileDragOver = ref(false)
 const projectedBadges = ref<ViewportProjectedBadge[]>([])
 

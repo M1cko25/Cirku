@@ -139,8 +139,13 @@ function resolveCenterDropPosition(): Vec3 {
   return rigRef.value?.resolveCenterDropPosition() ?? [0, 0, 0]
 }
 
+function captureThumbnail(width?: number, height?: number): Promise<Blob | null> {
+  return rigRef.value?.captureThumbnail(width, height) ?? Promise.resolve(null)
+}
+
 defineExpose({
   resolveCenterDropPosition,
+  captureThumbnail,
 })
 </script>
 

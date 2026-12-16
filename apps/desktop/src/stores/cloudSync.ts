@@ -21,7 +21,9 @@ import {
   type CloudSyncMap,
   type CloudVersionRow,
 } from '@/services/cloud/cloudProjectsService'
+import { uploadProjectThumbnail } from '@/services/cloud/cloudAssetsService'
 import { fromCloudDocument, toCloudDocument } from '@/services/cloud/cloudDocument'
+import { captureViewportThumbnail } from '@/services/viewportCapture'
 import { cloudErrorMessage, getSupabase, isOfflineError } from '@/services/cloud/supabaseService'
 import {
   buildDefaultSavePath,
@@ -181,6 +183,14 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   function init(platform: Platform) {
     if (initialised) return
     initialised = true
+    // Thumbnail of the 3D view for the cloud list and share page (step 4.4).
+    afterSyncedHooks.add(async (p, projectId) => {
+      const client = getSupabase(p)
+      const userId = auth.user?.id
+      if (!client || !userId) return
+      const png = await captureViewportThumbnail()
+      if (png) await uploadProjectThumbnail(client, userId, projectId, png)
+    })
     filesStore.onAfterSave(({ path, document }) => {
       void afterLocalSave(platform, path, document)
     })
