@@ -7,8 +7,9 @@ import { writeFileSync } from 'node:fs'
 
 const PORT = Number(process.env.CDP_PORT ?? 9333)
 const PRELUDE = `
-  const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
-  const store = (id) => pinia._s.get(id)
+  const store = (id) => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get(id)
+  const platform = () => { const pr = document.querySelector('#app').__vue_app__._context.provides; for (const k of Reflect.ownKeys(pr)) if (pr[k] && pr[k].secureStoreGet) return pr[k] }
+  const setInput = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const q = (sel) => document.querySelector(sel)
   const byText = (sel, text) => [...document.querySelectorAll(sel)].find((e) => e.textContent.trim().includes(text))

@@ -21,7 +21,7 @@ const share = useShareStore()
       <Lock class="size-3.5 shrink-0" aria-hidden="true" />
       <span class="truncate">
         Shared by <span class="font-semibold">{{ files.readOnlyShare.ownerName }}</span> · read-only
-        <span v-if="files.readOnlySaveAttempts > 0" class="ml-1 font-medium">
+        <span v-if="files.readOnlySaveAttempts > 0" class="font-medium">
           · To keep changes, Remix it into your own copy.
         </span>
       </span>
