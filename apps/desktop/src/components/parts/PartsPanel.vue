@@ -220,10 +220,12 @@ watch(
               :disabled="simStore.isEditingLocked"
               :visibility="partVisibility(part.id, Boolean(part.custom))"
               :upload-progress="cloudParts.progress[part.id] ?? null"
+              :changed="cloudParts.isChanged(part.id)"
               @drag-start="handleDragStart"
               @quick-place="handleQuickPlace"
               @custom-action="onCustomAction"
               @set-visibility="(id, v) => void cloudParts.setVisibility(platform, id, v)"
+              @upload-new-version="(id) => void cloudParts.uploadNewVersion(platform, id)"
             />
           </div>
         </section>

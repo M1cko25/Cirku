@@ -2,6 +2,7 @@ import type { CirkuSupabase, SupabaseEnv } from '@cirku/supabase-client'
 import { writeCirkuPart, type CustomPartPackage } from '@cirku/parts/custom'
 import { assertUploadSize, CloudLimitError } from '@/services/cloud/cloudLimits'
 import { limitMessage } from '@/services/cloud/cloudProjectsService'
+import { sha256Hex } from '@/services/cloud/cloudDocument'
 
 /** "Only me" keeps the part local; the others upload it (Accounts and Cloud v1, section D). */
 export type PartVisibility = 'only-me' | 'private' | 'unlisted' | 'public'
@@ -25,10 +26,43 @@ export interface CloudPartRow {
   visibility: Exclude<PartVisibility, 'only-me'>
   sizeBytes: number
   updatedAt: string
+  /** `meta.updatedAt` (or createdAt) of the uploaded package. */
+  version: string | null
+  /** SHA-256 of the uploaded `.cirkupart`; null for uploads made before ADR-040. */
+  contentSha256: string | null
 }
 
-export function partStoragePath(ownerId: string, partId: string): string {
-  return `${ownerId}/${partId}.cirkupart`
+/**
+ * Path inside the parts bucket. Each upload has its own file named after its content hash
+ * (ADR-040), so a new version never overwrites the file someone may be downloading; the old file
+ * is removed by storage cleanup once no row refers to it (ADR-039).
+ */
+export function partStoragePath(ownerId: string, partId: string, contentSha256: string): string {
+  return `${ownerId}/${partId}/${contentSha256}.cirkupart`
+}
+
+/** The uploaded bytes and their hash for a local package (`writeCirkuPart` is deterministic). */
+export async function packagePartForUpload(
+  pkg: CustomPartPackage,
+): Promise<{ bytes: Uint8Array; contentSha256: string }> {
+  const bytes = writeCirkuPart(pkg)
+  return { bytes, contentSha256: await sha256Hex(bytes) }
+}
+
+/**
+ * Has the local part changed since it was uploaded? By content hash; uploads made before hashes
+ * were stored fall back to the package's `updatedAt`.
+ */
+export function partChangedSinceUpload(
+  uploaded: Pick<CloudPartRow, 'version' | 'contentSha256'>,
+  local: { contentSha256: string; version: string | null },
+): boolean {
+  if (uploaded.contentSha256) return uploaded.contentSha256 !== local.contentSha256
+  return (uploaded.version ?? null) !== (local.version ?? null)
+}
+
+export function packageVersion(pkg: CustomPartPackage): string | null {
+  return pkg.meta.updatedAt || pkg.meta.createdAt || null
 }
 
 export async function listMyCloudParts(
@@ -37,7 +71,7 @@ export async function listMyCloudParts(
 ): Promise<CloudPartRow[]> {
   const { data, error } = await client
     .from('custom_parts')
-    .select('id, part_id, visibility, size_bytes, updated_at')
+    .select('id, part_id, visibility, size_bytes, updated_at, version, content_sha256')
     .eq('owner_id', ownerId)
   if (error) throw new Error(error.message)
   return (data ?? []).map((r) => ({
@@ -46,6 +80,8 @@ export async function listMyCloudParts(
     visibility: r.visibility,
     sizeBytes: r.size_bytes,
     updatedAt: r.updated_at,
+    version: r.version,
+    contentSha256: r.content_sha256,
   }))
 }
 
@@ -90,6 +126,12 @@ export function uploadWithProgress(
   })
 }
 
+/**
+ * Uploads a part's package (first upload or "Upload new version") and returns what is now in the
+ * cloud. The file goes first, under its content hash, then the row is pointed at it: until the row
+ * changes, the previous version stays complete and downloadable. If the row is refused (daily
+ * limit, removal in progress) the new file is deleted again.
+ */
 export async function uploadCustomPart(
   client: CirkuSupabase,
   env: SupabaseEnv,
@@ -97,49 +139,57 @@ export async function uploadCustomPart(
   pkg: CustomPartPackage,
   visibility: Exclude<PartVisibility, 'only-me'>,
   onProgress: (fraction: number) => void,
-): Promise<void> {
-  const bytes = writeCirkuPart(pkg)
+): Promise<Pick<CloudPartRow, 'version' | 'contentSha256'>> {
+  const { bytes, contentSha256 } = await packagePartForUpload(pkg)
   assertUploadSize('part', bytes.byteLength, pkg.manifest.name)
   const { data: session } = await client.auth.getSession()
   const token = session.session?.access_token
   if (!token) throw new Error('Sign in to upload parts.')
-  const path = partStoragePath(ownerId, pkg.manifest.id)
-  const row = {
-    owner_id: ownerId,
-    part_id: pkg.manifest.id,
-    name: pkg.manifest.name.slice(0, 100),
-    visibility,
-    version: pkg.meta.updatedAt || pkg.meta.createdAt || null,
-    licence: null,
-    source: pkg.meta.origin,
-    verified: pkg.meta.verified,
-    storage_path: `${PARTS_BUCKET}/${path}`,
-    size_bytes: bytes.byteLength,
-  }
-  // The row first: it enforces the daily upload limit before any bytes are sent.
-  const { error: rowError } = await client
+  const path = partStoragePath(ownerId, pkg.manifest.id, contentSha256)
+  const storagePath = `${PARTS_BUCKET}/${path}`
+  const { data: existing } = await client
     .from('custom_parts')
-    .upsert(row, { onConflict: 'owner_id,part_id' })
-  if (rowError) {
-    const limit = limitMessage(rowError.message)
-    throw limit ? new CloudLimitError(limit) : new Error(rowError.message)
-  }
+    .select('storage_path')
+    .eq('owner_id', ownerId)
+    .eq('part_id', pkg.manifest.id)
+    .maybeSingle()
   try {
     await uploadWithProgress(env, token, PARTS_BUCKET, path, bytes, onProgress)
   } catch (err) {
     const { data: hasRoom } = await client.rpc('storage_has_room')
     if (hasRoom === false) {
-      await client
-        .from('custom_parts')
-        .delete()
-        .eq('owner_id', ownerId)
-        .eq('part_id', pkg.manifest.id)
       throw new CloudLimitError(
         'Your cloud storage is full (500 MB). Delete old cloud projects to make room.',
       )
     }
     throw err
   }
+  const version = packageVersion(pkg)
+  const row = {
+    owner_id: ownerId,
+    part_id: pkg.manifest.id,
+    name: pkg.manifest.name.slice(0, 100),
+    visibility,
+    version,
+    licence: null,
+    source: pkg.meta.origin,
+    verified: pkg.meta.verified,
+    storage_path: storagePath,
+    content_sha256: contentSha256,
+    size_bytes: bytes.byteLength,
+  }
+  const { error: rowError } = await client
+    .from('custom_parts')
+    .upsert(row, { onConflict: 'owner_id,part_id' })
+  if (rowError) {
+    // Nothing refers to the new file; remove it unless the row already pointed at it.
+    if (existing?.storage_path !== storagePath) {
+      await client.storage.from(PARTS_BUCKET).remove([path])
+    }
+    const limit = limitMessage(rowError.message)
+    throw limit ? new CloudLimitError(limit) : new Error(rowError.message)
+  }
+  return { version, contentSha256 }
 }
 
 export async function setCloudPartVisibility(
@@ -156,13 +206,15 @@ export async function setCloudPartVisibility(
   if (error) throw new Error(error.message)
 }
 
-/** Back to "Only me": the cloud copy is deleted; the local part is untouched. */
+/**
+ * Back to "Only me": the cloud row is deleted; the local part is untouched. Deleting the row
+ * queues its file, which storage cleanup removes (ADR-039).
+ */
 export async function removeCloudPart(
   client: CirkuSupabase,
   ownerId: string,
   partId: string,
 ): Promise<void> {
-  await client.storage.from(PARTS_BUCKET).remove([partStoragePath(ownerId, partId)])
   const { error } = await client
     .from('custom_parts')
     .delete()
