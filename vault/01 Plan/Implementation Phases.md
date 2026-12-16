@@ -100,15 +100,18 @@ total stays about the same (29–36 weeks for one developer).
 **Exit gate:** Blink and a button-controlled LED written in Monaco compile locally offline (verified on Windows with `arduino-cli` v1.6.0 + `arduino:avr@1.8.6`) and run on a breadboard (`06 Design/assets/phase-2-running.png`); same seed produces identical timestamped serial output in headless Vitest (`apps/desktop/src/stores/simulation.test.ts` & `packages/emulators/src/integration.test.ts`); compile works offline after first core install. (Note: macOS/Linux CI installer bundling still to be verified by GitHub Actions on PR.)
 
 ## Phase 3 — Parts and world
+- [ ] 3.0 Fix from Mico's Phase 2 test (2026-12-16): a pin or breadboard hole accepts **only one wire end**. The wire tool refuses a pin/hole that already has a wire (red highlight + tooltip "Already connected — use another hole in this row"); a part leg in a breadboard hole also counts as occupied. Check in `add_wire` validation too, so files and the API can't create it; old projects with doubled holes open with a Problems warning.
 - [ ] 3.1 Part SDK v1: part JSON schema (pins, 3D model, 2D symbol, properties, fidelity label) + behaviour script interface; doc it as a skill.
 - [ ] 3.2 Sensors: DHT22 (one-wire timing), LDR, PIR, HC-SR04, soil moisture.
 - [ ] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
 - [ ] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
 - [ ] 3.5 Agents and time: walking-person agent on a path (trips PIR, blocks ultrasonic), day/night cycle driving light and temperature.
+  - UI description for 3.5–3.9: [[World and Custom Parts v1]], approved by Mico 2026-12-16. 3.0–3.5 engine and parts given to Joshua on `phase-3/parts-world`.
 - [ ] 3.6 Environment panel: edit zone values live, sliders and graphs.
 - [ ] 3.7 Model import pipeline in a worker: GLB/glTF, OBJ, STL from disk → GLB; units prompt for STL; center; meshopt compression; triangle budget warning.
 - [ ] 3.8 Model setup screen: mount points, surface materials (wood/glass/concrete/metal), zones, moving parts; sidecar JSON.
 - [ ] 3.9 Custom parts: `spec.json` geometry DSL + in-app part builder (worker → GLB), `.cirkupart` package, stored in the app data folder `custom-parts/`, pin-placement for user GLBs. See [[3D Asset Plan#7. Custom components made by the user's AI]].
+- [ ] 3.10 Graphics quality Low/Medium/High/Auto (Mico 2026-12-16, for low-end laptops) and a speed check of the World panel: room model + walking person + day/night + 50 parts. Targets: ≥30 fps on Low with Intel UHD 620-class graphics and 8 GB RAM; ≥60 fps on High on the dev laptop. Record results next to [[Perf Check 50 Parts]].
 
 **Exit gate:** a room model is imported, a PIR and DHT22 on an Uno react to a walking person and to day/night.
 
@@ -161,6 +164,7 @@ total stays about the same (29–36 weeks for one developer).
 - [ ] 7.6 Release pipeline: production Supabase project, backups, rate limits; **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
 - [ ] 7.7 Landing page with downloads per OS, docs site, pricing/limits (depends on [[Open Questions]] 2).
 - [ ] 7.8 Install budget: measure installer size per OS with the bundled AVR core (ADR-009); switch to a single archive if install time is slow; sign the bundled toolchain binaries for macOS notarization.
+  - Linux AppImage is off in CI since Phase 2 (2026-12-16): linuxdeploy segfaults scanning the AVR ELF files in `usr/lib/Cirku/arduino-data` (reproduced in WSL; removing that folder makes it pass). Fix: ship arduino-data as a single archive resource and extract it on first launch (the 2.11 first-launch copy already shows progress), then re-enable AppImage (`--bundles` in `.github/workflows/ci.yml`).
 
 **Exit gate:** the three MVP success measures in [[Product Plan]] pass with outside testers who install from the download page on Windows and macOS.
 
@@ -171,3 +175,14 @@ total stays about the same (29–36 weeks for one developer).
 - Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
 - BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward; bridge to real MQTT brokers.
 - Community part and model library; classroom features (assignments, auto-graded tests); Realtime collaboration; headless CI runner; STEP import; ngspice analog mode; WebGPU renderer; local AI models.
+
+## Phase 9 — Cameras (ESP32-CAM, Raspberry Pi camera)
+Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ESP32 layer, Pi Tier 1 with Pyodide) and the Phase 3 world.
+- [ ] 9.1 **Virtual camera part:** camera modules (OV2640 for ESP32-CAM, Pi Camera Module v2/v3) with a lens position and field of view; the app renders the 3D scene from that spot into an offscreen target at the module's resolution (QVGA–UXGA for OV2640). On Low graphics (3.10) frames are smaller and less frequent.
+- [ ] 9.2 **Picture sources:** 3D scene from the camera's spot (default: walking person and day/night show up), the user's webcam, or an image/video file, chosen in the camera's inspector. Webcam access only after the user picks it (OS permission prompt).
+- [ ] 9.3 **ESP32-CAM:** `esp_camera_init` / `esp_camera_fb_get()` in the ESP32 layer return real JPEG frames from 9.1/9.2; the CameraWebServer example streams through the virtual network to a browser view; photos to a virtual SD card.
+- [ ] 9.4 **Pi camera:** a `picamera2` stand-in in the Pyodide (Tier 1) layer returning frames; OpenCV (Pyodide build) so face/motion-detection scripts run.
+- [ ] 9.5 **Camera preview panel:** see what the camera sees while running (UI: describe for Mico's approval first, ADR-015); frame rate and resolution shown.
+- [ ] 9.6 Determinism: in 3D-scene mode the same seed gives the same frames (fixed render settings); webcam/video sources are marked as non-deterministic in test runs.
+
+**Exit gate:** an ESP32-CAM sketch streams the 3D room to a browser view, and a Pi Python script with OpenCV detects the walking person.
