@@ -25,7 +25,14 @@ export {
   type SliceSyncHook,
 } from './scheduler'
 export {
+  BENCH_SUPPLY_NEGATIVE_PIN,
+  BENCH_SUPPLY_POSITIVE_PIN,
   DEFAULT_PULLUP_RESISTANCE_OHM,
+  isBenchSupplyManifest,
+  resolveBenchSupplySettings,
+  type BenchSupplyEvaluation,
+  type BenchSupplyMode,
+  type BenchSupplySettings,
   DEFAULT_SUPPLY_VOLTAGE,
   LED_MIN_LIT_CURRENT_MA,
   makePinKey,

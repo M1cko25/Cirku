@@ -4,9 +4,12 @@
 MB102 pins sit exactly on the breadboard power rails (breadboard.RAIL_Y) so it plugs onto either end
 of an 830 / 400 board. Batteries carry `properties.v_nominal` and a capacity for the power model.
 """
+import math
+import os
+
 from .breadboard import RAIL_Y
 from .common import PITCH, MeshBuilder, make_pin, make_root, part_collection
-from .materials import textured
+from .materials import emit_material, textured
 from .module import LEG_BELOW, SPACER, T, Silk, chip, passives, pcb, pin_meta, side_pin, smd_led, trimmer, wire_leads
 from .texture2d import label_texture
 
@@ -185,3 +188,114 @@ def build_18650_holder(part_id="battery_18650", tex_dir=None):
 
 
 _ = (chip,)
+
+
+# --------------------------------------------------------------------------- bench supply (step 3.11)
+
+def build_bench_psu(part_id="bench_psu", tex_dir=None):
+    """Lab bench supply 0-30 V / 0-5 A (Bench Power Supply v1). Front panel faces -Y.
+
+    The app draws the two red 7-segment readouts on `screen_v` / `screen_a` (live V and A while
+    running, set values when stopped), lights `light_cv` / `light_cc` / `light_output`, turns
+    `ctrl_voltage` / `ctrl_current` with the mouse wheel and presses `ctrl_output`.
+    Binding posts + (red), - (black), GND/earth (green); wires attach to their tips.
+    """
+    from .materials import principled
+    from .texture2d import Layout
+
+    col = part_collection(part_id)
+    root = make_root(part_id, col, cirku_class="power")
+    W, D, H = 260.0, 160.0, 120.0
+    fy = -D / 2  # front face
+    principled("M_Plastic_Green", "#1f8a3c", 0.0, 0.45)
+    principled("M_Panel_Dark", "#232528", 0.0, 0.55)
+
+    # Front panel artwork (layout x = model x, layout y = model z).
+    lay = Layout((-W / 2, 0, W / 2, H), background="#26282b")
+    ink = "#e6e6e2"
+    lay.text(-W / 2 + 8, H - 7, "DC POWER SUPPLY  0-30V  0-5A", 4.2, ink, align="LEFT")
+    lay.text(-8, 92, "V", 9.0, ink)
+    lay.text(-8, 56, "A", 9.0, ink)
+    for x, s in ((-85, "VOLTAGE"), (-35, "CURRENT")):
+        lay.text(x, 7, s, 4.2, ink)
+        for k in range(11):  # scale ticks around the knob
+            a = math.radians(225 - k * 27)
+            lay.line(x + 13.5 * math.cos(a), 26 + 13.5 * math.sin(a), x + 15.5 * math.cos(a), 26 + 15.5 * math.sin(a), 0.8, ink)
+    lay.text(30, 90, "CV", 4.2, ink)
+    lay.text(50, 90, "CC", 4.2, ink)
+    lay.text(40, 50, "OUTPUT", 4.2, ink)
+    lay.text(105, 82, "POWER", 4.2, ink)
+    lay.text(30, 40, "+", 7.0, "#ff5a4a")
+    lay.text(60, 40, "-", 7.0, ink)
+    lay.text(95, 40, "GND", 4.2, "#5ad67a")
+    panel_img = lay.render(os.path.join(tex_dir, f"{part_id}_panel.png"), 1024)
+    panel_mat = textured(f"M_{part_id}_Panel", panel_img, 0.0, 0.5).name
+
+    body = MeshBuilder("body")
+    body.box_z0(0, 0, 4.0, W, D, H - 4.0, "M_Plastic_Grey")  # cover
+    body.box_z0(0, fy + 2.0, 0.0, W + 2.0, 4.0, H + 2.0, "M_Panel_Dark")  # front bezel
+    body.decal((0, fy - 0.01, H / 2), (W, H), panel_mat, facing="-y")
+    for sx in (-1, 1):  # feet
+        for sy in (-1, 1):
+            body.cylinder((sx * (W / 2 - 20), sy * (D / 2 - 20), 2.0), 8.0, 4.0, "M_Rubber", segments=16)
+    # mains cord leaving the back (not simulated)
+    body.cylinder((60.0, D / 2 + 30.0, 20.0), 3.5, 60.0, "M_Wire_Black", segments=12, rot_deg=(90, 0, 0))
+    body.box((60.0, D / 2 + 2.0, 20.0), (16.0, 4.0, 12.0), "M_Plastic_Black")
+    # display windows (black bezels, the lit area is the screen_ mesh in front)
+    for z in (92.0, 56.0):
+        body.box((-60.0, fy - 0.6, z), (92.0, 1.2, 30.0), "M_Chip")
+    # power rocker switch (not interactive: mains is not simulated)
+    body.box((105.0, fy - 1.0, 98.0), (16.0, 2.0, 22.0), "M_Plastic_Black")
+    body.box((105.0, fy - 3.0, 101.0), (12.0, 3.0, 8.0), "M_Plastic_Red")
+    # LED bezels
+    for x in (30.0, 50.0):
+        body.cylinder((x, fy - 0.5, 98.0), 3.6, 1.0, "M_Metal_Steel", segments=16, rot_deg=(90, 0, 0))
+    body.build(col, root)
+
+    for tag, z, text in (("v", 92.0, "05.00"), ("a", 56.0, "1.000")):
+        img = label_texture(f"{part_id}_screen_{tag}", 84.0, 24.0, [text], tex_dir, bg="#120404", fg="#ff2a1a", px=256)
+        mat = textured(f"M_{part_id}_Screen_{tag.upper()}", img, 0.0, 0.2).name
+        scr = MeshBuilder(f"screen_{tag}")
+        scr.decal((-60.0, fy - 1.25, z), (84.0, 24.0), mat, facing="-y")
+        scr.build(col, root, kind="seg7", digits=4, color="#ff2a1a", quantity="voltage" if tag == "v" else "current")
+
+    # CV (green) / CC (red) indicator LEDs and the OUTPUT button light
+    for name, x, lit in (("cv", 30.0, "#22c55e"), ("cc", 50.0, "#ff2a1a")):
+        emit_material(name, lit)
+        m = MeshBuilder(f"light_{name}")
+        m.cylinder((x, fy - 1.5, 98.0), 2.5, 1.2, f"M_Emit_{name}", segments=16, rot_deg=(90, 0, 0))
+        m.build(col, root, channel="single")
+
+    # knobs: rotate about the panel normal (Blender Y), 270 degrees of travel
+    for name, x in (("voltage", -85.0), ("current", -35.0)):
+        k = MeshBuilder(f"ctrl_{name}")
+        k.cylinder((x, fy - 2.0, 26.0), 11.5, 4.0, "M_Plastic_Black", segments=32, rot_deg=(90, 0, 0))
+        k.cylinder((x, fy - 10.0, 26.0), 9.5, 12.0, "M_Plastic_Black", segments=32, rot_deg=(90, 0, 0))
+        k.box((x, fy - 16.05, 26.0 + 5.0), (1.4, 0.1, 8.0), "M_Plastic_White")  # pointer
+        k.build(col, root, origin_mm=(x, fy, 26.0), cirku_ctrl="rotate", axis="y", min=-135.0, max=135.0)
+
+    # OUTPUT push button with its light
+    btn = MeshBuilder("ctrl_output")
+    btn.box((40.0, fy - 3.0, 62.0), (22.0, 6.0, 12.0), "M_Plastic_Grey")
+    btn.build(col, root, origin_mm=(40.0, fy, 62.0), cirku_ctrl="press", axis="y", min=0.0, max=1.5, latching=1)
+    emit_material("output", "#ffb020")
+    lm = MeshBuilder("light_output")
+    lm.box((40.0, fy - 6.05, 62.0), (14.0, 0.1, 3.0), "M_Emit_output")
+    lm.build(col, root, channel="single")
+
+    # binding posts: nut, body, tip; the wire attaches at the tip (pin points out of the panel)
+    posts = MeshBuilder("posts")
+    for pid, x, mat in (("positive", 30.0, "M_Plastic_Red"), ("negative", 60.0, "M_Plastic_Black"),
+                        ("earth", 95.0, "M_Plastic_Green")):
+        posts.cylinder((x, fy - 2.0, 24.0), 7.0, 4.0, "M_Metal_Brass", segments=6, rot_deg=(90, 0, 0), smooth=False)
+        posts.cylinder((x, fy - 11.0, 24.0), 5.5, 14.0, mat, segments=20, rot_deg=(90, 0, 0))
+        posts.cylinder((x, fy - 20.0, 24.0), 2.0, 4.0, "M_Metal_Brass", segments=12, rot_deg=(90, 0, 0))
+    posts.build(col, root)
+    for pid, x in (("positive", 30.0), ("negative", 60.0), ("earth", 95.0)):
+        side_pin(col, root, pid, (x, fy - 22.0, 24.0), "-y")
+
+    meta = pin_meta([("positive", "power", 30, "+ (red)"), ("negative", "gnd", 0, "- (black)"),
+                     ("earth", "gnd", 0, "GND / earth (green)")])
+    return root, dict(category="power", name="Bench power supply (0\u201330 V, 0\u20135 A)", budget="module", pins=meta,
+                      fidelity="behavioural",
+                      properties={"v_set": 5.0, "i_limit": 1.0, "output_on": True, "v_max": 30.0, "i_max": 5.0})

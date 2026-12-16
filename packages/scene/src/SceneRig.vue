@@ -30,6 +30,7 @@ import {
   type SceneCameraPose,
   type SceneCameraPreset,
   type Vec3,
+  type ViewportBenchSupplyState,
   type ViewportBoardLedState,
   type ViewportCameraRequest,
   type ViewportDraftWire,
@@ -82,6 +83,7 @@ import {
   type PartTransform,
   type SurfaceHitCandidate,
 } from './placementMath'
+import { applyBenchSupplyVisual, findBenchSupplyControl } from './benchSupplyVisuals'
 import {
   applyBoardLedStates,
   applyButtonCapState,
@@ -183,6 +185,15 @@ const emit = defineEmits<{
   wireFinish: [pick: ViewportPinPick]
   buttonPress: [partInstanceId: string, pressed: boolean]
   potChange: [partInstanceId: string, ratio: number]
+  /** Mouse wheel over a bench supply knob while running: `steps` > 0 turns it clockwise. */
+  benchSupplyKnob: [
+    partInstanceId: string,
+    control: 'voltage' | 'current',
+    steps: number,
+    fine: boolean,
+  ]
+  /** OUTPUT button clicked on a bench supply while running. */
+  benchSupplyOutputToggle: [partInstanceId: string]
   projectedBadges: [badges: ViewportProjectedBadge[]]
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
@@ -269,6 +280,7 @@ interface PlacedPartEntry {
   neoPixelState?: ViewportNeoPixelVisualState
   pressed: boolean
   potRatio: number
+  benchSupply?: ViewportBenchSupplyState
   group: Group
   content: Group | null
   contentOwned: boolean
@@ -387,6 +399,62 @@ function onWindowButtonRelease() {
     activeButtonPressId = null
     emit('buttonPress', id, false)
   }
+}
+
+function benchSupplyStatesEqual(
+  a: ViewportBenchSupplyState | undefined,
+  b: ViewportBenchSupplyState | undefined,
+): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.voltageText === b.voltageText &&
+    a.currentText === b.currentText &&
+    a.mode === b.mode &&
+    a.outputOn === b.outputOn &&
+    a.voltageKnob === b.voltageKnob &&
+    a.currentKnob === b.currentKnob
+  )
+}
+
+/** Part and bench supply control under the pointer (first part hit only). */
+function raycastBenchSupplyControl(
+  ndcX: number,
+  ndcY: number,
+): { partId: string; control: 'voltage' | 'current' | 'output' } | null {
+  const cam = activeCamera.value
+  if (!cam) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const targets: Object3D[] = []
+  for (const entry of partEntries.values()) {
+    if (entry.group.visible && entry.content && entry.benchSupply) targets.push(entry.content)
+  }
+  if (targets.length === 0) return null
+  const hit = raycaster.intersectObjects(targets, true)[0]
+  if (!hit) return null
+  const control = findBenchSupplyControl(hit.object)
+  if (!control) return null
+  let cur: Object3D | null = hit.object
+  while (cur) {
+    if (typeof cur.userData.partInstanceId === 'string') {
+      return { partId: cur.userData.partInstanceId, control }
+    }
+    cur = cur.parent
+  }
+  return null
+}
+
+/** Mouse wheel over a bench supply knob while running turns the knob instead of zooming. */
+function onViewportWheel(event: WheelEvent) {
+  if (!props.locked || event.deltaY === 0) return
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  if (!ndc) return
+  const hit = raycastBenchSupplyControl(ndc.x, ndc.y)
+  if (!hit || hit.control === 'output') return
+  event.preventDefault()
+  event.stopPropagation()
+  emit('benchSupplyKnob', hit.partId, hit.control, event.deltaY < 0 ? 1 : -1, event.shiftKey)
 }
 
 function onWindowPotMove(event: PointerEvent) {
@@ -1203,6 +1271,9 @@ function setEntryContent(
   if (!owned && isPotPartId(entry.partId)) {
     applyPotKnobState(content, entry.potRatio)
   }
+  if (!owned && entry.benchSupply) {
+    applyBenchSupplyVisual(content, entry.benchSupply, entry.overrideMaterials, entry.ownedTextures)
+  }
   entry.group.add(content)
   rebuildEntryOutline(entry)
   syncPinHighlight()
@@ -1271,6 +1342,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         neoPixelState: part.neoPixelState,
         pressed: part.pressed ?? false,
         potRatio: part.potRatio ?? 0.5,
+        benchSupply: part.benchSupply,
         group,
         content: null,
         contentOwned: false,
@@ -1318,6 +1390,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         entry.relayState = part.relayState
         entry.oledState = part.oledState
         entry.neoPixelState = part.neoPixelState
+        entry.benchSupply = part.benchSupply
         loadEntryModel(entry)
       } else {
         const nextBrightness = part.ledBrightness ?? 0
@@ -1387,6 +1460,17 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           entry.pressed = nextPressed
           if (entry.content && !entry.contentOwned && isButtonPartId(entry.partId)) {
             applyButtonCapState(entry.content, nextPressed)
+          }
+        }
+        if (!benchSupplyStatesEqual(entry.benchSupply, part.benchSupply)) {
+          entry.benchSupply = part.benchSupply
+          if (entry.content && !entry.contentOwned) {
+            applyBenchSupplyVisual(
+              entry.content,
+              part.benchSupply,
+              entry.overrideMaterials,
+              entry.ownedTextures,
+            )
           }
         }
         const nextPot = part.potRatio ?? 0.5
@@ -1994,6 +2078,12 @@ function onCanvasPointerDown(event: PointerEvent) {
 
   // Live 3D part interaction while simulation is running/paused (2.5)
   if (props.locked && hitId) {
+    const benchHit = raycastBenchSupplyControl(ndc.x, ndc.y)
+    if (benchHit?.control === 'output' && benchHit.partId === hitId) {
+      emit('benchSupplyOutputToggle', hitId)
+      emit('selectPart', hitId)
+      return
+    }
     const entry = partEntries.get(hitId)
     if (entry && isButtonPartId(entry.partId)) {
       activeButtonPressId = entry.id
@@ -2304,6 +2394,11 @@ onMounted(() => {
   renderer.domElement.addEventListener('pointermove', onCanvasPointerMove)
   renderer.domElement.addEventListener('pointerup', onCanvasPointerUp)
   renderer.domElement.addEventListener('pointerleave', onCanvasPointerLeave)
+  // On the parent in the capture phase so it runs before OrbitControls' wheel zoom.
+  renderer.domElement.parentElement?.addEventListener('wheel', onViewportWheel, {
+    capture: true,
+    passive: false,
+  })
   window.addEventListener('keydown', onWindowKeyChange)
   window.addEventListener('keyup', onWindowKeyChange)
   window.addEventListener('blur', onWindowBlur)
@@ -2665,6 +2760,9 @@ onBeforeUnmount(() => {
   renderer.domElement.removeEventListener('pointermove', onCanvasPointerMove)
   renderer.domElement.removeEventListener('pointerup', onCanvasPointerUp)
   renderer.domElement.removeEventListener('pointerleave', onCanvasPointerLeave)
+  renderer.domElement.parentElement?.removeEventListener('wheel', onViewportWheel, {
+    capture: true,
+  })
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)

@@ -402,4 +402,53 @@ describe('useSimulationStore', () => {
 
     simStore.stop()
   })
+
+  it('bench supply: CV with LED + 220 ohm, live CC limit while running, kept and undoable after Stop', async () => {
+    const platform = createMockPlatform()
+    const projectStore = useProjectStore()
+    const simStore = useSimulationStore()
+
+    projectStore.run('add_part', { id: 'psu', partId: 'bench_psu', name: 'PSU 1' })
+    projectStore.run('add_part', { id: 'r1', partId: 'resistor', name: 'R1' })
+    projectStore.run('set_part_property', { id: 'r1', key: 'resistance', value: 220 })
+    projectStore.run('add_part', { id: 'led', partId: 'led_5mm', name: 'LED 1' })
+    const wires: [string, string, string, string][] = [
+      ['psu', 'positive', 'r1', '1'],
+      ['r1', '2', 'led', 'anode'],
+      ['led', 'cathode', 'psu', 'negative'],
+    ]
+    wires.forEach(([a, ap, b, bp], i) =>
+      projectStore.run('add_wire', {
+        id: `w${i}`,
+        from: { partInstanceId: a, pinId: ap },
+        to: { partInstanceId: b, pinId: bp },
+      }),
+    )
+
+    expect(await simStore.stepOnce(platform)).toBe(true)
+    const cv = simStore.benchSupplyById.psu!
+    expect(cv.mode).toBe('cv')
+    expect(cv.current * 1000).toBeCloseTo(13.64, 1)
+    const brightCv = simStore.ledBrightnessByPartId.led!
+    expect(brightCv).toBeGreaterThan(0.6)
+
+    await simStore.setBenchSupplySetting('psu', { iLimit: 0.005 })
+    expect(simStore.benchSupplyById.psu!.mode).toBe('cc')
+    expect(simStore.ledBrightnessByPartId.led!).toBeLessThan(brightCv)
+    // Not written to the project while running
+    expect(projectStore.project.parts.find((p) => p.id === 'psu')!.properties.i_limit).toBe(
+      undefined,
+    )
+
+    simStore.stop()
+    expect(projectStore.project.parts.find((p) => p.id === 'psu')!.properties.i_limit).toBe(0.005)
+    projectStore.undo()
+    expect(projectStore.project.parts.find((p) => p.id === 'psu')!.properties.i_limit).toBe(
+      undefined,
+    )
+
+    // Stopped: an edit is an undoable project change
+    await simStore.setBenchSupplySetting('psu', { vSet: 12 })
+    expect(projectStore.project.parts.find((p) => p.id === 'psu')!.properties.v_set).toBe(12)
+  })
 })

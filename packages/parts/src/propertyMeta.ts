@@ -279,6 +279,27 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
     unit: 'V',
     min: 0,
   },
+  // --- Bench power supply (bench_psu, step 3.11) ---
+  v_set: {
+    kind: 'number',
+    label: 'Voltage',
+    unit: 'V',
+    min: 0,
+    max: 30,
+  },
+  i_limit: {
+    kind: 'number',
+    label: 'Current limit',
+    unit: 'A',
+    min: 0,
+    max: 5,
+  },
+  output_on: {
+    kind: 'boolean',
+    label: 'Output',
+  },
+  v_max: { kind: 'read-only', label: 'Max voltage', unit: 'V' },
+  i_max: { kind: 'read-only', label: 'Max current', unit: 'A' },
   capacity_mah: {
     kind: 'number',
     label: 'Capacity',

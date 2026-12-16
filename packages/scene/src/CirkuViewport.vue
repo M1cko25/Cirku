@@ -99,6 +99,13 @@ const emit = defineEmits<{
   wireFinish: [pick: ViewportPinPick]
   buttonPress: [partInstanceId: string, pressed: boolean]
   potChange: [partInstanceId: string, ratio: number]
+  benchSupplyKnob: [
+    partInstanceId: string,
+    control: 'voltage' | 'current',
+    steps: number,
+    fine: boolean,
+  ]
+  benchSupplyOutputToggle: [partInstanceId: string]
   projectedBadges: [badges: ViewportProjectedBadge[]]
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
@@ -193,6 +200,10 @@ defineExpose({
         @wire-finish="emit('wireFinish', $event)"
         @button-press="(id, pressed) => emit('buttonPress', id, pressed)"
         @pot-change="(id, ratio) => emit('potChange', id, ratio)"
+        @bench-supply-knob="
+          (id, control, steps, fine) => emit('benchSupplyKnob', id, control, steps, fine)
+        "
+        @bench-supply-output-toggle="emit('benchSupplyOutputToggle', $event)"
         @projected-badges="emit('projectedBadges', $event)"
         @part-transform-preview="(id, transform) => emit('partTransformPreview', id, transform)"
         @part-transform-commit="(id, transform) => emit('partTransformCommit', id, transform)"

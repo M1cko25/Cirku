@@ -9,6 +9,8 @@ export {
   type SceneCameraPose,
   type SceneCameraPreset,
   type Vec3,
+  type BenchSupplyControl,
+  type ViewportBenchSupplyState,
   type ViewportBoardLedState,
   type ViewportCameraRequest,
   type ViewportDraftWire,
@@ -70,6 +72,15 @@ export {
   setPinHighlightOccupied,
   unpackOledFramebufferToRgba,
 } from './partVisuals'
+export {
+  applyBenchSupplyVisual,
+  drawSevenSegment,
+  findBenchSupplyControl,
+  formatSevenSegAmps,
+  formatSevenSegVolts,
+  sevenSegCells,
+  type SevenSegCell,
+} from './benchSupplyVisuals'
 export {
   clearModelCache,
   instantiateSceneModel,

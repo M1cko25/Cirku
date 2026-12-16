@@ -71,6 +71,23 @@ export interface ViewportNeoPixelVisualState {
   pixelCount: number
 }
 
+/** Front panel of a bench power supply (`bench_psu`, step 3.11). */
+export interface ViewportBenchSupplyState {
+  /** 7-segment text for the V display, e.g. `05.00` (live while running, set value when stopped). */
+  voltageText: string
+  /** 7-segment text for the A display, e.g. `1.000`. */
+  currentText: string
+  /** Lights CV (green) or CC (red); `null` lights neither (stopped). */
+  mode: 'cv' | 'cc' | null
+  outputOn: boolean
+  /** Knob positions in `[0, 1]` (set value / maximum). */
+  voltageKnob: number
+  currentKnob: number
+}
+
+/** Interactive front-panel controls of a bench power supply. */
+export type BenchSupplyControl = 'voltage' | 'current' | 'output'
+
 export interface ViewportFloatingBadge {
   id: string
   partInstanceId: string
@@ -111,6 +128,8 @@ export interface ViewportPartItem {
   pressed?: boolean
   /** Runtime potentiometer wiper ratio in `[0, 1]`. */
   potRatio?: number
+  /** Bench power supply displays, LEDs and knobs. */
+  benchSupply?: ViewportBenchSupplyState
   position: Vec3
   rotation: [number, number, number, number]
   scale: number

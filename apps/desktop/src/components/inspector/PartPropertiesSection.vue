@@ -31,6 +31,8 @@ const props = defineProps<{
   manifestProperties: Readonly<Record<string, unknown>>
   pinCount: number
   fidelity: string
+  /** Property keys edited elsewhere in the inspector (e.g. the bench supply Output section). */
+  excludeKeys?: readonly string[]
 }>()
 
 const projectStore = useProjectStore()
@@ -86,6 +88,10 @@ const propertyRows = computed(() => {
   }
 
   for (const [key, defaultValue] of Object.entries(props.manifestProperties)) {
+    if (props.excludeKeys?.includes(key)) {
+      seen.add(key)
+      continue
+    }
     pushEntry(key, defaultValue)
   }
 
