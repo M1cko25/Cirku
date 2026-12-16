@@ -15,6 +15,7 @@ import {
 import { usePlatform } from '@cirku/ui'
 import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
 import SerialMonitorPanel from '@/components/code/SerialMonitorPanel.vue'
+import SerialPlotterPanel from '@/components/code/SerialPlotterPanel.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import {
   DropdownMenu,
@@ -77,6 +78,7 @@ const compileHasError = computed(() =>
 const tabs = computed<{ id: BottomTab; label: string }[]>(() => [
   { id: 'code', label: activeSketchName.value },
   { id: 'serial', label: 'Serial monitor' },
+  { id: 'plotter', label: 'Plotter' },
   { id: 'problems', label: 'Problems' },
 ])
 
@@ -306,6 +308,9 @@ function onProblemClick(problem: EditorProblem) {
 
       <!-- Dedicated Serial monitor tab -->
       <SerialMonitorPanel v-else-if="editorStore.activeBottomTab === 'serial'" />
+
+      <!-- Serial Plotter tab -->
+      <SerialPlotterPanel v-else-if="editorStore.activeBottomTab === 'plotter'" />
 
       <!-- Problems tab -->
       <div v-else class="h-full overflow-y-auto">
