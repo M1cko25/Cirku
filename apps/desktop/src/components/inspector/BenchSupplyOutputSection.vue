@@ -30,9 +30,7 @@ const props = defineProps<{
 const simStore = useSimulationStore()
 
 const settings = computed(() => simStore.getBenchSupplySettings(props.part))
-const live = computed(() =>
-  simStore.isEditingLocked ? simStore.benchSupplyById[props.part.id] : undefined,
-)
+const live = computed(() => (simStore.isLive ? simStore.benchSupplyById[props.part.id] : undefined))
 
 const voltageDraft = ref('')
 const currentDraft = ref('')
@@ -62,7 +60,7 @@ function apply(patch: { vSet?: number; iLimit?: number; outputOn?: boolean }) {
 
 function onVoltageSlider(event: Event, commit: boolean) {
   const value = clampBenchVoltage(Number((event.target as HTMLInputElement).value))
-  if (simStore.isEditingLocked) {
+  if (simStore.isLive) {
     apply({ vSet: value })
     return
   }
@@ -73,7 +71,7 @@ function onVoltageSlider(event: Event, commit: boolean) {
 
 function onCurrentSlider(event: Event, commit: boolean) {
   const value = clampBenchCurrent(Number((event.target as HTMLInputElement).value))
-  if (simStore.isEditingLocked) {
+  if (simStore.isLive) {
     apply({ iLimit: value })
     return
   }

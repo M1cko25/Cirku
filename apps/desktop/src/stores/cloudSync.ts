@@ -90,6 +90,12 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   let pending: { path: string; document: ProjectDocument } | null = null
   let retryTimer: number | null = null
   let initialised = false
+  let inflight: Promise<unknown> | null = null
+
+  /** Resolves when the sync started by the last save has finished. */
+  async function whenIdle(): Promise<void> {
+    while (inflight) await inflight.catch(() => undefined)
+  }
 
   const storageText = computed(() =>
     storageUsedBytes.value === null
@@ -192,7 +198,11 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
       if (png) await uploadProjectThumbnail(client, userId, projectId, png)
     })
     filesStore.onAfterSave(({ path, document }) => {
-      void afterLocalSave(platform, path, document)
+      const job = afterLocalSave(platform, path, document)
+      inflight = job
+      void job.finally(() => {
+        if (inflight === job) inflight = null
+      })
     })
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => void retryPending(platform))
@@ -590,5 +600,6 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     rememberRemix,
     entryFor,
     updateEntry,
+    whenIdle,
   }
 })

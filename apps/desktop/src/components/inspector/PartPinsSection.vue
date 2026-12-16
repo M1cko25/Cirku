@@ -17,7 +17,7 @@ const simStore = useSimulationStore()
 
 const labelDrafts = ref<Record<string, string>>({})
 
-const isLive = computed(() => simStore.isEditingLocked)
+const isLive = computed(() => simStore.isLive)
 const liveReadings = computed<Record<string, LivePinReading>>(
   () => simStore.livePinReadingsByPartId[props.part.id] ?? {},
 )

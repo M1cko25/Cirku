@@ -80,7 +80,7 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       servoAngleDeg: visual?.kind === 'servo' ? visual.angleDeg : undefined,
       relayState:
         visual?.kind === 'relay'
-          ? { powered: simStore.isEditingLocked, energized: visual.energized }
+          ? { powered: simStore.isLive, energized: visual.energized }
           : undefined,
       oledState:
         visual?.kind === 'oled'

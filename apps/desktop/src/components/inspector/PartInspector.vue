@@ -256,7 +256,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
               @blur="commitName"
             />
             <span
-              v-if="simStore.isEditingLocked"
+              v-if="simStore.isLive"
               class="shrink-0 rounded-full bg-status-run-subtle px-2 py-0.5 text-[10px] font-semibold text-status-run"
             >
               Live
@@ -338,7 +338,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
     </template>
 
     <!-- Live interactive controls while running (2.5) -->
-    <template v-if="simStore.isEditingLocked && (isButtonPart || isPotPart)">
+    <template v-if="simStore.isLive && (isButtonPart || isPotPart)">
       <section class="space-y-2">
         <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
           Live Control

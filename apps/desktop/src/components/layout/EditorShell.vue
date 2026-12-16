@@ -4,6 +4,8 @@ import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import SignInDialog from '@/components/account/SignInDialog.vue'
 import CloudPrompts from '@/components/cloud/CloudPrompts.vue'
+import ReadOnlyBanner from '@/components/cloud/ReadOnlyBanner.vue'
+import ShareDialog from '@/components/cloud/ShareDialog.vue'
 import OpenFromCloudDialog from '@/components/cloud/OpenFromCloudDialog.vue'
 import VersionHistoryDialog from '@/components/cloud/VersionHistoryDialog.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
@@ -35,6 +37,7 @@ import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useShareStore } from '@/stores/share'
 import { useSimulationStore } from '@/stores/simulation'
 import { buildOccupancyProblems } from '@/services/wireService'
 
@@ -50,7 +53,8 @@ cloudSync.init(platform)
 
 useEditorShortcuts()
 useProjectFileSession()
-useDeepLinks()
+const shareStore = useShareStore()
+useDeepLinks((slug) => shareStore.openSharedLink(platform, slug))
 
 onMounted(() => {
   void compilerStore.initToolchain(platform)
@@ -182,6 +186,7 @@ watch(
   <TooltipProvider :delay-duration="250">
     <div class="flex h-full w-full flex-col overflow-hidden bg-cirku-app text-cirku-text">
       <TopBar />
+      <ReadOnlyBanner />
 
       <div class="flex min-h-0 flex-1 overflow-hidden">
         <!-- Left icon rail -->
@@ -254,6 +259,7 @@ watch(
       <CoreDownloadDialog />
       <SignInDialog />
       <CloudPrompts />
+      <ShareDialog />
       <OpenFromCloudDialog />
       <VersionHistoryDialog />
       <ToastHost />

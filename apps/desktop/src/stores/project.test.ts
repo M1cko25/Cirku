@@ -34,3 +34,17 @@ it('updates scene camera without affecting undo or dirty state', () => {
   expect(store.canUndo).toBe(false)
   expect(store.isDirty).toBe(false)
 })
+
+it('a read-only shared project only accepts World panel changes', () => {
+  const store = useProjectStore()
+  store.setReadOnly(true)
+  store.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno' })
+  expect(store.project.parts).toEqual([])
+  store.setFileContent('uno-1/main.ino', 'void loop() {}')
+  expect(store.project.files).toEqual([])
+  store.run('update_environment', { temperatureC: 31 })
+  expect(store.project.environment.temperatureC).toBe(31)
+  store.setReadOnly(false)
+  store.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno' })
+  expect(store.project.parts).toHaveLength(1)
+})

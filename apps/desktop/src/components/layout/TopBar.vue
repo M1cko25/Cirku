@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { Loader2, Pause, Play, Redo2, Square, StepForward, Undo2 } from '@lucide/vue'
+import { Loader2, Pause, Play, Redo2, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import AccountButton from '@/components/account/AccountButton.vue'
 import FileMenu from '@/components/layout/FileMenu.vue'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuthStore } from '@/stores/auth'
 import { useEditorStore } from '@/stores/editor'
+import { useShareStore } from '@/stores/share'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import { SIM_SPEED_OPTIONS, useSimulationStore, type SimSpeed } from '@/stores/simulation'
@@ -19,6 +20,7 @@ const projectStore = useProjectStore()
 const filesStore = useProjectFilesStore()
 const simStore = useSimulationStore()
 const authStore = useAuthStore()
+const shareStore = useShareStore()
 
 const viewModeOptions: readonly { value: ViewMode; label: string }[] = [
   { value: '3d', label: '3D' },
@@ -198,7 +200,7 @@ watch(
             <span class="inline-flex">
               <button
                 type="button"
-                :disabled="!simStore.isEditingLocked"
+                :disabled="!simStore.isLive"
                 aria-label="Stop simulation"
                 class="inline-flex size-7.5 items-center justify-center rounded-md border border-transparent text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-40"
                 @click="simStore.stop()"
@@ -320,6 +322,19 @@ watch(
         class="h-4 w-px bg-cirku-border"
         aria-hidden="true"
       />
+
+      <!-- Share (Accounts and Cloud v1 C, step 4.5); signed out it asks to sign in first -->
+      <button
+        v-if="authStore.status === 'signed-in' || authStore.status === 'signed-out'"
+        type="button"
+        data-testid="top-bar-share"
+        :disabled="filesStore.readOnlyShare !== null"
+        class="inline-flex h-7.5 items-center gap-1.5 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-xs font-medium text-cirku-text transition-colors hover:bg-cirku-subtle disabled:opacity-40"
+        @click="shareStore.openShareDialog(platform)"
+      >
+        <Share2 class="size-3.5" />
+        Share
+      </button>
 
       <!-- Account (Accounts and Cloud v1 A, step 4.2) -->
       <AccountButton />

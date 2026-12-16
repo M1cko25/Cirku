@@ -463,6 +463,13 @@
     }
   },
 
+  // Edge Functions (steps 4.2, 4.5). share: GET is public (anyone with the slug; the landing page
+  // calls it with the publishable key), POST checks the caller itself.
+  "functions": {
+    "share": { "verify_jwt": false },
+    "delete-account": { "verify_jwt": true }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
