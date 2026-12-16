@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
+  DataTexture,
   DoubleSide,
   EdgesGeometry,
   Float32BufferAttribute,
@@ -15,10 +16,21 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NearestFilter,
   PlaneGeometry,
+  RGBAFormat,
   SphereGeometry,
+  SRGBColorSpace,
+  type Texture,
+  UnsignedByteType,
 } from 'three'
-import type { Vec3, ViewportBoardLedState } from './camera'
+import type {
+  Vec3,
+  ViewportBoardLedState,
+  ViewportNeoPixelVisualState,
+  ViewportOledVisualState,
+  ViewportRelayVisualState,
+} from './camera'
 import type { ModelBounds } from './modelCache'
 
 const NOOP_RAYCAST = () => {}
@@ -280,6 +292,233 @@ export function applyBoardLedStates(
       obj.material = updateMat(obj.material)
     }
   })
+}
+
+export const SERVO_HORN_NODE_NAME = 'anim_horn'
+export const OLED_SCREEN_MESH_NAME = 'screen'
+export const OLED_SCREEN_MATERIAL_NAME = 'M_Screen'
+
+/** Dynamically rotate a servo's `anim_horn` node to `angleDeg` around its vertical shaft (+Y in Three.js). */
+export function applyServoAngle(root: Group, angleDeg: number | undefined): boolean {
+  const horn = root.getObjectByName(SERVO_HORN_NODE_NAME)
+  if (!horn) return false
+  const clamped = Math.min(180, Math.max(0, Number.isFinite(angleDeg) ? angleDeg! : 90))
+  // Center 90 deg at 0 rad so 0..180 sweeps symmetrically [-PI/2, +PI/2]
+  horn.rotation.y = ((90 - clamped) * Math.PI) / 180
+  return true
+}
+
+/** Illuminate relay module indicator LEDs (`light_power` green, `light_status` amber/red). */
+export function applyRelayVisual(
+  root: Group,
+  state: ViewportRelayVisualState | undefined,
+  clonedMaterials: Material[],
+): boolean {
+  const powered = state?.powered ?? false
+  const energized = state?.energized ?? false
+  let matched = false
+
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const isPower =
+      obj.name === 'light_power' ||
+      (!Array.isArray(obj.material) && obj.material.name === 'M_Emit_power')
+    const isStatus =
+      obj.name === 'light_status' ||
+      (!Array.isArray(obj.material) && obj.material.name === 'M_Emit_status')
+    if (!isPower && !isStatus) return
+    matched = true
+    const on = isPower ? powered : energized
+    const hex = isPower ? '#22c55e' : '#ef4444'
+
+    const updateMat = (mat: Material): Material => {
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (on) {
+          target.emissive.set(hex)
+          target.emissiveIntensity = 2.4
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      return target
+    }
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(updateMat)
+    } else {
+      obj.material = updateMat(obj.material)
+    }
+  })
+
+  return matched
+}
+
+/**
+ * Unpack an SSD1306 1-bit page-layout framebuffer (`width * height / 8` bytes) into an RGBA byte
+ * buffer suitable for a Three.js `DataTexture`.
+ */
+export function unpackOledFramebufferToRgba(
+  state: ViewportOledVisualState,
+  targetRgba?: Uint8Array,
+): Uint8Array {
+  const { width, height, framebuffer, displayOn, inverted } = state
+  const pixelCount = width * height
+  const rgba =
+    targetRgba && targetRgba.length === pixelCount * 4 ? targetRgba : new Uint8Array(pixelCount * 4)
+
+  for (let y = 0; y < height; y++) {
+    const page = y >> 3
+    const bit = y & 7
+    // Flip Y for glTF/WebGL UV orientation (y = 0 at top of OLED panel)
+    const dstRow = (height - 1 - y) * width
+    for (let x = 0; x < width; x++) {
+      const rawByte = framebuffer[page * width + x] ?? 0
+      const rawBit = ((rawByte >> bit) & 1) !== 0
+      const lit = displayOn ? (inverted ? !rawBit : rawBit) : false
+      const off = (dstRow + x) * 4
+      if (lit) {
+        // Crisp cool-white/cyan OLED pixel
+        rgba[off] = 210
+        rgba[off + 1] = 242
+        rgba[off + 2] = 255
+        rgba[off + 3] = 255
+      } else {
+        rgba[off] = 6
+        rgba[off + 1] = 10
+        rgba[off + 2] = 16
+        rgba[off + 3] = 255
+      }
+    }
+  }
+  return rgba
+}
+
+/** Render an SSD1306 OLED 128x64 framebuffer live onto the `screen` (`M_Screen`) mesh via DataTexture. */
+export function applyOledScreen(
+  root: Group,
+  state: ViewportOledVisualState | undefined,
+  clonedMaterials: Material[],
+  ownedTextures: Texture[],
+): boolean {
+  let screenMesh: Mesh | null = null
+  root.traverse((obj) => {
+    if (screenMesh || !(obj instanceof Mesh) || !obj.material) return
+    if (
+      obj.name === OLED_SCREEN_MESH_NAME ||
+      (!Array.isArray(obj.material) && obj.material.name === OLED_SCREEN_MATERIAL_NAME)
+    ) {
+      screenMesh = obj
+    }
+  })
+  if (!screenMesh) return false
+
+  const mesh = screenMesh as Mesh
+  const effective: ViewportOledVisualState = state ?? {
+    width: 128,
+    height: 64,
+    framebuffer: new Uint8Array(1024),
+    displayOn: false,
+    inverted: false,
+  }
+
+  let tex = mesh.userData.cirkuOledTexture as DataTexture | undefined
+  if (!tex || tex.image.width !== effective.width || tex.image.height !== effective.height) {
+    const rgba = unpackOledFramebufferToRgba(effective)
+    tex = new DataTexture(rgba, effective.width, effective.height, RGBAFormat, UnsignedByteType)
+    tex.magFilter = NearestFilter
+    tex.minFilter = NearestFilter
+    tex.colorSpace = SRGBColorSpace
+    tex.generateMipmaps = false
+    tex.needsUpdate = true
+    mesh.userData.cirkuOledTexture = tex
+    ownedTextures.push(tex)
+  } else {
+    unpackOledFramebufferToRgba(effective, tex.image.data as Uint8Array)
+    tex.needsUpdate = true
+  }
+
+  const updateMat = (mat: Material): Material => {
+    const target = cloneMaterialForOverride(mat, clonedMaterials)
+    if (target instanceof MeshStandardMaterial || target instanceof MeshBasicMaterial) {
+      target.map = tex
+      if (target instanceof MeshStandardMaterial) {
+        target.emissive.set('#ffffff')
+        target.emissiveMap = tex
+        target.emissiveIntensity = effective.displayOn ? 1.4 : 0.05
+        target.roughness = 0.25
+      }
+      target.needsUpdate = true
+    }
+    return target
+  }
+
+  if (Array.isArray(mesh.material)) {
+    mesh.material = mesh.material.map(updateMat)
+  } else {
+    mesh.material = updateMat(mesh.material)
+  }
+  return true
+}
+
+/** Update per-pixel RGB colours and emission on NeoPixel `light_px0..light_px{N-1}` meshes. */
+export function applyNeoPixelColors(
+  root: Group,
+  state: ViewportNeoPixelVisualState | undefined,
+  clonedMaterials: Material[],
+): boolean {
+  let matched = false
+  const pixelsRgb = state?.pixelsRgb
+  const pixelCount = state?.pixelCount ?? 0
+
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const nameMatch = /^light_px(\d+)$/.exec(obj.name)
+    let idx = nameMatch ? Number(nameMatch[1]) : -1
+    if (idx < 0 && !Array.isArray(obj.material)) {
+      const matMatch = /^M_Emit_px(\d+)$/.exec(obj.material.name)
+      if (matMatch) idx = Number(matMatch[1])
+    }
+    if (idx < 0) return
+    matched = true
+
+    const r = pixelsRgb && idx < pixelCount ? (pixelsRgb[idx * 3] ?? 0) : 0
+    const g = pixelsRgb && idx < pixelCount ? (pixelsRgb[idx * 3 + 1] ?? 0) : 0
+    const b = pixelsRgb && idx < pixelCount ? (pixelsRgb[idx * 3 + 2] ?? 0) : 0
+    const maxCh = Math.max(r, g, b)
+
+    const updateMat = (mat: Material): Material => {
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (maxCh > 0) {
+          target.emissive.setRGB(r / 255, g / 255, b / 255)
+          target.emissiveIntensity = 0.8 + (maxCh / 255) * 2.6
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      if (isColorMaterial(target)) {
+        if (maxCh > 0) {
+          target.color.setRGB(0.2 + (r / 255) * 0.8, 0.2 + (g / 255) * 0.8, 0.2 + (b / 255) * 0.8)
+        } else {
+          target.color.set('#e4e4e7')
+        }
+        target.needsUpdate = true
+      }
+      return target
+    }
+
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(updateMat)
+    } else {
+      obj.material = updateMat(obj.material)
+    }
+  })
+
+  return matched
 }
 
 /** Normal (orange) vs occupied/refused (red) colours for the 3D pin highlight marker. */

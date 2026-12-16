@@ -41,6 +41,7 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
     const rawColor = Object.hasOwn(part.properties, 'color')
       ? part.properties.color
       : catalog?.properties.color
+    const visual = simStore.partVisualByPartId[part.id]
     return {
       id: part.id,
       partId: part.partId,
@@ -50,6 +51,25 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       ledColor: typeof rawColor === 'string' ? rawColor : undefined,
       ledBrightness: simStore.ledBrightnessByPartId[part.id] ?? 0,
       boardLeds: simStore.boardLedsByPartId[part.id],
+      servoAngleDeg: visual?.kind === 'servo' ? visual.angleDeg : undefined,
+      relayState:
+        visual?.kind === 'relay'
+          ? { powered: simStore.isEditingLocked, energized: visual.energized }
+          : undefined,
+      oledState:
+        visual?.kind === 'oled'
+          ? {
+              width: visual.width,
+              height: visual.height,
+              framebuffer: visual.framebuffer,
+              displayOn: visual.displayOn,
+              inverted: visual.inverted,
+            }
+          : undefined,
+      neoPixelState:
+        visual?.kind === 'neopixel'
+          ? { pixelsRgb: visual.pixelsRgb, pixelCount: visual.pixelCount }
+          : undefined,
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,

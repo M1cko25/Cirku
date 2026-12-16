@@ -1,0 +1,481 @@
+import { createDefaultBehaviourRegistry, parseI2cAddress } from '@cirku/parts/behaviours'
+import { computeBreadboardContacts } from '@cirku/parts/breadboard'
+import {
+  computeForwardVector,
+  EMPTY_WORLD_CONTEXT,
+  type DigitalEdgeEvent,
+  type I2cTransaction,
+  type PartBehaviourInstance,
+  type PartBehaviourRegistry,
+  type PartVisualState,
+  type PinElectricalState,
+  type WorldContext,
+} from '@cirku/parts/sdk'
+import type { PartManifest } from '@cirku/parts/types'
+import type { PartInstance, Wire } from '@cirku/project-format'
+import {
+  createRng,
+  deriveSeed,
+  makePinKey,
+  solveCircuit,
+  type NetSolverResult,
+  type PinContact,
+  type PinDriveInput,
+  type PinDriverMode,
+  type Rng,
+} from '@cirku/sim-core'
+import type { AvrEmulator } from './AvrEmulator'
+
+/** Part IDs that emit cycle-accurate sub-slice pulses in response to MCU pin edges. */
+const IMMEDIATE_PULSE_PART_IDS = new Set(['dht22', 'dht11', 'ultrasonic_hcsr04'])
+
+export interface AvrPartRuntimeBridgeOptions {
+  readonly emulator: AvrEmulator
+  readonly boardPartInstanceId: string
+  readonly parts: readonly PartInstance[]
+  readonly wires: readonly Wire[]
+  readonly catalog: ReadonlyMap<string, PartManifest>
+  /** Optional explicit breadboard contacts (computed automatically from transforms if omitted). */
+  readonly contacts?: readonly PinContact[]
+  /** Deterministic world context (EnvironmentModel + WalkingPerson + DayNightCycle). */
+  readonly world?: WorldContext
+  /** Behaviour registry (defaults to `createDefaultBehaviourRegistry()`). */
+  readonly registry?: PartBehaviourRegistry
+  /** Base RNG seed for deterministic per-part PRNG streams (default: 1). */
+  readonly seed?: number
+}
+
+interface ManagedPart {
+  readonly part: PartInstance
+  readonly manifest: PartManifest
+  readonly instance: PartBehaviourInstance
+  readonly rng: Rng
+  readonly i2cAddress: number | null
+  readonly isImmediatePulse: boolean
+  pendingEdges: DigitalEdgeEvent[]
+  lastVisual: PartVisualState | undefined
+  lastBridges: PinContact[]
+  lastPinDrives: PinDriveInput[]
+}
+
+function compareAscii(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+/**
+ * Deterministic cycle-accurate bridge uniting `AvrEmulator`, `solveCircuit`, `WorldSimulation`,
+ * and Part SDK v1 `PartBehaviourModule`s.
+ *
+ * Works identically in headless Node tests (Phase 3 exit gate) and the desktop app runtime.
+ */
+export class AvrPartRuntimeBridge {
+  readonly #emulator: AvrEmulator
+  readonly #boardId: string
+  readonly #parts: readonly PartInstance[]
+  readonly #wires: readonly Wire[]
+  readonly #catalog: ReadonlyMap<string, PartManifest>
+  readonly #baseContacts: readonly PinContact[]
+  readonly #world: WorldContext
+  readonly #seed: number
+
+  readonly #managed: ManagedPart[] = []
+  readonly #managedById = new Map<string, ManagedPart>()
+  readonly #unsubscribers: Array<() => void> = []
+
+  #lastSolved!: NetSolverResult
+  #boardPinModes = new Map<string, PinDriverMode>()
+  #boardPinToPartPins = new Map<string, Array<{ partInstanceId: string; pinId: string }>>()
+  #partPinToBoardPins = new Map<string, string[]>()
+  #partPinToAdcChannels = new Map<string, number[]>()
+
+  constructor(options: AvrPartRuntimeBridgeOptions) {
+    this.#emulator = options.emulator
+    this.#boardId = options.boardPartInstanceId
+    this.#parts = options.parts
+    this.#wires = options.wires
+    this.#catalog = options.catalog
+    this.#world = options.world ?? EMPTY_WORLD_CONTEXT
+    this.#seed = (options.seed ?? 1) >>> 0
+    this.#baseContacts =
+      options.contacts ??
+      computeBreadboardContacts(
+        options.parts.map((p) => ({
+          id: p.id,
+          partId: p.partId,
+          position: p.transform.position,
+          rotation: p.transform.rotation,
+        })),
+      )
+
+    const registry = options.registry ?? createDefaultBehaviourRegistry()
+    const sortedParts = [...options.parts].sort((a, b) => compareAscii(a.id, b.id))
+
+    for (const part of sortedParts) {
+      if (part.id === this.#boardId) continue
+      const mod = registry.get(part.partId)
+      const manifest = options.catalog.get(part.partId)
+      if (!mod || !manifest) continue
+
+      const mergedProps: Record<string, unknown> = {
+        ...(manifest.properties ?? {}),
+        ...part.properties,
+      }
+      const rng = createRng(deriveSeed(this.#seed, `part:${part.id}`))
+      const instance = mod.create({
+        partInstanceId: part.id,
+        partId: part.partId,
+        manifest,
+        properties: mergedProps,
+        position: part.transform.position,
+        rotation: part.transform.rotation,
+        forward: computeForwardVector(part.transform.rotation),
+        rng,
+      })
+
+      const hasI2cPin = manifest.pins.some((p) => p.type === 'i2c')
+      const i2cAddress = hasI2cPin
+        ? parseI2cAddress(mergedProps.i2c_address ?? mergedProps.address, 0x3c)
+        : null
+
+      const entry: ManagedPart = {
+        part,
+        manifest,
+        instance,
+        rng,
+        i2cAddress,
+        isImmediatePulse: IMMEDIATE_PULSE_PART_IDS.has(part.partId),
+        pendingEdges: [],
+        lastVisual: undefined,
+        lastBridges: [],
+        lastPinDrives: [],
+      }
+      this.#managed.push(entry)
+      this.#managedById.set(part.id, entry)
+    }
+
+    this.#syncBoardPinSnapshot()
+    this.#solveAndIndex()
+    this.#attachEmulatorHooks()
+    // Perform an initial t = 0 evaluation so analog/digital sensors and relay NC contacts are ready before cycle 0
+    this.afterSlice(0n, 0n)
+  }
+
+  /** Run once at the end of each simulation slice to evaluate all parts, update ADC/GPIO, and refresh circuit nets. */
+  afterSlice(timeNs: bigint, dtNs: bigint): NetSolverResult {
+    this.#syncBoardPinSnapshot()
+    this.#solveAndIndex()
+
+    const i2cTransactions = this.#emulator.drainI2cTransactions()
+    let bridgesChanged = false
+
+    for (const entry of this.#managed) {
+      const pins = this.#buildPartPinStates(entry)
+      const env = this.#world.sampleEnvironment(entry.part.transform.position, timeNs)
+      const partI2c: I2cTransaction[] | undefined =
+        entry.i2cAddress !== null
+          ? i2cTransactions.filter((t) => t.address === entry.i2cAddress)
+          : undefined
+
+      const edges = entry.pendingEdges
+      entry.pendingEdges = []
+
+      const out = entry.instance.step({
+        timeNs,
+        dtNs,
+        pins,
+        pinEdges: edges.length > 0 ? edges : undefined,
+        i2cTransactions: partI2c && partI2c.length > 0 ? partI2c : undefined,
+        environment: env,
+        world: this.#world,
+        rng: entry.rng,
+      })
+
+      entry.lastVisual = out.visual
+
+      // Apply scheduled pulses (if any were emitted during slice-end step)
+      if (out.pulses) {
+        for (const pulse of out.pulses) {
+          this.#schedulePartPinPulse(entry.part.id, pulse.pinId, pulse.atNs, pulse.level)
+        }
+      }
+
+      // Apply digital pin drives to connected MCU input pins and net solver
+      const nextDrives: PinDriveInput[] = []
+      if (out.pinDrives) {
+        for (const [pinId, drive] of Object.entries(out.pinDrives)) {
+          nextDrives.push({
+            partInstanceId: entry.part.id,
+            pinId,
+            mode: drive.mode,
+            voltage: drive.voltage,
+          })
+          if (drive.mode === 'output_high' || drive.mode === 'output_low') {
+            const high = drive.mode === 'output_high'
+            const boardPins = this.#partPinToBoardPins.get(makePinKey(entry.part.id, pinId)) ?? []
+            for (const bp of boardPins) {
+              this.#emulator.setPin(bp, high)
+            }
+          }
+        }
+      }
+      entry.lastPinDrives = nextDrives
+
+      // Apply analog voltages to connected MCU ADC channels
+      if (out.analogVoltages) {
+        for (const [pinId, voltage] of Object.entries(out.analogVoltages)) {
+          const channels = this.#partPinToAdcChannels.get(makePinKey(entry.part.id, pinId)) ?? []
+          for (const ch of channels) {
+            this.#emulator.setAdc(ch, voltage)
+          }
+        }
+      }
+
+      // Collect dynamic internal bridges (e.g. relay COM <-> NO or COM <-> NC)
+      const nextBridges: PinContact[] = (out.bridges ?? []).map((b) => ({
+        from: { partInstanceId: entry.part.id, pinId: b.pinA },
+        to: { partInstanceId: entry.part.id, pinId: b.pinB },
+      }))
+      if (!contactsEqual(entry.lastBridges, nextBridges)) {
+        entry.lastBridges = nextBridges
+        bridgesChanged = true
+      }
+    }
+
+    if (bridgesChanged || this.#managed.some((m) => m.lastPinDrives.length > 0)) {
+      this.#solveAndIndex()
+    }
+    return this.#lastSolved
+  }
+
+  /** Reset all part behaviour state to virtual t = 0 and re-apply initial sensor states. */
+  reset(): void {
+    for (const entry of this.#managed) {
+      entry.pendingEdges = []
+      entry.lastVisual = undefined
+      entry.lastBridges = []
+      entry.lastPinDrives = []
+      entry.instance.reset()
+    }
+    this.#syncBoardPinSnapshot()
+    this.#solveAndIndex()
+    this.afterSlice(0n, 0n)
+  }
+
+  /** Detach all listeners from `AvrEmulator`. */
+  dispose(): void {
+    for (const off of this.#unsubscribers) {
+      off()
+    }
+    this.#unsubscribers.length = 0
+  }
+
+  getVisualState(partInstanceId: string): PartVisualState | undefined {
+    return this.#managedById.get(partInstanceId)?.lastVisual
+  }
+
+  getAllVisualStates(): Record<string, PartVisualState> {
+    const out: Record<string, PartVisualState> = {}
+    for (const entry of this.#managed) {
+      if (entry.lastVisual) {
+        out[entry.part.id] = entry.lastVisual
+      }
+    }
+    return out
+  }
+
+  getLastCircuitResult(): NetSolverResult {
+    return this.#lastSolved
+  }
+
+  #attachEmulatorHooks(): void {
+    // 1. Cycle-accurate GPIO listener for immediate 1-wire/ultrasonic pulses & edge buffering
+    const offPin = this.#emulator.addPinCycleListener((ev) => {
+      this.#boardPinModes.set(ev.pinId, ev.mode)
+      const targets = this.#boardPinToPartPins.get(ev.pinId)
+      if (!targets || targets.length === 0) return
+
+      const edgeLevel = ev.mode === 'output_high' || ev.mode === 'input_pullup' || ev.level === true
+      for (const target of targets) {
+        const entry = this.#managedById.get(target.partInstanceId)
+        if (!entry) continue
+        const edge: DigitalEdgeEvent = {
+          pinId: target.pinId,
+          timeNs: ev.timeNs,
+          level: edgeLevel,
+          mode: ev.mode,
+        }
+        if (entry.isImmediatePulse) {
+          // Immediately evaluate pulse-responding sensor mid-slice so exact µs pulses hit the CPU clock
+          const pins = this.#buildPartPinStates(entry)
+          const env = this.#world.sampleEnvironment(entry.part.transform.position, ev.timeNs)
+          const out = entry.instance.step({
+            timeNs: ev.timeNs,
+            dtNs: 0n,
+            pins,
+            pinEdges: [edge],
+            environment: env,
+            world: this.#world,
+            rng: entry.rng,
+          })
+          entry.lastVisual = out.visual
+          if (out.pulses) {
+            for (const pulse of out.pulses) {
+              this.#schedulePartPinPulse(entry.part.id, pulse.pinId, pulse.atNs, pulse.level)
+            }
+          }
+        } else {
+          entry.pendingEdges.push(edge)
+        }
+      }
+    })
+    this.#unsubscribers.push(offPin)
+
+    // 2. Register hardware I2C slave addresses for any I2C part wired to this board's I2C pins
+    const i2cBoardPins =
+      this.#emulator.mcu === 'atmega2560'
+        ? ['SDA', 'SCL', 'D20', 'D21']
+        : ['SDA', 'SCL', 'A4', 'A5']
+    const boardI2cNetIds = new Set<string>()
+    for (const bp of i2cBoardPins) {
+      const net = this.#lastSolved.getPinNet(this.#boardId, bp)
+      if (net) boardI2cNetIds.add(net.id)
+    }
+
+    for (const entry of this.#managed) {
+      if (entry.i2cAddress === null) continue
+      const sdaNet = this.#lastSolved.getPinNet(entry.part.id, 'SDA')
+      const sclNet = this.#lastSolved.getPinNet(entry.part.id, 'SCL')
+      if (sdaNet && sclNet && boardI2cNetIds.has(sdaNet.id) && boardI2cNetIds.has(sclNet.id)) {
+        const offI2c = this.#emulator.registerI2cDevice(entry.i2cAddress, {})
+        this.#unsubscribers.push(offI2c)
+      }
+    }
+  }
+
+  #schedulePartPinPulse(partInstanceId: string, pinId: string, atNs: bigint, level: boolean): void {
+    const boardPins = this.#partPinToBoardPins.get(makePinKey(partInstanceId, pinId)) ?? []
+    for (const bp of boardPins) {
+      this.#emulator.schedulePinChange(bp, atNs, level)
+    }
+  }
+
+  #syncBoardPinSnapshot(): void {
+    const all = this.#emulator.getAllPinStates()
+    for (const [pinId, mode] of Object.entries(all)) {
+      this.#boardPinModes.set(pinId, mode)
+    }
+  }
+
+  #solveAndIndex(): void {
+    const contacts: PinContact[] = [...this.#baseContacts]
+    const pinDrivers: PinDriveInput[] = []
+
+    for (const [pinId, mode] of this.#boardPinModes) {
+      pinDrivers.push({ partInstanceId: this.#boardId, pinId, mode })
+    }
+
+    for (const entry of this.#managed) {
+      for (const b of entry.lastBridges) contacts.push(b)
+      for (const d of entry.lastPinDrives) pinDrivers.push(d)
+    }
+
+    this.#lastSolved = solveCircuit({
+      parts: this.#parts,
+      wires: this.#wires,
+      contacts,
+      catalog: this.#catalog,
+      pinDrivers,
+    })
+
+    // Rebuild fast boardPin <-> partPin lookup maps from solved nets
+    this.#boardPinToPartPins.clear()
+    this.#partPinToBoardPins.clear()
+    this.#partPinToAdcChannels.clear()
+
+    for (const net of this.#lastSolved.nets) {
+      const boardPins: string[] = []
+      const partPins: Array<{ partInstanceId: string; pinId: string }> = []
+
+      for (const ref of net.pins) {
+        if (ref.partInstanceId === this.#boardId) {
+          boardPins.push(ref.pinId)
+        } else if (this.#managedById.has(ref.partInstanceId)) {
+          partPins.push({ partInstanceId: ref.partInstanceId, pinId: ref.pinId })
+        }
+      }
+
+      if (boardPins.length === 0 || partPins.length === 0) continue
+
+      // Normalize board pin aliases (e.g. Uno SDA -> A4, SCL -> A5)
+      const resolvedBoardPins = new Set<string>()
+      for (const bp of boardPins) {
+        if (this.#emulator.mcu === 'atmega328p' && bp === 'SDA') resolvedBoardPins.add('A4')
+        else if (this.#emulator.mcu === 'atmega328p' && bp === 'SCL') resolvedBoardPins.add('A5')
+        else if (this.#emulator.mcu === 'atmega2560' && bp === 'SDA') resolvedBoardPins.add('D20')
+        else if (this.#emulator.mcu === 'atmega2560' && bp === 'SCL') resolvedBoardPins.add('D21')
+        else resolvedBoardPins.add(bp)
+      }
+
+      for (const bp of resolvedBoardPins) {
+        let list = this.#boardPinToPartPins.get(bp)
+        if (!list) {
+          list = []
+          this.#boardPinToPartPins.set(bp, list)
+        }
+        for (const pp of partPins) {
+          list.push(pp)
+        }
+      }
+
+      for (const pp of partPins) {
+        const key = makePinKey(pp.partInstanceId, pp.pinId)
+        const bpList = [...resolvedBoardPins]
+        this.#partPinToBoardPins.set(key, bpList)
+        const adcChannels: number[] = []
+        for (const bp of bpList) {
+          const ch = this.#emulator.getAdcChannelForPin(bp)
+          if (ch !== null) adcChannels.push(ch)
+        }
+        if (adcChannels.length > 0) {
+          this.#partPinToAdcChannels.set(key, adcChannels)
+        }
+      }
+    }
+  }
+
+  #buildPartPinStates(entry: ManagedPart): Record<string, PinElectricalState> {
+    const pins: Record<string, PinElectricalState> = {}
+    for (const p of entry.manifest.pins) {
+      const net = this.#lastSolved.getPinNet(entry.part.id, p.id)
+      if (!net) {
+        pins[p.id] = { level: 'floating', digital: null, voltage: null }
+      } else {
+        const pwmDriver = net.drivers.find((d) => typeof d.pwmDuty === 'number')
+        pins[p.id] = {
+          level: net.level,
+          digital: net.digitalValue,
+          voltage: net.voltage,
+          pwmDuty: pwmDriver?.pwmDuty,
+        }
+      }
+    }
+    return pins
+  }
+}
+
+function contactsEqual(a: readonly PinContact[], b: readonly PinContact[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const ca = a[i]!
+    const cb = b[i]!
+    if (
+      ca.from.partInstanceId !== cb.from.partInstanceId ||
+      ca.from.pinId !== cb.from.pinId ||
+      ca.to.partInstanceId !== cb.to.partInstanceId ||
+      ca.to.pinId !== cb.to.pinId
+    ) {
+      return false
+    }
+  }
+  return true
+}

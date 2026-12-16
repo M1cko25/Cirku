@@ -14,6 +14,7 @@ import {
   PlaneGeometry,
   Raycaster,
   ShadowMaterial,
+  type Texture,
   Vector2,
   Vector3,
 } from 'three'
@@ -32,10 +33,13 @@ import {
   type ViewportBoardLedState,
   type ViewportCameraRequest,
   type ViewportDraftWire,
+  type ViewportNeoPixelVisualState,
+  type ViewportOledVisualState,
   type ViewportPartItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportRelayVisualState,
   type ViewportToolMode,
   type ViewportWireItem,
 } from './camera'
@@ -73,6 +77,10 @@ import {
   applyBoardLedStates,
   applyLedGlow,
   applyLedLensTint,
+  applyNeoPixelColors,
+  applyOledScreen,
+  applyRelayVisual,
+  applyServoAngle,
   boundsFromStandInSize,
   createErrorStandIn,
   createLandingFootprint,
@@ -183,11 +191,16 @@ interface PlacedPartEntry {
   ledColor?: string
   ledBrightness: number
   boardLeds?: ViewportBoardLedState
+  servoAngleDeg?: number
+  relayState?: ViewportRelayVisualState
+  oledState?: ViewportOledVisualState
+  neoPixelState?: ViewportNeoPixelVisualState
   group: Group
   content: Group | null
   contentOwned: boolean
   localPins: LocalPinOffset[]
   overrideMaterials: Material[]
+  ownedTextures: Texture[]
   bounds: ModelBounds
   outline: LineSegments | null
   outlineKind: 'selected' | 'hovered' | null
@@ -368,6 +381,8 @@ function rebuildEntryOutline(entry: PlacedPartEntry) {
 function clearEntryOverrideMaterials(entry: PlacedPartEntry) {
   for (const mat of entry.overrideMaterials) mat.dispose()
   entry.overrideMaterials = []
+  for (const tex of entry.ownedTextures) tex.dispose()
+  entry.ownedTextures = []
 }
 
 function resolvePinWorldPosition(partInstanceId: string, pinId: string): Vec3 | null {
@@ -663,6 +678,18 @@ function setEntryContent(
   if (!owned && entry.boardLeds) {
     applyBoardLedStates(content, entry.boardLeds, entry.overrideMaterials)
   }
+  if (!owned && entry.servoAngleDeg !== undefined) {
+    applyServoAngle(content, entry.servoAngleDeg)
+  }
+  if (!owned && entry.relayState) {
+    applyRelayVisual(content, entry.relayState, entry.overrideMaterials)
+  }
+  if (!owned && entry.oledState) {
+    applyOledScreen(content, entry.oledState, entry.overrideMaterials, entry.ownedTextures)
+  }
+  if (!owned && entry.neoPixelState) {
+    applyNeoPixelColors(content, entry.neoPixelState, entry.overrideMaterials)
+  }
   entry.group.add(content)
   rebuildEntryOutline(entry)
   syncPinHighlight()
@@ -725,11 +752,16 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         ledColor: part.ledColor,
         ledBrightness: part.ledBrightness ?? 0,
         boardLeds: part.boardLeds,
+        servoAngleDeg: part.servoAngleDeg,
+        relayState: part.relayState,
+        oledState: part.oledState,
+        neoPixelState: part.neoPixelState,
         group,
         content: null,
         contentOwned: false,
         localPins: [],
         overrideMaterials: [],
+        ownedTextures: [],
         bounds: boundsFromStandInSize(estimateStandInSize(part.partId, part.category)),
         outline: null,
         outlineKind: null,
@@ -767,6 +799,10 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         entry.ledColor = part.ledColor
         entry.ledBrightness = part.ledBrightness ?? 0
         entry.boardLeds = part.boardLeds
+        entry.servoAngleDeg = part.servoAngleDeg
+        entry.relayState = part.relayState
+        entry.oledState = part.oledState
+        entry.neoPixelState = part.neoPixelState
         loadEntryModel(entry)
       } else {
         const nextBrightness = part.ledBrightness ?? 0
@@ -796,6 +832,38 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           entry.boardLeds = nextB
           if (entry.content && !entry.contentOwned) {
             applyBoardLedStates(entry.content, nextB, entry.overrideMaterials)
+          }
+        }
+        if (entry.servoAngleDeg !== part.servoAngleDeg) {
+          entry.servoAngleDeg = part.servoAngleDeg
+          if (entry.content && !entry.contentOwned) {
+            applyServoAngle(entry.content, part.servoAngleDeg)
+          }
+        }
+        if (
+          entry.relayState?.powered !== part.relayState?.powered ||
+          entry.relayState?.energized !== part.relayState?.energized
+        ) {
+          entry.relayState = part.relayState
+          if (entry.content && !entry.contentOwned) {
+            applyRelayVisual(entry.content, part.relayState, entry.overrideMaterials)
+          }
+        }
+        if (entry.oledState !== part.oledState) {
+          entry.oledState = part.oledState
+          if (entry.content && !entry.contentOwned) {
+            applyOledScreen(
+              entry.content,
+              part.oledState,
+              entry.overrideMaterials,
+              entry.ownedTextures,
+            )
+          }
+        }
+        if (entry.neoPixelState !== part.neoPixelState) {
+          entry.neoPixelState = part.neoPixelState
+          if (entry.content && !entry.contentOwned) {
+            applyNeoPixelColors(entry.content, part.neoPixelState, entry.overrideMaterials)
           }
         }
       }

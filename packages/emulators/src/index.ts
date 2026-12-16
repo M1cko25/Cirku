@@ -11,7 +11,13 @@ export {
   type AvrTimerChannelMapping,
   type SupportedMcu,
 } from './avr/profiles'
-export { AvrEmulator, type AvrEmulatorOptions } from './avr/AvrEmulator'
+export {
+  AvrEmulator,
+  type AvrEmulatorOptions,
+  type AvrI2cSlaveHandler,
+  type AvrPinCycleListener,
+} from './avr/AvrEmulator'
+export { AvrPartRuntimeBridge, type AvrPartRuntimeBridgeOptions } from './avr/partBridge'
 export {
   createAvrSimDevice,
   createAvrWorkerSimDevice,

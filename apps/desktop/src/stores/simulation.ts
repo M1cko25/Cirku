@@ -2,22 +2,26 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
   AvrEmulator,
+  AvrPartRuntimeBridge,
   createAvrSimDevice,
   createAvrWorker,
   createAvrWorkerSimDevice,
   type AvrWorkerHandle,
 } from '@cirku/emulators'
-import { partCatalog } from '@cirku/parts'
+import { createDefaultBehaviourRegistry, partCatalog, type PartVisualState } from '@cirku/parts'
 import type { ViewportBoardLedState } from '@cirku/scene'
 import {
   DEFAULT_SLICE_NS,
+  EnvironmentModel,
   makePinKey,
   SimScheduler,
   solveCircuit,
+  WorldSimulation,
   type PinDriveInput,
   type PinDriverMode,
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
+import { BuzzerAudioController } from '@/services/buzzerAudio'
 import { getArduinoBoardSpec, isArduinoBoardPartId } from '@/services/compilerService'
 import {
   encodeSerialTx,
@@ -60,6 +64,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   const realTimeRatio = ref<number>(0)
   const ledBrightnessByPartId = ref<Record<string, number>>({})
   const boardLedsByPartId = ref<Record<string, ViewportBoardLedState>>({})
+  const partVisualByPartId = ref<Record<string, PartVisualState>>({})
   const serialLinesByBoardId = ref<Record<string, SerialOutputLine[]>>({})
   const baudRate = ref<number>(9600)
   const lineEnding = ref<SerialLineEnding>('\n')
@@ -74,6 +79,8 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   let scheduler: SimScheduler | null = null
   let boardHandles: RunningBoardHandle[] = []
+  let partBridges: AvrPartRuntimeBridge[] = []
+  const buzzerAudio = new BuzzerAudioController()
   let pinStates = new Map<string, PinStateRecord>()
   const serialBuffers = new Map<string, SerialLineBuffer>()
   let txPulseUntilNs = new Map<string, bigint>()
@@ -131,19 +138,44 @@ export const useSimulationStore = defineStore('simulation', () => {
       })
     }
 
-    const solved = solveCircuit({
-      parts,
-      wires,
-      contacts,
-      catalog: partCatalog,
-      pinDrivers,
-    })
-
     const nextLeds: Record<string, number> = {}
-    for (const led of solved.leds) {
-      nextLeds[led.partInstanceId] = led.lit ? led.brightness : 0
+    const nextVisuals: Record<string, PartVisualState> = {}
+
+    if (partBridges.length > 0) {
+      for (const bridge of partBridges) {
+        const solved = bridge.getLastCircuitResult()
+        for (const led of solved.leds) {
+          nextLeds[led.partInstanceId] = led.lit ? led.brightness : 0
+        }
+        Object.assign(nextVisuals, bridge.getAllVisualStates())
+      }
+    } else {
+      const solved = solveCircuit({
+        parts,
+        wires,
+        contacts,
+        catalog: partCatalog,
+        pinDrivers,
+      })
+      for (const led of solved.leds) {
+        nextLeds[led.partInstanceId] = led.lit ? led.brightness : 0
+      }
     }
+
     ledBrightnessByPartId.value = nextLeds
+    partVisualByPartId.value = nextVisuals
+
+    // Drive optional Web Audio tone for the first active buzzer (safely no-ops in headless Node)
+    let activeBuzzerFreq = 0
+    let activeBuzzerVol = 0
+    for (const vis of Object.values(nextVisuals)) {
+      if (vis.kind === 'buzzer' && vis.active && vis.frequencyHz > 0) {
+        activeBuzzerFreq = vis.frequencyHz
+        activeBuzzerVol = vis.volume
+        break
+      }
+    }
+    buzzerAudio.update(activeBuzzerFreq > 0, activeBuzzerFreq, activeBuzzerVol)
 
     const nextBoardLeds: Record<string, ViewportBoardLedState> = {}
     for (const part of parts) {
@@ -175,6 +207,11 @@ export const useSimulationStore = defineStore('simulation', () => {
       cancelAnimationFrame(rafId)
       rafId = null
     }
+    for (const bridge of partBridges) {
+      bridge.dispose()
+    }
+    partBridges = []
+    buzzerAudio.silence()
     for (const handle of boardHandles) {
       try {
         handle.dispose()
@@ -267,7 +304,20 @@ export const useSimulationStore = defineStore('simulation', () => {
       txPulseUntilNs.set(ev.deviceId, ev.timeNs + 60_000_000n)
     })
 
-    const canUseWorker = typeof Worker !== 'undefined'
+    const registry = createDefaultBehaviourRegistry()
+    const hasInteractiveParts = projectStore.project.parts.some((p) => registry.has(p.partId))
+    const canUseWorker = typeof Worker !== 'undefined' && !hasInteractiveParts
+    const projectEnv = projectStore.project.environment
+    const world = new WorldSimulation({
+      environment: new EnvironmentModel({
+        seed: 1,
+        global: {
+          temperatureC: projectEnv.temperatureC,
+          humidityPct: projectEnv.humidityPct,
+          lightLux: projectEnv.lightLux,
+        },
+      }),
+    })
 
     for (const board of boards) {
       const spec = getArduinoBoardSpec(board.partId)
@@ -300,6 +350,25 @@ export const useSimulationStore = defineStore('simulation', () => {
         const emu = new AvrEmulator({ mcu: spec.mcu, deviceId: board.id })
         emu.loadHex(hex)
         nextScheduler.registerDevice(createAvrSimDevice(emu, { id: board.id }))
+        if (hasInteractiveParts) {
+          const bridge = new AvrPartRuntimeBridge({
+            emulator: emu,
+            boardPartInstanceId: board.id,
+            parts: projectStore.project.parts,
+            wires: projectStore.project.wires,
+            catalog: partCatalog,
+            world,
+            registry,
+            seed: 1,
+          })
+          partBridges.push(bridge)
+          nextScheduler.registerAfterSliceHook({
+            id: `part-bridge-${board.id}`,
+            onAfterSlice(ctx) {
+              bridge.afterSlice(ctx.endNs, ctx.durationNs)
+            },
+          })
+        }
         boardHandles.push({
           partInstanceId: board.id,
           sendUart: (bytes) => {
@@ -431,6 +500,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   function pause() {
     if (status.value !== 'running') return
     status.value = 'paused'
+    buzzerAudio.silence()
     if (rafId !== null) {
       cancelAnimationFrame(rafId)
       rafId = null
@@ -469,6 +539,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     realTimeRatio.value = 0
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
+    partVisualByPartId.value = {}
   }
 
   async function sendSerial(boardPartId: string, text: string): Promise<boolean> {
@@ -490,6 +561,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     realTimeRatio,
     ledBrightnessByPartId,
     boardLedsByPartId,
+    partVisualByPartId,
     serialLinesByBoardId,
     baudRate,
     lineEnding,
