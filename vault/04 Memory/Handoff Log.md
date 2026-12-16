@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), Orca worker — Sign-out confirmation
+- **Steps:** none from the phase plan; the "Sign-out confirmation" bullet of [[Accounts and Cloud v1]] section A (approved by Mico), branch `phase-4/sign-out-confirm`.
+- **Changed:** `components/account/SignOutDialog.vue` (+ shadcn-vue `components/ui/alert-dialog/`), mounted in `EditorShell`; the avatar menu and Settings → Account call `auth.requestSignOut()`; Cancel closes it, Sign out calls the existing `signOut` (and its "Signed out" toast). Unsynced count = `cloudSync.unsyncedChanges`: edits to the open cloud project since its last successful sync, from a new `project.editCount` (commands, undo/redo, code edits; not camera moves, saves or opening files); a save that is syncing, offline or failed counts at least 1; local-only projects count 0. Fixed on the way: `EditorShell` refreshed the sync state on every edit (array getter in `watch`), which reset the count and turned an Offline / Sync error icon back to Synced.
+- **Checked:** unit tests (`SignOutDialog.test.ts`, `cloudSync.test.ts`, `project.test.ts`); in the app against the local stack: both entry points, "3 changes haven't synced…" after 3 edits, Cancel stays signed in, Sign out → "Signed out" toast, local project kept. Screenshot `06 Design/assets/phase-4-sign-out-confirm.png`. The app ran as the frontend in headless Edge (mock platform) because another session's Cirku dev app was running from the main checkout and Tauri's single-instance would have handed my launch to it.
+- **Left:** nothing. The local Supabase stack was left running (another session may use it).
+- **Verify:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run format:check`.
+---
 ## 2026-12-16 — Claude (Opus 5.5), Orca worker — Accounts and cloud (4.1–4.9)
 - **Steps:** 4.1–4.9 done on `phase-4/cloud` (one commit per step: a9a4fc8 4.1, 55e4dfd 4.2, 0912d3f 4.3, 56e09b6 4.4, e32905b 4.5, 02e2e41 4.6, 5998c53 4.7, 31b4db6 4.8, 77152b5 4.9), then fixes after checking in the real app, docs, and `main` merged in. Paused once for Mico (2759b0b) and resumed when he said so.
 - **Changed:** `supabase/migrations/` (8), `supabase/functions/{share,delete-account}`, `supabase/tests/` (RLS, `npm run test:rls`), `packages/supabase-client`, platform layer (keychain, deep links, opener), Tauri (`deep-link`, `single-instance`, `keyring`), cloud services/stores/components in `apps/desktop`, `apps/share-page/`. Vault: ADR-033 to ADR-038, [[ERD]] + `cirku.dbml` + [[Architecture]] as built, [[Accounts and Cloud v1]] "As built" section, 4.1–4.9 ticked, 17 screenshots `06 Design/assets/phase-4-*.png`.

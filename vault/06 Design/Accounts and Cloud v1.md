@@ -23,6 +23,9 @@ updated: 2026-12-16
   sync stops until you sign in again." If changes have not synced yet, a yellow line: "N changes haven’t
   synced to the cloud yet. Sign out anyway?" Buttons **Cancel** and **Sign out** (red, destructive). After
   signing out, the existing "Signed out" toast.
+  - Built 2026-12-16 on `phase-4/sign-out-confirm` (`06 Design/assets/phase-4-sign-out-confirm.png`). N = edits to the
+    open cloud project since its last successful sync (commands, undo/redo, code edits; not camera moves); a save
+    still syncing, offline or failed counts at least 1; projects kept only on this PC count 0.
 
 ## B. Cloud save and sync (4.3)
 - Signed in, **Save** writes the local file and then syncs it. Status bar shows the state next to
