@@ -22,6 +22,7 @@ import {
   type CloudVersionRow,
 } from '@/services/cloud/cloudProjectsService'
 import { uploadProjectThumbnail } from '@/services/cloud/cloudAssetsService'
+import { assertDocumentSize, CLOUD_LIMITS, isLimitError } from '@/services/cloud/cloudLimits'
 import { fromCloudDocument, toCloudDocument } from '@/services/cloud/cloudDocument'
 import { captureViewportThumbnail } from '@/services/viewportCapture'
 import { cloudErrorMessage, getSupabase, isOfflineError } from '@/services/cloud/supabaseService'
@@ -100,7 +101,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   const storageText = computed(() =>
     storageUsedBytes.value === null
       ? null
-      : `${formatBytes(storageUsedBytes.value)} of ${formatBytes(500 * 1024 * 1024)}`,
+      : `${formatBytes(storageUsedBytes.value)} of ${formatBytes(CLOUD_LIMITS.storageBytes)}`,
   )
 
   async function getMap(platform: Platform): Promise<CloudSyncMap> {
@@ -257,6 +258,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
         userId,
         entry.projectId ?? null,
       )
+      assertDocumentSize(JSON.stringify(cloudDoc))
       const result = await saveProjectVersion(client, {
         localId: document.id,
         title: document.name,
@@ -290,6 +292,8 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
       } else {
         syncState.value = 'error'
         syncError.value = cloudErrorMessage(err)
+        // Limits are messages, not screens (Accounts and Cloud v1, section E).
+        if (isLimitError(err)) useToastsStore().show(syncError.value, 'error', 8000)
       }
       return false
     }

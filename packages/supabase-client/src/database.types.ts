@@ -354,6 +354,10 @@ export type Database = {
     }
     Functions: {
       cirku_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      create_share_link: { Args: { p_project_id: string }; Returns: Json }
+      get_share_document: { Args: { p_slug: string }; Returns: Json }
+      get_share_info: { Args: { p_slug: string }; Returns: Json }
+      random_slug: { Args: { p_length?: number }; Returns: string }
       save_project_version: {
         Args: {
           p_base_version_id?: string
@@ -367,6 +371,7 @@ export type Database = {
         Returns: Json
       }
       share_link_project: { Args: { p_slug: string }; Returns: string }
+      storage_has_room: { Args: Record<PropertyKey, never>; Returns: boolean }
       storage_used: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {

@@ -43,3 +43,21 @@ export function assertUploadSize(kind: UploadKind, bytes: number, label?: string
         : CLOUD_LIMITS.thumbnailBytes
   if (bytes > max) throw new CloudLimitError(uploadLimitMessage(kind, label))
 }
+
+export function storageFullMessage(): string {
+  return `Your cloud storage is full (${CLOUD_LIMITS.storageBytes / MB} MB). Delete old cloud projects to make room.`
+}
+
+/** The cloud document (binaries already moved to Storage) must fit the version size cap. */
+export function assertDocumentSize(json: string): void {
+  const bytes = new TextEncoder().encode(json).byteLength
+  if (bytes > CLOUD_LIMITS.documentBytes) {
+    throw new CloudLimitError(
+      `This project is too big to sync (max ${CLOUD_LIMITS.documentBytes / MB} MB without its models).`,
+    )
+  }
+}
+
+export function isLimitError(err: unknown): boolean {
+  return err instanceof CloudLimitError
+}

@@ -1,7 +1,7 @@
 import type { Platform } from '@cirku/ui'
 import type { CirkuSupabase } from '@cirku/supabase-client'
 import type { ProjectDocument } from '@cirku/project-format'
-import { assertUploadSize } from '@/services/cloud/cloudLimits'
+import { assertUploadSize, CloudLimitError, storageFullMessage } from '@/services/cloud/cloudLimits'
 
 /**
  * Converts a local project to the document stored in `project_versions` and back (step 4.4).
@@ -108,7 +108,12 @@ async function ensureUploaded(
     const { error: uploadError } = await client.storage
       .from(MODELS_BUCKET)
       .upload(path, bytes, { contentType: 'application/octet-stream', upsert: true })
-    if (uploadError) throw uploadError
+    if (uploadError) {
+      // The upload policy refuses new objects once the user's storage is full (step 4.7).
+      const { data: hasRoom } = await client.rpc('storage_has_room')
+      if (hasRoom === false) throw new CloudLimitError(storageFullMessage())
+      throw uploadError
+    }
     const { error: rowError } = await client.from('assets').insert({
       owner_id: ownerId,
       project_id: projectId,

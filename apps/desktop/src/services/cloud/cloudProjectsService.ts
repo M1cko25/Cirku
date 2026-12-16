@@ -1,6 +1,7 @@
 import type { Platform } from '@cirku/ui'
 import type { CirkuSupabase, Json } from '@cirku/supabase-client'
 import { parseProject, type ProjectDocument } from '@cirku/project-format'
+import { CloudLimitError } from '@/services/cloud/cloudLimits'
 
 /** Local bookkeeping per signed-in user and local project id (app data, not the .cirku file). */
 export interface CloudSyncEntry {
@@ -73,7 +74,9 @@ export function limitMessage(message: string): string | null {
 
 function throwIf(error: { message: string } | null): void {
   if (!error) return
-  throw new Error(limitMessage(error.message) ?? error.message)
+  const limit = limitMessage(error.message)
+  if (limit) throw new CloudLimitError(limit)
+  throw new Error(error.message)
 }
 
 export async function saveProjectVersion(
