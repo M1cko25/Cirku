@@ -346,7 +346,11 @@ export class AvrEmulator {
     this.#lastPinModes.clear()
     this.#lastPwm.clear()
 
-    this.#cpu = new CPU(this.#progMem, this.profile.sramBytes)
+    // avr8js sizes the data space as 0x100 bytes of registers/IO + `sramBytes`. The ATmega2560
+    // has 0x200 bytes of (extended) I/O, so its SRAM ends at 0x21FF: without the extra 0x100 the
+    // stack (initialised to RAMEND by the firmware) fell outside the data array and the first
+    // RET jumped to garbage, so every Mega sketch reset in a loop.
+    this.#cpu = new CPU(this.#progMem, this.profile.sramBytes + this.profile.ioBytes - 0x100)
 
     const portNames = (Object.keys(this.profile.ports) as AvrPortName[]).sort()
     for (const portName of portNames) {

@@ -55,8 +55,13 @@ export interface AvrMcuProfile {
   readonly mcu: SupportedMcu
   /** Flash memory size in bytes. */
   readonly flashBytes: number
-  /** Internal SRAM size in bytes (excluding the 256-byte register/IO space). */
+  /** Internal SRAM size in bytes (excluding the register/IO space). */
   readonly sramBytes: number
+  /**
+   * Bytes of register + I/O space before SRAM starts: 0x100 on the ATmega328P, 0x200 on the
+   * ATmega2560 (extended I/O). SRAM ends at `ioBytes + sramBytes - 1` (RAMEND).
+   */
+  readonly ioBytes: number
   /** Default system clock frequency in Hz. */
   readonly defaultClockHz: number
   /** Nominal digital logic high voltage in volts. */
@@ -97,6 +102,7 @@ export const ATMEGA328P_PROFILE: AvrMcuProfile = {
   mcu: 'atmega328p',
   flashBytes: 32 * 1024,
   sramBytes: 2 * 1024,
+  ioBytes: 0x100,
   defaultClockHz: 16_000_000,
   defaultLogicVoltage: 5,
   ports: {
@@ -293,6 +299,7 @@ export const ATMEGA2560_PROFILE: AvrMcuProfile = {
   mcu: 'atmega2560',
   flashBytes: 256 * 1024,
   sramBytes: 8 * 1024,
+  ioBytes: 0x200,
   defaultClockHz: 16_000_000,
   defaultLogicVoltage: 5,
   ports: {
