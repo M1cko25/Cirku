@@ -2,11 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Maximize2 } from '@lucide/vue'
 import type { PinRef } from '@cirku/project-format'
-import {
-  BREADBOARD_HOLE_TOP_Y,
-  LED_LENS_APPEARANCE,
-  type Vec3,
-} from '@cirku/scene'
+import { BREADBOARD_HOLE_TOP_Y, LED_LENS_APPEARANCE, type Vec3 } from '@cirku/scene'
 import {
   buildPart2DLayout,
   buildRoundedWireSvgPath,
@@ -80,9 +76,7 @@ const activeHighlightedNet = computed(() =>
 const highlightedWireIdSet = computed(() => new Set(activeHighlightedNet.value?.wireIds ?? []))
 const highlightedNetPinSet = computed(
   () =>
-    new Set(
-      (activeHighlightedNet.value?.pins ?? []).map((p) => `${p.partInstanceId}:${p.pinId}`),
-    ),
+    new Set((activeHighlightedNet.value?.pins ?? []).map((p) => `${p.partInstanceId}:${p.pinId}`)),
 )
 
 const renderedWires = computed(() =>
@@ -225,7 +219,10 @@ function onWindowPanMove(event: PointerEvent) {
   if (!panState || !svgRef.value) return
   const rect = svgRef.value.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return
-  const scale = Math.max(panState.startBox.width / rect.width, panState.startBox.height / rect.height)
+  const scale = Math.max(
+    panState.startBox.width / rect.width,
+    panState.startBox.height / rect.height,
+  )
   const dx = (event.clientX - panState.startX) * scale
   const dy = (event.clientY - panState.startY) * scale
   viewBox.value = {
@@ -311,10 +308,7 @@ function onPinEnter(partInstanceId: string, pinId: string, event: PointerEvent) 
 }
 
 function onPinLeave(partInstanceId: string, pinId: string) {
-  if (
-    hoveredPin2d.value?.partInstanceId === partInstanceId &&
-    hoveredPin2d.value.pinId === pinId
-  ) {
+  if (hoveredPin2d.value?.partInstanceId === partInstanceId && hoveredPin2d.value.pinId === pinId) {
     hoveredPin2d.value = null
   }
   if (
@@ -415,10 +409,7 @@ function resistorLabel(layout: Part2DLayout): string {
 </script>
 
 <template>
-  <div
-    class="relative h-full w-full overflow-hidden bg-[#f4f5f7] select-none"
-    @contextmenu.prevent
-  >
+  <div class="relative h-full w-full overflow-hidden bg-[#f4f5f7] select-none" @contextmenu.prevent>
     <svg
       ref="svgRef"
       :viewBox="viewBoxAttr"
@@ -436,21 +427,11 @@ function resistorLabel(layout: Part2DLayout): string {
     >
       <defs>
         <pattern id="cirku-2d-grid-minor" width="2.54" height="2.54" patternUnits="userSpaceOnUse">
-          <path
-            d="M 2.54 0 L 0 0 0 2.54"
-            fill="none"
-            stroke="#e4e4e7"
-            stroke-width="0.16"
-          />
+          <path d="M 2.54 0 L 0 0 0 2.54" fill="none" stroke="#e4e4e7" stroke-width="0.16" />
         </pattern>
         <pattern id="cirku-2d-grid-major" width="25.4" height="25.4" patternUnits="userSpaceOnUse">
           <rect width="25.4" height="25.4" fill="url(#cirku-2d-grid-minor)" />
-          <path
-            d="M 25.4 0 L 0 0 0 25.4"
-            fill="none"
-            stroke="#d4d4d8"
-            stroke-width="0.32"
-          />
+          <path d="M 25.4 0 L 0 0 0 25.4" fill="none" stroke="#d4d4d8" stroke-width="0.32" />
         </pattern>
       </defs>
 
@@ -657,7 +638,9 @@ function resistorLabel(layout: Part2DLayout): string {
         </template>
 
         <!-- Potentiometer 2D symbol -->
-        <template v-else-if="layout.partId === 'pot_rotary_10k' || layout.partId === 'pot_trimmer_10k'">
+        <template
+          v-else-if="layout.partId === 'pot_rotary_10k' || layout.partId === 'pot_trimmer_10k'"
+        >
           <circle
             cx="0"
             cy="0"
@@ -668,7 +651,15 @@ function resistorLabel(layout: Part2DLayout): string {
           />
           <g :transform="`rotate(${(simStore.getPotRatio(layout.part.id) - 0.5) * 270})`">
             <circle cx="0" cy="0" r="3.4" fill="#27272a" />
-            <line x1="0" y1="0" x2="0" y2="-3.1" stroke="#e0501f" stroke-width="0.7" stroke-linecap="round" />
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="-3.1"
+              stroke="#e0501f"
+              stroke-width="0.7"
+              stroke-linecap="round"
+            />
           </g>
           <circle
             v-for="pin in layout.pins"
@@ -715,19 +706,10 @@ function resistorLabel(layout: Part2DLayout): string {
             cy="-14"
             r="1.3"
             :fill="
-              (simStore.boardLedsByPartId[layout.part.id]?.l13 ?? 0) > 0.05
-                ? '#f59e0b'
-                : '#1e293b'
+              (simStore.boardLedsByPartId[layout.part.id]?.l13 ?? 0) > 0.05 ? '#f59e0b' : '#1e293b'
             "
           />
-          <text
-            x="0"
-            y="1.2"
-            text-anchor="middle"
-            font-size="3.4"
-            font-weight="600"
-            fill="#f8fafc"
-          >
+          <text x="0" y="1.2" text-anchor="middle" font-size="3.4" font-weight="600" fill="#f8fafc">
             {{ layout.part.name }}
           </text>
 

@@ -213,7 +213,14 @@ function clearPlot() {
         />
 
         <!-- Y-axis min / mid / max labels -->
-        <text :x="PAD_L - 6" :y="PAD_T + 4" text-anchor="end" font-size="9" fill="#71717a" font-family="monospace">
+        <text
+          :x="PAD_L - 6"
+          :y="PAD_T + 4"
+          text-anchor="end"
+          font-size="9"
+          fill="#71717a"
+          font-family="monospace"
+        >
           {{ Number(snapshot.maxVal.toFixed(1)) }}
         </text>
         <text
@@ -226,15 +233,36 @@ function clearPlot() {
         >
           {{ Number(((snapshot.minVal + snapshot.maxVal) / 2).toFixed(1)) }}
         </text>
-        <text :x="PAD_L - 6" :y="VIEW_H - PAD_B + 3" text-anchor="end" font-size="9" fill="#71717a" font-family="monospace">
+        <text
+          :x="PAD_L - 6"
+          :y="VIEW_H - PAD_B + 3"
+          text-anchor="end"
+          font-size="9"
+          fill="#71717a"
+          font-family="monospace"
+        >
           {{ Number(snapshot.minVal.toFixed(1)) }}
         </text>
 
         <!-- X-axis sim time labels -->
-        <text :x="PAD_L" :y="VIEW_H - 5" text-anchor="start" font-size="9" fill="#71717a" font-family="monospace">
+        <text
+          :x="PAD_L"
+          :y="VIEW_H - 5"
+          text-anchor="start"
+          font-size="9"
+          fill="#71717a"
+          font-family="monospace"
+        >
           {{ formatSimTime(BigInt(Math.round(snapshot.minTimeMs * 1_000_000))) }}
         </text>
-        <text :x="VIEW_W - PAD_R" :y="VIEW_H - 5" text-anchor="end" font-size="9" fill="#71717a" font-family="monospace">
+        <text
+          :x="VIEW_W - PAD_R"
+          :y="VIEW_H - 5"
+          text-anchor="end"
+          font-size="9"
+          fill="#71717a"
+          font-family="monospace"
+        >
           {{ formatSimTime(BigInt(Math.round(snapshot.maxTimeMs * 1_000_000))) }}
         </text>
 

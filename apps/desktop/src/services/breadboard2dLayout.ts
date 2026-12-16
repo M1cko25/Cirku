@@ -217,10 +217,7 @@ export function buildPart2DLayout(
 }
 
 /** Resolve world 2D SVG coordinates (mm) for a specific pin reference. */
-export function resolve2DPinCoords(
-  layouts: readonly Part2DLayout[],
-  ref: PinRef,
-): Vec2Mm | null {
+export function resolve2DPinCoords(layouts: readonly Part2DLayout[], ref: PinRef): Vec2Mm | null {
   const layout = layouts.find((l) => l.part.id === ref.partInstanceId)
   if (!layout) return null
   const pin = layout.pins.find((p) => p.pinId === ref.pinId)
@@ -237,11 +234,7 @@ export function buildRoundedWireSvgPath(
   bends: readonly (readonly [number, number])[],
   cornerRadiusMm = 3.2,
 ): string {
-  const pts: Vec2Mm[] = [
-    start,
-    ...bends.map(([x, y]) => ({ x: round2(x), y: round2(y) })),
-    end,
-  ]
+  const pts: Vec2Mm[] = [start, ...bends.map(([x, y]) => ({ x: round2(x), y: round2(y) })), end]
 
   if (pts.length === 2) {
     // Gentle quadratic curve when no manual bends exist so overlapping wires remain legible
@@ -305,8 +298,10 @@ export function computeAutoFitViewBox(layouts: readonly Part2DLayout[]): SvgView
 
   for (const l of layouts) {
     const rad = (l.yawDeg * Math.PI) / 180
-    const hw = Math.abs(Math.cos(rad)) * (l.widthMm / 2) + Math.abs(Math.sin(rad)) * (l.heightMm / 2)
-    const hh = Math.abs(Math.sin(rad)) * (l.widthMm / 2) + Math.abs(Math.cos(rad)) * (l.heightMm / 2)
+    const hw =
+      Math.abs(Math.cos(rad)) * (l.widthMm / 2) + Math.abs(Math.sin(rad)) * (l.heightMm / 2)
+    const hh =
+      Math.abs(Math.sin(rad)) * (l.widthMm / 2) + Math.abs(Math.cos(rad)) * (l.heightMm / 2)
     minX = Math.min(minX, l.cx - hw)
     maxX = Math.max(maxX, l.cx + hw)
     minY = Math.min(minY, l.cy - hh)

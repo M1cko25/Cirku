@@ -122,9 +122,7 @@ async function uploadHex() {
   await compilerStore.uploadHexForBoard(platform, activeBoard.value.id)
 }
 
-const hasErrorProblems = computed(() =>
-  editorStore.problems.some((p) => p.severity === 'error'),
-)
+const hasErrorProblems = computed(() => editorStore.problems.some((p) => p.severity === 'error'))
 
 function onProblemClick(problem: EditorProblem) {
   if (problem.source === 'compiler' && typeof problem.line === 'number') {

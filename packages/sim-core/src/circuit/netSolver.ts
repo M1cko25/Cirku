@@ -637,8 +637,8 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
       part.partId === 'pot_trimmer_10k' ||
       Boolean(
         manifest?.pins.some((p) => p.id === 'wiper') &&
-          manifest.pins.some((p) => p.id === '1') &&
-          manifest.pins.some((p) => p.id === '3'),
+        manifest.pins.some((p) => p.id === '1') &&
+        manifest.pins.some((p) => p.id === '3'),
       )
     if (!isPot) continue
 

@@ -83,10 +83,7 @@ describe('ercService', () => {
   })
 
   it('flags 5V wired into a 3.3V ESP32 pin as a blocking error', () => {
-    const parts = [
-      makePart('uno-1', 'uno', 'Uno 1'),
-      makePart('esp-1', 'esp32_devkit_v1', 'ESP32'),
-    ]
+    const parts = [makePart('uno-1', 'uno', 'Uno 1'), makePart('esp-1', 'esp32_devkit_v1', 'ESP32')]
     const wires = [makeWire('w1', 'uno-1', '5V', 'esp-1', 'D4')]
 
     const erc = evaluateCircuitErc(parts, wires)

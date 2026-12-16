@@ -373,9 +373,9 @@ describe('useSimulationStore', () => {
       bends: [],
     })
 
-    expect(
-      compilerStore.loadCustomHexForBoard('uno-1', BUTTON_LED_UNO_HEX, 'btn_led.hex'),
-    ).toBe(true)
+    expect(compilerStore.loadCustomHexForBoard('uno-1', BUTTON_LED_UNO_HEX, 'btn_led.hex')).toBe(
+      true,
+    )
 
     // Button released: INPUT_PULLUP holds D2 HIGH -> firmware keeps D13 LOW -> LED off
     for (let i = 0; i < 4; i++) {

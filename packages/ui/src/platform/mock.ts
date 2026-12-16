@@ -200,7 +200,8 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
         message: `Installing ${target.name}… 80 %`,
       })
       target.installed = true
-      target.version = coreId === 'esp32:esp32' ? '3.1.1' : coreId === 'rp2040:rp2040' ? '4.4.0' : '1.8.6'
+      target.version =
+        coreId === 'esp32:esp32' ? '3.1.1' : coreId === 'rp2040:rp2040' ? '4.4.0' : '1.8.6'
       target.sizeBytes = target.approxDownloadMb * 1024 * 1024
       emitProgress({
         stage: 'ready',

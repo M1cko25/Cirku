@@ -19,10 +19,7 @@ import {
   isArduinoBoardPartId,
   validateUploadedHex,
 } from '@/services/compilerService'
-import {
-  findMissingCoreForPart,
-  type BoardCoreRequirement,
-} from '@/services/toolchainService'
+import { findMissingCoreForPart, type BoardCoreRequirement } from '@/services/toolchainService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 

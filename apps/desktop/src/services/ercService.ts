@@ -42,17 +42,14 @@ function formatShortMessage(
       findManifestPin(highPart ? partCatalog.get(highPart.partId) : undefined, highPin.pinId)
         ?.label ?? highPin.pinId
     const lowLabel =
-      findManifestPin(lowPart ? partCatalog.get(lowPart.partId) : undefined, lowPin.pinId)
-        ?.label ?? lowPin.pinId
+      findManifestPin(lowPart ? partCatalog.get(lowPart.partId) : undefined, lowPin.pinId)?.label ??
+      lowPin.pinId
     return `Short between ${highLabel} and ${lowLabel}`
   }
   return diag.message
 }
 
-function findWireOnNet(
-  netPinKeys: ReadonlySet<string>,
-  wires: readonly Wire[],
-): Wire | undefined {
+function findWireOnNet(netPinKeys: ReadonlySet<string>, wires: readonly Wire[]): Wire | undefined {
   return wires.find(
     (w) =>
       netPinKeys.has(makePinKey(w.from.partInstanceId, w.from.pinId)) ||

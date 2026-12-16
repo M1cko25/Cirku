@@ -55,9 +55,7 @@ async function onRemove(coreId: BoardCoreId) {
         class="flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-cirku-border bg-cirku-panel shadow-xl"
       >
         <!-- Header -->
-        <div
-          class="flex items-center justify-between border-b border-cirku-border px-4 py-3"
-        >
+        <div class="flex items-center justify-between border-b border-cirku-border px-4 py-3">
           <div class="flex items-center gap-2">
             <Cpu class="size-4 text-brand" />
             <h2 id="cirku-settings-title" class="text-sm font-semibold text-cirku-text">

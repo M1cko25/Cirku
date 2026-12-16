@@ -10,8 +10,7 @@ const compilerStore = useCompilerStore()
 
 const prompt = computed(() => compilerStore.pendingCorePrompt)
 const isDownloading = computed(
-  () =>
-    prompt.value !== null && compilerStore.activeCoreActionId === prompt.value.coreId,
+  () => prompt.value !== null && compilerStore.activeCoreActionId === prompt.value.coreId,
 )
 
 async function onDownload() {

@@ -133,7 +133,10 @@ function onPinHoverEnd(pinId: string) {
         @focusin="onPinHoverStart(pin.id)"
         @focusout="onPinHoverEnd(pin.id)"
       >
-        <span class="flex min-w-0 items-center gap-1.5" :class="isLive ? 'flex-1' : 'w-[64px] shrink-0'">
+        <span
+          class="flex min-w-0 items-center gap-1.5"
+          :class="isLive ? 'flex-1' : 'w-[64px] shrink-0'"
+        >
           <span
             :class="['size-2 shrink-0 rounded-full', pinDotClass(pin)]"
             :title="pin.type"

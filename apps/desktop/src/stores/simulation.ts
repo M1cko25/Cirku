@@ -87,9 +87,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   /** Optional pre-run ERC guard hook registered by app shell / ERC service. */
   let preRunValidator: (() => string | null) | null = null
   /** Optional listener notified whenever a complete Serial line arrives (used by Plotter). */
-  const serialLineListeners = new Set<
-    (boardId: string, line: SerialOutputLine) => void
-  >()
+  const serialLineListeners = new Set<(boardId: string, line: SerialOutputLine) => void>()
 
   const isRunning = computed(() => status.value === 'running')
   const isPaused = computed(() => status.value === 'paused')
@@ -189,13 +187,15 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (activeBadges.length > MAX_FLOATING_BADGES) {
       activeBadges = activeBadges.slice(activeBadges.length - MAX_FLOATING_BADGES)
     }
-    floatingBadges.value = activeBadges.map(({ id: bid, partInstanceId: pid, pinId: pin, text: t, tone: tn }) => ({
-      id: bid,
-      partInstanceId: pid,
-      pinId: pin,
-      text: t,
-      tone: tn,
-    }))
+    floatingBadges.value = activeBadges.map(
+      ({ id: bid, partInstanceId: pid, pinId: pin, text: t, tone: tn }) => ({
+        id: bid,
+        partInstanceId: pid,
+        pinId: pin,
+        text: t,
+        tone: tn,
+      }),
+    )
   }
 
   function pruneExpiredBadges() {
@@ -244,8 +244,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
         // 2. External digital input level for MCU pins configured as input / input_pullup
         const mcuState = pinStates.get(key)
-        const isOutput =
-          mcuState?.mode === 'output_high' || mcuState?.mode === 'output_low'
+        const isOutput = mcuState?.mode === 'output_high' || mcuState?.mode === 'output_low'
         if (!isOutput && net && net.digitalValue !== null) {
           const prevHigh = lastExternalPinSent.get(key)
           if (prevHigh !== net.digitalValue) {
@@ -257,7 +256,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
   }
 
-  function buildLivePinReadings(solved: NetSolverResult): Record<string, Record<string, LivePinReading>> {
+  function buildLivePinReadings(
+    solved: NetSolverResult,
+  ): Record<string, Record<string, LivePinReading>> {
     const readings: Record<string, Record<string, LivePinReading>> = {}
     for (const part of projectStore.project.parts) {
       const manifest = partCatalog.get(part.partId)
