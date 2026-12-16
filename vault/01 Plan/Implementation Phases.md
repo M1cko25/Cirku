@@ -1,7 +1,7 @@
 ---
 tags: [plan, phases, roadmap]
-updated: 2026-12-15
-current_phase: 2
+updated: 2026-12-16
+current_phase: 3
 ---
 # Implementation Phases
 
@@ -93,13 +93,18 @@ total stays about the same (29–36 weeks for one developer).
 **Exit gate:** Blink and a button-controlled LED written in Monaco compile locally and run; same seed gives identical serial output in a headless test; compile works offline after the first core install.
 
 ## Phase 3 — Parts and world
-- [ ] 3.0 Fix from Mico's Phase 2 test (2026-12-16): a pin or breadboard hole accepts **only one wire end**. The wire tool refuses a pin/hole that already has a wire (red highlight + tooltip "Already connected — use another hole in this row"); a part leg in a breadboard hole also counts as occupied. Check in `add_wire` validation too, so files and the API can't create it; old projects with doubled holes open with a Problems warning.
-- [ ] 3.1 Part SDK v1: part JSON schema (pins, 3D model, 2D symbol, properties, fidelity label) + behaviour script interface; doc it as a skill.
-- [ ] 3.2 Sensors: DHT22 (one-wire timing), LDR, PIR, HC-SR04, soil moisture.
-- [ ] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
-- [ ] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
+- [x] 3.0 Fix from Mico's Phase 2 test (2026-12-16): a pin or breadboard hole accepts **only one wire end**. The wire tool refuses a pin/hole that already has a wire (red highlight + tooltip "Already connected — use another hole in this row"); a part leg in a breadboard hole also counts as occupied. Check in `add_wire` validation too, so files and the API can't create it; old projects with doubled holes open with a Problems warning.
+  - done 2026-12-16: extracted pure breadboard geometry to `@cirku/parts/breadboard` (ADR-020); added `packages/project-api/src/occupancy.ts` (`getPinOccupancy`, `findOccupancyViolations`) enforced in `add_wire`; wired 3D wire-tool red highlight, `not-allowed` cursor, and `"Already connected — use another hole in this row"` tooltip in `@cirku/scene` + `apps/desktop` (`getWirePinInteractionState` exported for future 2D view); legacy `.cirku` projects with doubled pins/holes open cleanly and surface Problems warnings.
+- [x] 3.1 Part SDK v1: part JSON schema (pins, 3D model, 2D symbol, properties, fidelity label) + behaviour script interface; doc it as a skill.
+  - done 2026-12-16: added `@cirku/parts/sdk` (Zod `PartManifestSchema` + pure deterministic `PartBehaviour` contract) and ESLint determinism guards on `packages/parts/src/sdk/**` & `behaviours/**` (ADR-021); validated all 79 existing `part.json` manifests (0 errors, 0 unregistered `PROPERTY_META` keys); documented authoring workflow in [[add-a-part]] (indexed in [[Skills Index]]).
+- [x] 3.2 Sensors: DHT22 (one-wire timing), LDR, PIR, HC-SR04, soil moisture.
+  - done 2026-12-16: implemented pure deterministic Part SDK v1 sensor behaviours in `@cirku/parts/behaviours` (`dht.ts` cycle-accurate DHT22/DHT11 one-wire protocol tested against real Adafruit DHT library, `ldr.ts` CdS resistance/divider ADC voltage, `pir.ts` FOV/hold/retrigger digital output, `ultrasonic.ts` HC-SR04 343 m/s trigger-to-echo raycast timing, `soil.ts` resistive soil moisture ADC & comparator); vendored official Adafruit DHT libraries for offline `arduino-cli` compile (ADR-024).
+- [x] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
+  - done 2026-12-16: implemented pure deterministic actuator/display behaviours in `@cirku/parts/behaviours` (`relay.ts` coil switching COM/NO/NC net-solver contacts, `servo.ts` 1–2 ms / 50 Hz pulse-width angle decoding, `buzzer.ts` toggle/PWM tone detection + optional Web Audio in `apps/desktop/src/services/buzzerAudio.ts`, `oled.ts` I2C SSD1306 128×64 framebuffer tested against real Adafruit SSD1306 library, `neopixel.ts` WS2812 bit timing to RGB array); added hardware `AVRTWI` + `AvrPartRuntimeBridge` in `@cirku/emulators` (ADR-023) and live 3D visual bindings in `@cirku/scene` (`anim_horn`, `light_power`/`light_status`, `screen` `DataTexture`, `light_px0..N`) without editing `.glb`/`.blend` files; vendored Adafruit SSD1306 + GFX + BusIO libraries (ADR-024).
+- [x] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
+  - done 2026-12-16: added pure deterministic `EnvironmentModel` in `packages/sim-core/src/world/environment.ts` (ADR-022) with global ambient defaults, box/sphere spatial zones (`priority ASC → volume DESC → id ASC`), smooth `blendRadiusM` feathering, lux/normalized helpers, and stateless seeded noise.
 - [ ] 3.5 Agents and time: walking-person agent on a path (trips PIR, blocks ultrasonic), day/night cycle driving light and temperature.
-  - UI description for 3.5–3.9: [[World and Custom Parts v1]], waiting for Mico's approval (ADR-015). 3.0–3.5 engine and parts given to Joshua on `phase-3/parts-world`.
+  - partial (2026-12-16): engine complete (`WalkingPersonAgent` with waypoint interpolation + default demo path + cylinder/AABB raycast colliders, `DayNightCycle` driving light & temperature, and unified `WorldSimulation` implementing `WorldContext` in `packages/sim-core/src/world/`; headless Phase 3 exit-gate Uno + PIR + DHT22 + SSD1306 tests pass deterministically on `phase-3/parts-world`). Path/time editing UI and 3.6–3.9 wait for Mico's approval of [[World and Custom Parts v1]] (ADR-015).
 - [ ] 3.6 Environment panel: edit zone values live, sliders and graphs.
 - [ ] 3.7 Model import pipeline in a worker: GLB/glTF, OBJ, STL from disk → GLB; units prompt for STL; center; meshopt compression; triangle budget warning.
 - [ ] 3.8 Model setup screen: mount points, surface materials (wood/glass/concrete/metal), zones, moving parts; sidecar JSON.

@@ -6,6 +6,43 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Gemini 4 Neon (High) — Phase 3 parts, world engine, vendored Adafruit libs & exit gate (steps 3.0–3.5)
+- **Steps:** 3.0, 3.1, 3.2, 3.3, 3.4 done; 3.5 partial (engine complete, path/time UI deferred per ADR-015) on branch `phase-3/parts-world` (from `origin/phase-3/plan`).
+- **Changed:**
+  - **3.0 — One wire end per pin or breadboard hole** (`16ed13f`):
+    - Extracted pure breadboard hole geometry to `packages/parts/src/breadboard.ts` (`@cirku/parts/breadboard`, ADR-020); `packages/scene/src/breadboardSnap.ts` re-exports from it.
+    - Added pin/hole/part-leg occupancy helpers and legacy `.cirku` diagnostics in `packages/project-api/src/occupancy.ts` (+ `occupancy.test.ts`), enforced in `packages/project-api/src/commands/wires.ts` (`add_wire`).
+    - Wired 3D wire-tool red highlight, `not-allowed` cursor, and exact tooltip `"Already connected — use another hole in this row"` in `packages/scene/src/{partVisuals.ts,SceneRig.vue,CirkuViewport.vue}` and `apps/desktop/src/{services/wireService.ts,components/viewport/ViewportContainer.vue}` (with `getWirePinInteractionState` exported for future 2D view); surfaced legacy project occupancy Problems warnings in `EditorShell.vue`, `BottomPanel.vue`, `stores/editor.ts`, and `stores/projectFiles.ts`.
+  - **3.1 — Part SDK v1 & skill** (`116c4cb`):
+    - Added `packages/parts/src/sdk/{schema.ts,behaviour.ts,index.ts,sdk.test.ts}` (`@cirku/parts/sdk`, ADR-021) using existing workspace `zod@^4.6.7` (MIT, GPL-3.0 compatible; no new npm packages installed). Validated all **79** existing `part.json` manifests (0 errors, 0 unregistered `PROPERTY_META` keys).
+    - Extended `eslint.config.js` determinism guard (blocking Vue, DOM, Three.js, Tauri, `Math.random`, `Date.now`) to `packages/parts/src/sdk/**/*.ts` and `packages/parts/src/behaviours/**/*.ts`.
+    - Authored [[add-a-part]] (`vault/03 Skills/add-a-part.md`) and indexed it in [[Skills Index]].
+  - **3.4 & 3.5 engine — Spatial environment, walking-person agent, day/night cycle** (`79fb1f6`, `36f8059`):
+    - Added `packages/sim-core/src/world/{environment.ts,walkingPerson.ts,dayNight.ts,worldSimulation.ts}` (+ `environment.test.ts`, `world.test.ts`, ADR-022): `EnvironmentModel` (global ambient + nested box/sphere zones resolved by `priority ASC → volume DESC → id ASC`, `blendRadiusM` feathering, lux/normalized conversions, stateless seeded noise), `WalkingPersonAgent` (waypoint interpolation, `DEFAULT_WALKING_PERSON_PATH`, `createDefaultDemoWalkingPerson`, analytic cylinder & AABB raycast colliders), `DayNightCycle` (accelerated `dayLengthSimSeconds` driving light/temperature), and `WorldSimulation` implementing `WorldContext`.
+  - **3.2 — Sensors** (`be84325`):
+    - Added pure deterministic Part SDK v1 behaviours in `packages/parts/src/behaviours/{dht.ts,ldr.ts,pir.ts,ultrasonic.ts,soil.ts,index.ts,sensors.test.ts}` (`@cirku/parts/behaviours`): DHT22/DHT11 cycle-accurate 40-bit one-wire protocol, CdS LDR voltage divider, PIR FOV/hold/retrigger digital output, HC-SR04 343 m/s trigger-to-echo raycast timing, and resistive soil moisture ADC & comparator.
+  - **3.3 — Actuators/displays, AVR bridge & 3D visual bindings** (`03ebbe5`):
+    - Added `packages/parts/src/behaviours/{relay.ts,servo.ts,buzzer.ts,oled.ts,neopixel.ts,actuators.test.ts}`: relay (switching COM/NO/NC live in `solveCircuit`), servo (1–2 ms / 50 Hz pulse→angle), buzzer (toggle/PWM tone state + optional Web Audio in `apps/desktop/src/services/buzzerAudio.ts`), SSD1306 I2C 128×64 framebuffer, and NeoPixel WS2812 RGB bit decoder.
+    - Extended `packages/emulators/src/avr/{profiles.ts,AvrEmulator.ts}` with hardware `AVRTWI` I2C (`registerI2cDevice`, `drainI2cTransactions`, `SDA`/`SCL` aliases), `addPinCycleListener`, `schedulePinChange`, `getAdcChannelForPin`, and added `AvrPartRuntimeBridge` (`src/avr/partBridge.ts`, `src/partBridge.test.ts`, ADR-023); added `Rng.nextInt` in `packages/sim-core/src/rng.ts`.
+    - Added runtime 3D visual bindings in `packages/scene/src/{camera.ts,partVisuals.ts,SceneRig.vue,partVisuals.test.ts}` (zero `.glb`/`.blend` edits): `applyServoAngle` (`anim_horn`), `applyRelayVisual` (`light_power`/`light_status`), `applyOledScreen` (live 128×64 `DataTexture` on `screen`/`M_Screen`), and `applyNeoPixelColors` (`light_px0..N`/`M_Emit_px0..N`); wired `AvrPartRuntimeBridge` + `partVisualByPartId` into `apps/desktop/src/stores/simulation.ts` and `ViewportContainer.vue`.
+  - **Vendored Adafruit libraries & headless Phase 3 exit gate** (`d81d5cc`):
+    - Vendored 5 official Adafruit libraries under `apps/desktop/src-tauri/resources/arduino-libraries/` with `VENDORED_LIBRARIES.json` and `THIRD_PARTY_LICENSES.md` (all GPL-3.0 compatible, ADR-024):
+      1. `DHT_sensor_library` **v1.4.7** — MIT
+      2. `Adafruit_Unified_Sensor` **v1.2.0** — Apache-2.0
+      3. `Adafruit_SSD1306` **v2.5.18** — BSD-3-Clause
+      4. `Adafruit_GFX_Library` **v2.0.1** — BSD-2-Clause
+      5. `Adafruit_BusIO` **v1.17.4** — MIT
+    - Bundled `resources/arduino-libraries/` in `apps/desktop/src-tauri/tauri.conf.json`, updated `apps/desktop/src-tauri/src/commands/compile.rs` (`find_bundled_arduino_libraries` → `--libraries`), and excluded the vendored C++ directory in `.prettierignore`.
+    - Added real Uno sketches + offline-compiled `.hex` fixtures in `packages/emulators/src/fixtures/{phase3-pir-dht22-uno,phase3-ssd1306-uno}/` and `packages/emulators/src/phase3ExitGate.test.ts`: live offline `arduino-cli` compile (with clean `.hex` fixture fallback when `arduino-cli` is not prefetched in CI), Uno + PIR + DHT22 simulation against `WalkingPersonAgent` + accelerated `DayNightCycle` (PIR `0→1→0`, temperature delta `>8 °C`, byte-identical serial output across two runs with `seed = 42`), and Uno + Adafruit SSD1306 I2C pixel/text framebuffer determinism check.
+  - **Vault:** Recorded **ADR-020** through **ADR-024** in [[Decisions]], ticked `3.0`–`3.4` and marked `3.5` partial in [[Implementation Phases]], updated [[Project State]].
+- **Left:** Review/merge `phase-3/parts-world`; get Mico's approval on [[World and Custom Parts v1]] (ADR-015); then implement 3.5 path/time UI, 3.6 Environment panel, 3.7 Model import pipeline (GLB/glTF/OBJ/STL), 3.8 Model setup screen, and 3.9 Custom parts builder. Note: no separate 2D SVG wiring view exists yet in the app (`getWirePinInteractionState` is ready for it).
+- **Gotchas:**
+  - `.github/workflows/ci.yml` runs `npm test` in the `check` job without prefetching the `arduino-cli` sidecar; `phase3ExitGate.test.ts` automatically runs live offline `arduino-cli` compilation whenever the prefetched sidecar + AVR core exist (verified locally on Windows) and falls back cleanly to the committed `.hex` fixtures otherwise so CI always runs the full AVR + world simulation deterministically.
+  - Wave 2 GLB models already include `anim_horn` (rotated around Three.js Y-axis), `screen`/`M_Screen`, `light_px0..N`/`M_Emit_px0..N`, and `light_power`/`light_status` — runtime visual bindings need zero Blender/GLB changes.
+  - No new third-party npm packages were added in this work (reused workspace `zod@4.6.7`, MIT).
+- **Verify:** `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test` (44 files, 210 tests including live offline `arduino-cli` compile + Phase 3 exit gate), `npm run build:web`, `cargo test` & `cargo clippy --all-targets -- -D warnings` (in `apps/desktop/src-tauri`).
+
+---
 ## 2026-12-15 — Gemini 4 Neon (High) — Phase 2 simulation engine (steps 2.1, 2.2, 2.3)
 - **Steps:** 2.1, 2.2, 2.3 done (pure engine, zero `.vue` files modified) on branch `phase-2/sim-engine`.
 - **Changed:**
