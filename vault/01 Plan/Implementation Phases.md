@@ -104,11 +104,13 @@ total stays about the same (29–36 weeks for one developer).
 - [x] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
   - done 2026-12-16: added pure deterministic `EnvironmentModel` in `packages/sim-core/src/world/environment.ts` (ADR-022) with global ambient defaults, box/sphere spatial zones (`priority ASC → volume DESC → id ASC`), smooth `blendRadiusM` feathering, lux/normalized helpers, and stateless seeded noise.
 - [ ] 3.5 Agents and time: walking-person agent on a path (trips PIR, blocks ultrasonic), day/night cycle driving light and temperature.
-  - partial (2026-12-16): engine complete (`WalkingPersonAgent` with waypoint interpolation + default demo path + cylinder/AABB raycast colliders, `DayNightCycle` driving light & temperature, and unified `WorldSimulation` implementing `WorldContext` in `packages/sim-core/src/world/`; headless Phase 3 exit-gate Uno + PIR + DHT22 + SSD1306 tests pass deterministically on `phase-3/parts-world`). Path/time editing UI and 3.6–3.9 wait for Mico's approval of [[World and Custom Parts v1]] (ADR-015).
+  - partial (2026-12-16): engine complete (`WalkingPersonAgent` with waypoint interpolation + default demo path + cylinder/AABB raycast colliders, `DayNightCycle` driving light & temperature, and unified `WorldSimulation` implementing `WorldContext` in `packages/sim-core/src/world/`; headless Phase 3 exit-gate Uno + PIR + DHT22 + SSD1306 tests pass deterministically on `phase-3/parts-world`).
+  - UI description for 3.5–3.9: [[World and Custom Parts v1]], approved by Mico 2026-12-16.
 - [ ] 3.6 Environment panel: edit zone values live, sliders and graphs.
 - [ ] 3.7 Model import pipeline in a worker: GLB/glTF, OBJ, STL from disk → GLB; units prompt for STL; center; meshopt compression; triangle budget warning.
 - [ ] 3.8 Model setup screen: mount points, surface materials (wood/glass/concrete/metal), zones, moving parts; sidecar JSON.
 - [ ] 3.9 Custom parts: `spec.json` geometry DSL + in-app part builder (worker → GLB), `.cirkupart` package, stored in the app data folder `custom-parts/`, pin-placement for user GLBs. See [[3D Asset Plan#7. Custom components made by the user's AI]].
+- [ ] 3.10 Graphics quality Low/Medium/High/Auto (Mico 2026-12-16, for low-end laptops) and a speed check of the World panel: room model + walking person + day/night + 50 parts. Targets: ≥30 fps on Low with Intel UHD 620-class graphics and 8 GB RAM; ≥60 fps on High on the dev laptop. Record results next to [[Perf Check 50 Parts]].
 
 **Exit gate:** a room model is imported, a PIR and DHT22 on an Uno react to a walking person and to day/night.
 
