@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), project thread — Fix false "Conflicting power rails" (ADR-030)
+- **Why:** Mico's bench supply (12 V) into the LM2596 IN+ was blocked from running ("12 V and 40 V tied together").
+- **Changed:** `isPowerSourcePin` in `packages/sim-core/src/circuit/netSolver.ts`; `direction?: string` on `PartPin` (`packages/parts/src/types.ts`); `direction: "input"` on buck `IN_P` (manifest voltage removed) and 7805 `IN`; test `powerInputs.test.ts` (fails before the fix). ADR-030.
+- **Checks:** lint, typecheck, 339 tests, format pass.
+- **Next:** buck/7805 outputs should only be live when their input is powered (and above dropout); boards should draw current from the bench supply (open question 5 from step 3.11).
+
+---
 ## 2026-12-16 — Claude (Opus 5.5), Orca worker — Bench power supply (step 3.11)
 - **Steps:** 3.11 done on `phase-3/bench-psu`. `origin/main` (PR #14 merged) was merged in first.
 - **Changed:**

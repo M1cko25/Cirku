@@ -19,6 +19,22 @@ export const LED_MIN_LIT_CURRENT_MA = 0.1
 /** Power-input pin IDs that accept external supply rather than sourcing voltage themselves. */
 const POWER_INPUT_PIN_IDS = new Set(['VIN', 'RAW', 'DC_IN', 'VCC_IN'])
 
+/** Part categories whose `power` pins are supply outputs (batteries, regulators, board 5V/3V3 pins). */
+const POWER_SOURCE_CATEGORIES = new Set(['power', 'boards'])
+
+/**
+ * Whether a static `power` pin drives its net as a voltage source. Power pins on sensors, actuators,
+ * displays and modules are supply inputs (loads), and so are pins marked `direction: "input"`
+ * (e.g. a buck converter IN+) and the well-known board input pins (VIN, RAW, DC_IN).
+ */
+export function isPowerSourcePin(manifest: PartManifest | undefined, pin: PartPin): boolean {
+  if (pin.type !== 'power') return false
+  if (pin.direction === 'input') return false
+  if (pin.direction === 'output' || pin.direction === 'power') return true
+  if (POWER_INPUT_PIN_IDS.has(pin.id)) return false
+  return manifest !== undefined && POWER_SOURCE_CATEGORIES.has(manifest.category)
+}
+
 export type NetDriverKind = 'vcc' | 'gnd' | 'output_high' | 'output_low' | 'input_pullup'
 
 export type NetLevel = 'high' | 'low' | 'pullup_high' | 'floating' | 'conflict'
@@ -768,7 +784,7 @@ function solvePass(
           kind: 'gnd',
           voltage: 0,
         })
-      } else if (manifestPin?.type === 'power' && !POWER_INPUT_PIN_IDS.has(ref.pinId)) {
+      } else if (manifestPin !== undefined && isPowerSourcePin(manifest, manifestPin)) {
         const voltage =
           typeof manifestPin.voltage === 'number' ? manifestPin.voltage : defaultSupplyVoltage
         drivers.push({

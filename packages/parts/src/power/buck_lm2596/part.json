@@ -12,7 +12,7 @@
       1.25,
       35
     ],
-    "i_max_a": 3.0,
+    "i_max_a": 3,
     "efficiency": 0.85,
     "dropout_v": 1.5
   },
@@ -21,7 +21,7 @@
       "id": "IN_P",
       "label": "IN+",
       "type": "power",
-      "voltage": 40
+      "direction": "input"
     },
     {
       "id": "IN_N",
