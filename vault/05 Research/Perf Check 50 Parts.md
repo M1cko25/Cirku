@@ -174,7 +174,7 @@ Resume, Stop (editing unlocked); board L13 LED, live pin readings for all 50 par
 
 ## Step 4.0a follow-up: sim speed, avr8js optimised (2026-12-16)
 
-Mico chose "optimise first, WASM plan if it falls short". Branch `phase-4/sim-speed`, decision ADR-040 in
+Mico chose "optimise first, WASM plan if it falls short". Branch `phase-4/sim-speed`, decision ADR-041 in
 [[Decisions]]. **Result: the target is met.** The world project now runs at **1.00× real time** in the
 release app (was 0.55× in the same session), High stays ≥ 60 fps while running. No WASM core needed for now.
 

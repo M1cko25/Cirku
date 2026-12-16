@@ -144,7 +144,8 @@ Table custom_parts {
   licence text
   source text [note: 'ai, user or import']
   verified boolean [not null, default: false, note: 'Owner ticked "I checked this part"']
-  storage_path text [unique, note: 'parts/{uid}/{part_id}.cirkupart']
+  storage_path text [unique, note: 'parts/{uid}/{part_id}/{sha256}.cirkupart (uploads before ADR-040: parts/{uid}/{part_id}.cirkupart)']
+  content_sha256 text [note: 'SHA-256 of the uploaded package; compared with the local one for "Changed" (ADR-040)']
   size_bytes bigint [not null, default: 0]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
@@ -369,7 +370,7 @@ to `auth.uid()`. Full column list with checks: the DBML above.
 | `project_versions` | project_id, document jsonb, created_by, device_name, size_bytes | Written only by `save_project_version()`, which keeps the last 30. Binaries in `document` are `cirku-asset:` refs (ADR-035). |
 | `assets` | project_id, kind, storage_path, meta, size_bytes | `storage_path` = `<bucket>/<uid>/…`, unique. Models are content-addressed (`<sha256>.<ext>`). |
 | `share_links` | slug (PK), project_id, version_id, expires_at, created_by, revoked_at | One link per project; off = `revoked_at` set, on again keeps the slug. Created by `create_share_link()` (20 / 24 h). |
-| `custom_parts` | part_id, name, visibility, version, licence, source, verified, storage_path, size_bytes | `(owner_id, part_id)` unique; `storage_path` like `parts/%`. "Only me" = no row. |
+| `custom_parts` | part_id, name, visibility, version, licence, source, verified, storage_path, content_sha256, size_bytes | `(owner_id, part_id)` unique; `storage_path` like `parts/%`, one file per uploaded version named after its hash (ADR-040). "Only me" = no row. |
 | `part_upload_events` | owner_id, created_at | Filled by the `count_part_upload` trigger for the 30 uploads / day limit. |
 | `ai_usage` | user_id, tokens, cost, created_at | Phase 6. No PK yet. |
 | `storage_cleanup_queue` | bucket_id, name, owner_id, reason, state, attempts, last_error, enqueued_at, claimed_at | Files that may be unused (ADR-039). `(bucket_id, name)` unique. Filled by delete triggers on projects, project_versions, assets, custom_parts and by the orphan sweep; emptied by the `storage-cleanup` Edge Function. |
@@ -382,7 +383,7 @@ to `auth.uid()`. Full column list with checks: the DBML above.
 | `create_share_link(project_id)` | `share` function as the user | Returns the project's slug (re-enables a revoked one); 20 / 24 h. |
 | `get_share_info(slug)`, `get_share_document(slug)` | anyone (share page, `share` function) | Title, owner name, thumbnail; current document of a live link. |
 | `share_link_project(slug)` | policies | Project id of a live link. |
-| `get_shared_part(id)` | anyone | An unlisted or public custom part's row. |
+| `get_shared_part(id)` | anyone | An unlisted or public custom part's row (current version: `storage_path`, `content_sha256`). |
 | `storage_used()`, `storage_has_room()` | app, upload policies | Bytes used (versions + files in the user's folders, minus files queued for removal) and the 500 MB check. |
 | `storage_cleanup_enqueue_orphans(owner, grace)`, `storage_cleanup_claim(owner, limit)`, `storage_cleanup_finish(done, failed)` | `storage-cleanup` function (service role only) | Queue unreferenced files older than the grace (1 day); claim rows still unreferenced under the owner lock; record results (ADR-039). |
 | `share_owner(slug)` | `share` function (service role only) | Owner of a live share link, so only that owner's files are signed. |
@@ -405,7 +406,7 @@ to `auth.uid()`. Full column list with checks: the DBML above.
 
 ## RLS summary (as built)
 
-Every public table has RLS enabled. Tests: `supabase/tests/rls.test.mjs`, `custom-parts.test.mjs`, `storage-cleanup.test.mjs` (`npm run test:rls`, local stack; 31 tests).
+Every public table has RLS enabled. Tests: `supabase/tests/rls.test.mjs`, `custom-parts.test.mjs`, `storage-cleanup.test.mjs`, `part-reupload.test.mjs` (`npm run test:rls`, local stack; 36 tests).
 
 | Table | Policies |
 |---|---|
