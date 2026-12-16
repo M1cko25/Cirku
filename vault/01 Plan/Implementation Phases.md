@@ -208,4 +208,9 @@ Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ES
 - [ ] 9.5 **Camera preview panel:** see what the camera sees while running (UI: describe for Mico's approval first, ADR-015); frame rate and resolution shown.
 - [ ] 9.6 Determinism: in 3D-scene mode the same seed gives the same frames (fixed render settings); webcam/video sources are marked as non-deterministic in test runs.
 
-**Exit gate:** an ESP32-CAM sketch streams the 3D room to a browser view, and a Pi Python script with OpenCV detects the walking person.
+**Logic gate ICs** (added by Mico 2026-12-16, "in phase 9, we need to also add IC gates"). They need only the Phase 2 circuit solver, so they can be moved earlier if Mico wants.
+- [ ] 9.7 **Gate IC parts (DIP-14, 74HC series, 2–6 V):** 74HC00 quad NAND, 74HC02 quad NOR, 74HC04 hex NOT, 74HC08 quad AND, 74HC32 quad OR, 74HC86 quad XOR, 74HC14 hex Schmitt-trigger NOT. Real pinouts (pin 7 GND, pin 14 VCC), notch and pin-1 dot on the 3D model; they sit across the breadboard centre gap like real chips.
+- [ ] 9.8 **Gate behaviour in the solver:** outputs follow the truth table only when VCC and GND are connected; input thresholds from VCC (HC levels); outputs drive like a real HC output (about 25 mA limit); a short propagation delay (~10 ns) so ring oscillators still settle; deterministic. Problems panel: floating inputs ("input pin 2 of U1 is floating"), missing power, two outputs shorted together.
+- [ ] 9.9 **Using them:** gates drive LEDs and Arduino inputs and can be driven by Arduino outputs, buttons and switches; the inspector shows each gate's live input/output levels (UI: describe for Mico's approval first, ADR-015). Later in the same family if Mico wants: 74HC74 flip-flop, 74HC595 shift register, 4000-series CMOS (CD4011, CD4081).
+
+**Exit gate:** an ESP32-CAM sketch streams the 3D room to a browser view, and a Pi Python script with OpenCV detects the walking person. A half adder built from a 74HC86 and a 74HC08 on the breadboard, driven by two buttons, lights the right LEDs.
