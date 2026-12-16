@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import type { PartInstance, Wire } from '@cirku/project-format'
+import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
+
+function makePart(
+  id: string,
+  partId: string,
+  name: string,
+  properties: Record<string, unknown> = {},
+): PartInstance {
+  return {
+    id,
+    partId,
+    name,
+    transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+    properties,
+    pinLabels: {},
+  }
+}
+
+function makeWire(
+  id: string,
+  fromPart: string,
+  fromPin: string,
+  toPart: string,
+  toPin: string,
+): Wire {
+  return {
+    id,
+    from: { partInstanceId: fromPart, pinId: fromPin },
+    to: { partInstanceId: toPart, pinId: toPin },
+    color: '#ef4444',
+    bends: [],
+  }
+}
+
+describe('ercService', () => {
+  it('flags direct 5V-to-GND short as a blocking error', () => {
+    const parts = [makePart('uno-1', 'uno', 'Uno 1')]
+    const wires = [makeWire('w1', 'uno-1', '5V', 'uno-1', 'GND_3')]
+
+    const erc = evaluateCircuitErc(parts, wires)
+    expect(erc.blockingErrors).toHaveLength(1)
+    expect(erc.blockingErrors[0]!.severity).toBe('error')
+    expect(erc.blockingErrors[0]!.message).toBe('Short between 5V and GND')
+    expect(erc.blockingErrors[0]!.wireId).toBe('w1')
+    expect(formatBlockingRunMessage(erc.blockingErrors)).toContain('Cannot run:')
+  })
+
+  it('flags LED wired directly from D13 to GND without a resistor as a non-blocking warning', () => {
+    const parts = [
+      makePart('uno-1', 'uno', 'Uno 1'),
+      makePart('led-1', 'led_5mm', 'LED 1', { color: 'red' }),
+    ]
+    const wires = [
+      makeWire('w1', 'uno-1', 'D13', 'led-1', 'anode'),
+      makeWire('w2', 'led-1', 'cathode', 'uno-1', 'GND_3'),
+    ]
+
+    const erc = evaluateCircuitErc(parts, wires)
+    expect(erc.blockingErrors).toHaveLength(0)
+    expect(erc.problems).toHaveLength(1)
+    expect(erc.problems[0]!.severity).toBe('warning')
+    expect(erc.problems[0]!.message).toBe('LED 1 has no resistor in series')
+    expect(erc.problems[0]!.partInstanceId).toBe('led-1')
+  })
+
+  it('produces zero ERC issues when LED has a 220 ohm series resistor', () => {
+    const parts = [
+      makePart('uno-1', 'uno', 'Uno 1'),
+      makePart('r-1', 'resistor', 'Resistor 1', { resistance: 220 }),
+      makePart('led-1', 'led_5mm', 'LED 1', { color: 'red' }),
+    ]
+    const wires = [
+      makeWire('w1', 'uno-1', 'D13', 'r-1', '1'),
+      makeWire('w2', 'r-1', '2', 'led-1', 'anode'),
+      makeWire('w3', 'led-1', 'cathode', 'uno-1', 'GND_3'),
+    ]
+
+    const erc = evaluateCircuitErc(parts, wires)
+    expect(erc.problems).toHaveLength(0)
+    expect(erc.blockingErrors).toHaveLength(0)
+  })
+
+  it('flags 5V wired into a 3.3V ESP32 pin as a blocking error', () => {
+    const parts = [
+      makePart('uno-1', 'uno', 'Uno 1'),
+      makePart('esp-1', 'esp32_devkit_v1', 'ESP32'),
+    ]
+    const wires = [makeWire('w1', 'uno-1', '5V', 'esp-1', 'D4')]
+
+    const erc = evaluateCircuitErc(parts, wires)
+    expect(erc.blockingErrors).toHaveLength(1)
+    expect(erc.blockingErrors[0]!.message).toBe('5 V wired into a 3.3 V pin (ESP32 D4)')
+    expect(erc.blockingErrors[0]!.partInstanceId).toBe('esp-1')
+  })
+})

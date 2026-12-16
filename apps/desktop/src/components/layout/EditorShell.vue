@@ -16,6 +16,7 @@ import ViewportContainer from '@/components/scene/ViewportContainer.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
+import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -32,9 +33,20 @@ useProjectFileSession()
 
 onMounted(() => {
   void compilerStore.initToolchain(platform)
+  simStore.setPreRunValidator(() => {
+    const erc = evaluateCircuitErc(projectStore.project.parts, projectStore.project.wires)
+    editorStore.setErcProblems(erc.problems)
+    const msg = formatBlockingRunMessage(erc.blockingErrors)
+    if (msg) {
+      editorStore.openBottomTab('problems')
+      return msg
+    }
+    return null
+  })
 })
 
 onBeforeUnmount(() => {
+  simStore.setPreRunValidator(null)
   simStore.stop()
   compilerStore.dispose()
 })
@@ -67,6 +79,16 @@ watch(
       editorStore.selectWire(null)
     }
   },
+)
+
+// Live Electrical Rule Checks (2.9): keep Problems tab synced with circuit edits.
+watch(
+  () => [projectStore.project.parts, projectStore.project.wires] as const,
+  ([parts, wires]) => {
+    const erc = evaluateCircuitErc(parts, wires)
+    editorStore.setErcProblems(erc.problems)
+  },
+  { immediate: true, deep: true },
 )
 </script>
 

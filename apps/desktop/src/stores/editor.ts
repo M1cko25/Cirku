@@ -225,6 +225,17 @@ export const useEditorStore = defineStore('editor', () => {
     ]
   }
 
+  function setErcProblems(ercProblems: readonly EditorProblem[]) {
+    const kept = problems.value.filter((p) => p.source !== 'erc')
+    problems.value = [
+      ...kept,
+      ...ercProblems.map((p) => ({
+        ...p,
+        source: 'erc' as const,
+      })),
+    ]
+  }
+
   function setHoveredPin(partInstanceId: string, pinId: string) {
     hoveredPin.value = { partInstanceId, pinId }
   }
@@ -451,6 +462,7 @@ export const useEditorStore = defineStore('editor', () => {
     openBottomTab,
     requestCodeReveal,
     setCompilerProblems,
+    setErcProblems,
     setActiveTool,
     setViewMode,
     setSettingsOpen,

@@ -30,10 +30,12 @@ import {
 } from '@/services/compilerService'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
+import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 import type { BottomTab, EditorProblem } from '@/types/layout'
 
 const platform = usePlatform()
+const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
@@ -120,6 +122,10 @@ async function uploadHex() {
   await compilerStore.uploadHexForBoard(platform, activeBoard.value.id)
 }
 
+const hasErrorProblems = computed(() =>
+  editorStore.problems.some((p) => p.severity === 'error'),
+)
+
 function onProblemClick(problem: EditorProblem) {
   if (problem.source === 'compiler' && typeof problem.line === 'number') {
     if (problem.partInstanceId) {
@@ -128,8 +134,18 @@ function onProblemClick(problem: EditorProblem) {
     editorStore.requestCodeReveal(problem.line, problem.column ?? 1, problem.partInstanceId)
     return
   }
+  if (problem.wireId) {
+    editorStore.selectWire(problem.wireId)
+    if (problem.partInstanceId) {
+      const part = projectStore.project.parts.find((p) => p.id === problem.partInstanceId)
+      if (part) editorStore.requestCameraFocus(part.transform.position)
+    }
+    return
+  }
   if (problem.partInstanceId) {
     editorStore.selectPart(problem.partInstanceId)
+    const part = projectStore.project.parts.find((p) => p.id === problem.partInstanceId)
+    if (part) editorStore.requestCameraFocus(part.transform.position)
   }
 }
 </script>
@@ -189,7 +205,12 @@ function onProblemClick(problem: EditorProblem) {
           <span>{{ tab.label }}</span>
           <span
             v-if="tab.id === 'problems' && editorStore.problems.length > 0"
-            class="inline-flex min-w-4 items-center justify-center rounded-full bg-status-error/15 px-1.5 font-mono text-[10px] font-semibold text-status-error"
+            :class="[
+              'inline-flex min-w-4 items-center justify-center rounded-full px-1.5 font-mono text-[10px] font-semibold',
+              hasErrorProblems
+                ? 'bg-status-error/15 text-status-error'
+                : 'bg-status-warn/15 text-status-warn',
+            ]"
           >
             {{ editorStore.problems.length }}
           </span>
@@ -262,16 +283,22 @@ function onProblemClick(problem: EditorProblem) {
       </div>
     </div>
 
-    <!-- Upload .hex error strip -->
+    <!-- Upload .hex or simulation error strip -->
     <div
-      v-if="!editorStore.bottomCollapsed && compilerStore.uploadError"
+      v-if="!editorStore.bottomCollapsed && (compilerStore.uploadError || simStore.lastError)"
+      role="alert"
       class="flex items-center justify-between border-b border-red-200 bg-red-50 px-3 py-1 text-[11px] text-status-error"
     >
-      <span>{{ compilerStore.uploadError }}</span>
+      <span>{{ compilerStore.uploadError ?? simStore.lastError }}</span>
       <button
         type="button"
         class="text-[11px] font-medium underline"
-        @click="compilerStore.uploadError = null"
+        @click="
+          () => {
+            compilerStore.uploadError = null
+            simStore.lastError = null
+          }
+        "
       >
         Dismiss
       </button>
@@ -326,10 +353,8 @@ function onProblemClick(problem: EditorProblem) {
 
         <ul v-else class="divide-y divide-cirku-border p-2" role="list" aria-label="Problems list">
           <li v-for="problem in editorStore.problems" :key="problem.id">
-            <button
-              type="button"
+            <div
               class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-cirku-text transition-colors hover:bg-cirku-subtle/70"
-              @click="onProblemClick(problem)"
             >
               <AlertTriangle
                 v-if="problem.severity === 'warning'"
@@ -343,7 +368,15 @@ function onProblemClick(problem: EditorProblem) {
               >
                 Ln {{ problem.line }}
               </span>
-            </button>
+              <button
+                v-if="problem.partInstanceId || problem.wireId || problem.line"
+                type="button"
+                class="shrink-0 rounded px-2 py-0.5 text-[11px] font-medium text-brand transition-colors hover:bg-brand/10"
+                @click="onProblemClick(problem)"
+              >
+                Show
+              </button>
+            </div>
           </li>
         </ul>
       </div>
