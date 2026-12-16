@@ -129,7 +129,10 @@ describe('assets and storage', () => {
     const path = `${a.id}/private.glb`
     const up = await a.client.storage.from('models').upload(path, glb, { contentType: 'application/octet-stream' })
     expect(up.error).toBeNull()
-    await a.client.from('assets').insert({ owner_id: a.id, kind: 'model', storage_path: `models/${path}`, size_bytes: 8 })
+    const { error: assetError } = await a.client
+      .from('assets')
+      .insert({ owner_id: a.id, kind: 'model', storage_path: `models/${path}`, size_bytes: 8 })
+    expect(assetError).toBeNull()
 
     const { data: bDownload } = await b.client.storage.from('models').download(path)
     expect(bDownload).toBeNull()
