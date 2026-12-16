@@ -46,6 +46,23 @@ describe('table-decoded avr8js instruction loop (fastInstruction.generated.ts)',
   it('maps every opcode to an instruction branch', () => {
     let unmatched = 0
     for (let op = 0; op < 0x10000; op++) {
+      expect(OPCODE_BRANCH[op]!).toBeLessThanOrEqual(INSTRUCTION_BRANCH_COUNT)
+      if (OPCODE_BRANCH[op] === 0) unmatched++
+    }
+    // Undefined opcodes fall through every test in avr8js too (they act as a NOP).
+    expect(unmatched).toBeLessThan(0x10000 / 4)
+  })
+
+  it('gives the same CPU state as avr8js for every one of the 65,536 opcodes', () => {
+    const rng = createRng(31337)
+    const a = new CPU(new Uint16Array(0x4000), 2048)
+    const b = new CPU(new Uint16Array(0x4000), 2048)
+    let wdrA = 0
+    let wdrB = 0
+    a.onWatchdogReset = () => void wdrA++
+    b.onWatchdogReset = () => void wdrB++
+    const mismatches: string[] = []
+    for (let op = 0; op < 0x10000; op++) {
       // One random machine state per opcode (registers, SRAM, SREG, SP, the next program word).
       const state = rng.next()
       const nextWord = Math.floor(rng.next() * 0x10000)
