@@ -17,6 +17,7 @@ import type {
   PlacingLandingPose,
   PlacingState,
   QuickPlaceRequest,
+  ViewMode,
   ViewportTool,
 } from '@/types/layout'
 
@@ -47,6 +48,8 @@ export const useEditorStore = defineStore('editor', () => {
   const hiddenPartIds = ref<Set<string>>(new Set())
   const fullscreen = ref(false)
   const activeTool = ref<ViewportTool>('select')
+  const viewMode = ref<ViewMode>('3d')
+  const settingsOpen = ref(false)
   const cameraHintDismissed = ref(false)
   const fps = ref(60)
   const diagnosticsOpen = ref(false)
@@ -238,6 +241,14 @@ export const useEditorStore = defineStore('editor', () => {
     activeTool.value = tool
   }
 
+  function setViewMode(mode: ViewMode) {
+    viewMode.value = mode
+  }
+
+  function setSettingsOpen(open: boolean) {
+    settingsOpen.value = open
+  }
+
   function togglePartVisibility(id: string) {
     const next = new Set(hiddenPartIds.value)
     if (next.has(id)) next.delete(id)
@@ -407,6 +418,8 @@ export const useEditorStore = defineStore('editor', () => {
     hiddenPartIds,
     fullscreen,
     activeTool,
+    viewMode,
+    settingsOpen,
     cameraHintDismissed,
     fps,
     diagnosticsOpen,
@@ -439,6 +452,8 @@ export const useEditorStore = defineStore('editor', () => {
     requestCodeReveal,
     setCompilerProblems,
     setActiveTool,
+    setViewMode,
+    setSettingsOpen,
     togglePartVisibility,
     isPartHidden,
     toggleFullscreen,

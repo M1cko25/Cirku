@@ -12,6 +12,7 @@ import {
   type ViewportProjectedBadge,
   type ViewportWireItem,
 } from '@cirku/scene'
+import Breadboard2DView from '@/components/scene/Breadboard2DView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
@@ -268,70 +269,92 @@ watch(
 </script>
 
 <template>
-  <div ref="containerRef" class="relative min-h-0 flex-1 overflow-hidden bg-cirku-viewport">
-    <CirkuViewport
-      ref="viewportRef"
-      :camera="projectStore.project.scene.camera"
-      :camera-request="editorStore.cameraRequest"
-      :parts="viewportParts"
-      :wires="viewportWires"
-      :selected-part-id="editorStore.selectedPartId"
-      :selected-wire-id="editorStore.selectedWireId"
-      :highlighted-pin="editorStore.hoveredPin"
-      :highlighted-wire-ids="highlightedWireIds"
-      :highlighted-net-pins="highlightedNetPins"
-      :draft-wire="editorStore.draftWire"
-      :floating-badges="simStore.floatingBadges"
-      :active-tool="editorStore.activeTool"
-      :grid-snap-m="projectStore.project.scene.gridSnapM"
-      :placing="viewportPlacing"
-      :locked="simStore.isEditingLocked"
-      @camera-change="onCameraChange"
-      @camera-move-start="editorStore.dismissCameraHint()"
-      @select-part="editorStore.selectPart"
-      @select-wire="editorStore.selectWire"
-      @pin-hover="onPinHover"
-      @wire-start="onWireStart"
-      @wire-add-bend="onWireAddBend"
-      @wire-finish="onWireFinish"
-      @button-press="onButtonPress"
-      @pot-change="onPotChange"
-      @projected-badges="onProjectedBadges"
-      @part-transform-preview="onPartTransformPreview"
-      @part-transform-commit="onPartTransformCommit"
-      @part-transform-end="onPartTransformEnd"
-      @placing-pose-change="onPlacingPoseChange"
-      @model-error="onModelError"
-      @fps="editorStore.setFps"
-    />
-
-    <!-- Live floating pin change badges (2.5, 04-running-serial.png) -->
+  <div ref="containerRef" class="relative flex min-h-0 flex-1 overflow-hidden bg-cirku-viewport">
+    <!-- 3D Pane (shown in '3d' and 'split' modes) -->
     <div
-      v-for="badge in projectedBadges"
-      :key="badge.id"
-      :style="{ left: `${badge.screenX}px`, top: `${badge.screenY}px` }"
-      :class="[
-        'pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap shadow-sm select-none',
-        badge.tone === 'high'
-          ? 'bg-status-run text-white'
-          : badge.tone === 'info'
-            ? 'bg-status-info text-white'
-            : 'bg-cirku-inverse/90 text-white',
-      ]"
+      v-if="editorStore.viewMode === '3d' || editorStore.viewMode === 'split'"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
     >
-      {{ badge.text }}
+      <CirkuViewport
+        ref="viewportRef"
+        :camera="projectStore.project.scene.camera"
+        :camera-request="editorStore.cameraRequest"
+        :parts="viewportParts"
+        :wires="viewportWires"
+        :selected-part-id="editorStore.selectedPartId"
+        :selected-wire-id="editorStore.selectedWireId"
+        :highlighted-pin="editorStore.hoveredPin"
+        :highlighted-wire-ids="highlightedWireIds"
+        :highlighted-net-pins="highlightedNetPins"
+        :draft-wire="editorStore.draftWire"
+        :floating-badges="simStore.floatingBadges"
+        :active-tool="editorStore.activeTool"
+        :grid-snap-m="projectStore.project.scene.gridSnapM"
+        :placing="viewportPlacing"
+        :locked="simStore.isEditingLocked"
+        @camera-change="onCameraChange"
+        @camera-move-start="editorStore.dismissCameraHint()"
+        @select-part="editorStore.selectPart"
+        @select-wire="editorStore.selectWire"
+        @pin-hover="onPinHover"
+        @wire-start="onWireStart"
+        @wire-add-bend="onWireAddBend"
+        @wire-finish="onWireFinish"
+        @button-press="onButtonPress"
+        @pot-change="onPotChange"
+        @projected-badges="onProjectedBadges"
+        @part-transform-preview="onPartTransformPreview"
+        @part-transform-commit="onPartTransformCommit"
+        @part-transform-end="onPartTransformEnd"
+        @placing-pose-change="onPlacingPoseChange"
+        @model-error="onModelError"
+        @fps="editorStore.setFps"
+      />
+
+      <!-- Live floating pin change badges (2.5, 04-running-serial.png) -->
+      <div
+        v-for="badge in projectedBadges"
+        :key="badge.id"
+        :style="{ left: `${badge.screenX}px`, top: `${badge.screenY}px` }"
+        :class="[
+          'pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap shadow-sm select-none',
+          badge.tone === 'high'
+            ? 'bg-status-run text-white'
+            : badge.tone === 'info'
+              ? 'bg-status-info text-white'
+              : 'bg-cirku-inverse/90 text-white',
+        ]"
+      >
+        {{ badge.text }}
+      </div>
+
+      <!-- Dark pin/hole hover tooltip (Wire tool) -->
+      <div
+        v-if="hoveredPinTooltip"
+        :style="hoveredPinTooltip.style"
+        class="pointer-events-none absolute z-20 flex flex-col rounded-lg bg-cirku-inverse/95 px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none"
+      >
+        <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
+        <span v-if="hoveredPinTooltip.detail" class="text-[10px] text-white/75">
+          {{ hoveredPinTooltip.detail }}
+        </span>
+      </div>
+
+      <!-- Top-right camera presets + fullscreen (3D view) -->
+      <div class="pointer-events-none absolute top-3 right-3 z-10">
+        <ViewportCameraBar />
+      </div>
     </div>
 
-    <!-- Dark pin/hole hover tooltip (Wire tool) -->
+    <!-- 2D Breadboard SVG Pane (shown in 'breadboard' and 'split' modes, ADR-013) -->
     <div
-      v-if="hoveredPinTooltip"
-      :style="hoveredPinTooltip.style"
-      class="pointer-events-none absolute z-20 flex flex-col rounded-lg bg-cirku-inverse/95 px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none"
+      v-if="editorStore.viewMode === 'breadboard' || editorStore.viewMode === 'split'"
+      :class="[
+        'relative min-h-0 min-w-0 flex-1 overflow-hidden',
+        editorStore.viewMode === 'split' ? 'border-l border-cirku-border' : '',
+      ]"
     >
-      <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
-      <span v-if="hoveredPinTooltip.detail" class="text-[10px] text-white/75">
-        {{ hoveredPinTooltip.detail }}
-      </span>
+      <Breadboard2DView />
     </div>
 
     <!-- Wire-drawing hint badge -->
@@ -352,11 +375,6 @@ watch(
       <span class="text-white/75">· Release to place · R rotate · Esc cancel</span>
     </div>
 
-    <!-- Top-right camera presets + fullscreen -->
-    <div class="pointer-events-none absolute top-3 right-3 z-10">
-      <ViewportCameraBar />
-    </div>
-
     <!-- Bottom-left counts chip -->
     <div
       class="pointer-events-none absolute bottom-3 left-3 z-10 rounded-lg border border-cirku-border bg-cirku-panel/95 px-2.5 py-1 text-xs font-medium text-cirku-muted shadow-sm backdrop-blur-xs select-none"
@@ -368,7 +386,7 @@ watch(
     <div
       class="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-2"
     >
-      <ViewportHintBar />
+      <ViewportHintBar v-if="editorStore.viewMode !== 'breadboard'" />
       <ViewportToolbar :locked="simStore.isEditingLocked" />
     </div>
   </div>
