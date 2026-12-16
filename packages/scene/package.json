@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cirku/parts": "*",
     "@tresjs/cientos": "^5.13.0",
     "@tresjs/core": "^5.12.0",
     "three": "^0.187.0",

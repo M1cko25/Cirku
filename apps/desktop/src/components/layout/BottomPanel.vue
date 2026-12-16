@@ -126,6 +126,10 @@ function onProblemClick(problem: EditorProblem) {
     editorStore.requestCodeReveal(problem.line, problem.column ?? 1, problem.partInstanceId)
     return
   }
+  if (problem.wireId) {
+    editorStore.selectWire(problem.wireId)
+    return
+  }
   if (problem.partInstanceId) {
     editorStore.selectPart(problem.partInstanceId)
   }

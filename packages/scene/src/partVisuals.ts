@@ -282,6 +282,12 @@ export function applyBoardLedStates(
   })
 }
 
+/** Normal (orange) vs occupied/refused (red) colours for the 3D pin highlight marker. */
+export const PIN_HIGHLIGHT_NORMAL_CORE = '#e0501f'
+export const PIN_HIGHLIGHT_NORMAL_HALO = '#ffffff'
+export const PIN_HIGHLIGHT_OCCUPIED_CORE = '#dc2626'
+export const PIN_HIGHLIGHT_OCCUPIED_HALO = '#fca5a5'
+
 /** High-contrast pin highlight marker positioned on `pin_<id>` GLB nodes when hovering a pin row. */
 export function createPinHighlightMarker(): Group {
   const group = new Group()
@@ -290,29 +296,45 @@ export function createPinHighlightMarker(): Group {
 
   const haloGeo = new SphereGeometry(0.0028, 16, 16)
   const haloMat = new MeshBasicMaterial({
-    color: '#ffffff',
+    color: PIN_HIGHLIGHT_NORMAL_HALO,
     transparent: true,
     opacity: 0.7,
     depthTest: false,
     depthWrite: false,
   })
   const halo = new Mesh(haloGeo, haloMat)
+  halo.name = 'cirku-pin-highlight-halo'
   halo.renderOrder = 11
   halo.raycast = NOOP_RAYCAST
   group.add(halo)
 
   const coreGeo = new SphereGeometry(0.0017, 16, 16)
   const coreMat = new MeshBasicMaterial({
-    color: '#e0501f',
+    color: PIN_HIGHLIGHT_NORMAL_CORE,
     depthTest: false,
     depthWrite: false,
   })
   const core = new Mesh(coreGeo, coreMat)
+  core.name = 'cirku-pin-highlight-core'
   core.renderOrder = 12
   core.raycast = NOOP_RAYCAST
   group.add(core)
 
   return group
+}
+
+/** Toggle the pin highlight marker between normal orange and occupied/invalid red (step 3.0). */
+export function setPinHighlightOccupied(marker: Group, occupied: boolean): void {
+  const core = marker.getObjectByName('cirku-pin-highlight-core')
+  const halo = marker.getObjectByName('cirku-pin-highlight-halo')
+  if (core instanceof Mesh && core.material instanceof MeshBasicMaterial) {
+    core.material.color.set(occupied ? PIN_HIGHLIGHT_OCCUPIED_CORE : PIN_HIGHLIGHT_NORMAL_CORE)
+    core.material.needsUpdate = true
+  }
+  if (halo instanceof Mesh && halo.material instanceof MeshBasicMaterial) {
+    halo.material.color.set(occupied ? PIN_HIGHLIGHT_OCCUPIED_HALO : PIN_HIGHLIGHT_NORMAL_HALO)
+    halo.material.needsUpdate = true
+  }
 }
 
 export function boundsFromStandInSize(size: Vec3): ModelBounds {

@@ -19,7 +19,9 @@ import { getCatalogPart } from '@/services/partsCatalog'
 import {
   buildProjectNetsSummary,
   countSignalWires,
-  formatPinHoverTooltip,
+  getOccupiedPinKeys,
+  getWirePinInteractionState,
+  isPinOccupied,
   pickAutoWireColor,
 } from '@/services/wireService'
 import { useEditorStore } from '@/stores/editor'
@@ -83,18 +85,25 @@ const highlightedNetPins = computed<readonly ViewportPinHighlight[]>(
   () => activeHighlightedNet.value?.pins ?? [],
 )
 
+const occupiedPinKeys = computed<readonly string[]>(() => [
+  ...getOccupiedPinKeys(projectStore.project),
+])
+
 const hoveredPinTooltip = computed(() => {
   const pick = editorStore.hoveredWirePin
   if (!pick) return null
-  const part = projectStore.project.parts.find((p) => p.id === pick.partInstanceId)
-  const info = formatPinHoverTooltip(part, pick.pinId)
+  const interaction = getWirePinInteractionState(projectStore.project, {
+    partInstanceId: pick.partInstanceId,
+    pinId: pick.pinId,
+  })
   const el = containerRef.value
   const maxW = el ? el.clientWidth : 800
   const maxH = el ? el.clientHeight : 500
-  const left = Math.min(Math.max(pick.screenX + 14, 12), Math.max(12, maxW - 280))
+  const left = Math.min(Math.max(pick.screenX + 14, 12), Math.max(12, maxW - 320))
   const top = Math.min(Math.max(pick.screenY - 46, 12), Math.max(12, maxH - 56))
   return {
-    ...info,
+    ...interaction.tooltip,
+    occupied: interaction.occupied,
     style: { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` },
   }
 })
@@ -182,6 +191,7 @@ function onPinHover(pick: ViewportPinPick | null) {
 function onWireStart(pick: ViewportPinPick) {
   if (simStore.isEditingLocked) return
   const from = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
+  if (isPinOccupied(projectStore.project, from)) return
   const color = pickAutoWireColor({
     from,
     parts: projectStore.project.parts,
@@ -200,6 +210,9 @@ function onWireFinish(pick: ViewportPinPick) {
   const draft = editorStore.draftWire
   if (!draft) return
   const to = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
+  if (isPinOccupied(projectStore.project, draft.from) || isPinOccupied(projectStore.project, to)) {
+    return
+  }
   const color = pickAutoWireColor({
     from: draft.from,
     to,
@@ -264,6 +277,7 @@ watch(
       :highlighted-pin="editorStore.hoveredPin"
       :highlighted-wire-ids="highlightedWireIds"
       :highlighted-net-pins="highlightedNetPins"
+      :occupied-pin-keys="occupiedPinKeys"
       :draft-wire="editorStore.draftWire"
       :active-tool="editorStore.activeTool"
       :grid-snap-m="projectStore.project.scene.gridSnapM"
@@ -285,14 +299,22 @@ watch(
       @fps="editorStore.setFps"
     />
 
-    <!-- Dark pin/hole hover tooltip (Wire tool) -->
+    <!-- Dark pin/hole hover tooltip (Wire tool; red when pin/hole is occupied) -->
     <div
       v-if="hoveredPinTooltip"
       :style="hoveredPinTooltip.style"
-      class="pointer-events-none absolute z-20 flex flex-col rounded-lg bg-cirku-inverse/95 px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none"
+      :class="[
+        'pointer-events-none absolute z-20 flex flex-col rounded-lg px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none',
+        hoveredPinTooltip.occupied
+          ? 'border border-red-400/80 bg-red-700/95'
+          : 'bg-cirku-inverse/95',
+      ]"
     >
       <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
-      <span v-if="hoveredPinTooltip.detail" class="text-[10px] text-white/75">
+      <span
+        v-if="hoveredPinTooltip.detail"
+        :class="['text-[10px]', hoveredPinTooltip.occupied ? 'text-red-100' : 'text-white/75']"
+      >
         {{ hoveredPinTooltip.detail }}
       </span>
     </div>

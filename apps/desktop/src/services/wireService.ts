@@ -1,4 +1,11 @@
 import { partCatalog, type PartManifest } from '@cirku/parts'
+import {
+  findOccupancyViolations,
+  getOccupiedPinKeys,
+  isPinOccupied,
+  makePinRefKey,
+  WIRE_OCCUPIED_TOOLTIP,
+} from '@cirku/project-api'
 import type { PartInstance, PinRef, ProjectDocument, Wire } from '@cirku/project-format'
 import {
   computeBreadboardContacts,
@@ -6,6 +13,15 @@ import {
   type BreadboardPinContact,
 } from '@cirku/scene'
 import { makePinKey, solveCircuit } from '@cirku/sim-core'
+import type { EditorProblem } from '@/types/layout'
+
+export {
+  findOccupancyViolations,
+  getOccupiedPinKeys,
+  isPinOccupied,
+  makePinRefKey,
+  WIRE_OCCUPIED_TOOLTIP,
+}
 
 export interface WireColorSwatch {
   readonly id: string
@@ -142,6 +158,58 @@ export function formatPinHoverTooltip(
     title: `${part.name} ${pinId}`,
     detail: parts.join(' · '),
   }
+}
+
+export interface WirePinInteractionState {
+  readonly occupied: boolean
+  readonly highlight: 'normal' | 'occupied'
+  readonly tooltip: { readonly title: string; readonly detail: string }
+}
+
+/**
+ * Evaluate wire-tool hover/click state for a pin or breadboard hole (shared by 3D & 2D views).
+ * Occupied pins/holes (existing wire end OR part leg seated in the hole) are refused with a red
+ * highlight and the canonical step 3.0 tooltip.
+ */
+export function getWirePinInteractionState(
+  project: Pick<ProjectDocument, 'parts' | 'wires'>,
+  pin: PinRef,
+  catalog: ReadonlyMap<string, PartManifest> = partCatalog,
+): WirePinInteractionState {
+  const part = project.parts.find((p) => p.id === pin.partInstanceId)
+  const baseTooltip = formatPinHoverTooltip(part, pin.pinId, catalog)
+  const occupied = isPinOccupied(project, pin)
+  if (occupied) {
+    return {
+      occupied: true,
+      highlight: 'occupied',
+      tooltip: {
+        title: baseTooltip.title,
+        detail: WIRE_OCCUPIED_TOOLTIP,
+      },
+    }
+  }
+  return {
+    occupied: false,
+    highlight: 'normal',
+    tooltip: baseTooltip,
+  }
+}
+
+/**
+ * Build Problems-panel warnings for any pin or breadboard hole that has multiple wire ends or
+ * both a part leg and a wire (backwards compatibility for older `.cirku` projects, step 3.0).
+ */
+export function buildOccupancyProblems(
+  project: Pick<ProjectDocument, 'parts' | 'wires'>,
+): Omit<EditorProblem, 'source'>[] {
+  return findOccupancyViolations(project).map((violation) => ({
+    id: `wiring-occupancy:${violation.pin.partInstanceId}:${violation.pin.pinId}`,
+    partInstanceId: violation.pin.partInstanceId,
+    wireId: violation.wireIds[0],
+    severity: 'warning' as const,
+    message: violation.message,
+  }))
 }
 
 /** Compute implicit breadboard contacts from current placed part transforms. */

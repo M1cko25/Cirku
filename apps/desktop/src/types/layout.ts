@@ -62,7 +62,7 @@ export interface EditorProblem {
   id: string
   partInstanceId?: string
   wireId?: string
-  source?: 'model' | 'compiler' | 'erc'
+  source?: 'model' | 'compiler' | 'erc' | 'wiring'
   file?: string
   line?: number
   column?: number

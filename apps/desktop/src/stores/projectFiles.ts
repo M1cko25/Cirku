@@ -17,6 +17,7 @@ import {
   toErrorMessage,
   writeProjectFile,
 } from '@/services/projectFileService'
+import { buildOccupancyProblems } from '@/services/wireService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import type {
@@ -141,6 +142,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     projectStore.reset()
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
     currentFilePath.value = null
     saveError.value = null
     lastBackedUpVersion = projectStore.version
@@ -164,6 +166,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     projectStore.load(result.project)
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
     currentFilePath.value = path
     saveError.value = null
     lastBackedUpVersion = projectStore.version
@@ -241,6 +244,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     projectStore.load(snapshot.project, { dirty: true })
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
     // Open as unsaved changes so the user chooses where to save it.
     currentFilePath.value = null
     saveError.value = null

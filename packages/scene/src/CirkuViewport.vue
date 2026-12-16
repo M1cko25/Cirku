@@ -28,6 +28,7 @@ withDefaults(
     highlightedPin?: ViewportPinHighlight | null
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
+    occupiedPinKeys?: readonly string[]
     draftWire?: ViewportDraftWire | null
     activeTool?: ViewportToolMode
     gridSnapM?: number
@@ -43,6 +44,7 @@ withDefaults(
     highlightedPin: null,
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
+    occupiedPinKeys: () => [],
     draftWire: null,
     activeTool: 'select',
     gridSnapM: 0.005,
@@ -109,6 +111,7 @@ defineExpose({
         :highlighted-pin="highlightedPin"
         :highlighted-wire-ids="highlightedWireIds"
         :highlighted-net-pins="highlightedNetPins"
+        :occupied-pin-keys="occupiedPinKeys"
         :draft-wire="draftWire"
         :active-tool="activeTool"
         :grid-snap-m="gridSnapM"

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { createEmptyProject, serializeProject } from '@cirku/project-format'
+import { createEmptyProject, IDENTITY_TRANSFORM, serializeProject } from '@cirku/project-format'
 import { createMockPlatform } from '@cirku/ui'
 import {
   loadRecoveryBackup,
   RECOVERY_APP_DATA_PATH,
   recordRecentFile,
 } from '@/services/projectFileService'
+import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 
@@ -221,5 +222,64 @@ describe('useProjectFilesStore', () => {
     expect(await filesStore.saveProject(platform)).toBe(true)
     expect(filesStore.saveStatus).toBe('saved')
     expect(filesStore.saveError).toBeNull()
+  })
+
+  it('opens an older project with doubled breadboard holes cleanly and surfaces Problems warnings', async () => {
+    const legacy = createEmptyProject({ id: 'legacy-doubled', name: 'Legacy Wired', now: NOW })
+    legacy.parts.push(
+      {
+        id: 'uno-1',
+        partId: 'uno',
+        name: 'Uno 1',
+        transform: { ...IDENTITY_TRANSFORM, position: [-0.1, 0, 0] },
+        properties: {},
+        pinLabels: {},
+      },
+      {
+        id: 'bb-1',
+        partId: 'breadboard_400',
+        name: 'Breadboard 1',
+        transform: { ...IDENTITY_TRANSFORM, position: [0, 0, 0] },
+        properties: {},
+        pinLabels: {},
+      },
+    )
+    legacy.wires.push(
+      {
+        id: 'w1',
+        from: { partInstanceId: 'uno-1', pinId: 'D13' },
+        to: { partInstanceId: 'bb-1', pinId: 'a5' },
+        color: '#eab308',
+        bends: [],
+      },
+      {
+        id: 'w2',
+        from: { partInstanceId: 'uno-1', pinId: 'D12' },
+        to: { partInstanceId: 'bb-1', pinId: 'a5' },
+        color: '#2563eb',
+        bends: [],
+      },
+    )
+
+    const platform = createMockPlatform({
+      initialFiles: {
+        '/Documents/Cirku/legacy.cirku': serializeProject(legacy),
+      },
+    })
+    const projectStore = useProjectStore()
+    const filesStore = useProjectFilesStore()
+    const editorStore = useEditorStore()
+
+    const opened = await filesStore.openProjectPath(platform, '/Documents/Cirku/legacy.cirku', {
+      skipUnsavedPrompt: true,
+    })
+    expect(opened).toBe(true)
+    // Both legacy wires remain intact (never silently dropped)
+    expect(projectStore.project.wires).toHaveLength(2)
+    // Problems tab surfaces a warning for the doubled hole
+    const wiringWarnings = editorStore.problems.filter((p) => p.source === 'wiring')
+    expect(wiringWarnings).toHaveLength(1)
+    expect(wiringWarnings[0]!.severity).toBe('warning')
+    expect(wiringWarnings[0]!.message).toContain('a5')
   })
 })

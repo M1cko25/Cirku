@@ -45,9 +45,15 @@ export {
   applyBoardLedStates,
   applyLedGlow,
   applyLedLensTint,
+  createPinHighlightMarker,
   LED_LENS_APPEARANCE,
   LED_LENS_MATERIAL_NAME,
   LED_LENS_MESH_NAME,
+  PIN_HIGHLIGHT_NORMAL_CORE,
+  PIN_HIGHLIGHT_NORMAL_HALO,
+  PIN_HIGHLIGHT_OCCUPIED_CORE,
+  PIN_HIGHLIGHT_OCCUPIED_HALO,
+  setPinHighlightOccupied,
 } from './partVisuals'
 export {
   clearModelCache,

@@ -20,6 +20,7 @@ import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
+import { buildOccupancyProblems } from '@/services/wireService'
 
 const platform = usePlatform()
 const projectStore = useProjectStore()
@@ -67,6 +68,15 @@ watch(
       editorStore.selectWire(null)
     }
   },
+)
+
+// Keep Problems warnings in sync for legacy projects with doubled pins or breadboard holes (step 3.0).
+watch(
+  () => [projectStore.project.parts, projectStore.project.wires] as const,
+  () => {
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
+  },
+  { immediate: true },
 )
 </script>
 

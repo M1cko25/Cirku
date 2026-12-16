@@ -222,6 +222,17 @@ export const useEditorStore = defineStore('editor', () => {
     ]
   }
 
+  function setWiringProblems(wiringProblems: readonly Omit<EditorProblem, 'source'>[]) {
+    const kept = problems.value.filter((p) => p.source !== 'wiring')
+    problems.value = [
+      ...kept,
+      ...wiringProblems.map((p) => ({
+        ...p,
+        source: 'wiring' as const,
+      })),
+    ]
+  }
+
   function setHoveredPin(partInstanceId: string, pinId: string) {
     hoveredPin.value = { partInstanceId, pinId }
   }
@@ -438,6 +449,7 @@ export const useEditorStore = defineStore('editor', () => {
     openBottomTab,
     requestCodeReveal,
     setCompilerProblems,
+    setWiringProblems,
     setActiveTool,
     togglePartVisibility,
     isPartHidden,

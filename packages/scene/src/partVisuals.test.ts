@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { BoxGeometry, Color, Group, type Material, Mesh, MeshStandardMaterial } from 'three'
+import {
+  BoxGeometry,
+  Color,
+  Group,
+  type Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+} from 'three'
 import {
   applyLedLensTint,
   createPinHighlightMarker,
   disposeOwnedVisual,
   LED_LENS_APPEARANCE,
   LED_LENS_MATERIAL_NAME,
+  PIN_HIGHLIGHT_NORMAL_CORE,
+  PIN_HIGHLIGHT_OCCUPIED_CORE,
+  setPinHighlightOccupied,
 } from './partVisuals'
 
 describe('partVisuals', () => {
@@ -55,10 +66,21 @@ describe('partVisuals', () => {
     legsMesh.geometry.dispose()
   })
 
-  it('creates a hidden, disposable pin highlight marker group', () => {
+  it('creates a hidden, disposable pin highlight marker group that toggles orange/red for occupancy', () => {
     const marker = createPinHighlightMarker()
     expect(marker.visible).toBe(false)
     expect(marker.children.length).toBe(2)
+
+    const core = marker.getObjectByName('cirku-pin-highlight-core') as Mesh
+    const coreMat = core.material as MeshBasicMaterial
+    expect(coreMat.color.getHex()).toBe(new Color(PIN_HIGHLIGHT_NORMAL_CORE).getHex())
+
+    setPinHighlightOccupied(marker, true)
+    expect(coreMat.color.getHex()).toBe(new Color(PIN_HIGHLIGHT_OCCUPIED_CORE).getHex())
+
+    setPinHighlightOccupied(marker, false)
+    expect(coreMat.color.getHex()).toBe(new Color(PIN_HIGHLIGHT_NORMAL_CORE).getHex())
+
     expect(() => disposeOwnedVisual(marker)).not.toThrow()
   })
 })

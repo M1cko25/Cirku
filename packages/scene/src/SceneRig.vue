@@ -80,6 +80,7 @@ import {
   createOutlineBox,
   createPinHighlightMarker,
   disposeOwnedVisual,
+  setPinHighlightOccupied,
 } from './partVisuals'
 import { createDraftWireVisual, createWireCableGroup } from './wireGeometry'
 
@@ -94,6 +95,7 @@ const props = withDefaults(
     highlightedPin?: ViewportPinHighlight | null
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
+    occupiedPinKeys?: readonly string[]
     draftWire?: ViewportDraftWire | null
     activeTool?: ViewportToolMode
     gridSnapM?: number
@@ -106,6 +108,7 @@ const props = withDefaults(
     highlightedPin: null,
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
+    occupiedPinKeys: () => [],
     draftWire: null,
     activeTool: 'select',
     gridSnapM: 0.005,
@@ -193,9 +196,14 @@ interface PlacedPartEntry {
 
 const partEntries = new Map<string, PlacedPartEntry>()
 const wireGroups = new Map<string, Group>()
+let occupiedPinKeySet = new Set<string>(props.occupiedPinKeys)
 let draftWireVisual: Group | null = null
 let hoveredWirePin: ViewportPinPick | null = null
 let draftCursorWorld: Vec3 | null = null
+
+function isWirePinOccupied(partInstanceId: string, pinId: string): boolean {
+  return occupiedPinKeySet.has(`${partInstanceId}:${pinId}`)
+}
 
 let controls: OrbitControls | null = null
 let transformControls: TransformControls | null = null
@@ -295,7 +303,13 @@ function updateCursor() {
   if (props.placing) {
     el.style.cursor = 'grabbing'
   } else if (props.activeTool === 'wire' && !props.locked) {
-    el.style.cursor = hoveredWirePin ? 'pointer' : 'crosshair'
+    if (hoveredWirePin) {
+      el.style.cursor = isWirePinOccupied(hoveredWirePin.partInstanceId, hoveredWirePin.pinId)
+        ? 'not-allowed'
+        : 'pointer'
+    } else {
+      el.style.cursor = 'crosshair'
+    }
   } else if (surfaceSlide?.moved || isGizmoDragging) {
     el.style.cursor = 'grabbing'
   } else if (hoveredPartId && !transformControls?.axis) {
@@ -405,6 +419,10 @@ function syncPinHighlight() {
     pinHighlightMarker.visible = false
     return
   }
+  const occupied =
+    hoveredWirePin !== null &&
+    isWirePinOccupied(hoveredWirePin.partInstanceId, hoveredWirePin.pinId)
+  setPinHighlightOccupied(pinHighlightMarker, occupied)
   pinHighlightMarker.position.set(pos[0], pos[1], pos[2])
   pinHighlightMarker.visible = true
 }
@@ -1393,6 +1411,9 @@ function onCanvasPointerUp(event: PointerEvent) {
 
   if (props.activeTool === 'wire' && !props.locked) {
     const pinPick = pickPinAtPointer(event.clientX, event.clientY)
+    if (pinPick && isWirePinOccupied(pinPick.partInstanceId, pinPick.pinId)) {
+      return
+    }
     if (!props.draftWire) {
       if (pinPick) emit('wireStart', pinPick)
       return
@@ -1548,6 +1569,16 @@ watch(
 watch(
   () => props.highlightedNetPins,
   () => syncNetPinHighlights(),
+  { deep: true },
+)
+
+watch(
+  () => props.occupiedPinKeys,
+  (keys) => {
+    occupiedPinKeySet = new Set(keys)
+    syncPinHighlight()
+    updateCursor()
+  },
   { deep: true },
 )
 
