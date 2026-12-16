@@ -99,6 +99,7 @@ total stays about the same (29–36 weeks for one developer).
 - [ ] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
 - [ ] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
 - [ ] 3.5 Agents and time: walking-person agent on a path (trips PIR, blocks ultrasonic), day/night cycle driving light and temperature.
+  - UI description for 3.5–3.9: [[World and Custom Parts v1]], waiting for Mico's approval (ADR-015). 3.0–3.5 engine and parts given to Joshua on `phase-3/parts-world`.
 - [ ] 3.6 Environment panel: edit zone values live, sliders and graphs.
 - [ ] 3.7 Model import pipeline in a worker: GLB/glTF, OBJ, STL from disk → GLB; units prompt for STL; center; meshopt compression; triangle budget warning.
 - [ ] 3.8 Model setup screen: mount points, surface materials (wood/glass/concrete/metal), zones, moving parts; sidecar JSON.
