@@ -747,9 +747,11 @@ function resistorLabel(layout: Part2DLayout): string {
             />
             <text
               :x="pin.lx"
-              :y="pin.ly < 0 ? pin.ly + 2.8 : pin.ly - 1.9"
-              text-anchor="middle"
-              font-size="1.55"
+              :y="pin.ly < 0 ? pin.ly + 2.2 : pin.ly - 2.2"
+              :text-anchor="pin.ly < 0 ? 'end' : 'start'"
+              dominant-baseline="middle"
+              :transform="`rotate(-90 ${pin.lx} ${pin.ly < 0 ? pin.ly + 2.2 : pin.ly - 2.2})`"
+              font-size="1.6"
               font-family="monospace"
               fill="#e2e8f0"
               class="pointer-events-none"
