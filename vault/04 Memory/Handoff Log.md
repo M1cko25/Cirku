@@ -6,6 +6,22 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), Orca worker — Phase 3 Stage B: custom parts, graphics quality, world speed check, exit gate (steps 3.9, 3.10)
+- **Steps:** 3.9 and 3.10 done on `phase-3/parts-world`; the Phase 3 exit gate was checked in the release build.
+- **Changed:**
+  - **3.9 Custom parts** (`374749e`, ADR-025): `packages/parts/src/spec/` (zod DSL, pure geometry, JSON Schema), `packages/parts/src/custom/` (`.cirkupart` zip via fflate, checklist, manifest), behaviour templates; `packages/scene/src/{partSpecGlb.ts,partSpecBuild.worker.ts,PartBuilderViewport.vue}`; desktop `PartBuilderScreen.vue`, `stores/{partBuilder,customParts}.ts`, `services/{customPartsService,partBuilderService,behaviourSandbox}.ts`, "My parts" chip, "+ New part", ContextMenu on custom cards; `capabilities/default.json` adds only `$APPDATA/custom-parts(/**)` + `fs:allow-write-file`, `fs:allow-read-dir`; optional `customParts` in the project schema. Screenshot `06 Design/assets/phase-3-part-builder.png` (dev:web, mock platform).
+  - **3.10 Graphics + speed check** (`38875ad`, ADR-026, ADR-027): `packages/scene/src/graphics.ts` (profiles, `resolveFrameLimit`, `simplifyLighting`), SceneRig/CirkuViewport wiring (shadows, shadow-map size, pixel ratio, frame cap, grid detail, far-detail culling); desktop `services/graphicsQuality.ts` (`AutoQualityController`), `stores/graphics.ts`, `components/settings/SettingsDialog.vue`, File → Settings… (Ctrl+,), StatusBar fps button + tooltip + Auto note/Undo. `tools/perf/make-world-perf-project.mjs` (room + person + day/night + 50 parts with Uno/PIR/DHT22 sketch). Results and method in [[Perf Check 50 Parts]]; screenshot `06 Design/assets/phase-3-world.png` (release build).
+  - **Release-only bugs fixed:** blank window (eval in `ndarray-ops` under the CSP → `modelImportShared.ts`, `gltfIO.ts`, lazy fallback, `cspSafeImports.test.ts`); DHT library not found (`strip_verbatim_prefix` in `compile.rs` + Rust test); per-frame shader recompiles from the person path (SceneRig path signature); frame caps below target on 144 Hz.
+- **Left:** Mico's review + Phase 3 PR. Open questions: simulation loop in a Web Worker (High is 23–35 fps while one Uno runs; 104 fps idle), lockstep worker for script behaviours (inert now), UHD 620 + 8 GB test, Settings → Compilers section.
+- **Gotchas:**
+  - Always check bundling/worker/resource changes in the release build (`npm run build -- --no-bundle`); dev hides CSP and `\\?\` path problems.
+  - To measure without taking over the screen: start `cirku.exe` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333 --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling"` and drive it over CDP (Pinia is at `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia`). CDP `Page.captureScreenshot` works for hidden windows; Windows window capture of WebView2 gives a blank image.
+  - One wire end per pin: a second sensor's VCC goes to `ICSP_5V` or `3V3` on the Uno.
+  - Auto graphics cannot help while the simulation runs: the frame time is CPU (AVR sim), not GPU.
+  - Graphics setting lives in localStorage (`cirku.graphics.v1`) of the app's WebView2 profile, shared by dev and release builds.
+- **Verify:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (59 files, 294 tests), `cargo test` (8/8), release build `npm run build -- --no-bundle` and open `apps/desktop/perf/world-fifty-parts.cirku` (after `node tools/perf/make-world-perf-project.mjs`), press Run: Serial shows "Motion: someone is here" and the temperature follows the day.
+
+---
 ## 2026-12-16 — Gemini 4 Neon (High) — Phase 3 Stage A: World panel, walking-person UI, Model Import Worker & Model Setup (steps 3.5 UI, 3.6, 3.7, 3.8)
 - **Steps:** Merged `origin/phase-3/plan`; completed **3.5 (UI)**, **3.6**, **3.7**, and **3.8** on branch `phase-3/parts-world`.
 - **Changed:**
