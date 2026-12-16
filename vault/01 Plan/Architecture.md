@@ -17,6 +17,7 @@ Cirku/
   apps/
     desktop/                  Vue 3 + Vite frontend (runs in the Tauri webview)
       src-tauri/              Tauri 2 Rust shell: commands, capabilities, sidecar config
+    share-page/               static share landing page (Phase 4.6, not deployed)
   packages/
     ui/                       shared Vue components, panels, 2D wiring canvas, platform layer
     scene/                    TresJS / Three.js scene components, model loading, snapping
@@ -30,7 +31,8 @@ Cirku/
     cirku-mcp/                local MCP server binary (stdio), shipped as a Tauri sidecar
   supabase/
     migrations/               SQL migrations (tables, RLS, buckets)
-    functions/                Edge Functions: ai-proxy, share
+    functions/                Edge Functions: share, delete-account (ai-proxy in Phase 6)
+    tests/                    RLS tests against the local stack (npm run test:rls)
   tools/blender/              part model pipeline (see [[3D Asset Plan]])
   assets-src/                 .blend sources (Git LFS)
 ```
@@ -100,18 +102,23 @@ Versioned JSON (`schemaVersion`), validated with zod: `devices[]`, `parts[]`, `w
 Saved as a `.cirku` file on disk. Large binaries (GLB) are file or Storage references, never inline.
 Migrations between schema versions live in the package.
 
-## Supabase data model (first cut)
+## Supabase data model (as built, Phase 4)
+Full schema: [[ERD]] / `cirku.dbml` (ADR-033). Summary:
+
 | Table | Key columns | RLS |
 |---|---|---|
-| `profiles` | id (= auth.uid), display_name, plan | owner read/write |
-| `projects` | id, owner_id, title, current_version_id, visibility (private/unlisted/public) | owner; public/unlisted read |
-| `project_versions` | id, project_id, document jsonb, created_by (user or `ai`), created_at | via project |
-| `assets` | id, owner_id, kind (model/thumbnail), storage_path, meta jsonb | owner |
-| `share_links` | slug, project_id, version_id, expires_at | public read by slug |
-| `custom_parts` | id, owner_id, visibility, version, licence, source, storage_path | owner; public/unlisted read |
-| `ai_usage` | user_id, tokens, cost, created_at | owner read; insert by service role |
+| `profiles` | id (= auth.uid), display_name, avatar_url, plan | owner read; owner updates name/avatar only |
+| `projects` | id, owner_id, local_id, title, current_version_id, visibility, thumbnail_path, remixed_from_id, size_bytes | owner all; public read |
+| `project_versions` | id, project_id, document jsonb, created_by, device_name, size_bytes | read via project; written by `save_project_version()` |
+| `assets` | id, owner_id, project_id, kind (model/thumbnail/part), storage_path, meta, size_bytes | owner, own folder only |
+| `share_links` | slug, project_id, version_id, expires_at, created_by, created_at, revoked_at | owner read / revoke; created and read through definer functions |
+| `custom_parts` | id, owner_id, part_id, name, visibility, verified, storage_path, size_bytes | owner all; public listed; unlisted by id |
+| `part_upload_events` | owner_id, created_at | no client access (daily upload count) |
+| `ai_usage` | user_id, tokens, cost, created_at | owner read; no client writes |
 
-Buckets: `models` (private, owner path prefix `{uid}/...`), `thumbnails` (public read), `parts` (opt-in uploads).
+Buckets (path `{uid}/...` inside each): `models` (private, 50 MB), `thumbnails` (public read, 1 MB), `parts` (owner + shared read, 20 MB).
+Edge Functions: `share` (create link as the user; public read of a shared project, ADR-037) and `delete-account`.
+Limits: `cirku_limits()` (ADR-038). Sync model: ADR-034; cloud documents and asset refs: ADR-035; session and deep links: ADR-036.
 `compile_jobs`, `compile_artifacts` and the `builds` bucket were removed from [[ERD]] by ADR-008.
 
 ## 3D model import

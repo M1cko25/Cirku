@@ -129,16 +129,25 @@ total stays about the same (29–36 weeks for one developer).
   - partial 2026-12-16 on `phase-4/sim-worker` (ADR-031): whole simulation in one Web Worker (`apps/desktop/src/sim/`). **fps target met** (High 70–92 fps while running, was 28–32 the same day). **Sim-speed target not met**: 0.31–0.37× (was 0.17–0.20×); avr8js itself is ~70 % of the worker time. Left: a faster AVR core (or Mico accepts the speed); open question in [[Project State]]. Results: [[Perf Check 50 Parts#Step 4.0a: simulation in a Web Worker]].
 - [x] 4.0b Regulators follow their input: buck LM2596 and 7805 outputs are live only when their input is powered and above dropout (follow-up of ADR-030; Mico 2026-12-16).
   - done 2026-12-16 (ADR-032): off when IN is unpowered, set output when IN − OUT ≥ `dropout_v` (buck 1.5 V, 7805 2 V), otherwise the output follows IN − dropout. Bench supply → buck → LED lights; unpowered buck → LED off. Tests `packages/sim-core/src/circuit/regulators.test.ts`.
-- UI for 4.2–4.9 is described in [[Accounts and Cloud v1]] (needs Mico’s approval before coding).
-- [ ] 4.1 Migrations: `profiles`, `projects`, `project_versions`, `assets`, `share_links`, `ai_usage` with RLS on every table; generate TS types into `supabase-client`. (No compile tables or `builds` bucket; see [[ERD]].)
-- [ ] 4.2 Auth UI: email magic link + GitHub + Google, PKCE in the system browser, back into the app via deep link (`cirku://auth-callback`); session kept in the OS keychain or secure store.
-- [ ] 4.3 Cloud save and sync: local `.cirku` file stays the source of truth; signed-in users sync it to `projects`/`project_versions` on save; list and open cloud projects; conflict prompt; everything works signed out.
-- [ ] 4.4 Storage: upload imported models and thumbnails to buckets with owner path prefix; signed URLs for private assets.
-- [ ] 4.5 Share links: `share` Edge Function creates an unlisted read-only slug; `cirku://open/<slug>` opens it read-only in the app with "Remix" (saves a local copy).
-- [ ] 4.6 Share landing page: the https share URL serves a small static page (Supabase Storage or any static host) with the project title and thumbnail, "Open in Cirku" (deep link) and "Download Cirku". The later read-only web viewer grows from this page.
-- [ ] 4.7 Rate limits and size caps on uploads and share creation.
-- [ ] 4.8 RLS tests (one user cannot read another's private project/assets).
-- [ ] 4.9 Opt-in upload of custom parts: `parts` bucket + `custom_parts` table (private / unlisted / public), RLS (extend 4.8 tests to it).
+- UI for 4.2–4.9 is described in [[Accounts and Cloud v1]] (approved by Mico 2026-12-16; built on `phase-4/cloud`).
+- [x] 4.1 Migrations: `profiles`, `projects`, `project_versions`, `assets`, `share_links`, `ai_usage` with RLS on every table; generate TS types into `supabase-client`. (No compile tables or `builds` bucket; see [[ERD]].)
+  - done 2026-12-16 on `phase-4/cloud`: 8 migrations (base schema + sync, storage, share links, limits, path fix, custom parts), types in `packages/supabase-client`; schema as built in [[ERD]] (ADR-033).
+- [x] 4.2 Auth UI: email magic link + GitHub + Google, PKCE in the system browser, back into the app via deep link (`cirku://auth-callback`); session kept in the OS keychain or secure store.
+  - done 2026-12-16: magic link works on the local stack (Mailpit) through the real `cirku://auth-callback` deep link; GitHub/Google buttons and config are in place but need Mico's OAuth apps; session in the OS keychain (ADR-036). Screenshots `06 Design/assets/phase-4-sign-in*.png`.
+- [x] 4.3 Cloud save and sync: local `.cirku` file stays the source of truth; signed-in users sync it to `projects`/`project_versions` on save; list and open cloud projects; conflict prompt; everything works signed out.
+  - done 2026-12-16: keep-in-cloud prompt, sync on save, conflict prompt (Keep mine / Use the cloud one / Keep both), version history, Open from cloud, offline retry (ADR-034). Checked in the app.
+- [x] 4.4 Storage: upload imported models and thumbnails to buckets with owner path prefix; signed URLs for private assets.
+  - done 2026-12-16: `models` (private, content-addressed refs, ADR-035) and `thumbnails` (public) buckets, signed URLs for shared models, storage use in Settings → Account.
+- [x] 4.5 Share links: `share` Edge Function creates an unlisted read-only slug; `cirku://open/<slug>` opens it read-only in the app with "Remix" (saves a local copy).
+  - done 2026-12-16: `share` Edge Function, one link per project with on/off, `cirku://open/<slug>` opens read-only with Remix (ADR-037). Checked in the app signed out.
+- [x] 4.6 Share landing page: the https share URL serves a small static page (Supabase Storage or any static host) with the project title and thumbnail, "Open in Cirku" (deep link) and "Download Cirku". The later read-only web viewer grows from this page.
+  - done 2026-12-16: `apps/share-page/` (Vite, static, not deployed). Screenshot `phase-4-share-page.png`. Mico hosts it and sets `VITE_SHARE_BASE_URL`.
+- [x] 4.7 Rate limits and size caps on uploads and share creation.
+  - done 2026-12-16: `cirku_limits()` + checks in functions, bucket limits and upload policies; plain messages as toasts (ADR-038). Numbers are placeholders.
+- [x] 4.8 RLS tests (one user cannot read another's private project/assets).
+  - done 2026-12-16: `npm run test:rls` (vitest, local stack only): 23 tests incl. custom parts and "versions only through `save_project_version`".
+- [x] 4.9 Opt-in upload of custom parts: `parts` bucket + `custom_parts` table (private / unlisted / public), RLS (extend 4.8 tests to it).
+  - done 2026-12-16: `parts` bucket, visibility menu on custom part cards (Only me / Private / Unlisted / Public) with upload progress, 30 uploads / day.
 
 **Exit gate:** sign in on two PCs, save on one and open on the other; a share link opens read-only in Cirku on a third machine, or offers the download when Cirku isn't installed.
 
