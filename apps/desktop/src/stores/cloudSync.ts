@@ -86,6 +86,33 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
 
   const storageUsedBytes = ref<number | null>(null)
 
+  /**
+   * For the sign-out confirmation (Accounts and Cloud v1, section A): the project store counts edits
+   * in `editCount` (commands, undo/redo, code edits; not camera moves or saves). We remember the
+   * count at the last successful sync of the open project, or when it was opened if it is not known
+   * to be synced.
+   */
+  const syncedEditCount = ref<number | null>(null)
+  const openedEditCount = ref(0)
+  /** `userId:projectId` the two counts above belong to; they reset only when it changes. */
+  let editCountKey: string | null = null
+  /** Edit count at the time each saved document was written (for retries and conflicts). */
+  const savedEditCounts = new WeakMap<ProjectDocument, number>()
+
+  /**
+   * Edits to the open project that are not in the cloud yet: edits since its last successful sync
+   * (unsaved edits and saves that did not reach the cloud). A save that is still syncing, queued
+   * offline or failed counts as at least 1. Projects that are not kept in the cloud count 0.
+   */
+  const unsyncedChanges = computed(() => {
+    if (!auth.isSignedIn) return 0
+    const state = syncState.value
+    if (state === 'none' || state === 'local-only') return 0
+    const base = syncedEditCount.value ?? openedEditCount.value
+    const edits = Math.max(0, projectStore.editCount - base)
+    return state === 'synced' ? edits : Math.max(edits, 1)
+  })
+
   let syncMap: CloudSyncMap | null = null
   let deviceName: string | null = null
   let pending: { path: string; document: ProjectDocument } | null = null
@@ -211,9 +238,23 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   }
 
   /** Recomputes the icon for the open project (after open / sign in / sign out). */
+  /** Starts counting unsynced edits afresh for a newly opened project or a new user. */
+  function openProjectKey() {
+    return `${auth.user?.id ?? ''}:${projectStore.project.id}`
+  }
+
+  function resetEditCounts(synced: boolean) {
+    const key = openProjectKey()
+    if (key === editCountKey) return
+    editCountKey = key
+    openedEditCount.value = projectStore.editCount
+    syncedEditCount.value = synced ? projectStore.editCount : null
+  }
+
   async function refreshStateForOpenProject(platform: Platform) {
     if (!auth.isSignedIn) {
       syncState.value = 'none'
+      resetEditCounts(false)
       return
     }
     const entry = await entryFor(platform, projectStore.project.id)
@@ -221,9 +262,12 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     else if (entry.keepInCloud && entry.baseVersionId) syncState.value = 'synced'
     else syncState.value = 'none'
     syncError.value = null
+    resetEditCounts(syncState.value === 'synced')
   }
 
   async function afterLocalSave(platform: Platform, path: string, document: ProjectDocument) {
+    if (projectStore.project.id === document.id)
+      savedEditCounts.set(document, projectStore.editCount)
     if (!auth.isSignedIn || filesStore.readOnlyShare) return
     let entry = await entryFor(platform, document.id)
     if (entry.keepInCloud === undefined) {
@@ -281,7 +325,14 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
         baseVersionId: result.versionId,
         remixedFromSlug: undefined,
       })
-      if (projectStore.project.id === document.id) syncState.value = 'synced'
+      if (projectStore.project.id === document.id) {
+        syncState.value = 'synced'
+        const saved = savedEditCounts.get(document)
+        if (saved !== undefined) {
+          syncedEditCount.value = saved
+          editCountKey = openProjectKey()
+        }
+      }
       void afterSynced(platform, result.projectId)
       return true
     } catch (err) {
@@ -336,6 +387,8 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
       if (choice === 'use-cloud') {
         await filesStore.writeAndOpen(platform, path, cloudDoc, { skipUnsavedPrompt: true })
         syncState.value = 'synced'
+        syncedEditCount.value = projectStore.editCount // the open file is now the cloud version
+        editCountKey = openProjectKey()
         syncError.value = null
         useToastsStore().show('Opened the cloud version.')
         return true
@@ -568,6 +621,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   return {
     syncState,
     syncError,
+    unsyncedChanges,
     keepPrompt,
     conflictPrompt,
     projectSettingsOpen,

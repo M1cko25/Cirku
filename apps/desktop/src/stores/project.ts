@@ -26,6 +26,8 @@ export const useProjectStore = defineStore('project', () => {
   const api = createProjectApi(newProject())
   const project = shallowRef<ProjectDocument>(api.project)
   const version = shallowRef(0)
+  /** Edits only (commands, undo/redo, code edits); not camera moves, saves or opening a file. */
+  const editCount = shallowRef(0)
   api.subscribe((next) => {
     project.value = next
     version.value++
@@ -39,24 +41,39 @@ export const useProjectStore = defineStore('project', () => {
 
   function run<O = unknown>(name: string, input: unknown): O | undefined {
     if (readOnly.value && !READ_ONLY_COMMANDS.has(name)) return undefined
-    return api.run<O>(name, input).output
+    const before = api.project
+    const output = api.run<O>(name, input).output
+    if (api.project !== before) editCount.value++
+    return output
   }
 
   return {
     project,
     version: computed(() => version.value),
+    editCount: computed(() => editCount.value),
     canUndo,
     canRedo,
     isDirty,
     readOnly,
     setReadOnly: (value: boolean) => (readOnly.value = value),
     run,
-    undo: () => api.undo(),
-    redo: () => api.redo(),
+    undo: () => {
+      const changed = api.undo()
+      if (changed) editCount.value++
+      return changed
+    },
+    redo: () => {
+      const changed = api.redo()
+      if (changed) editCount.value++
+      return changed
+    },
     markSaved: () => api.markSaved(),
     setCamera: (camera: CameraState) => api.setCamera(camera),
     setFileContent: (path: string, content: string) => {
-      if (!readOnly.value) api.setFileContent(path, content)
+      if (readOnly.value) return
+      const before = api.project
+      api.setFileContent(path, content)
+      if (api.project !== before) editCount.value++
     },
     ensureDeviceSketch: (
       partInstanceId: string,

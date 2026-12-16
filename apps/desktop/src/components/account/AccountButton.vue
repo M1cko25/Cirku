@@ -77,7 +77,7 @@ function showMyParts() {
         <span>Settings → Account</span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem data-testid="sign-out" @select="void auth.signOut(platform)">
+      <DropdownMenuItem data-testid="sign-out" @select="auth.requestSignOut()">
         <LogOut class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Sign out</span>
       </DropdownMenuItem>

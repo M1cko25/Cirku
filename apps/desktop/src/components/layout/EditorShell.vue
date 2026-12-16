@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import SignInDialog from '@/components/account/SignInDialog.vue'
+import SignOutDialog from '@/components/account/SignOutDialog.vue'
 import CloudPrompts from '@/components/cloud/CloudPrompts.vue'
 import ReadOnlyBanner from '@/components/cloud/ReadOnlyBanner.vue'
 import ShareDialog from '@/components/cloud/ShareDialog.vue'
@@ -86,8 +87,9 @@ watch(
 )
 
 // Cloud sync icon follows the open project and the signed-in user (step 4.3).
+// Two sources, not one array getter: a new array every time would fire on every edit.
 watch(
-  () => [projectStore.project.id, authStore.status] as const,
+  [() => projectStore.project.id, () => authStore.status],
   () => {
     void cloudSync.refreshStateForOpenProject(platform)
     if (authStore.isSignedIn) void cloudSync.refreshStorageUsed(platform)
@@ -258,6 +260,7 @@ watch(
       <SettingsDialog />
       <CoreDownloadDialog />
       <SignInDialog />
+      <SignOutDialog />
       <CloudPrompts />
       <ShareDialog />
       <OpenFromCloudDialog />

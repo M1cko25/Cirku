@@ -33,6 +33,8 @@ export const useAuthStore = defineStore('auth', () => {
   const pending = ref<PendingSignIn>(null)
   const emailSentTo = ref<string | null>(null)
   const error = ref<string | null>(null)
+  /** "Sign out of Cirku?" confirmation (Accounts and Cloud v1, section A). */
+  const signOutConfirmOpen = ref(false)
   /** Called once after a successful sign-in from the dialog (e.g. Share waits for it). */
   let afterSignIn: (() => void) | null = null
   let initialised = false
@@ -183,6 +185,20 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** Both Sign out entry points (avatar menu, Settings → Account) ask first. */
+  function requestSignOut() {
+    if (isSignedIn.value) signOutConfirmOpen.value = true
+  }
+
+  function cancelSignOut() {
+    signOutConfirmOpen.value = false
+  }
+
+  async function confirmSignOut(platform: Platform) {
+    signOutConfirmOpen.value = false
+    await signOut(platform)
+  }
+
   async function signOut(platform: Platform) {
     const client = getSupabase(platform)
     if (!client) return
@@ -212,6 +228,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     profile,
     signInOpen,
+    signOutConfirmOpen,
     pending,
     emailSentTo,
     error,
@@ -228,6 +245,9 @@ export const useAuthStore = defineStore('auth', () => {
     signInWithProvider,
     signInWithEmail,
     handleAuthCallback,
+    requestSignOut,
+    cancelSignOut,
+    confirmSignOut,
     signOut,
     deleteAccount,
   }
