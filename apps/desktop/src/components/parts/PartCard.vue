@@ -114,7 +114,13 @@ function onQuickPlace() {
         </div>
 
         <!-- Cloud visibility (Accounts and Cloud v1, section D) -->
-        <div v-if="part.custom && visibility" class="mt-1" @pointerdown.stop @dblclick.stop>
+        <div
+          v-if="part.custom && visibility"
+          class="mt-1"
+          @pointerdown.stop
+          @dblclick.stop
+          @keydown.enter.stop
+        >
           <div
             v-if="uploadProgress !== null && uploadProgress !== undefined"
             class="h-5.5 px-0.5 pt-1"
