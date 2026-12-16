@@ -70,6 +70,22 @@ describe('projects and versions', () => {
     expect(ownerError?.code).toBe('42501')
   })
 
+  it('even the owner cannot write versions directly (limits live in save_project_version)', async () => {
+    const p = await syncProject(a, 'Direct version test')
+    const { error: insertError } = await a.client.from('project_versions').insert({
+      project_id: p.project_id,
+      document: { huge: true },
+      size_bytes: 0,
+    })
+    expect(insertError?.code).toBe('42501')
+    const { data: updated } = await a.client
+      .from('project_versions')
+      .update({ size_bytes: 0 })
+      .eq('id', p.version_id)
+      .select()
+    expect(updated ?? []).toEqual([])
+  })
+
   it('save_project_version reports a conflict when another PC synced first', async () => {
     const p = await syncProject(a, 'Conflict test')
     const second = await a.client.rpc('save_project_version', {
