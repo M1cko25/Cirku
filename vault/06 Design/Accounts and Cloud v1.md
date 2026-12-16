@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-4]
-status: draft, waiting for Mico's approval
+status: approved by Mico 2026-12-16 ("yup, order joshua")
 updated: 2026-12-16
 ---
 # Accounts and Cloud v1 (Phase 4 screens: steps 4.2–4.9)
 
-Written UI description per [[Decisions]] ADR-015. No Figma calls. Builds on the Phase 1–3 screens.
+**Approved by Mico on 2026-12-16.** Written UI description per [[Decisions]] ADR-015. No Figma calls. Builds on the Phase 1–3 screens.
 **Rule for all of it:** Cirku works fully signed out; the local `.cirku` file stays the source of truth.
 
 ## A. Sign in (4.2)
