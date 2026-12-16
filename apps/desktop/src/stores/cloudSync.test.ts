@@ -66,6 +66,8 @@ describe('cloud sync store', () => {
     project.run('rename_project', { name: 'Room 2' })
     project.run('rename_project', { name: 'Room 3' })
     expect(cloud.unsyncedChanges).toBe(2) // unsaved edits
+    await cloud.refreshStateForOpenProject(platform) // same project: keeps counting
+    expect(cloud.unsyncedChanges).toBe(2)
 
     await files.saveProject(platform) // saved, but the cloud is unreachable
     await vi.waitFor(() => expect(cloud.syncState).toBe('offline'))

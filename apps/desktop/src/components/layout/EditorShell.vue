@@ -87,8 +87,9 @@ watch(
 )
 
 // Cloud sync icon follows the open project and the signed-in user (step 4.3).
+// Two sources, not one array getter: a new array every time would fire on every edit.
 watch(
-  () => [projectStore.project.id, authStore.status] as const,
+  [() => projectStore.project.id, () => authStore.status],
   () => {
     void cloudSync.refreshStateForOpenProject(platform)
     if (authStore.isSignedIn) void cloudSync.refreshStorageUsed(platform)
