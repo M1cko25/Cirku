@@ -6,6 +6,23 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), Orca worker — Simulation in a Web Worker + regulators follow input (4.0a partial, 4.0b)
+- **Steps:** 4.0a (partial: fps target met, sim-speed target not met), 4.0b done, on `phase-4/sim-worker` from `origin/main` 13d0f6d (there was no `origin/phase-4/plan`; main already had the plan lines).
+- **Changed:**
+  - **4.0a** (`a8bf55b`, ADR-031): new `apps/desktop/src/sim/` — `simTypes.ts` (plain-data config/snapshot), `simSessionCore.ts` (pure sync session: scheduler + `AvrEmulator`s + `AvrPartRuntimeBridge`s + `WorldSimulation` + solver; solves every 4 slices and after inputs; snapshots leave out unchanged sections), `simWorkerApi.ts` (real-time loop: 8 ms tick budget, MessageChannel yield, 20 ms backlog cap, 16 ms snapshots, ratio window; injectable clock), `sim.worker.ts` (Comlink), `simEngine.ts` (main-side handle; worker or in-process fallback; input calls resolve after their snapshot is applied). `stores/simulation.ts` drives the engine (no rAF loop, no scheduler on the main thread; keeps a display-only world copy). `worldService` build/sync take `WorldProjectInput`. `partBridge.ts` memoises `solveCircuit` by input key. `tools/perf/measure-sim-fps.mjs` (CDP measurement). Perf results in [[Perf Check 50 Parts#Step 4.0a: simulation in a Web Worker]]; screenshot `06 Design/assets/phase-4-sim-worker.png`.
+  - **4.0b** (ADR-032): `netSolver.ts` `isRegulatorManifest`, `evaluateRegulatorOutput`, `NetSolverResult.regulators`, regulator rounds in `solveCircuit` (old body is `solveWithSupplies`), `solvePass(…, regulatorDrive)`; `regulator_7805/part.json` `dropout_v: 2`; tests `circuit/regulators.test.ts` + store test "bench supply -> buck -> LED".
+- **Left:** sim speed 0.31–0.37× vs 0.9× target — the worker is CPU-bound in avr8js (~70 %); options listed in [[Project State]]. Mico's review + PR. Multi-board projects share one worker core.
+- **Gotchas:**
+  - The old per-board AVR worker path (`createAvrWorker`, `createAvrWorkerSimDevice`) is no longer used by the app (kept in `@cirku/emulators` with its tests).
+  - `SimEventBus` records every event by default (`recordLog`); live runs must pass `busOptions: { recordLog: false }`.
+  - Snapshots must stay on one ordered channel (the Comlink proxy callback): sections are diffed, so an out-of-order snapshot would stick. Inputs return the snapshot `seq` to wait for.
+  - Project data sent to the worker is JSON-copied (Vue proxies do not clone); room models are sent without `glbBase64`.
+  - Benchmarks under vitest are ~10 % slow (module getter per avr8js call) and the first 2 s after boot are much lighter than steady state; measure ≥5 s after 10 s.
+  - The laptop was busy (53–71 % CPU) during measurements; the before numbers were re-taken the same afternoon by building `origin/main` in this worktree.
+  - Fresh worktree: copy `src-tauri/binaries/` and `resources/arduino-data/` from the main checkout before `tauri build/dev`.
+- **Verify:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (69 files, 352 tests), `cargo check`. Release: `npm run build -- --no-bundle`, start the exe with the CDP env (see [[Perf Check 50 Parts]]) on `world-fifty-parts.cirku`, run `node tools/perf/measure-sim-fps.mjs`. In the app: bench supply 12 V → buck IN+/IN−, buck OUT+ → 220 Ω → LED → OUT−, Run: LED lit; switch OUTPUT off: LED off.
+
+---
 ## 2026-12-16 — Claude (Opus 5.5), project thread — Fix false "Conflicting power rails" (ADR-030)
 - **Why:** Mico's bench supply (12 V) into the LM2596 IN+ was blocked from running ("12 V and 40 V tied together").
 - **Changed:** `isPowerSourcePin` in `packages/sim-core/src/circuit/netSolver.ts`; `direction?: string` on `PartPin` (`packages/parts/src/types.ts`); `direction: "input"` on buck `IN_P` (manifest voltage removed) and 7805 `IN`; test `powerInputs.test.ts` (fails before the fix). ADR-030.

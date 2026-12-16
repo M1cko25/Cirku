@@ -1,5 +1,5 @@
 ---
-tags: [research, performance, phase-1, phase-3]
+tags: [research, performance, phase-1, phase-3, phase-4]
 updated: 2026-12-16
 ---
 # Perf check: 50 placed parts (step 1.8)
@@ -116,3 +116,58 @@ The sketch compiled offline with the bundled DHT library. With the simulation ru
 "Motion: Detected" as the person walked in front of it (target distance 1.5–2.3 m), and the DHT22 temperature
 followed the day: 18.0 °C at 06:00 rising to 28.0 °C in the afternoon, then falling again (serial:
 `Temp 18.7 C … Temp 28.0 C … Temp 27.0 C`). Screenshot: `06 Design/assets/phase-3-world.png`.
+
+---
+
+# Step 4.0a: simulation in a Web Worker
+
+Change: the emulators, part bridges, world model and circuit solve moved off the render thread into one
+Web Worker (ADR-031 in [[Decisions]]). Same project, machine, window size (1280 × 800 @1) and method as
+3.10 (hidden release exe, CDP, occlusion flags). The numbers are now taken by a committed script:
+
+1. `node tools/perf/make-world-perf-project.mjs`
+2. `npm run build -- --no-bundle`
+3. Start `apps\desktop\src-tauri\target\release\cirku.exe <path>\world-fifty-parts.cirku` with
+   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9333 --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling"`.
+4. `node tools/perf/measure-sim-fps.mjs` (stopped, then running; project camera and Top view; High, Medium,
+   Low; 4 s settle + 8 s of 500 ms samples each; prints the table below).
+
+**Before** = `origin/main` (13d0f6d) built and measured the same afternoon, right before **after**, so both
+saw the same background load. The laptop was busy with other work during both runs (53–71 % total CPU from
+browsers, Orca and other agents), so treat the ranges as noisy.
+
+| View | Simulation | High before → after | Medium before → after | Low before → after |
+|---|---|---|---|---|
+| Project camera | idle | 102 → 102 | 72 → 72 (cap) | 36 → 36 (cap) |
+| Project camera | running | **28 (27–30) → 70 (60–76)** | 29 → 65 (46–72) | 32 → 36 (cap) |
+| Top view (room, person, parts) | idle | 129 → 135 | 72 → 72 | 36 → 36 |
+| Top view | running | **32 (30–33) → 92 (79–114)** | 32 → 72 (cap) | 34 → 36 (cap) |
+
+Simulation speed while running (Uno + PIR + DHT22 + 47 other parts, the perf sketch):
+
+| | before | after |
+|---|---|---|
+| Project camera | 0.17× (0.14–0.19) | **0.37× (0.26–0.40)** |
+| Top view | 0.20× (0.18–0.25) | **0.31× (0.22–0.35)** |
+| sim time / wall time over 6 s, read directly | — | 0.36–0.38× |
+
+(3.10 measured 0.42–0.51× close and 0.13–0.16× whole room on a quieter machine; the same-day "before" is the
+fair comparison.) The first after-run, earlier the same afternoon, gave 76/87 fps running on High and
+0.29–0.40×.
+
+## Verdict (4.0a)
+- **High ≥ 60 fps while running: pass** (70 close, 92 top view; before 28–32). Medium and Low now hold their
+  caps while running. The render thread no longer waits for the simulation.
+- **Sim ≥ 0.9× real time with Uno + PIR + DHT22: not reached** (about 0.3–0.4×, roughly 2× the same-day
+  before). The worker is busy 99 % of the time; a CPU profile of the worker shows **~70 % inside avr8js**
+  (instruction decode + `cpu.tick` + timers) and ~15 % in the part bridge and solver. The same core stepped
+  in Node on this laptop reaches 0.63–0.73× in steady state with the real perf sketch (1.0–1.1× for the first
+  2 s after boot), so the emulator itself is the limit; the rest of the gap is the loaded machine and the
+  webview. Options are listed as an open question for Mico (see [[Project State]]).
+- Bridge change that kept outputs identical but helped: skip `solveCircuit` when the bridge's inputs did not
+  change since the last slice (bridge time 593 → 179 ms per 2 s of sim in the Node benchmark).
+
+Checked in the release build and in `npm run dev` over CDP: Run, Pause (sim time frozen), Step (+1 ms),
+Resume, Stop (editing unlocked); board L13 LED, live pin readings for all 50 parts, Serial lines
+("Temp 27.8 C Humidity 55 %"), walking person moving. Screenshot (release build, running, Low level):
+`06 Design/assets/phase-4-sim-worker.png`.

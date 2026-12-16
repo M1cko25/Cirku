@@ -1,0 +1,87 @@
+import type { SupportedMcu } from '@cirku/emulators'
+import type { BreadboardPinContact } from '@cirku/parts/breadboard'
+import type { CustomPartPackage } from '@cirku/parts/custom'
+import type { PartVisualState } from '@cirku/parts/sdk'
+import type { PartManifest } from '@cirku/parts/types'
+import type { PartInstance, Wire } from '@cirku/project-format'
+import type { BenchSupplyEvaluation, BenchSupplySettings } from '@cirku/sim-core'
+import type { WorldProjectInput } from '@/services/worldService'
+
+/**
+ * Plain-data messages between the simulation store (main thread) and the simulation worker
+ * (ADR-031). Everything here must survive `structuredClone`: no functions, no Vue proxies.
+ */
+
+export interface LivePinReading {
+  readonly label: string
+  readonly tone: 'high' | 'low' | 'pwm' | 'analog' | 'conflict' | 'floating'
+}
+
+export interface SimBoardLedState {
+  power: boolean
+  l13: number
+  tx: boolean
+  rx: boolean
+}
+
+/** The parts of a project the world simulation reads (environment, people, room colliders). */
+export type SimWorldInput = WorldProjectInput
+
+export interface SimBoardConfig {
+  readonly id: string
+  readonly partId: string
+  readonly mcu: SupportedMcu
+  readonly hex: string
+}
+
+export interface SimSessionConfig {
+  readonly seed: number
+  readonly parts: readonly PartInstance[]
+  readonly wires: readonly Wire[]
+  /** Breadboard contacts from part transforms (computed on the main thread). */
+  readonly contacts: readonly BreadboardPinContact[]
+  /** Manifests of the part types in the project (library + custom). */
+  readonly manifests: readonly PartManifest[]
+  readonly boards: readonly SimBoardConfig[]
+  /** Custom parts whose behaviour is "based on" a library part or a template. */
+  readonly customBehaviours: readonly Pick<CustomPartPackage, 'manifest' | 'meta'>[]
+  readonly world: SimWorldInput
+  readonly pressedButtons: readonly string[]
+  readonly potRatios: Readonly<Record<string, number>>
+  readonly benchSupplies: Readonly<Record<string, Partial<BenchSupplySettings>>>
+}
+
+export interface SimBadgeEvent {
+  readonly partInstanceId: string
+  readonly pinId: string
+  readonly text: string
+  readonly tone: 'high' | 'low' | 'info'
+}
+
+export interface SimUartChunk {
+  readonly boardId: string
+  readonly bytes: number[]
+  /** Simulation time of each byte (same length as `bytes`). */
+  readonly timesNs: bigint[]
+}
+
+/**
+ * State posted by the worker at render rate and after every input. Sections that did not change
+ * since the previous snapshot are left out (`undefined`); `badges` and `uart` only hold what is new.
+ */
+export interface SimSnapshot {
+  /** Increases by one per snapshot; the store applies them in order. */
+  readonly seq: number
+  readonly simTimeNs: bigint
+  /** Simulated ms per wall ms over the last ~300 ms while running; `undefined` = unchanged. */
+  readonly realTimeRatio?: number
+  readonly leds?: Record<string, number>
+  readonly visuals?: Record<string, PartVisualState>
+  readonly supplies?: Record<string, BenchSupplyEvaluation>
+  readonly boardLeds?: Record<string, SimBoardLedState>
+  readonly pinReadings?: Record<string, Record<string, LivePinReading>>
+  readonly badges: SimBadgeEvent[]
+  readonly uart: SimUartChunk[]
+  /** Set when the simulation stopped because of an error (e.g. an emulator fault). */
+  readonly error?: string
+}

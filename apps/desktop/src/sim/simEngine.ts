@@ -1,0 +1,133 @@
+import * as Comlink from 'comlink'
+import type { BenchSupplySettings } from '@cirku/sim-core'
+import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
+import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
+
+/**
+ * Main-thread handle on one simulation session (ADR-031). Calls that change what is shown resolve
+ * only after the snapshot they produced was handed to `onSnapshot`, so callers can read the store
+ * right after `await`.
+ */
+export interface SimEngine {
+  /** True when the session runs in a Web Worker (false in tests / without Worker support). */
+  readonly inWorker: boolean
+  init(config: SimSessionConfig): Promise<void>
+  run(speed: number): Promise<void>
+  pause(): Promise<void>
+  setSpeed(speed: number): Promise<void>
+  step(): Promise<void>
+  setButtonPressed(partInstanceId: string, pressed: boolean): Promise<void>
+  setPotRatio(partInstanceId: string, ratio: number): Promise<void>
+  setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): Promise<void>
+  sendUart(boardId: string, bytes: number[]): Promise<boolean>
+  syncWorld(input: SimWorldInput): Promise<void>
+  dispose(): void
+}
+
+export interface SimEngineOptions {
+  readonly onSnapshot: (snapshot: SimSnapshot) => void
+  /** The worker crashed outside a call (e.g. failed to load). */
+  readonly onError?: (message: string) => void
+  /** Force the in-process engine (tests). Default: use a worker when `Worker` exists. */
+  readonly inProcess?: boolean
+}
+
+type MaybePromise<T> = T | Promise<T>
+type AsyncApi = {
+  [K in keyof SimWorkerApi]: (
+    ...args: Parameters<SimWorkerApi[K]>
+  ) => MaybePromise<ReturnType<SimWorkerApi[K]>>
+}
+
+export function createSimEngine(options: SimEngineOptions): SimEngine {
+  let appliedSeq = 0
+  let disposed = false
+  const waiters: { seq: number; resolve: () => void }[] = []
+
+  const handleSnapshot = (snapshot: SimSnapshot) => {
+    if (disposed) return
+    options.onSnapshot(snapshot)
+    appliedSeq = Math.max(appliedSeq, snapshot.seq)
+    for (let i = waiters.length - 1; i >= 0; i--) {
+      if (waiters[i]!.seq <= appliedSeq) {
+        waiters[i]!.resolve()
+        waiters.splice(i, 1)
+      }
+    }
+  }
+
+  const waitApplied = (seq: number): Promise<void> => {
+    if (disposed || seq <= appliedSeq) return Promise.resolve()
+    return new Promise((resolve) => waiters.push({ seq, resolve }))
+  }
+
+  const useWorker = !options.inProcess && typeof Worker !== 'undefined'
+  let api: AsyncApi
+  let teardown: () => void
+
+  if (useWorker) {
+    const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' })
+    worker.addEventListener('error', (ev) => {
+      options.onError?.(ev.message || 'The simulation worker stopped')
+    })
+    const remote = Comlink.wrap<SimWorkerApi>(worker)
+    void remote.subscribe(Comlink.proxy(handleSnapshot))
+    api = remote as unknown as AsyncApi
+    teardown = () => {
+      remote[Comlink.releaseProxy]()
+      worker.terminate()
+    }
+  } else {
+    const target = createSimWorkerTarget()
+    target.subscribe(handleSnapshot)
+    api = target
+    teardown = () => target.dispose()
+  }
+
+  return {
+    inWorker: useWorker,
+    async init(config) {
+      await waitApplied(await api.init(config))
+    },
+    async run(speed) {
+      await api.run(speed)
+    },
+    async pause() {
+      await waitApplied(await api.pause())
+    },
+    async setSpeed(speed) {
+      await api.setSpeed(speed)
+    },
+    async step() {
+      await waitApplied(await api.step())
+    },
+    async setButtonPressed(partInstanceId, pressed) {
+      await waitApplied(await api.setButtonPressed(partInstanceId, pressed))
+    },
+    async setPotRatio(partInstanceId, ratio) {
+      await waitApplied(await api.setPotRatio(partInstanceId, ratio))
+    },
+    async setBenchSupply(partInstanceId, settings) {
+      await waitApplied(await api.setBenchSupply(partInstanceId, settings))
+    },
+    async sendUart(boardId, bytes) {
+      const seq = await api.sendUart(boardId, bytes)
+      if (seq < 0) return false
+      await waitApplied(seq)
+      return true
+    },
+    async syncWorld(input) {
+      await api.syncWorld(input)
+    },
+    dispose() {
+      if (disposed) return
+      disposed = true
+      for (const w of waiters.splice(0)) w.resolve()
+      try {
+        teardown()
+      } catch {
+        // Ignore worker termination errors during stop.
+      }
+    },
+  }
+}
