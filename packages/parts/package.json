@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./breadboard": "./src/breadboard.ts",
-    "./sdk": "./src/sdk/index.ts"
+    "./sdk": "./src/sdk/index.ts",
+    "./behaviours": "./src/behaviours/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
