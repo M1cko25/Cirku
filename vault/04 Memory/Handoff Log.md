@@ -6,6 +6,34 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Gemini 4 Neon — Phase 2 screens, local compile & toolchain manager (steps 2.4–2.11)
+- **Steps:** 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10 (Windows sidecar verified locally; macOS/Linux CI fetch configured), 2.11 done on branch `phase-2/screens`.
+- **Changed:**
+  - **2.4 (Breadboard snapping, 3D wiring & 2D SVG Breadboard + Split):**
+    - `packages/scene`: added through-hole breadboard pin snapping (`src/breadboardSnap.ts`, + 5 tests), 3D jumper cable geometry (`src/wireGeometry.ts`, + 2 tests), interactive pin picking, hover highlights, and cable rendering in `CirkuViewport.vue` and `SceneRig.vue`.
+    - `packages/project-api`: extended `update_wire` + round-trip undo tests for `update_wire`, `write_file`, `register_device`, and `unregister_device` (`src/api.test.ts`, 22 tests).
+    - `apps/desktop`: added `wireService.ts` (+ 3 tests), `WireInspector.vue`, `Nets` list in `ProjectSummary.vue`, custom SVG 2D Breadboard view (`Breadboard2DView.vue` + `breadboard2dLayout.ts` + 3 tests, ADR-013), and `3D · Breadboard · Split` view switcher in `TopBar.vue` and `ViewportContainer.vue` synced with 3D selection/wiring/live state.
+  - **2.5 (Interactive parts & live inspection):**
+    - `packages/sim-core/src/circuit/netSolver.ts` (+ 9 tests): added `pressedButtons` (tactile pair closing), `potRatios` -> `analogNetVoltages` divider solver, and `overvoltage_pin` diagnostic (`5 V wired into a 3.3 V pin`).
+    - `packages/scene`: added `applyLedGlow`, `applyBoardLedStates`, `applyButtonCapState` (`ctrl_cap`), `applyPotKnobState` (`ctrl_knob`/`ctrl_screw`), live 3D press/drag interaction while locked, and 3D->2D floating pin badge projection.
+    - `apps/desktop`: wired LED brightness, push button press/hold, potentiometer wiper slider/drag -> AVR `setPin`/`setAdc`, Part Inspector green `Live` badge + `Pins (Live)` readings, and floating pin badges (`D13 HIGH`).
+  - **2.6 (Run controls & edit lock):** Top bar **Run** -> green `● Running` pill, **Pause**, **Stop**, **Step**, `MM:SS.mmm` sim clock, speed selector (`0.25×`–`4×`), auto-recompile on sketch changes, full edit lock while running/paused, and live status bar telemetry (`stores/simulation.ts`, + 6 tests including headless deterministic serial output and real `arduino-cli`-compiled button-controlled LED).
+  - **2.7 (Serial monitor & Plotter):** `SerialMonitorPanel.vue` + `serialBuffer.ts` (+ 4 tests) with side-by-side layout when Code tab is open; `SerialPlotterPanel.vue` + `serialPlotter.ts` (+ 2 tests) for live numeric UART plotting with legend, Pause, Clear.
+  - **2.8 (Monaco Code tab & `.hex` fallback):** `MonacoCodeEditor.vue` trimmed to **C++ and Python grammars only** (ADR-020, saving ~3 MB vs full Monaco), default Blink sketch, multi-board picker, compiler diagnostic markers + click-to-reveal from Problems, and `"Upload .hex…"` menu.
+  - **2.9 (Electrical rule checks v1):** `ercService.ts` (+ 4 tests) syncs live circuit ERC diagnostics into Problems with count badge and `"Show"` action; blocking errors (`short_vcc_gnd`, `voltage_conflict`, `driver_conflict`, `overvoltage_pin`) block Run with an alert banner; warnings (`LED 1 has no resistor in series`, `led_overcurrent`) surface without blocking Run.
+  - **2.10–2.11 (Local `arduino-cli` sidecar & Toolchain Manager):**
+    - `apps/desktop/src-tauri/src/commands/compile.rs` (+ 6 Rust unit tests, 9 total in crate) & `lib.rs`: strict FQBN & core ID validation, `get_toolchain_status`, `ensure_avr_toolchain`, `compile_arduino_sketch` (SHA-256 build cache + GCC diagnostic parser), `list_installed_cores`, `install_board_core`, `update_board_core`, `remove_board_core`.
+    - `apps/desktop/scripts/prefetch-toolchains.mjs`, `apps/desktop/toolchains.json`, `.github/workflows/ci.yml`: pins `arduino-cli` v1.6.0 + `arduino:avr@1.8.6` with 3-OS CI caching & prefetching (large sidecars/cores remain git-ignored).
+    - `packages/ui/src/platform/*`: exposed all compiler/toolchain commands cleanly through `Platform` with stateful web/test mocks (zero direct Tauri `invoke` in Vue components, ADR-017).
+    - `apps/desktop`: `compilerService.ts` (+ 4 tests), `toolchainService.ts` (+ 4 tests), `stores/compiler.ts`, first-launch AVR copy progress card, `CoreDownloadDialog.vue` (ESP32 ~300 MB / RP2040 ~220 MB prompt), and `SettingsDialog.vue` (**Settings → Compilers**, `File → Settings…` / `Ctrl+,`).
+  - **Vault & Screenshots:** Recorded ADR-020 in [[Decisions]]; ticked 2.4–2.11 & Exit Gate in [[Implementation Phases]]; updated [[Project State]] and [[00 Home]]; captured & visually inspected `vault/06 Design/assets/phase-2-wiring.png` and `vault/06 Design/assets/phase-2-running.png`.
+- **Left:** Open/merge PR for `phase-2/screens` into `main` and let GitHub Actions verify the macOS and Linux sidecar prefetch + unsigned installer builds (Windows verified locally). ESP32/RP2040 runtime emulators arrive in Phase 5 (Phase 2 provides core install/management + ERC). Next phase: Phase 3 (step 3.1 Part SDK v1).
+- **Gotchas:**
+  - `monaco-editor@0.58.0` `exports` exposes `./*.js` -> `./esm/vs/*.js` (not `.css`); import `monaco-editor/editor.js` + `languages/definitions/{cpp,python}/register.js` + lightweight editor contrib modules to trim ~3 MB while keeping `codicon.css` pulled in automatically by `editor.api.js`.
+  - Keep `netSolver.ts` `led_no_resistor` severity as `'error'` for existing sim-core unit tests while mapping it to non-blocking `'warning'` in `ercService.ts` per [[Wiring and Running v1]].
+- **Verify:** `npm run lint`, `npm run format:check`, `npm run typecheck` (all 9 workspaces), `npm test` (40 files, 184 tests passed), `npm run build:web` (trimmed Monaco C++/Python build clean in ~5.6 s), Rust `cargo check`, `cargo test` (9 tests passed), `cargo clippy --all-targets -- -D warnings` (0 warnings), offline Windows `arduino-cli` compilation of Blink and button-controlled LED sketches (`arduino:avr@1.8.6`), native Windows `npm run dev` (`cirku.exe` launches cleanly), and live `npm run dev:web` visual verification + both screenshots inspected (`phase-2-wiring.png`, `phase-2-running.png`).
+
+---
 ## 2026-12-15 — Gemini 4 Neon (High) — Phase 2 simulation engine (steps 2.1, 2.2, 2.3)
 - **Steps:** 2.1, 2.2, 2.3 done (pure engine, zero `.vue` files modified) on branch `phase-2/sim-engine`.
 - **Changed:**
