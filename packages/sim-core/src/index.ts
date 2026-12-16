@@ -43,3 +43,23 @@ export {
   type PinDriveInput,
   type ResolvedNet,
 } from './circuit/netSolver'
+export {
+  createBoxZone,
+  createSphereZone,
+  DEFAULT_GLOBAL_ENVIRONMENT,
+  DEFAULT_LIGHT_REFERENCE_LUX,
+  distanceToZoneShape,
+  EnvironmentModel,
+  evaluateZoneWeight,
+  luxToNormalized,
+  normalizedToLux,
+  zoneShapeVolume,
+  type AmbientFieldProvider,
+  type BoxZoneShape,
+  type EnvironmentFieldOverrides,
+  type EnvironmentFields,
+  type EnvironmentModelOptions,
+  type EnvironmentZone,
+  type EnvironmentZoneShape,
+  type SphereZoneShape,
+} from './world/environment'
