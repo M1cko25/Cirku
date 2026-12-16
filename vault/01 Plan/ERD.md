@@ -78,7 +78,7 @@ Table projects {
   title text [not null, note: '1..200 chars']
   current_version_id uuid [note: 'Deferrable FK; trigger checks it belongs to this project']
   visibility project_visibility [not null, default: 'private']
-  thumbnail_path text [note: 'thumbnails/{uid}/{project id}.png']
+  thumbnail_path text [note: '{uid}/{project id}.png inside the thumbnails bucket (no bucket prefix)']
   remixed_from_id uuid [note: 'Set when the first sync came from a Remix of a share link']
   size_bytes bigint [not null, default: 0]
   created_at timestamptz [not null, default: `now()`]
@@ -159,6 +159,25 @@ Table part_upload_events {
   owner_id uuid [not null]
   created_at timestamptz [not null, default: `now()`]
   Note: 'Counts part uploads for the 30 / day limit (count_part_upload trigger). RLS on, no policies.'
+}
+
+Table storage_cleanup_queue {
+  id bigint [pk, increment]
+  bucket_id text [not null, note: 'models, thumbnails or parts']
+  name text [not null, note: '{uid}/... path inside the bucket']
+  owner_id uuid [not null, note: 'Folder owner; no FK so rows survive account deletion']
+  reason text [not null]
+  state text [not null, default: 'pending', note: 'pending or claimed']
+  attempts integer [not null, default: 0]
+  last_error text
+  enqueued_at timestamptz [not null, default: `now()`]
+  claimed_at timestamptz
+
+  indexes {
+    (bucket_id, name) [unique]
+    (owner_id, state)
+  }
+  Note: 'Files that may be unused (ADR-039). Filled by delete triggers and the orphan sweep; emptied by the storage-cleanup Edge Function. RLS on, no client access.'
 }
 
 Table ai_usage {
@@ -353,17 +372,21 @@ to `auth.uid()`. Full column list with checks: the DBML above.
 | `custom_parts` | part_id, name, visibility, version, licence, source, verified, storage_path, size_bytes | `(owner_id, part_id)` unique; `storage_path` like `parts/%`. "Only me" = no row. |
 | `part_upload_events` | owner_id, created_at | Filled by the `count_part_upload` trigger for the 30 uploads / day limit. |
 | `ai_usage` | user_id, tokens, cost, created_at | Phase 6. No PK yet. |
+| `storage_cleanup_queue` | bucket_id, name, owner_id, reason, state, attempts, last_error, enqueued_at, claimed_at | Files that may be unused (ADR-039). `(bucket_id, name)` unique. Filled by delete triggers on projects, project_versions, assets, custom_parts and by the orphan sweep; emptied by the `storage-cleanup` Edge Function. |
 
 ## Functions (security definer unless noted)
 
 | Function | Who calls it | What it does |
 |---|---|---|
-| `save_project_version(local_id, title, document, device_name, base_version_id, force, remixed_from_slug)` | signed-in app | Creates the project on first sync, adds a version, returns `ok` or `conflict` (ADR-034); checks document size and storage limits. |
+| `save_project_version(local_id, title, document, device_name, base_version_id, force, remixed_from_slug)` | signed-in app | Creates the project on first sync, adds a version, returns `ok` or `conflict` (ADR-034); checks document size and storage limits. Refs must be the caller's own existing model files (`asset_missing:<name>` otherwise, ADR-039). |
 | `create_share_link(project_id)` | `share` function as the user | Returns the project's slug (re-enables a revoked one); 20 / 24 h. |
 | `get_share_info(slug)`, `get_share_document(slug)` | anyone (share page, `share` function) | Title, owner name, thumbnail; current document of a live link. |
 | `share_link_project(slug)` | policies | Project id of a live link. |
 | `get_shared_part(id)` | anyone | An unlisted or public custom part's row. |
-| `storage_used()`, `storage_has_room()` | app, upload policies | Bytes used (versions + files in the user's folders) and the 500 MB check. |
+| `storage_used()`, `storage_has_room()` | app, upload policies | Bytes used (versions + files in the user's folders, minus files queued for removal) and the 500 MB check. |
+| `storage_cleanup_enqueue_orphans(owner, grace)`, `storage_cleanup_claim(owner, limit)`, `storage_cleanup_finish(done, failed)` | `storage-cleanup` function (service role only) | Queue unreferenced files older than the grace (1 day); claim rows still unreferenced under the owner lock; record results (ADR-039). |
+| `share_owner(slug)` | `share` function (service role only) | Owner of a live share link, so only that owner's files are signed. |
+| `storage_object_is_referenced(bucket, name)`, `storage_owner_lock(uid)` | internal | Owner-scoped "is this file still used?" check and the per-owner advisory lock. |
 | `cirku_limits()` (plain) | functions, app via RPC | All limits as jsonb (ADR-038). |
 
 ## Relationships
@@ -382,7 +405,7 @@ to `auth.uid()`. Full column list with checks: the DBML above.
 
 ## RLS summary (as built)
 
-Every public table has RLS enabled. Tests: `supabase/tests/rls.test.mjs`, `custom-parts.test.mjs` (`npm run test:rls`, local stack; 23 tests).
+Every public table has RLS enabled. Tests: `supabase/tests/rls.test.mjs`, `custom-parts.test.mjs`, `storage-cleanup.test.mjs` (`npm run test:rls`, local stack; 31 tests).
 
 | Table | Policies |
 |---|---|
@@ -393,6 +416,7 @@ Every public table has RLS enabled. Tests: `supabase/tests/rls.test.mjs`, `custo
 | share_links | owner select; owner update of `revoked_at` only; no client insert/delete. |
 | custom_parts | owner all (path must be `parts/<uid>/…`); select also `visibility = 'public'`. |
 | part_upload_events, ai_usage | ai_usage: owner select. part_upload_events: no policies. Neither is writable by clients. |
+| storage_cleanup_queue | No policies; all privileges revoked from anon and authenticated. |
 | storage.objects | `models`: owner folder only, shared models through signed URLs. `thumbnails`: public read, owner write. `parts`: owner folder, read also when `part_object_is_shared(name)`. Uploads also need `storage_has_room()`. |
 
 ## Suggested additions

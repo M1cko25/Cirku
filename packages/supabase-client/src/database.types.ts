@@ -375,13 +375,64 @@ export type Database = {
           },
         ]
       }
+      storage_cleanup_queue: {
+        Row: {
+          attempts: number
+          bucket_id: string
+          claimed_at: string | null
+          enqueued_at: string
+          id: number
+          last_error: string | null
+          name: string
+          owner_id: string
+          reason: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          bucket_id: string
+          claimed_at?: string | null
+          enqueued_at?: string
+          id?: never
+          last_error?: string | null
+          name: string
+          owner_id: string
+          reason: string
+          state?: string
+        }
+        Update: {
+          attempts?: number
+          bucket_id?: string
+          claimed_at?: string | null
+          enqueued_at?: string
+          id?: never
+          last_error?: string | null
+          name?: string
+          owner_id?: string
+          reason?: string
+          state?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       cirku_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      cloud_asset_refs: {
+        Args: { p_document: Json }
+        Returns: {
+          bucket_id: string
+          name: string
+        }[]
+      }
       create_share_link: { Args: { p_project_id: string }; Returns: Json }
+      enqueue_storage_cleanup: {
+        Args: { p_bucket: string; p_name: string; p_reason: string }
+        Returns: undefined
+      }
       get_share_document: { Args: { p_slug: string }; Returns: Json }
       get_share_info: { Args: { p_slug: string }; Returns: Json }
       get_shared_part: { Args: { p_id: string }; Returns: Json }
@@ -400,7 +451,23 @@ export type Database = {
         Returns: Json
       }
       share_link_project: { Args: { p_slug: string }; Returns: string }
+      share_owner: { Args: { p_slug: string }; Returns: string }
+      storage_cleanup_claim: {
+        Args: { p_limit?: number; p_owner?: string }
+        Returns: {
+          bucket: string
+          object_name: string
+          queue_id: number
+        }[]
+      }
+      storage_cleanup_enqueue_orphans: {
+        Args: { p_grace?: string; p_owner?: string }
+        Returns: number
+      }
+      storage_cleanup_finish: { Args: { p_done: number[]; p_failed?: Json }; Returns: undefined }
       storage_has_room: { Args: Record<PropertyKey, never>; Returns: boolean }
+      storage_object_is_referenced: { Args: { p_bucket: string; p_name: string }; Returns: boolean }
+      storage_owner_lock: { Args: { p_owner: string }; Returns: undefined }
       storage_used: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {

@@ -92,7 +92,10 @@ watch(
   [() => projectStore.project.id, () => authStore.status],
   () => {
     void cloudSync.refreshStateForOpenProject(platform)
-    if (authStore.isSignedIn) void cloudSync.refreshStorageUsed(platform)
+    if (authStore.isSignedIn) {
+      void cloudSync.refreshStorageUsed(platform)
+      cloudSync.cleanUpStorage(platform) // throttled; ADR-039
+    }
   },
   { immediate: true },
 )

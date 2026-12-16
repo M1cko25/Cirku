@@ -56,7 +56,7 @@ Table projects {
   title text [not null, note: '1..200 chars']
   current_version_id uuid [note: 'Deferrable FK; trigger checks it belongs to this project']
   visibility project_visibility [not null, default: 'private']
-  thumbnail_path text [note: 'thumbnails/{uid}/{project id}.png']
+  thumbnail_path text [note: '{uid}/{project id}.png inside the thumbnails bucket (no bucket prefix)']
   remixed_from_id uuid [note: 'Set when the first sync came from a Remix of a share link']
   size_bytes bigint [not null, default: 0]
   created_at timestamptz [not null, default: `now()`]
@@ -137,6 +137,25 @@ Table part_upload_events {
   owner_id uuid [not null]
   created_at timestamptz [not null, default: `now()`]
   Note: 'Counts part uploads for the 30 / day limit (count_part_upload trigger). RLS on, no policies.'
+}
+
+Table storage_cleanup_queue {
+  id bigint [pk, increment]
+  bucket_id text [not null, note: 'models, thumbnails or parts']
+  name text [not null, note: '{uid}/... path inside the bucket']
+  owner_id uuid [not null, note: 'Folder owner; no FK so rows survive account deletion']
+  reason text [not null]
+  state text [not null, default: 'pending', note: 'pending or claimed']
+  attempts integer [not null, default: 0]
+  last_error text
+  enqueued_at timestamptz [not null, default: `now()`]
+  claimed_at timestamptz
+
+  indexes {
+    (bucket_id, name) [unique]
+    (owner_id, state)
+  }
+  Note: 'Files that may be unused (ADR-039). Filled by delete triggers and the orphan sweep; emptied by the storage-cleanup Edge Function. RLS on, no client access.'
 }
 
 Table ai_usage {

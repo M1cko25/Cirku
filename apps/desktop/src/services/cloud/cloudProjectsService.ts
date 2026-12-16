@@ -72,8 +72,18 @@ export function limitMessage(message: string): string | null {
   return match ? match[1]!.trim() : null
 }
 
+/** A model the document refers to is gone or being removed by storage cleanup: upload it again. */
+export class AssetMissingError extends Error {
+  constructor(path: string) {
+    super(`A model file is missing in the cloud (${path}).`)
+    this.name = 'AssetMissingError'
+  }
+}
+
 function throwIf(error: { message: string } | null): void {
   if (!error) return
+  const missing = /asset_missing:(\S+)/.exec(error.message)
+  if (missing) throw new AssetMissingError(missing[1]!)
   const limit = limitMessage(error.message)
   if (limit) throw new CloudLimitError(limit)
   throw new Error(error.message)
