@@ -382,11 +382,12 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
 
   async function refreshProjects(platform: Platform) {
     const client = getSupabase(platform)
-    if (!client) return
+    const userId = auth.user?.id
+    if (!client || !userId) return
     projectsLoading.value = true
     projectsError.value = null
     try {
-      projects.value = await listCloudProjects(client)
+      projects.value = await listCloudProjects(client, userId)
     } catch (err) {
       projectsError.value = cloudErrorMessage(err)
     } finally {

@@ -119,10 +119,15 @@ export async function saveProjectVersion(
   }
 }
 
-export async function listCloudProjects(client: CirkuSupabase): Promise<CloudProjectRow[]> {
+/** Only the owner's projects: RLS also lets everyone read public projects. */
+export async function listCloudProjects(
+  client: CirkuSupabase,
+  ownerId: string,
+): Promise<CloudProjectRow[]> {
   const { data, error } = await client
     .from('projects')
     .select('id, local_id, title, updated_at, size_bytes, thumbnail_path, current_version_id')
+    .eq('owner_id', ownerId)
     .order('updated_at', { ascending: false })
   throwIf(error)
   return (data ?? []).map((r) => ({

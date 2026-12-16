@@ -43,6 +43,19 @@ describe('cloud sync store', () => {
 
   afterEach(() => resetSupabaseForTests())
 
+  it('lists only my own projects in Open from cloud', async () => {
+    const eq = vi.fn(() => ({ order: async () => ({ data: [], error: null }) }))
+    const client = {
+      rpc: vi.fn(async () => ({ data: 0, error: null })),
+      from: () => ({ select: () => ({ eq }) }),
+    } as unknown as CirkuSupabase
+    setSupabaseForTests(client)
+    const cloud = useCloudSyncStore()
+    await cloud.refreshProjects(createMockPlatform())
+    expect(eq).toHaveBeenCalledWith('owner_id', 'user-1')
+    expect(cloud.projectsError).toBeNull()
+  })
+
   it('asks once, then syncs every save and remembers the base version', async () => {
     const { client, rpc } = fakeClient([
       { data: { status: 'ok', project_id: 'p1', version_id: 'v1', created_at: 'x' }, error: null },
