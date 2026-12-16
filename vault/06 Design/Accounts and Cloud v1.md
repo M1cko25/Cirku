@@ -55,6 +55,11 @@ updated: 2026-12-16
   **Private in my cloud** · **Unlisted (anyone with link)** · **Public**. Public and unlisted parts keep
   the "AI-made, unverified" badge if they had it.
 - Upload shows a progress bar on the part card; size limit message if too big.
+- **Updating an uploaded part** (approved by Mico 2026-12-16, "ok"): when a custom part that is already in the
+  cloud is edited, its card in My parts shows a small orange **"Changed"** badge next to the visibility button.
+  The visibility menu gets a new top item **"Upload new version"** (usual progress bar on the card). Projects
+  that already use the old version keep it; people who add the part afterwards get the new one. Nothing
+  uploads by itself; without an upload the badge just stays.
 
 ## E. Limits (4.7)
 - Messages, not new screens: "This model is too big to upload (max 50 MB)", "You've made many share
