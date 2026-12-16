@@ -36,7 +36,7 @@ Root entry point for agents: `../AGENTS.md`.
 ## 05 Research
 - [[Competitors]] — Wokwi, Tinkercad, Packet Tracer, Proteus
 - [[Market Analysis]] — market size, 13 competitors, users, pricing, recommendations (by Ken bot; figures unverified)
-- [[Perf Check 50 Parts]] — step 1.8 frame-rate check: Windows passes (144 fps with 50 parts); macOS and Linux still to run
+- [[Perf Check 50 Parts]] — step 1.8 frame-rate check: Windows passes (144 fps with 50 parts); macOS and Linux still to run. Step 3.10 world check: High 104/67 fps idle, but 23–35 fps while the simulation runs (CPU-bound main thread); UHD 620 not tested
 
 ## 06 Design
 - [[Editor Shell v1]] — written UI description of the Phase 1 editor (layout, top bar, parts panel, 3D viewport, inspector); approved by Mico 2026-12-15, implemented in steps 1.2–1.3 (`06 Design/assets/phase-1-editor-shell.png`)
@@ -44,7 +44,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Save and Open v1]] — UI description for step 1.6 (File menu, save/open .cirku, unsaved prompt, crash recovery); approved 2026-12-15, implemented in step 1.6 (`06 Design/assets/phase-1-save-open.png`)
 - [[Part Inspector v1]] — UI description for step 1.7 (editable header, Rotation, Properties with SI units/swatches/reset/read-only facts, Pins with custom labels & 3D hover highlight, Duplicate & Delete); approved 2026-12-15, implemented in step 1.7 (`06 Design/assets/phase-1-part-inspector.png`)
 - [[Wiring and Running v1]] — Phase 2 screens (wiring, 2D breadboard + Split, code editor, run controls, serial, plotter, electrical checks, local `arduino-cli` compile & compilers settings); approved 2026-12-15, implemented in steps 2.4–2.11 (`06 Design/assets/phase-2-wiring.png`, `06 Design/assets/phase-2-running.png`)
-- [[World and Custom Parts v1]] — Phase 3 screens (World panel, walking person, model import and setup, custom part builder, low graphics option); approved 2026-12-16
+- [[World and Custom Parts v1]] — Phase 3 screens (World panel, walking person, model import and setup, custom part builder, low graphics option); approved 2026-12-16, implemented in steps 3.5–3.10 (`06 Design/assets/phase-3-world.png`, `06 Design/assets/phase-3-part-builder.png`)
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
 - [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images
 - [[3D Assets Wave 1]] — 19 more models: pots, RGB LED, diodes, transistors, TO-220 parts, capacitors, jumper wire ends

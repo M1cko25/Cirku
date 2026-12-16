@@ -30,6 +30,8 @@ export function useEditorShortcuts() {
       filesStore.missingRecentPrompt ||
       editorStore.diagnosticsOpen ||
       editorStore.settingsOpen ||
+      editorStore.pendingModelImport ||
+      editorStore.modelSetupId ||
       compilerStore.pendingCorePrompt,
     )
   }
@@ -81,8 +83,24 @@ export function useEditorShortcuts() {
       }
     }
 
-    // Esc cancels placement or draft wire first, then exits fullscreen, then deselects.
+    // Enter finishes drawing a walking-person path (World and Custom Parts v1 B).
+    if (
+      event.key === 'Enter' &&
+      editorStore.drawingPathPersonId &&
+      !isEditableTarget(event.target)
+    ) {
+      event.preventDefault()
+      editorStore.stopDrawingPersonPath()
+      return
+    }
+
+    // Esc cancels placement, path drawing, or draft wire first, then exits fullscreen, then deselects.
     if (event.key === 'Escape') {
+      if (editorStore.drawingPathPersonId) {
+        event.preventDefault()
+        editorStore.stopDrawingPersonPath()
+        return
+      }
       if (editorStore.placing) {
         event.preventDefault()
         editorStore.cancelPlacing()
@@ -229,6 +247,17 @@ export function useEditorShortcuts() {
         const id = editorStore.selectedPartId
         projectStore.run('remove_part', { id })
         editorStore.selectPart(null)
+        return
+      }
+      if (editorStore.selectedModelId) {
+        const model = (projectStore.project.scene.models ?? []).find(
+          (m) => m.id === editorStore.selectedModelId,
+        )
+        if (model && !model.locked) {
+          event.preventDefault()
+          projectStore.run('remove_model', { id: model.id })
+          editorStore.selectModel(null)
+        }
       }
     }
   }

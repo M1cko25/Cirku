@@ -43,7 +43,7 @@ describe('layoutStorage', () => {
       leftWidth: 9999,
       rightWidth: 10,
       bottomHeight: -50,
-      activeLeftTab: 'world' as never,
+      activeLeftTab: 'unknown-tab' as never,
       activeBottomTab: 'console' as never,
     })
     expect(clamped.leftWidth).toBe(LAYOUT_BOUNDS.leftMax)
@@ -52,6 +52,9 @@ describe('layoutStorage', () => {
     expect(clamped.activeLeftTab).toBe('parts')
     expect(clamped.activeBottomTab).toBe(DEFAULT_LAYOUT.activeBottomTab)
     expect(clampLayout({ activeBottomTab: 'plotter' }).activeBottomTab).toBe('plotter')
+
+    const withWorld = clampLayout({ activeLeftTab: 'world' })
+    expect(withWorld.activeLeftTab).toBe('world')
   })
 
   it('saves and reloads valid layout preferences', () => {

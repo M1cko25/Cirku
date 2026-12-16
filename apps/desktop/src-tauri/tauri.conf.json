@@ -28,7 +28,8 @@
     "targets": "all",
     "externalBin": ["binaries/arduino-cli"],
     "resources": {
-      "resources/arduino-data/": "arduino-data/"
+      "resources/arduino-data/": "arduino-data/",
+      "resources/arduino-libraries/": "arduino-libraries/"
     },
     "icon": [
       "icons/32x32.png",

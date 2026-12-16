@@ -2,15 +2,20 @@
 import { computed, ref, watch } from 'vue'
 import {
   CirkuViewport,
+  detectModelFormat,
   type PartTransform,
   type SceneCameraPose,
   type Vec3,
+  type ViewportDayNightState,
   type ViewportPartItem,
+  type ViewportPersonItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportSceneModelItem,
   type ViewportProjectedBadge,
   type ViewportWireItem,
+  type ViewportZoneItem,
 } from '@cirku/scene'
 import Breadboard2DView from '@/components/scene/Breadboard2DView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
@@ -21,19 +26,30 @@ import { getCatalogPart } from '@/services/partsCatalog'
 import {
   buildProjectNetsSummary,
   countSignalWires,
-  formatPinHoverTooltip,
+  getOccupiedPinKeys,
+  getWirePinInteractionState,
+  isPinOccupied,
   pickAutoWireColor,
 } from '@/services/wireService'
 import { useEditorStore } from '@/stores/editor'
+import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const simStore = useSimulationStore()
+const graphicsStore = useGraphicsStore()
+
+function onFps(fps: number) {
+  editorStore.setFps(fps)
+  // Auto graphics only reacts while the window is visible (hidden tabs report throttled fps).
+  graphicsStore.reportFps(fps, performance.now(), !document.hidden)
+}
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
+const isFileDragOver = ref(false)
 const projectedBadges = ref<ViewportProjectedBadge[]>([])
 
 const viewportParts = computed<ViewportPartItem[]>(() =>
@@ -42,6 +58,7 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
     const rawColor = Object.hasOwn(part.properties, 'color')
       ? part.properties.color
       : catalog?.properties.color
+    const visual = simStore.partVisualByPartId[part.id]
     return {
       id: part.id,
       partId: part.partId,
@@ -51,6 +68,25 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       ledColor: typeof rawColor === 'string' ? rawColor : undefined,
       ledBrightness: simStore.ledBrightnessByPartId[part.id] ?? 0,
       boardLeds: simStore.boardLedsByPartId[part.id],
+      servoAngleDeg: visual?.kind === 'servo' ? visual.angleDeg : undefined,
+      relayState:
+        visual?.kind === 'relay'
+          ? { powered: simStore.isEditingLocked, energized: visual.energized }
+          : undefined,
+      oledState:
+        visual?.kind === 'oled'
+          ? {
+              width: visual.width,
+              height: visual.height,
+              framebuffer: visual.framebuffer,
+              displayOn: visual.displayOn,
+              inverted: visual.inverted,
+            }
+          : undefined,
+      neoPixelState:
+        visual?.kind === 'neopixel'
+          ? { pixelsRgb: visual.pixelsRgb, pixelCount: visual.pixelCount }
+          : undefined,
       pressed: simStore.pressedButtonIds.has(part.id),
       potRatio: simStore.getPotRatio(part.id),
       position: part.transform.position,
@@ -72,6 +108,138 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
   })),
 )
 
+const viewportModels = computed<ViewportSceneModelItem[]>(() =>
+  (projectStore.project.scene.models ?? []).map((model) => ({
+    id: model.id,
+    name: model.name,
+    glbBase64: model.glbBase64,
+    position: model.transform.position,
+    rotation: model.transform.rotation,
+    scale: model.transform.scale,
+    visible: model.visible,
+    locked: model.locked,
+    role: model.role,
+    surfaces: model.setup?.surfaces,
+    mountPoints: model.setup?.mountPoints,
+    movingParts: model.setup?.movingParts,
+  })),
+)
+
+function onModelTransformCommit(id: string, transform: PartTransform) {
+  projectStore.run('update_model', { id, transform })
+}
+
+function onViewportDragOver(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  isFileDragOver.value = true
+}
+
+function onViewportDragLeave(event: DragEvent) {
+  if (event.currentTarget === event.target) {
+    isFileDragOver.value = false
+  }
+}
+
+async function onViewportDrop(event: DragEvent) {
+  isFileDragOver.value = false
+  const files = event.dataTransfer?.files
+  if (!files || files.length === 0) return
+  const modelFile = Array.from(files).find((f) => detectModelFormat(f.name) !== null)
+  if (!modelFile) return
+  event.preventDefault()
+  const buf = await modelFile.arrayBuffer()
+  editorStore.openModelImport({
+    fileName: modelFile.name,
+    bytes: new Uint8Array(buf),
+  })
+}
+
+const viewportDayNight = computed<ViewportDayNightState>(() => ({
+  hourOfDay: simStore.currentHourOfDay,
+  active: simStore.isDayNightVisualActive,
+}))
+
+const viewportZones = computed<ViewportZoneItem[]>(() => {
+  const result: ViewportZoneItem[] = []
+  for (const z of projectStore.project.environment.zones ?? []) {
+    if (z.shape.kind !== 'box') continue
+    result.push({
+      id: z.id,
+      name: z.name,
+      min: z.shape.min,
+      max: z.shape.max,
+      selected: editorStore.selectedZoneId === z.id,
+      enabled: z.enabled !== false,
+    })
+  }
+  return result
+})
+
+const viewportPeople = computed<ViewportPersonItem[]>(() => {
+  const evaluatedById = new Map(simStore.evaluatedPeople.map((p) => [p.id, p]))
+  return (projectStore.project.environment.people ?? []).map((p) => {
+    const state = evaluatedById.get(p.id)
+    const fallbackPos = p.waypoints[0] ?? ([0, 0, 1] as Vec3)
+    return {
+      id: p.id,
+      name: p.name,
+      position: state ? [...state.position] : [...fallbackPos],
+      yawRad: state ? state.yawRad : 0,
+      waypoints: p.waypoints,
+      loopMode: p.loopMode,
+      visible: p.visible,
+      selected: editorStore.selectedPersonId === p.id,
+      isDrawingPath: editorStore.drawingPathPersonId === p.id,
+    }
+  })
+})
+
+function onZoneResizeCommit(zoneId: string, min: Vec3, max: Vec3) {
+  projectStore.run('update_zone', {
+    id: zoneId,
+    shape: { kind: 'box', min, max },
+  })
+}
+
+function onPersonSelect(personId: string) {
+  editorStore.selectPerson(personId)
+  if (editorStore.activeLeftTab !== 'world') {
+    editorStore.selectLeftTab('world')
+  }
+}
+
+function onPersonWaypointAdd(personId: string, point: Vec3) {
+  const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
+  if (!person) return
+  projectStore.run('update_person', {
+    id: personId,
+    waypoints: [...person.waypoints, point],
+  })
+}
+
+function onPersonWaypointMove(personId: string, index: number, point: Vec3) {
+  const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
+  if (!person || index < 0 || index >= person.waypoints.length) return
+  const next = person.waypoints.map((w, idx) => (idx === index ? point : w))
+  projectStore.run('update_person', {
+    id: personId,
+    waypoints: next,
+  })
+}
+
+function onPersonWaypointDelete(personId: string, index: number) {
+  const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
+  if (!person || person.waypoints.length <= 1 || index < 0 || index >= person.waypoints.length) {
+    return
+  }
+  const next = person.waypoints.filter((_, idx) => idx !== index)
+  projectStore.run('update_person', {
+    id: personId,
+    waypoints: next,
+  })
+}
+
 const projectNets = computed(() => buildProjectNetsSummary(projectStore.project))
 
 const activeHighlightedNet = computed(() =>
@@ -88,18 +256,25 @@ const highlightedNetPins = computed<readonly ViewportPinHighlight[]>(
   () => activeHighlightedNet.value?.pins ?? [],
 )
 
+const occupiedPinKeys = computed<readonly string[]>(() => [
+  ...getOccupiedPinKeys(projectStore.project),
+])
+
 const hoveredPinTooltip = computed(() => {
   const pick = editorStore.hoveredWirePin
   if (!pick) return null
-  const part = projectStore.project.parts.find((p) => p.id === pick.partInstanceId)
-  const info = formatPinHoverTooltip(part, pick.pinId)
+  const interaction = getWirePinInteractionState(projectStore.project, {
+    partInstanceId: pick.partInstanceId,
+    pinId: pick.pinId,
+  })
   const el = containerRef.value
   const maxW = el ? el.clientWidth : 800
   const maxH = el ? el.clientHeight : 500
-  const left = Math.min(Math.max(pick.screenX + 14, 12), Math.max(12, maxW - 280))
+  const left = Math.min(Math.max(pick.screenX + 14, 12), Math.max(12, maxW - 320))
   const top = Math.min(Math.max(pick.screenY - 46, 12), Math.max(12, maxH - 56))
   return {
-    ...info,
+    ...interaction.tooltip,
+    occupied: interaction.occupied,
     style: { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` },
   }
 })
@@ -187,6 +362,7 @@ function onPinHover(pick: ViewportPinPick | null) {
 function onWireStart(pick: ViewportPinPick) {
   if (simStore.isEditingLocked) return
   const from = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
+  if (isPinOccupied(projectStore.project, from)) return
   const color = pickAutoWireColor({
     from,
     parts: projectStore.project.parts,
@@ -205,6 +381,9 @@ function onWireFinish(pick: ViewportPinPick) {
   const draft = editorStore.draftWire
   if (!draft) return
   const to = { partInstanceId: pick.partInstanceId, pinId: pick.pinId }
+  if (isPinOccupied(projectStore.project, draft.from) || isPinOccupied(projectStore.project, to)) {
+    return
+  }
   const color = pickAutoWireColor({
     from: draft.from,
     to,
@@ -269,7 +448,13 @@ watch(
 </script>
 
 <template>
-  <div ref="containerRef" class="relative flex min-h-0 flex-1 overflow-hidden bg-cirku-viewport">
+  <div
+    ref="containerRef"
+    class="relative flex min-h-0 flex-1 overflow-hidden bg-cirku-viewport"
+    @dragover="onViewportDragOver"
+    @dragleave="onViewportDragLeave"
+    @drop="void onViewportDrop($event)"
+  >
     <!-- 3D Pane (shown in '3d' and 'split' modes) -->
     <div
       v-if="editorStore.viewMode === '3d' || editorStore.viewMode === 'split'"
@@ -277,15 +462,23 @@ watch(
     >
       <CirkuViewport
         ref="viewportRef"
+        :graphics="graphicsStore.profile"
         :camera="projectStore.project.scene.camera"
         :camera-request="editorStore.cameraRequest"
         :parts="viewportParts"
         :wires="viewportWires"
+        :models="viewportModels"
+        :zones="viewportZones"
+        :people="viewportPeople"
+        :day-night="viewportDayNight"
+        :drawing-path-person-id="editorStore.drawingPathPersonId"
         :selected-part-id="editorStore.selectedPartId"
         :selected-wire-id="editorStore.selectedWireId"
+        :selected-model-id="editorStore.selectedModelId"
         :highlighted-pin="editorStore.hoveredPin"
         :highlighted-wire-ids="highlightedWireIds"
         :highlighted-net-pins="highlightedNetPins"
+        :occupied-pin-keys="occupiedPinKeys"
         :draft-wire="editorStore.draftWire"
         :floating-badges="simStore.floatingBadges"
         :active-tool="editorStore.activeTool"
@@ -296,6 +489,8 @@ watch(
         @camera-move-start="editorStore.dismissCameraHint()"
         @select-part="editorStore.selectPart"
         @select-wire="editorStore.selectWire"
+        @select-model="editorStore.selectModel"
+        @model-transform-commit="onModelTransformCommit"
         @pin-hover="onPinHover"
         @wire-start="onWireStart"
         @wire-add-bend="onWireAddBend"
@@ -308,7 +503,12 @@ watch(
         @part-transform-end="onPartTransformEnd"
         @placing-pose-change="onPlacingPoseChange"
         @model-error="onModelError"
-        @fps="editorStore.setFps"
+        @zone-resize-commit="onZoneResizeCommit"
+        @person-select="onPersonSelect"
+        @person-waypoint-add="onPersonWaypointAdd"
+        @person-waypoint-move="onPersonWaypointMove"
+        @person-waypoint-delete="onPersonWaypointDelete"
+        @fps="onFps"
       />
 
       <!-- Live floating pin change badges (2.5, 04-running-serial.png) -->
@@ -328,14 +528,30 @@ watch(
         {{ badge.text }}
       </div>
 
-      <!-- Dark pin/hole hover tooltip (Wire tool) -->
+      <!-- Walking-person path drawing hint badge -->
+      <div
+        v-if="editorStore.drawingPathPersonId"
+        class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
+      >
+        Click on the floor to add path points · Enter to finish · Right-click a dot to delete
+      </div>
+
+      <!-- Dark pin/hole hover tooltip (Wire tool; red when pin/hole is occupied) -->
       <div
         v-if="hoveredPinTooltip"
         :style="hoveredPinTooltip.style"
-        class="pointer-events-none absolute z-20 flex flex-col rounded-lg bg-cirku-inverse/95 px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none"
+        :class="[
+          'pointer-events-none absolute z-20 flex flex-col rounded-lg px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none',
+          hoveredPinTooltip.occupied
+            ? 'border border-red-400/80 bg-red-700/95'
+            : 'bg-cirku-inverse/95',
+        ]"
       >
         <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
-        <span v-if="hoveredPinTooltip.detail" class="text-[10px] text-white/75">
+        <span
+          v-if="hoveredPinTooltip.detail"
+          :class="['text-[10px]', hoveredPinTooltip.occupied ? 'text-red-100' : 'text-white/75']"
+        >
           {{ hoveredPinTooltip.detail }}
         </span>
       </div>
@@ -355,6 +571,16 @@ watch(
       ]"
     >
       <Breadboard2DView />
+    </div>
+
+    <!-- Drag-and-drop 3D model overlay (World and Custom Parts v1 C) -->
+    <div
+      v-if="isFileDragOver"
+      class="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-brand bg-brand/10 backdrop-blur-[1px]"
+    >
+      <div class="rounded-lg bg-cirku-panel px-4 py-2.5 text-xs font-semibold text-brand shadow-md">
+        Drop 3D model to import (.glb, .gltf, .obj, .stl)
+      </div>
     </div>
 
     <!-- Wire-drawing hint badge -->

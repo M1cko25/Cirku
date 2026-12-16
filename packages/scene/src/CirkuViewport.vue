@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { TresCanvas } from '@tresjs/core'
-import { SCENE_DEFAULTS } from './defaults'
+import { PCFShadowMap, PCFSoftShadowMap } from 'three'
+import {
+  GRAPHICS_PROFILES,
+  resolveFrameLimit,
+  resolvePixelRatio,
+  simplifyLighting,
+  type GraphicsProfile,
+} from './graphics'
 import SceneRig from './SceneRig.vue'
 import type {
   SceneCameraPose,
@@ -18,34 +25,58 @@ import type {
   ViewportWireItem,
 } from './camera'
 import type { PartTransform } from './placementMath'
+import type { ViewportSceneModelItem } from './modelSetupVisuals'
+import {
+  computeDayNightLighting,
+  type ViewportDayNightState,
+  type ViewportPersonItem,
+  type ViewportZoneItem,
+} from './worldVisuals'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     camera: SceneCameraPose
     cameraRequest?: ViewportCameraRequest | null
     parts?: readonly ViewportPartItem[]
     wires?: readonly ViewportWireItem[]
+    models?: readonly ViewportSceneModelItem[]
+    zones?: readonly ViewportZoneItem[]
+    people?: readonly ViewportPersonItem[]
+    dayNight?: ViewportDayNightState
+    drawingPathPersonId?: string | null
     selectedPartId?: string | null
     selectedWireId?: string | null
+    selectedModelId?: string | null
     highlightedPin?: ViewportPinHighlight | null
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
+    occupiedPinKeys?: readonly string[]
     draftWire?: ViewportDraftWire | null
     floatingBadges?: readonly ViewportFloatingBadge[]
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
     locked?: boolean
+    /** Graphics quality (step 3.10). Rendering only; never affects the simulation. */
+    graphics?: GraphicsProfile
   }>(),
   {
+    graphics: () => GRAPHICS_PROFILES.high,
     cameraRequest: null,
     parts: () => [],
     wires: () => [],
+    models: () => [],
+    zones: () => [],
+    people: () => [],
+    dayNight: () => ({ hourOfDay: 12, active: false }),
+    drawingPathPersonId: null,
     selectedPartId: null,
     selectedWireId: null,
+    selectedModelId: null,
     highlightedPin: null,
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
+    occupiedPinKeys: () => [],
     draftWire: null,
     floatingBadges: () => [],
     activeTool: 'select',
@@ -60,6 +91,8 @@ const emit = defineEmits<{
   cameraMoveStart: []
   selectPart: [id: string | null]
   selectWire: [id: string | null]
+  selectModel: [id: string | null]
+  modelTransformCommit: [id: string, transform: PartTransform]
   pinHover: [pick: ViewportPinPick | null]
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
@@ -75,8 +108,23 @@ const emit = defineEmits<{
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
   ]
   hoverChange: [id: string | null]
+  zoneResizeCommit: [zoneId: string, min: Vec3, max: Vec3]
+  personSelect: [personId: string]
+  personWaypointAdd: [personId: string, point: Vec3]
+  personWaypointMove: [personId: string, index: number, point: Vec3]
+  personWaypointDelete: [personId: string, index: number]
   fps: [fps: number]
 }>()
+
+const lighting = computed(() => {
+  const l = computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active)
+  return props.graphics.simpleLighting ? simplifyLighting(l) : l
+})
+
+const frameLimit = computed(() => resolveFrameLimit(props.graphics))
+const pixelRatio = computed(() =>
+  resolvePixelRatio(props.graphics, typeof window === 'undefined' ? 1 : window.devicePixelRatio),
+)
 
 const rigRef = ref<InstanceType<typeof SceneRig> | null>(null)
 
@@ -96,13 +144,16 @@ defineExpose({
       width: '100%',
       height: '100%',
       overflow: 'hidden',
-      backgroundColor: SCENE_DEFAULTS.background,
+      backgroundColor: lighting.backgroundColor,
     }"
     @contextmenu.prevent
   >
     <TresCanvas
-      :clear-color="SCENE_DEFAULTS.background"
-      shadows
+      :clear-color="lighting.backgroundColor"
+      :shadows="graphics.shadows"
+      :shadow-map-type="graphics.softShadows ? PCFSoftShadowMap : PCFShadowMap"
+      :dpr="pixelRatio"
+      :fps-limit="frameLimit"
       style="display: block; width: 100%; height: 100%"
     >
       <SceneRig
@@ -111,21 +162,31 @@ defineExpose({
         :camera-request="cameraRequest"
         :parts="parts"
         :wires="wires"
+        :models="models"
+        :zones="zones"
+        :people="people"
+        :day-night="dayNight"
+        :drawing-path-person-id="drawingPathPersonId"
         :selected-part-id="selectedPartId"
         :selected-wire-id="selectedWireId"
+        :selected-model-id="selectedModelId"
         :highlighted-pin="highlightedPin"
         :highlighted-wire-ids="highlightedWireIds"
         :highlighted-net-pins="highlightedNetPins"
+        :occupied-pin-keys="occupiedPinKeys"
         :draft-wire="draftWire"
         :floating-badges="floatingBadges"
         :active-tool="activeTool"
         :grid-snap-m="gridSnapM"
         :placing="placing"
         :locked="locked"
+        :graphics="graphics"
         @camera-change="emit('cameraChange', $event)"
         @camera-move-start="emit('cameraMoveStart')"
         @select-part="emit('selectPart', $event)"
         @select-wire="emit('selectWire', $event)"
+        @select-model="emit('selectModel', $event)"
+        @model-transform-commit="(id, transform) => emit('modelTransformCommit', id, transform)"
         @pin-hover="emit('pinHover', $event)"
         @wire-start="emit('wireStart', $event)"
         @wire-add-bend="emit('wireAddBend', $event)"
@@ -139,6 +200,13 @@ defineExpose({
         @placing-pose-change="emit('placingPoseChange', $event)"
         @model-error="emit('modelError', $event)"
         @hover-change="emit('hoverChange', $event)"
+        @zone-resize-commit="(zoneId, min, max) => emit('zoneResizeCommit', zoneId, min, max)"
+        @person-select="emit('personSelect', $event)"
+        @person-waypoint-add="(personId, point) => emit('personWaypointAdd', personId, point)"
+        @person-waypoint-move="
+          (personId, index, point) => emit('personWaypointMove', personId, index, point)
+        "
+        @person-waypoint-delete="(personId, index) => emit('personWaypointDelete', personId, index)"
         @fps="emit('fps', $event)"
       />
     </TresCanvas>

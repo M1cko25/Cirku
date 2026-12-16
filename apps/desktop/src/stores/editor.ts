@@ -3,6 +3,7 @@ import { ref, shallowRef } from 'vue'
 import type { PinRef, Transform } from '@cirku/project-format'
 import { rotateYawStep, type Vec3 } from '@cirku/scene'
 import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
+import type { PickedModelFile } from '@/services/modelImportService'
 import type {
   BottomTab,
   CameraPresetId,
@@ -17,6 +18,7 @@ import type {
   PlacingLandingPose,
   PlacingState,
   QuickPlaceRequest,
+  SettingsSection,
   ViewMode,
   ViewportTool,
 } from '@/types/layout'
@@ -35,6 +37,12 @@ export const useEditorStore = defineStore('editor', () => {
 
   const selectedPartId = ref<string | null>(null)
   const selectedWireId = ref<string | null>(null)
+  const selectedModelId = ref<string | null>(null)
+  const selectedZoneId = ref<string | null>(null)
+  const selectedPersonId = ref<string | null>(null)
+  const drawingPathPersonId = ref<string | null>(null)
+  const pendingModelImport = shallowRef<PickedModelFile | null>(null)
+  const modelSetupId = ref<string | null>(null)
   const highlightedNetId = ref<string | null>(null)
   const draftWire = shallowRef<DraftWireState | null>(null)
   const hoveredWirePin = shallowRef<HoveredWirePin | null>(null)
@@ -50,6 +58,8 @@ export const useEditorStore = defineStore('editor', () => {
   const activeTool = ref<ViewportTool>('select')
   const viewMode = ref<ViewMode>('3d')
   const settingsOpen = ref(false)
+  /** Which Settings tab is shown: Compilers (Phase 2) or Graphics (step 3.10). */
+  const settingsSection = ref<SettingsSection>('compilers')
   const cameraHintDismissed = ref(false)
   const fps = ref(60)
   const diagnosticsOpen = ref(false)
@@ -142,6 +152,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedPartId.value = id
     if (id !== null) {
       selectedWireId.value = null
+      selectedModelId.value = null
       highlightedNetId.value = null
     }
     if (liveTransform.value && liveTransform.value.partId !== id) {
@@ -156,8 +167,56 @@ export const useEditorStore = defineStore('editor', () => {
     selectedWireId.value = id
     if (id !== null) {
       selectedPartId.value = null
+      selectedModelId.value = null
       highlightedNetId.value = null
     }
+  }
+
+  function selectModel(id: string | null) {
+    selectedModelId.value = id
+    if (id !== null) {
+      selectedPartId.value = null
+      selectedWireId.value = null
+      highlightedNetId.value = null
+    }
+  }
+
+  function openModelImport(file: PickedModelFile) {
+    pendingModelImport.value = file
+  }
+
+  function closeModelImport() {
+    pendingModelImport.value = null
+  }
+
+  function openModelSetup(modelId: string) {
+    modelSetupId.value = modelId
+  }
+
+  function closeModelSetup() {
+    modelSetupId.value = null
+  }
+
+  function selectZone(id: string | null) {
+    selectedZoneId.value = id
+  }
+
+  function selectPerson(id: string | null) {
+    selectedPersonId.value = id
+    if (drawingPathPersonId.value && drawingPathPersonId.value !== id) {
+      drawingPathPersonId.value = null
+    }
+  }
+
+  function startDrawingPersonPath(personId: string) {
+    selectedPersonId.value = personId
+    drawingPathPersonId.value = personId
+    draftWire.value = null
+    placing.value = null
+  }
+
+  function stopDrawingPersonPath() {
+    drawingPathPersonId.value = null
   }
 
   function toggleHighlightNet(netId: string | null) {
@@ -225,6 +284,17 @@ export const useEditorStore = defineStore('editor', () => {
     ]
   }
 
+  function setWiringProblems(wiringProblems: readonly Omit<EditorProblem, 'source'>[]) {
+    const kept = problems.value.filter((p) => p.source !== 'wiring')
+    problems.value = [
+      ...kept,
+      ...wiringProblems.map((p) => ({
+        ...p,
+        source: 'wiring' as const,
+      })),
+    ]
+  }
+
   function setErcProblems(ercProblems: readonly EditorProblem[]) {
     const kept = problems.value.filter((p) => p.source !== 'erc')
     problems.value = [
@@ -256,8 +326,14 @@ export const useEditorStore = defineStore('editor', () => {
     viewMode.value = mode
   }
 
-  function setSettingsOpen(open: boolean) {
+  /** Open or close Settings; pass a section to jump to it (the fps readout opens Graphics). */
+  function setSettingsOpen(open: boolean, section?: SettingsSection) {
+    if (section) settingsSection.value = section
     settingsOpen.value = open
+  }
+
+  function setSettingsSection(section: SettingsSection) {
+    settingsSection.value = section
   }
 
   function togglePartVisibility(id: string) {
@@ -422,6 +498,12 @@ export const useEditorStore = defineStore('editor', () => {
     activeBottomTab,
     selectedPartId,
     selectedWireId,
+    selectedModelId,
+    selectedZoneId,
+    selectedPersonId,
+    drawingPathPersonId,
+    pendingModelImport,
+    modelSetupId,
     highlightedNetId,
     draftWire,
     hoveredWirePin,
@@ -431,6 +513,7 @@ export const useEditorStore = defineStore('editor', () => {
     activeTool,
     viewMode,
     settingsOpen,
+    settingsSection,
     cameraHintDismissed,
     fps,
     diagnosticsOpen,
@@ -453,6 +536,15 @@ export const useEditorStore = defineStore('editor', () => {
     setBottomHeight,
     selectPart,
     selectWire,
+    selectModel,
+    openModelImport,
+    closeModelImport,
+    openModelSetup,
+    closeModelSetup,
+    selectZone,
+    selectPerson,
+    startDrawingPersonPath,
+    stopDrawingPersonPath,
     toggleHighlightNet,
     startDraftWire,
     addDraftWireBend,
@@ -462,6 +554,7 @@ export const useEditorStore = defineStore('editor', () => {
     openBottomTab,
     requestCodeReveal,
     setCompilerProblems,
+    setWiringProblems,
     setErcProblems,
     setActiveTool,
     setViewMode,
@@ -477,6 +570,7 @@ export const useEditorStore = defineStore('editor', () => {
     requestCameraFocus,
     requestCameraHome,
     setDiagnosticsOpen,
+    setSettingsSection,
     startPlacing,
     updatePlacingPointer,
     setPlacingFreeSnap,

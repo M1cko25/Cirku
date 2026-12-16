@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useCompilerStore } from '@/stores/compiler'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useEditorStore } from '@/stores/editor'
+import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 
@@ -9,6 +11,7 @@ const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
+const graphicsStore = useGraphicsStore()
 
 const boardStatusText = computed(() => {
   const board = compilerStore.resolvedActiveBoard
@@ -57,6 +60,19 @@ const simRateText = computed(() => {
     </div>
 
     <div class="flex items-center gap-2.5">
+      <template v-if="graphicsStore.noteText">
+        <span class="text-cirku-text" data-testid="graphics-auto-note">{{
+          graphicsStore.noteText
+        }}</span>
+        <button
+          type="button"
+          class="rounded px-1 py-0.5 text-[11px] font-medium text-brand transition-colors hover:bg-cirku-subtle"
+          @click="graphicsStore.undoAutoStep()"
+        >
+          Undo
+        </button>
+        <span class="text-cirku-border-strong" aria-hidden="true">·</span>
+      </template>
       <button
         type="button"
         class="rounded px-1 py-0.5 text-[11px] text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
@@ -67,7 +83,19 @@ const simRateText = computed(() => {
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
       <span class="font-mono">{{ simRateText }}</span>
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
-      <span class="font-mono">{{ editorStore.fps }} fps</span>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            data-testid="status-fps"
+            class="rounded px-1 py-0.5 font-mono text-[11px] text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
+            @click="editorStore.setSettingsOpen(true, 'graphics')"
+          >
+            {{ editorStore.fps }} fps
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top">Graphics: {{ graphicsStore.label }}</TooltipContent>
+      </Tooltip>
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
       <span>{{ projectStore.isDirty ? 'Not saved' : 'Saved locally' }}</span>
     </div>

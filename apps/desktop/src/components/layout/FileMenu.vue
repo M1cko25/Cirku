@@ -6,6 +6,7 @@ import {
   FilePlus2,
   Folder,
   FolderOpen,
+  Import,
   LogOut,
   Save,
   SaveAll,
@@ -24,12 +25,20 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { pickModelFileFromDialog } from '@/services/modelImportService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 
 const platform = usePlatform()
 const editorStore = useEditorStore()
 const filesStore = useProjectFilesStore()
+
+async function onImportModel() {
+  const picked = await pickModelFileFromDialog(platform)
+  if (picked) {
+    editorStore.openModelImport(picked)
+  }
+}
 
 const modKey = computed(() => (platform.os === 'macos' ? 'Cmd' : 'Ctrl'))
 
@@ -139,6 +148,13 @@ function onOpenChange(open: boolean) {
         <SaveAll class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Save as…</span>
         <DropdownMenuShortcut>{{ modKey }}+Shift+S</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuSeparator />
+
+      <DropdownMenuItem @select="void onImportModel()">
+        <Import class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Import model…</span>
       </DropdownMenuItem>
 
       <DropdownMenuSeparator />

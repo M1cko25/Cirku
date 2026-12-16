@@ -81,11 +81,19 @@ export interface Platform {
   openFileDialog(options?: OpenFileDialogOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileDialogOptions): Promise<string | null>
   readTextFile(path: string): Promise<string>
+  readBinaryFile(path: string): Promise<Uint8Array>
   writeTextFile(path: string, contents: string): Promise<void>
+  /** Write bytes to a path the user picked in a save dialog (e.g. a .cirkupart export). */
+  writeBinaryFile(path: string, contents: Uint8Array): Promise<void>
   getDefaultProjectsDir(): Promise<string | null>
   readAppDataTextFile(relativePath: string): Promise<string | null>
   writeAppDataTextFile(relativePath: string, contents: string): Promise<void>
   removeAppDataFile(relativePath: string): Promise<void>
+  /** Binary app-data files; scope is limited in capabilities (e.g. `custom-parts/`). */
+  readAppDataBinaryFile(relativePath: string): Promise<Uint8Array | null>
+  writeAppDataBinaryFile(relativePath: string, contents: Uint8Array): Promise<void>
+  /** File names (not paths) directly inside an app-data folder; empty if it does not exist. */
+  listAppDataDir(relativePath: string): Promise<string[]>
   checkRecentFiles(): Promise<RecentFileCheck[]>
   revealInFolder(path: string): Promise<void>
   setWindowTitle(title: string): Promise<void>

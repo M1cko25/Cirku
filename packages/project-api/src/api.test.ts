@@ -20,6 +20,41 @@ function populated() {
     from: { partInstanceId: 'uno-1', pinId: 'D13' },
     to: { partInstanceId: 'led-1', pinId: 'anode' },
   })
+  api.run('add_zone', {
+    id: 'z1',
+    name: 'Room',
+    shape: { kind: 'box', min: [-1, 0, -1], max: [1, 2, 1] },
+    fields: { temperatureC: 23, humidityPct: 50, lightLux: 400, soilMoisturePct: 40 },
+    enabled: true,
+  })
+  api.run('add_person', {
+    id: 'person-1',
+    name: 'Person 1',
+    waypoints: [
+      [-1, 0, 1],
+      [1, 0, 1],
+    ],
+    speedPreset: 'walk',
+    speedMps: 1.2,
+    loopMode: 'ping-pong',
+    paused: false,
+    visible: true,
+  })
+  api.run('add_model', {
+    id: 'model-1',
+    name: 'Living Room',
+    sourceFileName: 'room.glb',
+    sourceFormat: 'glb',
+    unitScale: 'm',
+    glbBase64: 'Z2xURg==',
+    transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+    orientationDeg: [0, 0, 0],
+    locked: true,
+    visible: true,
+    role: 'room',
+    sizeM: [4, 2.6, 3.5],
+    triangleCount: 1200,
+  })
   const withDevice = {
     ...api.project,
     devices: [
@@ -90,6 +125,120 @@ const cases: [string, Invocation][] = [
     },
   ],
   ['unregister_device', { name: 'unregister_device', input: { partInstanceId: 'uno-1' } }],
+  [
+    'update_environment',
+    {
+      name: 'update_environment',
+      input: {
+        temperatureC: 28,
+        dayNight: {
+          enabled: true,
+          startHour: 8,
+          dayLengthPreset: '1m',
+          dayLengthSimSeconds: 60,
+        },
+      },
+    },
+  ],
+  [
+    'add_zone',
+    {
+      name: 'add_zone',
+      input: {
+        id: 'z2',
+        name: 'Plant pot',
+        shape: { kind: 'box', min: [0, 0, 0], max: [0.4, 0.4, 0.4] },
+        fields: { soilMoisturePct: 75 },
+        enabled: true,
+      },
+    },
+  ],
+  [
+    'update_zone',
+    {
+      name: 'update_zone',
+      input: { id: 'z1', name: 'Kitchen', fields: { temperatureC: 27 } },
+    },
+  ],
+  ['remove_zone', { name: 'remove_zone', input: { id: 'z1' } }],
+  [
+    'add_person',
+    {
+      name: 'add_person',
+      input: {
+        id: 'person-2',
+        name: 'Person 2',
+        waypoints: [
+          [0, 0, 0],
+          [0, 0, 2],
+        ],
+        speedPreset: 'run',
+        speedMps: 2.6,
+        loopMode: 'loop',
+        paused: false,
+        visible: true,
+      },
+    },
+  ],
+  [
+    'update_person',
+    {
+      name: 'update_person',
+      input: { id: 'person-1', paused: true, speedPreset: 'slow', speedMps: 0.7 },
+    },
+  ],
+  ['remove_person', { name: 'remove_person', input: { id: 'person-1' } }],
+  [
+    'add_model',
+    {
+      name: 'add_model',
+      input: {
+        id: 'model-2',
+        name: 'Table',
+        sourceFileName: 'table.stl',
+        sourceFormat: 'stl',
+        unitScale: 'mm',
+        glbBase64: 'Z2xURg==',
+        transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+        orientationDeg: [0, 0, 0],
+        locked: false,
+        visible: true,
+        role: 'obstacle',
+        sizeM: [1.2, 0.75, 0.6],
+        triangleCount: 480,
+      },
+    },
+  ],
+  [
+    'update_model',
+    {
+      name: 'update_model',
+      input: {
+        id: 'model-1',
+        locked: false,
+        setup: {
+          surfaces: [{ meshName: 'Wall_North', material: 'concrete' }],
+          mountPoints: [
+            { id: 'mp-1', name: 'Wall above door', position: [0, 2.1, -1.7], normal: [0, 0, 1] },
+          ],
+          movingParts: [
+            {
+              id: 'mv-1',
+              name: 'Front door',
+              meshName: 'Door',
+              kind: 'hinge',
+              axis: 'y',
+              min: 0,
+              max: 90,
+              value: 0,
+            },
+          ],
+          colliders: [{ id: 'col-1', min: [-2, 0, -1.75], max: [2, 2.6, 1.75], kind: 'room' }],
+        },
+      },
+    },
+  ],
+  ['remove_model', { name: 'remove_model', input: { id: 'model-1' } }],
 ]
 
 describe('commands: execute, undo, redo', () => {

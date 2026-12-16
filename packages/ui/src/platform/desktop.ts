@@ -8,8 +8,11 @@ import {
   BaseDirectory,
   exists,
   mkdir,
+  readDir,
+  readFile,
   readTextFile,
   remove,
+  writeFile,
   writeTextFile,
 } from '@tauri-apps/plugin-fs'
 import type {
@@ -70,7 +73,9 @@ export function createDesktopPlatform(): Platform {
     },
 
     readTextFile: (path) => readTextFile(path),
+    readBinaryFile: (path) => readFile(path),
     writeTextFile: (path, contents) => writeTextFile(path, contents),
+    writeBinaryFile: (path, contents) => writeFile(path, contents),
 
     async getDefaultProjectsDir() {
       try {
@@ -107,6 +112,29 @@ export function createDesktopPlatform(): Platform {
       if (present) {
         await remove(relativePath, { baseDir: BaseDirectory.AppData })
       }
+    },
+
+    async readAppDataBinaryFile(relativePath) {
+      const present = await exists(relativePath, { baseDir: BaseDirectory.AppData })
+      if (!present) return null
+      return readFile(relativePath, { baseDir: BaseDirectory.AppData })
+    },
+
+    async writeAppDataBinaryFile(relativePath, contents) {
+      const dir = parentRelativeDir(relativePath)
+      try {
+        await mkdir(dir, { baseDir: BaseDirectory.AppData, recursive: true })
+      } catch {
+        // Parent may already exist.
+      }
+      await writeFile(relativePath, contents, { baseDir: BaseDirectory.AppData })
+    },
+
+    async listAppDataDir(relativePath) {
+      const present = await exists(relativePath, { baseDir: BaseDirectory.AppData })
+      if (!present) return []
+      const entries = await readDir(relativePath, { baseDir: BaseDirectory.AppData })
+      return entries.filter((e) => e.isFile).map((e) => e.name)
     },
 
     checkRecentFiles: () => invoke<RecentFileCheck[]>('check_recent_files'),

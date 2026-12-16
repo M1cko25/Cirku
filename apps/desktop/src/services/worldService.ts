@@ -1,0 +1,493 @@
+import { computeForwardVector } from '@cirku/parts/sdk'
+import type {
+  DayLengthPreset,
+  DayNightSettings,
+  Environment,
+  EnvironmentZoneRecord,
+  PartInstance,
+  PersonSpeedPreset,
+  ProjectDocument,
+  WalkingPersonRecord,
+} from '@cirku/project-format'
+import {
+  DayNightCycle,
+  EnvironmentModel,
+  WalkingPersonAgent,
+  WorldSimulation,
+  type EnvironmentZone,
+  type WalkingPersonState,
+} from '@cirku/sim-core'
+import { computeWorldObstaclesForModels } from './modelImportService'
+
+export const DAY_LENGTH_PRESET_SECONDS: Record<Exclude<DayLengthPreset, 'custom'>, number> = {
+  '24h': 86_400,
+  '10m': 600,
+  '1m': 60,
+}
+
+export const PERSON_SPEED_PRESET_MPS: Record<PersonSpeedPreset, number> = {
+  slow: 0.7,
+  walk: 1.2,
+  run: 2.6,
+}
+
+export const DEFAULT_DAY_NIGHT_SETTINGS: DayNightSettings = {
+  enabled: false,
+  startHour: 12,
+  dayLengthPreset: '10m',
+  dayLengthSimSeconds: 600,
+}
+
+export const DEFAULT_SOIL_MOISTURE_PCT = 40
+
+export const SENSOR_PART_IDS = new Set([
+  'dht22',
+  'dht11',
+  'ldr_module',
+  'ldr_bare',
+  'pir_hcsr501',
+  'ultrasonic_hcsr04',
+  'soil_moisture',
+])
+
+export function isSensorPartId(partId: string): boolean {
+  return SENSOR_PART_IDS.has(partId)
+}
+
+export function getDayNightSettings(env: Environment): DayNightSettings {
+  return env.dayNight ? { ...env.dayNight } : { ...DEFAULT_DAY_NIGHT_SETTINGS }
+}
+
+export function formatHourOfDay(hour: number): string {
+  const wrapped = ((hour % 24) + 24) % 24
+  const totalMinutes = Math.round(wrapped * 60) % (24 * 60)
+  const hh = Math.floor(totalMinutes / 60)
+  const mm = totalMinutes % 60
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+}
+
+export function isDaylightHour(hour: number): boolean {
+  const wrapped = ((hour % 24) + 24) % 24
+  return wrapped >= 6 && wrapped <= 18
+}
+
+function projectZoneToSimZone(zone: EnvironmentZoneRecord): EnvironmentZone {
+  return {
+    id: zone.id,
+    name: zone.name,
+    shape: zone.shape,
+    fields: {
+      temperatureC: zone.fields.temperatureC,
+      humidityPct: zone.fields.humidityPct,
+      lightLux: zone.fields.lightLux,
+      soilMoisture:
+        zone.fields.soilMoisturePct !== undefined ? zone.fields.soilMoisturePct / 100 : undefined,
+    },
+    priority: zone.priority,
+    blendRadiusM: zone.blendRadiusM,
+    enabled: zone.enabled ?? true,
+  }
+}
+
+function projectPersonToSimAgent(person: WalkingPersonRecord): WalkingPersonAgent {
+  return new WalkingPersonAgent({
+    id: person.id,
+    name: person.name,
+    waypoints: person.waypoints,
+    speedMps: person.speedMps,
+    loopMode: person.loopMode,
+    paused: person.paused,
+    enabled: person.visible,
+  })
+}
+
+/** Build a fresh deterministic `WorldSimulation` hydrated from a `ProjectDocument`. */
+export function buildWorldSimulationFromProject(
+  project: ProjectDocument,
+  seed = 1,
+): WorldSimulation {
+  const env = project.environment
+  const dn = getDayNightSettings(env)
+  const zones = (env.zones ?? []).map(projectZoneToSimZone)
+  const people = (env.people ?? []).map(projectPersonToSimAgent)
+
+  const envModel = new EnvironmentModel({
+    seed,
+    global: {
+      temperatureC: env.temperatureC,
+      humidityPct: env.humidityPct,
+      lightLux: env.lightLux,
+      soilMoisture: (env.soilMoisturePct ?? DEFAULT_SOIL_MOISTURE_PCT) / 100,
+    },
+    zones,
+  })
+
+  const dayNight = dn.enabled
+    ? new DayNightCycle({
+        enabled: true,
+        startHour: dn.startHour,
+        dayLengthSimSeconds: dn.dayLengthSimSeconds,
+      })
+    : null
+
+  const obstacles = computeWorldObstaclesForModels(project.scene.models ?? [])
+
+  return new WorldSimulation({
+    environment: envModel,
+    dayNight,
+    people,
+    obstacles,
+  })
+}
+
+/**
+ * Sync live user edits from `ProjectDocument` into an active `WorldSimulation` while running
+ * so sensors pick up changed zone values, day/night settings, or walking-person updates on their next read.
+ */
+export function syncWorldSimulationFromProject(
+  world: WorldSimulation,
+  project: ProjectDocument,
+  simTimeNs: bigint,
+): void {
+  const env = project.environment
+  world.environment.setGlobalFields({
+    temperatureC: env.temperatureC,
+    humidityPct: env.humidityPct,
+    lightLux: env.lightLux,
+    soilMoisture: (env.soilMoisturePct ?? DEFAULT_SOIL_MOISTURE_PCT) / 100,
+  })
+
+  const dn = getDayNightSettings(env)
+  if (dn.enabled) {
+    const existing = world.dayNight
+    if (existing) {
+      existing.setEnabled(true)
+      existing.setStartHour(dn.startHour)
+      existing.setDayLengthSimSeconds(dn.dayLengthSimSeconds)
+    } else {
+      world.setDayNight(
+        new DayNightCycle({
+          enabled: true,
+          startHour: dn.startHour,
+          dayLengthSimSeconds: dn.dayLengthSimSeconds,
+        }),
+      )
+    }
+  } else if (world.dayNight) {
+    world.setDayNight(null)
+  }
+
+  // Reconcile zones
+  const desiredZones = env.zones ?? []
+  const desiredZoneIds = new Set(desiredZones.map((z) => z.id))
+  for (const existing of world.environment.listZones()) {
+    if (!desiredZoneIds.has(existing.id)) {
+      world.environment.removeZone(existing.id)
+    }
+  }
+  for (const z of desiredZones) {
+    const simZone = projectZoneToSimZone(z)
+    if (world.environment.getZone(z.id)) {
+      world.environment.removeZone(z.id)
+    }
+    world.environment.addZone(simZone)
+  }
+
+  // Reconcile walking people
+  const desiredPeople = env.people ?? []
+  const desiredPersonIds = new Set(desiredPeople.map((p) => p.id))
+  for (const existing of world.listPeople()) {
+    if (!desiredPersonIds.has(existing.id)) {
+      world.removePerson(existing.id)
+    }
+  }
+  for (const p of desiredPeople) {
+    const existing = world.getPerson(p.id)
+    if (!existing) {
+      const created = projectPersonToSimAgent(p)
+      if (p.paused) created.setPaused(true, simTimeNs)
+      world.addPerson(created)
+    } else {
+      existing.setWaypoints(p.waypoints)
+      existing.setSpeedMps(p.speedMps)
+      existing.setLoopMode(p.loopMode)
+      existing.setEnabled(p.visible)
+      if (existing.paused !== p.paused) {
+        existing.setPaused(p.paused, simTimeNs)
+      }
+    }
+  }
+
+  // Reconcile imported room/obstacle colliders
+  const desiredObstacles = computeWorldObstaclesForModels(project.scene.models ?? [])
+  const desiredObsIds = new Set(desiredObstacles.map((o) => o.id))
+  for (const existing of world.listObstacles()) {
+    if (!desiredObsIds.has(existing.id)) {
+      world.removeObstacle(existing.id)
+    }
+  }
+  for (const obs of desiredObstacles) {
+    if (world.listObstacles().some((o) => o.id === obs.id)) {
+      world.removeObstacle(obs.id)
+    }
+    world.addObstacle(obs)
+  }
+}
+
+export function evaluateCurrentHour(project: ProjectDocument, simTimeNs: bigint): number {
+  const dn = getDayNightSettings(project.environment)
+  if (!dn.enabled) return dn.startHour
+  const cycle = new DayNightCycle({
+    enabled: true,
+    startHour: dn.startHour,
+    dayLengthSimSeconds: dn.dayLengthSimSeconds,
+  })
+  return cycle.getHourAt(simTimeNs)
+}
+
+export function evaluatePeopleForProject(
+  project: ProjectDocument,
+  simTimeNs: bigint,
+  activeWorld?: WorldSimulation | null,
+): WalkingPersonState[] {
+  if (activeWorld) {
+    return activeWorld.evaluatePeople(simTimeNs)
+  }
+  const people = project.environment.people ?? []
+  return people.map((p) => projectPersonToSimAgent(p).evaluate(simTimeNs))
+}
+
+const DEFAULT_ZONE_TEMPLATES: readonly {
+  name: string
+  min: [number, number, number]
+  max: [number, number, number]
+  fields: { temperatureC: number; humidityPct: number; lightLux: number; soilMoisturePct: number }
+}[] = [
+  {
+    name: 'Room',
+    min: [-1.5, 0, -1.5],
+    max: [1.5, 2.4, 1.5],
+    fields: { temperatureC: 23, humidityPct: 50, lightLux: 400, soilMoisturePct: 40 },
+  },
+  {
+    name: 'Outside',
+    min: [-4, 0, -4],
+    max: [4, 3.2, 4],
+    fields: { temperatureC: 28, humidityPct: 60, lightLux: 950, soilMoisturePct: 35 },
+  },
+  {
+    name: 'Plant pot',
+    min: [-0.25, 0, 0.25],
+    max: [0.25, 0.4, 0.75],
+    fields: { temperatureC: 22, humidityPct: 68, lightLux: 450, soilMoisturePct: 72 },
+  },
+]
+
+export function createDefaultZonePayload(
+  existingZones: readonly EnvironmentZoneRecord[],
+  id: string = crypto.randomUUID(),
+): EnvironmentZoneRecord {
+  const usedNames = new Set(existingZones.map((z) => z.name.trim().toLowerCase()))
+  const template = DEFAULT_ZONE_TEMPLATES.find((t) => !usedNames.has(t.name.toLowerCase()))
+  if (template) {
+    return {
+      id,
+      name: template.name,
+      shape: { kind: 'box', min: [...template.min], max: [...template.max] },
+      fields: { ...template.fields },
+      enabled: true,
+    }
+  }
+  let idx = existingZones.length + 1
+  while (usedNames.has(`zone ${idx}`)) idx++
+  const offset = ((existingZones.length % 4) - 1.5) * 0.4
+  return {
+    id,
+    name: `Zone ${idx}`,
+    shape: {
+      kind: 'box',
+      min: [offset - 0.6, 0, -0.6],
+      max: [offset + 0.6, 1.6, 0.6],
+    },
+    fields: { temperatureC: 24, humidityPct: 50, lightLux: 400, soilMoisturePct: 40 },
+    enabled: true,
+  }
+}
+
+export function createDefaultPersonPayload(
+  existingPeople: readonly WalkingPersonRecord[],
+  id: string = crypto.randomUUID(),
+): WalkingPersonRecord {
+  const usedNames = new Set(existingPeople.map((p) => p.name.trim().toLowerCase()))
+  let idx = existingPeople.length + 1
+  while (usedNames.has(`person ${idx}`)) idx++
+  const zOff = 0.8 + (existingPeople.length % 3) * 0.45
+  return {
+    id,
+    name: `Person ${idx}`,
+    waypoints: [
+      [-1.2, 0, Math.round(zOff * 100) / 100],
+      [1.2, 0, Math.round(zOff * 100) / 100],
+    ],
+    speedPreset: 'walk',
+    speedMps: PERSON_SPEED_PRESET_MPS.walk,
+    loopMode: 'ping-pong',
+    paused: false,
+    visible: true,
+  }
+}
+
+export interface ZoneSparklineSample {
+  timeSec: number
+  temperatureC: number
+  humidityPct: number
+  lightLux: number
+  soilMoisturePct: number
+}
+
+export const SPARKLINE_WINDOW_SEC = 60
+
+export function appendSparklineSample(
+  history: readonly ZoneSparklineSample[],
+  sample: ZoneSparklineSample,
+  windowSec = SPARKLINE_WINDOW_SEC,
+): ZoneSparklineSample[] {
+  const cutoff = sample.timeSec - windowSec
+  const kept = history.filter((s) => s.timeSec >= cutoff && s.timeSec <= sample.timeSec)
+  const last = kept[kept.length - 1]
+  if (last && Math.abs(last.timeSec - sample.timeSec) < 0.2) {
+    return [...kept.slice(0, -1), sample]
+  }
+  return [...kept, sample]
+}
+
+export function buildSparklineSvgPoints(
+  values: readonly number[],
+  width: number,
+  height: number,
+  minVal: number,
+  maxVal: number,
+): string {
+  if (values.length === 0) return ''
+  const span = maxVal - minVal > 1e-6 ? maxVal - minVal : 1
+  const padY = 2
+  const usableH = Math.max(1, height - padY * 2)
+  if (values.length === 1) {
+    const norm = Math.min(1, Math.max(0, (values[0]! - minVal) / span))
+    const y = Math.round((padY + usableH * (1 - norm)) * 10) / 10
+    return `0,${y} ${width},${y}`
+  }
+  return values
+    .map((v, idx) => {
+      const x = Math.round((idx / (values.length - 1)) * width * 10) / 10
+      const norm = Math.min(1, Math.max(0, (v - minVal) / span))
+      const y = Math.round((padY + usableH * (1 - norm)) * 10) / 10
+      return `${x},${y}`
+    })
+    .join(' ')
+}
+
+export interface SensorReadingTile {
+  label: string
+  value: string
+  unit?: string
+  accent?: 'normal' | 'active'
+}
+
+export interface SensorInspectorTelemetry {
+  tiles: SensorReadingTile[]
+  environmentHere: {
+    zoneId: string
+    zoneName: string
+    temperatureC: number
+    humidityPct: number
+    lightLux: number
+    soilMoisturePct: number
+  }
+}
+
+export function evaluateSensorInspectorTelemetry(
+  part: PartInstance,
+  world: WorldSimulation,
+  project: ProjectDocument,
+  simTimeNs: bigint,
+): SensorInspectorTelemetry | null {
+  if (!isSensorPartId(part.partId)) return null
+
+  const pos = part.transform.position
+  const sample = world.sampleEnvironment(pos, simTimeNs)
+  const matchedZone =
+    sample.zoneId === 'global'
+      ? null
+      : (project.environment.zones ?? []).find((z) => z.id === sample.zoneId)
+  const zoneName = matchedZone?.name ?? 'Global ambient'
+
+  const forward = computeForwardVector(part.transform.rotation)
+  const tiles: SensorReadingTile[] = []
+
+  switch (part.partId) {
+    case 'dht22':
+    case 'dht11': {
+      tiles.push(
+        { label: 'Temperature', value: sample.temperatureC.toFixed(1), unit: '°C' },
+        { label: 'Humidity', value: String(Math.round(sample.humidityPct)), unit: '%' },
+      )
+      break
+    }
+    case 'ldr_module':
+    case 'ldr_bare': {
+      tiles.push({ label: 'Light', value: String(Math.round(sample.lightLux)), unit: 'lux' })
+      break
+    }
+    case 'pir_hcsr501': {
+      const rangeM = typeof part.properties.range_m === 'number' ? part.properties.range_m : 5
+      const fovDeg = typeof part.properties.fov_deg === 'number' ? part.properties.fov_deg : 110
+      const motion = world.senseMotion(pos, forward, fovDeg, rangeM, simTimeNs)
+      tiles.push({
+        label: 'Motion',
+        value: motion.detected ? 'Detected' : 'Clear',
+        accent: motion.detected ? 'active' : 'normal',
+      })
+      if (motion.nearestDistanceM !== null) {
+        tiles.push({
+          label: 'Target',
+          value: motion.nearestDistanceM.toFixed(2),
+          unit: 'm',
+        })
+      }
+      break
+    }
+    case 'ultrasonic_hcsr04': {
+      const maxRangeM =
+        typeof part.properties.max_range_m === 'number' ? part.properties.max_range_m : 4
+      const hit = world.raycast(pos, forward, maxRangeM, simTimeNs)
+      tiles.push({
+        label: 'Distance',
+        value: hit ? `${Math.round(hit.distanceM * 100)}` : 'Clear',
+        unit: hit ? 'cm' : undefined,
+        accent: hit ? 'active' : 'normal',
+      })
+      break
+    }
+    case 'soil_moisture': {
+      tiles.push({
+        label: 'Soil moisture',
+        value: String(Math.round(sample.soilMoisturePct)),
+        unit: '%',
+      })
+      break
+    }
+  }
+
+  return {
+    tiles,
+    environmentHere: {
+      zoneId: sample.zoneId,
+      zoneName,
+      temperatureC: sample.temperatureC,
+      humidityPct: sample.humidityPct,
+      lightLux: sample.lightLux,
+      soilMoisturePct: sample.soilMoisturePct,
+    },
+  }
+}

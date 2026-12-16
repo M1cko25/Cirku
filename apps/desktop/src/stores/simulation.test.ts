@@ -178,7 +178,7 @@ describe('useSimulationStore', () => {
     projectStore.run('add_part', { id: 'btn-1', partId: 'button_6x6', name: 'Button 1' })
     projectStore.run('add_part', { id: 'pot-1', partId: 'pot_rotary_10k', name: 'Pot 1' })
 
-    // Wire Uno 5V -> btn:1, btn:3 -> Uno D2; Pot across GND..5V -> Uno A0
+    // Wire Uno 5V -> btn:1, btn:3 -> Uno D2; Pot across GND..ICSP_5V -> Uno A0
     projectStore.run('add_wire', {
       id: 'w-b1',
       from: { partInstanceId: 'uno-1', pinId: '5V' },
@@ -202,7 +202,8 @@ describe('useSimulationStore', () => {
     })
     projectStore.run('add_wire', {
       id: 'w-p2',
-      from: { partInstanceId: 'uno-1', pinId: '5V' },
+      // One wire per pin (step 3.5): the pot takes 5V from the ICSP header.
+      from: { partInstanceId: 'uno-1', pinId: 'ICSP_5V' },
       to: { partInstanceId: 'pot-1', pinId: '3' },
       color: '#e5484d',
       bends: [],

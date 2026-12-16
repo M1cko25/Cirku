@@ -1,0 +1,315 @@
+import type { PartManifest } from '../types'
+import type { PartFidelity } from './schema'
+
+export type SimVec3 = readonly [number, number, number]
+export type SimQuat = readonly [number, number, number, number]
+
+/** Deterministic PRNG interface structurally compatible with `@cirku/sim-core`'s `Rng`. */
+export interface BehaviourRng {
+  /** Uniform float in `[0, 1)`. */
+  next(): number
+  /** Uniform integer in `[0, maxExclusive)`. */
+  nextInt(maxExclusive: number): number
+}
+
+/** Scalar environmental fields sampled at a 3D world position and virtual time. */
+export interface EnvironmentSample {
+  /** Ambient / local temperature in °C. */
+  readonly temperatureC: number
+  /** Relative humidity in % RH (`[0, 100]`). */
+  readonly humidityPct: number
+  /** Illuminance in lux (`>= 0`). */
+  readonly lightLux: number
+  /** Normalized illuminance in `[0, 1]` (0 = dark, 1 = bright daylight). */
+  readonly lightNormalized: number
+  /** Volumetric soil moisture fraction in `[0, 1]`. */
+  readonly soilMoisture: number
+  /** Soil moisture percentage in `[0, 100]`. */
+  readonly soilMoisturePct: number
+  /** Active spatial zone id at the sampled coordinate (`'global'` if outside custom zones). */
+  readonly zoneId: string
+}
+
+export const DEFAULT_ENVIRONMENT_SAMPLE: EnvironmentSample = {
+  temperatureC: 22,
+  humidityPct: 50,
+  lightLux: 400,
+  lightNormalized: 0.4,
+  soilMoisture: 0.4,
+  soilMoisturePct: 40,
+  zoneId: 'global',
+}
+
+/** Result of a directional raycast against scene obstacles and world agents (e.g. HC-SR04). */
+export interface WorldObstacleHit {
+  /** Distance from ray origin to nearest surface hit in metres. */
+  readonly distanceM: number
+  /** Hit point in world metres. */
+  readonly point: SimVec3
+  /** Identifier of the hit agent or obstacle. */
+  readonly targetId: string
+  /** Target category (e.g. `'person'`, `'wall'`). */
+  readonly targetKind: string
+}
+
+/** Result of querying warm-body motion inside a sensor cone (e.g. PIR HC-SR501). */
+export interface WorldMotionSample {
+  /** True when a moving agent/person is inside the sensor's FOV cone and detection range. */
+  readonly detected: boolean
+  /** Nearest detected moving target distance in metres, or `null` if none. */
+  readonly nearestDistanceM: number | null
+  /** Speed of the nearest moving target in m/s (`0` when none/stationary). */
+  readonly targetSpeedMps: number
+}
+
+/** Read-only world context passed to deterministic part behaviours. */
+export interface WorldContext {
+  /** Sample environmental fields at a 3D world position and virtual time. */
+  sampleEnvironment(position: SimVec3, timeNs: bigint): EnvironmentSample
+  /** Cast a ray in world space and return the nearest obstacle/agent hit within `maxRangeM`, or `null`. */
+  raycast(
+    origin: SimVec3,
+    direction: SimVec3,
+    maxRangeM: number,
+    timeNs: bigint,
+  ): WorldObstacleHit | null
+  /** Sense warm-body motion within a directional cone (FOV in degrees, range in metres). */
+  senseMotion(
+    origin: SimVec3,
+    direction: SimVec3,
+    fovDeg: number,
+    rangeM: number,
+    timeNs: bigint,
+  ): WorldMotionSample
+}
+
+/** No-op world context returning default ambient environment and no obstacles/motion. */
+export const EMPTY_WORLD_CONTEXT: WorldContext = {
+  sampleEnvironment: () => DEFAULT_ENVIRONMENT_SAMPLE,
+  raycast: () => null,
+  senseMotion: () => ({ detected: false, nearestDistanceM: null, targetSpeedMps: 0 }),
+}
+
+export type PinLogicLevel = 'high' | 'low' | 'pullup_high' | 'floating' | 'conflict'
+
+export type BehaviourPinDriverMode = 'output_high' | 'output_low' | 'input' | 'input_pullup'
+
+/** Electrical snapshot of one pin at the current simulation slice. */
+export interface PinElectricalState {
+  readonly level: PinLogicLevel
+  /** Resolved digital boolean (`true` = HIGH, `false` = LOW, `null` = floating/conflict). */
+  readonly digital: boolean | null
+  /** Resolved voltage in volts when known, otherwise `null`. */
+  readonly voltage: number | null
+  /** Optional hardware PWM duty cycle in `[0, 1]`. */
+  readonly pwmDuty?: number
+  /** Optional PWM / tone frequency in Hz. */
+  readonly frequencyHz?: number
+}
+
+/** Sub-slice digital transition observed on a pin (used for 1-wire, ultrasonic TRIG, servo PWM, WS2812B). */
+export interface DigitalEdgeEvent {
+  readonly pinId: string
+  readonly timeNs: bigint
+  readonly level: boolean
+  readonly mode: BehaviourPinDriverMode
+}
+
+/** I2C bus transaction addressed to a peripheral part during a simulation slice. */
+export interface I2cTransaction {
+  readonly address: number
+  readonly direction: 'write' | 'read'
+  readonly data: Uint8Array
+  readonly timeNs: bigint
+}
+
+/** Inputs passed to `PartBehaviourInstance.step()` on each simulation slice. */
+export interface PartBehaviourInputs {
+  /** Virtual timestamp at slice end in nanoseconds. */
+  readonly timeNs: bigint
+  /** Slice duration in nanoseconds. */
+  readonly dtNs: bigint
+  /** Current electrical state of each pin on this part, keyed by `pinId`. */
+  readonly pins: Readonly<Record<string, PinElectricalState>>
+  /** Fine-grained pin transitions observed during `[timeNs - dtNs, timeNs]`. */
+  readonly pinEdges?: readonly DigitalEdgeEvent[]
+  /** I2C transactions addressed to this part during this slice. */
+  readonly i2cTransactions?: readonly I2cTransaction[]
+  /** Pre-sampled environmental conditions at this part's 3D world position. */
+  readonly environment: EnvironmentSample
+  /** World query handle for directional/raycast sensing and custom sampling. */
+  readonly world: WorldContext
+  /** Deterministic per-instance PRNG. */
+  readonly rng: BehaviourRng
+}
+
+/** Digital drive asserted by a part onto one of its pins. */
+export interface PinDriveOutput {
+  readonly mode: BehaviourPinDriverMode
+  readonly voltage?: number
+}
+
+/** Timed sub-slice pin pulse scheduled by a part (e.g. DHT22 40-bit frame or HC-SR04 ECHO pulse). */
+export interface ScheduledPinPulse {
+  readonly pinId: string
+  /** Absolute virtual timestamp in nanoseconds when the transition occurs. */
+  readonly atNs: bigint
+  readonly level: boolean
+  readonly mode?: BehaviourPinDriverMode
+}
+
+/** Dynamic internal electrical bridge closed by a part (e.g. relay COM->NO or tactile switch). */
+export interface DynamicPinBridge {
+  readonly pinA: string
+  readonly pinB: string
+  readonly resistanceOhm?: number
+}
+
+export interface LedVisualState {
+  readonly kind: 'led'
+  readonly brightness: number
+  readonly color?: string
+}
+
+export interface ServoVisualState {
+  readonly kind: 'servo'
+  /** Current horn angle in degrees (typically `0..180`). */
+  readonly angleDeg: number
+}
+
+export interface RelayVisualState {
+  readonly kind: 'relay'
+  readonly energized: boolean
+  readonly activeContact: 'NO' | 'NC'
+}
+
+export interface BuzzerVisualState {
+  readonly kind: 'buzzer'
+  readonly active: boolean
+  readonly frequencyHz: number
+  readonly volume: number
+}
+
+export interface OledVisualState {
+  readonly kind: 'oled'
+  readonly width: number
+  readonly height: number
+  /** Packed 1-bit monochrome framebuffer (`(width * height) / 8` bytes, SSD1306 page layout). */
+  readonly framebuffer: Uint8Array
+  readonly displayOn: boolean
+  readonly inverted: boolean
+}
+
+export interface NeoPixelVisualState {
+  readonly kind: 'neopixel'
+  /** Flat RGB byte array of length `pixelCount * 3` (`[r0, g0, b0, ...]`). */
+  readonly pixelsRgb: Uint8Array
+  readonly pixelCount: number
+}
+
+export interface SensorVisualState {
+  readonly kind: 'sensor'
+  readonly readings: Readonly<Record<string, number | boolean | string | undefined>>
+}
+
+export type PartVisualState =
+  | LedVisualState
+  | ServoVisualState
+  | RelayVisualState
+  | BuzzerVisualState
+  | OledVisualState
+  | NeoPixelVisualState
+  | SensorVisualState
+
+/** Outputs returned by `PartBehaviourInstance.step()` for one simulation slice. */
+export interface PartBehaviourOutputs {
+  /** Digital pin drives asserted by this part (`pinId -> PinDriveOutput`). */
+  readonly pinDrives?: Readonly<Record<string, PinDriveOutput>>
+  /** Analog voltages presented to connected ADC inputs (`pinId -> volts`). */
+  readonly analogVoltages?: Readonly<Record<string, number>>
+  /** Timed sub-slice pin pulses (e.g. DHT22 response bits, HC-SR04 echo high/low edges). */
+  readonly pulses?: readonly ScheduledPinPulse[]
+  /** Dynamic internal electrical connections closed in this slice (e.g. relay COM-NO). */
+  readonly bridges?: readonly DynamicPinBridge[]
+  /** Optional I2C read response payloads matching read transactions in this slice. */
+  readonly i2cReadResponses?: readonly Uint8Array[]
+  /** Optional 3D/inspector visual state snapshot. */
+  readonly visual?: PartVisualState
+}
+
+/** Static initialization context passed to `PartBehaviourModule.create()`. */
+export interface PartInitContext {
+  readonly partInstanceId: string
+  readonly partId: string
+  readonly manifest: PartManifest
+  /** Effective properties (manifest defaults merged with placed part overrides). */
+  readonly properties: Readonly<Record<string, unknown>>
+  /** Placed world position in metres. */
+  readonly position: SimVec3
+  /** Placed world rotation quaternion `[x, y, z, w]`. */
+  readonly rotation: SimQuat
+  /** Unit forward vector in world space derived from `rotation` (local +Z rotated). */
+  readonly forward: SimVec3
+  /** Deterministic per-instance PRNG. */
+  readonly rng: BehaviourRng
+}
+
+/** Live stateful instance of a part's deterministic simulation behaviour. */
+export interface PartBehaviourInstance {
+  /** Advance the part by one simulation slice and produce electrical + visual outputs. */
+  step(inputs: PartBehaviourInputs): PartBehaviourOutputs
+  /** Reset all internal state back to virtual t = 0. */
+  reset(): void
+}
+
+/** Pure TypeScript module contract implemented by every simulated Cirku part (Part SDK v1). */
+export interface PartBehaviourModule {
+  /** One or more library `part.json` ids handled by this behaviour module. */
+  readonly partIds: readonly string[]
+  /** Simulation fidelity implemented by this behaviour. */
+  readonly fidelity: PartFidelity
+  /** Instantiate deterministic runtime state for one placed part instance. */
+  create(ctx: PartInitContext): PartBehaviourInstance
+}
+
+/**
+ * Rotate local `+Z` (`[0, 0, 1]`) by a quaternion `[x, y, z, w]` to obtain a unit forward vector
+ * in world space (pure math, zero Three.js).
+ */
+export function computeForwardVector(rotation: SimQuat): SimVec3 {
+  const [x, y, z, w] = rotation
+  // q * (0, 0, 1) * q^-1
+  const fx = 2 * (x * z + w * y)
+  const fy = 2 * (y * z - w * x)
+  const fz = 1 - 2 * (x * x + y * y)
+  const len = Math.hypot(fx, fy, fz)
+  if (len < 1e-8) return [0, 0, 1]
+  return [fx / len, fy / len, fz / len]
+}
+
+/** Deterministic registry mapping `partId` -> `PartBehaviourModule`. */
+export class PartBehaviourRegistry {
+  readonly #modules = new Map<string, PartBehaviourModule>()
+
+  register(module: PartBehaviourModule): this {
+    for (const partId of module.partIds) {
+      if (this.#modules.has(partId)) {
+        throw new Error(`Behaviour module for part "${partId}" is already registered.`)
+      }
+      this.#modules.set(partId, module)
+    }
+    return this
+  }
+
+  get(partId: string): PartBehaviourModule | undefined {
+    return this.#modules.get(partId)
+  }
+
+  has(partId: string): boolean {
+    return this.#modules.has(partId)
+  }
+
+  listPartIds(): string[] {
+    return [...this.#modules.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  }
+}

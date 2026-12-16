@@ -19,9 +19,15 @@ export default defineConfigWithVueTs(
   pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,
   {
-    files: ['packages/sim-core/**/*.ts'],
+    files: [
+      'packages/sim-core/**/*.ts',
+      'packages/parts/src/sdk/**/*.ts',
+      'packages/parts/src/behaviours/**/*.ts',
+      'packages/parts/src/spec/**/*.ts',
+      'packages/parts/src/custom/**/*.ts',
+    ],
     rules: {
-      // sim-core stays UI-free and deterministic (AGENTS.md)
+      // sim-core and Part SDK behaviours stay UI-free and deterministic (AGENTS.md)
       'no-restricted-imports': [
         'error',
         { patterns: ['vue', '@vue/*', '@tresjs/*', 'three', '@tauri-apps/*'] },

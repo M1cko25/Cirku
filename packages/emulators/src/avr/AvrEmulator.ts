@@ -3,6 +3,7 @@ import {
   AVRADC,
   AVRIOPort,
   AVRTimer,
+  AVRTWI,
   AVRUSART,
   CPU,
   PinState,
@@ -10,7 +11,9 @@ import {
   type ADCMuxInput,
   type AVRPortConfig,
   type AVRTimerConfig,
+  type TWIEventHandler,
 } from 'avr8js'
+import type { I2cTransaction } from '@cirku/parts/sdk'
 import type { PinDriverMode, SimEvent } from '@cirku/sim-core'
 import { parseIntelHexInto } from '../intelHex'
 import {
@@ -30,6 +33,23 @@ export interface AvrEmulatorOptions {
   clockHz?: number
   /** Logic HIGH voltage in volts (defaults to profile's defaultLogicVoltage, 5 V). */
   logicVoltage?: number
+}
+
+/** Cycle-accurate callback invoked immediately when an AVR GPIO pin changes drive mode. */
+export type AvrPinCycleListener = (event: {
+  readonly pinId: string
+  readonly cycles: number
+  readonly timeNs: bigint
+  readonly mode: PinDriverMode
+  readonly level: boolean | null
+}) => void
+
+/** Synchronous I2C slave device handler attached to `AvrEmulator`'s hardware TWI peripheral. */
+export interface AvrI2cSlaveHandler {
+  /** Called on STOP after a write transaction addressed to this slave. */
+  onWrite?(data: Uint8Array, timeNs: bigint): void
+  /** Called for each byte read by the master; returns the next byte (`0..255`). */
+  onRead?(timeNs: bigint): number
 }
 
 interface PinBinding {
@@ -93,6 +113,7 @@ export class AvrEmulator {
   #timerConfigs: AVRTimerConfig[] = []
   #usarts: AVRUSART[] = []
   #adc!: AVRADC
+  #twi!: AVRTWI
 
   #pinsById = new Map<string, PinBinding>()
   #pinsByAlias = new Map<string, PinBinding>()
@@ -101,6 +122,9 @@ export class AvrEmulator {
   #lastPwm = new Map<string, PwmSnapshot>()
   #adcVoltages: number[] = []
   #rxQueues: number[][] = []
+  #pinCycleListeners = new Set<AvrPinCycleListener>()
+  #i2cSlaves = new Map<number, AvrI2cSlaveHandler>()
+  #i2cTransactions: I2cTransaction[] = []
 
   #timeNs = 0n
   #sliceEvents: SimEvent[] = []
@@ -215,6 +239,58 @@ export class AvrEmulator {
     binding.port.setPin(binding.bit, high)
   }
 
+  /**
+   * Schedule an exact cycle-accurate external digital pin transition at virtual timestamp `atNs`
+   * (used for one-wire DHT22 responses and HC-SR04 ECHO pulses).
+   */
+  schedulePinChange(pinIdOrAlias: string, atNs: bigint, high: boolean): void {
+    const binding = this.#resolvePin(pinIdOrAlias)
+    if (!binding) {
+      throw new Error(`Unknown pin "${pinIdOrAlias}" on ${this.mcu}`)
+    }
+    const targetCycles = Number((atNs * BigInt(this.clockHz)) / 1_000_000_000n)
+    const deltaCycles = Math.max(0, targetCycles - this.#cpu.cycles)
+    this.#cpu.addClockEvent(() => {
+      binding.port.setPin(binding.bit, high)
+    }, deltaCycles)
+  }
+
+  /** Register a cycle-accurate GPIO transition listener. Returns an unsubscribe function. */
+  addPinCycleListener(listener: AvrPinCycleListener): () => void {
+    this.#pinCycleListeners.add(listener)
+    return () => {
+      this.#pinCycleListeners.delete(listener)
+    }
+  }
+
+  /** Register a 7-bit I2C slave handler on the MCU's hardware TWI bus. Returns an unsubscribe function. */
+  registerI2cDevice(address: number, handler: AvrI2cSlaveHandler): () => void {
+    const addr = address & 0x7f
+    this.#i2cSlaves.set(addr, handler)
+    return () => {
+      if (this.#i2cSlaves.get(addr) === handler) {
+        this.#i2cSlaves.delete(addr)
+      }
+    }
+  }
+
+  /** Drain all completed I2C transactions recorded since the last drain. */
+  drainI2cTransactions(): I2cTransaction[] {
+    if (this.#i2cTransactions.length === 0) return []
+    const out = this.#i2cTransactions
+    this.#i2cTransactions = []
+    return out
+  }
+
+  /** Resolve a board pin id (`A0`, `A5`, etc.) to its ADC channel index, or `null` if not an ADC pin. */
+  getAdcChannelForPin(pinId: string): number | null {
+    const m = /^A(\d+)$/.exec(pinId)
+    if (!m) return null
+    const ch = Number(m[1])
+    if (!Number.isInteger(ch) || ch < 0 || ch >= this.profile.adc.numChannels) return null
+    return ch
+  }
+
   /** Set the analog input voltage (in volts) on an ADC channel (`0..numChannels-1`). */
   setAdc(channel: number, voltage: number): void {
     if (channel < 0 || channel >= this.profile.adc.numChannels) {
@@ -258,6 +334,7 @@ export class AvrEmulator {
   #initMachine(): void {
     this.#timeNs = 0n
     this.#sliceEvents = []
+    this.#i2cTransactions = []
     this.#ports.clear()
     this.#portConfigs.clear()
     this.#timers = []
@@ -295,6 +372,19 @@ export class AvrEmulator {
       this.#lastPinModes.set(mapping.pinId, pinStateToDriverMode(port.pinState(mapping.bit)))
     }
 
+    // Standard I2C pin aliases (Uno: SDA=A4, SCL=A5; Mega: SDA=D20, SCL=D21)
+    if (this.mcu === 'atmega328p') {
+      const sda = this.#pinsById.get('A4')
+      const scl = this.#pinsById.get('A5')
+      if (sda) this.#pinsByAlias.set('SDA', sda)
+      if (scl) this.#pinsByAlias.set('SCL', scl)
+    } else if (this.mcu === 'atmega2560') {
+      const sda = this.#pinsById.get('D20')
+      const scl = this.#pinsById.get('D21')
+      if (sda) this.#pinsByAlias.set('SDA', sda)
+      if (scl) this.#pinsByAlias.set('SCL', scl)
+    }
+
     // Attach GPIO listeners in deterministic port order
     for (const portName of portNames) {
       const port = this.#ports.get(portName)
@@ -308,15 +398,28 @@ export class AvrEmulator {
           if (mode !== prev) {
             this.#lastPinModes.set(binding.pinId, mode)
             const level = driverModeToLevel(mode)
+            const timeNs = this.#cyclesToNs(this.#cpu.cycles)
             this.#emit({
               type: 'pin:change',
-              timeNs: this.#cyclesToNs(this.#cpu.cycles),
+              timeNs,
               deviceId: this.deviceId,
               pinId: binding.pinId,
               mode,
               level,
               voltage: level === null ? undefined : level ? this.logicVoltage : 0,
             })
+            if (this.#pinCycleListeners.size > 0) {
+              const cycleEvent = {
+                pinId: binding.pinId,
+                cycles: this.#cpu.cycles,
+                timeNs,
+                mode,
+                level,
+              }
+              for (const listener of [...this.#pinCycleListeners]) {
+                listener(cycleEvent)
+              }
+            }
           }
         }
       })
@@ -397,6 +500,89 @@ export class AvrEmulator {
           value: result,
         })
       }, this.#adc.sampleCycles)
+    }
+
+    // Hardware TWI / I2C peripheral
+    this.#twi = new AVRTWI(this.#cpu, this.profile.twi, this.clockHz)
+    this.#twi.eventHandler = this.#createTwiEventHandler()
+  }
+
+  #createTwiEventHandler(): TWIEventHandler {
+    let activeAddr: number | null = null
+    let activeWrite = true
+    let txBytes: number[] = []
+    let txStartNs = 0n
+
+    const flushTransaction = () => {
+      if (activeAddr === null) return
+      const addr = activeAddr
+      const isWrite = activeWrite
+      const payload = new Uint8Array(txBytes)
+      const timeNs = this.#cyclesToNs(this.#cpu.cycles)
+      activeAddr = null
+      txBytes = []
+
+      if (isWrite && payload.length > 0) {
+        const slave = this.#i2cSlaves.get(addr)
+        slave?.onWrite?.(payload, timeNs)
+        this.#i2cTransactions.push({
+          address: addr,
+          direction: 'write',
+          data: payload,
+          timeNs: txStartNs,
+        })
+      } else if (!isWrite && payload.length > 0) {
+        this.#i2cTransactions.push({
+          address: addr,
+          direction: 'read',
+          data: payload,
+          timeNs: txStartNs,
+        })
+      }
+    }
+
+    return {
+      start: (repeated: boolean) => {
+        if (repeated) flushTransaction()
+        this.#twi.completeStart()
+      },
+      stop: () => {
+        flushTransaction()
+        this.#twi.completeStop()
+      },
+      connectToSlave: (addr: number, write: boolean) => {
+        const slave = this.#i2cSlaves.get(addr & 0x7f)
+        if (slave) {
+          activeAddr = addr & 0x7f
+          activeWrite = write
+          txBytes = []
+          txStartNs = this.#cyclesToNs(this.#cpu.cycles)
+          this.#twi.completeConnect(true)
+        } else {
+          activeAddr = null
+          this.#twi.completeConnect(false)
+        }
+      },
+      writeByte: (value: number) => {
+        if (activeAddr !== null && activeWrite) {
+          txBytes.push(value & 0xff)
+          this.#twi.completeWrite(true)
+        } else {
+          this.#twi.completeWrite(false)
+        }
+      },
+      readByte: () => {
+        if (activeAddr !== null && !activeWrite) {
+          const slave = this.#i2cSlaves.get(activeAddr)
+          const byte = slave?.onRead
+            ? slave.onRead(this.#cyclesToNs(this.#cpu.cycles)) & 0xff
+            : 0xff
+          txBytes.push(byte)
+          this.#twi.completeRead(byte)
+        } else {
+          this.#twi.completeRead(0xff)
+        }
+      },
     }
   }
 

@@ -1,14 +1,34 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { CheckCircle2, Cpu, Download, Loader2, RefreshCw, Trash2, X } from '@lucide/vue'
+import {
+  Check,
+  CheckCircle2,
+  Cpu,
+  Download,
+  Loader2,
+  MonitorCog,
+  RefreshCw,
+  Trash2,
+  X,
+} from '@lucide/vue'
 import { usePlatform, type BoardCoreId } from '@cirku/ui'
+import { GRAPHICS_SETTING_OPTIONS } from '@/services/graphicsQuality'
 import { formatDiskSize } from '@/services/toolchainService'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
+import { useGraphicsStore } from '@/stores/graphics'
+import type { SettingsSection } from '@/types/layout'
 
 const platform = usePlatform()
 const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
+const graphicsStore = useGraphicsStore()
+
+/** Tabs of the Settings dialog: Compilers (Phase 2, step 2.10) and Graphics (step 3.10). */
+const SECTIONS: readonly { id: SettingsSection; label: string }[] = [
+  { id: 'compilers', label: 'Compilers' },
+  { id: 'graphics', label: 'Graphics' },
+]
 
 watch(
   () => editorStore.settingsOpen,
@@ -56,11 +76,33 @@ async function onRemove(coreId: BoardCoreId) {
       >
         <!-- Header -->
         <div class="flex items-center justify-between border-b border-cirku-border px-4 py-3">
-          <div class="flex items-center gap-2">
-            <Cpu class="size-4 text-brand" />
-            <h2 id="cirku-settings-title" class="text-sm font-semibold text-cirku-text">
-              Settings · Compilers
-            </h2>
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+              <Cpu v-if="editorStore.settingsSection === 'compilers'" class="size-4 text-brand" />
+              <MonitorCog v-else class="size-4 text-brand" />
+              <h2 id="cirku-settings-title" class="text-sm font-semibold text-cirku-text">
+                Settings
+              </h2>
+            </div>
+            <div role="tablist" aria-label="Settings sections" class="flex items-center gap-1">
+              <button
+                v-for="section in SECTIONS"
+                :key="section.id"
+                type="button"
+                role="tab"
+                :aria-selected="editorStore.settingsSection === section.id"
+                :data-testid="`settings-tab-${section.id}`"
+                :class="[
+                  'h-6 rounded-md px-2 text-xs font-medium transition-colors',
+                  editorStore.settingsSection === section.id
+                    ? 'bg-cirku-subtle text-cirku-text'
+                    : 'text-cirku-muted hover:bg-cirku-subtle/60 hover:text-cirku-text',
+                ]"
+                @click="editorStore.setSettingsSection(section.id)"
+              >
+                {{ section.label }}
+              </button>
+            </div>
           </div>
           <button
             type="button"
@@ -73,8 +115,11 @@ async function onRemove(coreId: BoardCoreId) {
           </button>
         </div>
 
-        <!-- Body -->
-        <div class="flex-1 space-y-3 overflow-y-auto p-4">
+        <!-- Body: Compilers -->
+        <div
+          v-if="editorStore.settingsSection === 'compilers'"
+          class="flex-1 space-y-3 overflow-y-auto p-4"
+        >
           <div
             class="flex items-center justify-between rounded-lg border border-cirku-border bg-cirku-subtle/40 px-3 py-2 text-xs"
           >
@@ -204,6 +249,65 @@ async function onRemove(coreId: BoardCoreId) {
             </div>
           </div>
         </div>
+
+        <!-- Body: Graphics (World and Custom Parts v1 F, ADR-027) -->
+        <section
+          v-else
+          aria-labelledby="settings-graphics-heading"
+          class="flex-1 space-y-2 overflow-y-auto p-4"
+        >
+          <div class="flex items-baseline justify-between">
+            <h3 id="settings-graphics-heading" class="text-[13px] font-medium text-cirku-text">
+              Quality
+            </h3>
+            <span class="text-[11px] text-cirku-muted">Now: {{ graphicsStore.label }}</span>
+          </div>
+          <p class="text-[11px] text-cirku-muted">
+            Changes how the 3D view looks and how fast it draws. It never changes simulation
+            results.
+          </p>
+
+          <div role="radiogroup" aria-labelledby="settings-graphics-heading" class="space-y-1.5">
+            <button
+              v-for="option in GRAPHICS_SETTING_OPTIONS"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="graphicsStore.setting === option.value"
+              :data-testid="`graphics-${option.value}`"
+              :class="[
+                'flex w-full items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors',
+                graphicsStore.setting === option.value
+                  ? 'border-brand bg-brand-subtle'
+                  : 'border-cirku-border hover:bg-cirku-subtle',
+              ]"
+              @click="graphicsStore.setSetting(option.value)"
+            >
+              <span
+                :class="[
+                  'mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full border',
+                  graphicsStore.setting === option.value
+                    ? 'border-brand bg-brand text-white'
+                    : 'border-cirku-border-strong',
+                ]"
+                aria-hidden="true"
+              >
+                <Check v-if="graphicsStore.setting === option.value" class="size-2.5" />
+              </span>
+              <span class="min-w-0">
+                <span class="block text-xs font-medium text-cirku-text">
+                  {{ option.label }}
+                  <span v-if="option.value === 'auto'" class="font-normal text-cirku-muted">
+                    (default)
+                  </span>
+                </span>
+                <span class="block text-[11px] leading-snug text-cirku-muted">
+                  {{ option.description }}
+                </span>
+              </span>
+            </button>
+          </div>
+        </section>
 
         <!-- Footer -->
         <div

@@ -12,11 +12,14 @@ export {
   type ViewportBoardLedState,
   type ViewportCameraRequest,
   type ViewportDraftWire,
+  type ViewportNeoPixelVisualState,
+  type ViewportOledVisualState,
   type ViewportFloatingBadge,
   type ViewportPartItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportRelayVisualState,
   type ViewportProjectedBadge,
   type ViewportToolMode,
   type ViewportWireItem,
@@ -48,17 +51,64 @@ export {
   applyButtonCapState,
   applyLedGlow,
   applyLedLensTint,
+  applyNeoPixelColors,
+  applyOledScreen,
+  applyRelayVisual,
+  applyServoAngle,
+  createPinHighlightMarker,
   applyPotKnobState,
   LED_LENS_APPEARANCE,
   LED_LENS_MATERIAL_NAME,
   LED_LENS_MESH_NAME,
+  OLED_SCREEN_MATERIAL_NAME,
+  OLED_SCREEN_MESH_NAME,
+  PIN_HIGHLIGHT_NORMAL_CORE,
+  PIN_HIGHLIGHT_NORMAL_HALO,
+  PIN_HIGHLIGHT_OCCUPIED_CORE,
+  PIN_HIGHLIGHT_OCCUPIED_HALO,
+  SERVO_HORN_NODE_NAME,
+  setPinHighlightOccupied,
+  unpackOledFramebufferToRgba,
 } from './partVisuals'
 export {
   clearModelCache,
+  instantiateSceneModel,
+  loadGlbFromBase64,
   loadPartModel,
   type CachedPartModel,
   type ModelBounds,
 } from './modelCache'
+export {
+  base64ToUint8Array,
+  computePreviewSizeM,
+  detectModelFormat,
+  formatDimensionsMetres,
+  formatNeedsUnitsPrompt,
+  formatTriangleCountWarning,
+  MODEL_TRIANGLE_BUDGET_WARNING,
+  uint8ArrayToBase64,
+  UNIT_TO_METRES,
+  type ImportedColliderBox,
+  type ImportModelRole,
+  type ImportSourceFormat,
+  type ImportUnitScale,
+  type ModelImportOptions,
+  type ModelImportResult,
+  type ModelImportStage,
+  type ModelImportWarning,
+} from './modelImportShared'
+export { runModelImportInWorker } from './modelImportClient'
+export {
+  applyModelMovingParts,
+  applySurfacePreviewTints,
+  createMountPointMarker,
+  SURFACE_MATERIAL_COLORS,
+  type ViewportModelMountPoint,
+  type ViewportModelMovingPart,
+  type ViewportModelSurface,
+  type ViewportSceneModelItem,
+  type ViewportSurfaceMaterial,
+} from './modelSetupVisuals'
 export {
   BREADBOARD_GRIDS,
   BREADBOARD_HOLE_TOP_Y,
@@ -89,5 +139,43 @@ export {
   WIRE_RADIUS_M,
   WIRE_SELECTED_RADIUS_M,
 } from './wireGeometry'
+export {
+  applyZoneHandleDrag,
+  computeDayNightLighting,
+  createPersonFigureGroup,
+  createPersonPathGroup,
+  createZoneVisualGroup,
+  type ComputedSceneLighting,
+  type ViewportDayNightState,
+  type ViewportPersonItem,
+  type ViewportZoneItem,
+  type ZoneHandleDescriptor,
+} from './worldVisuals'
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'
+export { default as ModelSetupViewport } from './ModelSetupViewport.vue'
+export { default as PartBuilderViewport } from './PartBuilderViewport.vue'
+export type { PartBuilderPinMarker } from './PartBuilderViewport.vue'
+export {
+  buildPartSpecGlb,
+  buildSpecDocument,
+  hexToLinearRgb,
+  countGlbTriangles,
+  injectPinNodes,
+  readPinNodes,
+  type PartSpecBuildResult,
+  type PinPlacement,
+} from './partSpecGlb'
+export { buildPartSpecInWorker } from './partSpecBuildClient'
+export { parseGlbBytes } from './modelCache'
+export {
+  FAR_DETAIL_DISTANCE_M,
+  GRAPHICS_PROFILES,
+  FPS_LIMIT_HEADROOM,
+  resolveFrameLimit,
+  resolvePixelRatio,
+  simplifyLighting,
+  SMALL_DETAIL_RADIUS_M,
+  type GraphicsLevel,
+  type GraphicsProfile,
+} from './graphics'

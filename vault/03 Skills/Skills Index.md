@@ -11,7 +11,8 @@ compatible with Claude Code skills; other agents just read them as Markdown.
 |---|---|
 | [[start-session]] | Starting any work session on Cirku |
 | [[end-session-handoff]] | Finishing, blocked, or near a usage limit |
-| [[add-part]] | Adding a sensor, actuator, or board to the part library |
+| [[add-a-part]] | Authoring, validating, testing, and registering a new part with Part SDK v1 |
+| [[add-part]] | Legacy quick checklist for adding a part (superseded by [[add-a-part]]) |
 | [[add-project-api-command]] | Adding an editor action that the UI, assistant and MCP can call |
 | [[connect-supabase]] | Connecting the app and CLI to the Supabase project, keys and env files |
 | [[supabase-migration]] | Changing the database, RLS, or storage buckets |

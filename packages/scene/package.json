@@ -13,8 +13,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cirku/parts": "*",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@tresjs/cientos": "^5.13.0",
     "@tresjs/core": "^5.12.0",
+    "meshoptimizer": "^1.1.1",
     "three": "^0.187.0",
     "vue": "^3.5.47"
   },

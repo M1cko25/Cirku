@@ -4,6 +4,8 @@ export interface Rng {
   next(): number
   /** Next integer in [min, max] (both inclusive). */
   int(min: number, max: number): number
+  /** Next integer in [0, maxExclusive). */
+  nextInt(maxExclusive: number): number
 }
 
 export function createRng(seed: number): Rng {
@@ -18,6 +20,7 @@ export function createRng(seed: number): Rng {
   return {
     next,
     int: (min, max) => min + Math.floor(next() * (max - min + 1)),
+    nextInt: (maxExclusive) => Math.floor(next() * Math.max(1, maxExclusive)),
   }
 }
 

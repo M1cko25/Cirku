@@ -66,22 +66,156 @@ export const cameraSchema = z.object({
   target: vec3,
 })
 
+export const modelSourceFormatSchema = z.enum(['glb', 'gltf', 'obj', 'stl'])
+export const modelUnitScaleSchema = z.enum(['mm', 'cm', 'm', 'in'])
+export const modelRoleSchema = z.enum(['room', 'obstacle', 'prop'])
+export const surfaceMaterialKindSchema = z.enum([
+  'wood',
+  'glass',
+  'concrete',
+  'metal',
+  'fabric',
+  'plant',
+])
+
+export const modelSurfaceAssignmentSchema = z.object({
+  meshName: z.string().min(1),
+  material: surfaceMaterialKindSchema,
+})
+
+export const modelMountPointSchema = z.object({
+  id,
+  name: z.string().min(1).max(100),
+  position: vec3,
+  normal: vec3,
+})
+
+export const modelMovingPartSchema = z.object({
+  id,
+  name: z.string().min(1).max(100),
+  meshName: z.string().min(1),
+  kind: z.enum(['hinge', 'slide']),
+  axis: z.enum(['x', 'y', 'z']),
+  min: z.number(),
+  max: z.number(),
+  value: z.number(),
+})
+
+export const modelColliderBoxSchema = z.object({
+  id,
+  min: vec3,
+  max: vec3,
+  kind: z.string().optional(),
+})
+
+export const modelSetupSchema = z.object({
+  surfaces: z.array(modelSurfaceAssignmentSchema),
+  mountPoints: z.array(modelMountPointSchema),
+  movingParts: z.array(modelMovingPartSchema),
+  colliders: z.array(modelColliderBoxSchema),
+})
+
+export const sceneModelSchema = z.object({
+  id,
+  name: z.string().min(1).max(100),
+  sourceFileName: z.string().min(1),
+  sourcePath: z.string().optional(),
+  sourceFormat: modelSourceFormatSchema,
+  unitScale: modelUnitScaleSchema,
+  glbBase64: z.string().min(1),
+  transform: transformSchema,
+  orientationDeg: vec3,
+  locked: z.boolean(),
+  visible: z.boolean(),
+  role: modelRoleSchema,
+  sizeM: vec3,
+  triangleCount: z.number().int().min(0),
+  setup: modelSetupSchema.optional(),
+})
+
 export const sceneSchema = z.object({
   camera: cameraSchema,
   gridSnapM: z.number().positive(),
+  models: z.array(sceneModelSchema).optional(),
 })
 
-/** Room conditions. A stub until Phase 3 adds zones, fields and agents. */
+export const dayLengthPresetSchema = z.enum(['24h', '10m', '1m', 'custom'])
+
+export const dayNightSettingsSchema = z.object({
+  enabled: z.boolean(),
+  startHour: z.number().min(0).max(24),
+  dayLengthPreset: dayLengthPresetSchema,
+  dayLengthSimSeconds: z.number().positive(),
+})
+
+export const environmentZoneFieldsSchema = z.object({
+  temperatureC: z.number().optional(),
+  humidityPct: z.number().min(0).max(100).optional(),
+  lightLux: z.number().min(0).optional(),
+  soilMoisturePct: z.number().min(0).max(100).optional(),
+})
+
+export const environmentZoneShapeSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('box'),
+    min: vec3,
+    max: vec3,
+  }),
+  z.object({
+    kind: z.literal('sphere'),
+    center: vec3,
+    radiusM: z.number().positive(),
+  }),
+])
+
+export const environmentZoneSchema = z.object({
+  id,
+  name: z.string().min(1).max(100),
+  shape: environmentZoneShapeSchema,
+  fields: environmentZoneFieldsSchema,
+  priority: z.number().int().optional(),
+  blendRadiusM: z.number().min(0).optional(),
+  enabled: z.boolean().optional(),
+})
+
+export const personSpeedPresetSchema = z.enum(['slow', 'walk', 'run'])
+export const personLoopModeSchema = z.enum(['loop', 'ping-pong', 'once'])
+
+export const walkingPersonSchema = z.object({
+  id,
+  name: z.string().min(1).max(100),
+  waypoints: z.array(vec3).min(1),
+  speedPreset: personSpeedPresetSchema,
+  speedMps: z.number().min(0),
+  loopMode: personLoopModeSchema,
+  paused: z.boolean(),
+  visible: z.boolean(),
+})
+
+/** Room conditions, spatial zones, day/night cycle, and walking-person agents (Phase 3). */
 export const environmentSchema = z.object({
   temperatureC: z.number(),
   humidityPct: z.number().min(0).max(100),
   lightLux: z.number().min(0),
+  soilMoisturePct: z.number().min(0).max(100).optional(),
+  dayNight: dayNightSettingsSchema.optional(),
+  zones: z.array(environmentZoneSchema).optional(),
+  people: z.array(walkingPersonSchema).optional(),
 })
 
 /** Source files (firmware, Pi scripts), keyed by path such as `uno-1/main.ino`. */
 export const projectFileSchema = z.object({
   path: z.string().min(1),
   content: z.string(),
+})
+
+/**
+ * A custom part (step 3.9) embedded in the project so it opens on other PCs:
+ * the whole `.cirkupart` package, base64-encoded. Only parts used in `parts` are kept.
+ */
+export const embeddedCustomPartSchema = z.object({
+  partId: z.string().min(1).max(64),
+  cirkupartBase64: z.string().min(1),
 })
 
 export const projectSchema = z.object({
@@ -96,6 +230,7 @@ export const projectSchema = z.object({
   scene: sceneSchema,
   environment: environmentSchema,
   files: z.array(projectFileSchema),
+  customParts: z.array(embeddedCustomPartSchema).optional(),
 })
 
 export type Transform = z.infer<typeof transformSchema>
@@ -106,7 +241,26 @@ export type WireStyle = z.infer<typeof wireStyleSchema>
 export type Wire = z.infer<typeof wireSchema>
 export type CameraPreset = z.infer<typeof cameraPresetSchema>
 export type CameraState = z.infer<typeof cameraSchema>
+export type ModelSourceFormat = z.infer<typeof modelSourceFormatSchema>
+export type ModelUnitScale = z.infer<typeof modelUnitScaleSchema>
+export type ModelRole = z.infer<typeof modelRoleSchema>
+export type SurfaceMaterialKind = z.infer<typeof surfaceMaterialKindSchema>
+export type ModelSurfaceAssignment = z.infer<typeof modelSurfaceAssignmentSchema>
+export type ModelMountPoint = z.infer<typeof modelMountPointSchema>
+export type ModelMovingPart = z.infer<typeof modelMovingPartSchema>
+export type ModelColliderBox = z.infer<typeof modelColliderBoxSchema>
+export type ModelSetup = z.infer<typeof modelSetupSchema>
+export type SceneModel = z.infer<typeof sceneModelSchema>
 export type SceneSettings = z.infer<typeof sceneSchema>
+export type DayLengthPreset = z.infer<typeof dayLengthPresetSchema>
+export type DayNightSettings = z.infer<typeof dayNightSettingsSchema>
+export type EnvironmentZoneFields = z.infer<typeof environmentZoneFieldsSchema>
+export type EnvironmentZoneShape = z.infer<typeof environmentZoneShapeSchema>
+export type EnvironmentZoneRecord = z.infer<typeof environmentZoneSchema>
+export type PersonSpeedPreset = z.infer<typeof personSpeedPresetSchema>
+export type PersonLoopMode = z.infer<typeof personLoopModeSchema>
+export type WalkingPersonRecord = z.infer<typeof walkingPersonSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>
+export type EmbeddedCustomPart = z.infer<typeof embeddedCustomPartSchema>
 export type ProjectDocument = z.infer<typeof projectSchema>

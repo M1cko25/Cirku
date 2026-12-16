@@ -16,11 +16,13 @@ import {
   timer0Config,
   timer1Config,
   timer2Config,
+  twiConfig,
   usart0Config,
   type ADCConfig,
   type ADCMuxConfiguration,
   type AVRPortConfig,
   type AVRTimerConfig,
+  type TWIConfig,
 } from 'avr8js'
 
 type USARTConfig = typeof usart0Config
@@ -64,6 +66,7 @@ export interface AvrMcuProfile {
   readonly timerChannels: readonly AvrTimerChannelMapping[]
   readonly usarts: readonly USARTConfig[]
   readonly adc: ADCConfig
+  readonly twi: TWIConfig
   readonly pins: readonly AvrPinMapping[]
 }
 
@@ -112,6 +115,7 @@ export const ATMEGA328P_PROFILE: AvrMcuProfile = {
   ],
   usarts: [usart0Config],
   adc: adcConfig,
+  twi: twiConfig,
   pins: ATMEGA328P_PINS,
 }
 
@@ -205,6 +209,11 @@ const megaAdcConfig: ADCConfig = {
     ADCReference.Internal1V1,
     ADCReference.Internal2V56,
   ],
+}
+
+const megaTwiConfig: TWIConfig = {
+  ...twiConfig,
+  twiInterrupt: 0x4e,
 }
 
 const ATMEGA2560_PINS: readonly AvrPinMapping[] = [
@@ -311,6 +320,7 @@ export const ATMEGA2560_PROFILE: AvrMcuProfile = {
   ],
   usarts: [megaUsart0Config],
   adc: megaAdcConfig,
+  twi: megaTwiConfig,
   pins: ATMEGA2560_PINS,
 }
 

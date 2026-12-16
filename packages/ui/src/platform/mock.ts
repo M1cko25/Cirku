@@ -14,6 +14,8 @@ import type {
 export interface MockPlatformOptions extends Partial<Platform> {
   /** Initial virtual project files for tests or dev:web sessions. */
   initialFiles?: Record<string, string>
+  /** Initial virtual binary files (e.g. .glb/.stl/.obj fixtures for tests). */
+  initialBinaryFiles?: Record<string, Uint8Array>
   /** Initial virtual app-data files (e.g. `recent-files.json`, `recovery/autosave.json`). */
   initialAppData?: Record<string, string>
 }
@@ -28,9 +30,11 @@ function detectMockOs(): PlatformOs {
 
 /** Fake platform for Vitest and for running the UI in a plain browser during development. */
 export function createMockPlatform(options: MockPlatformOptions = {}): Platform {
-  const { initialFiles, initialAppData, ...overrides } = options
+  const { initialFiles, initialBinaryFiles, initialAppData, ...overrides } = options
   const files = new Map<string, string>(Object.entries(initialFiles ?? {}))
+  const binaryFiles = new Map<string, Uint8Array>(Object.entries(initialBinaryFiles ?? {}))
   const appData = new Map<string, string>(Object.entries(initialAppData ?? {}))
+  const appDataBinary = new Map<string, Uint8Array>()
   const progressHandlers = new Set<(progress: ToolchainProgress) => void>()
   const mockCores: InstalledCoreInfo[] = [
     {
@@ -90,8 +94,20 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       return content
     },
 
+    async readBinaryFile(path) {
+      const bin = binaryFiles.get(path)
+      if (bin !== undefined) return bin
+      const text = files.get(path)
+      if (text !== undefined) return new TextEncoder().encode(text)
+      throw new Error(`File not found: ${path}`)
+    },
+
     async writeTextFile(path, contents) {
       files.set(path, contents)
+    },
+
+    async writeBinaryFile(path, contents) {
+      binaryFiles.set(path, contents)
     },
 
     async getDefaultProjectsDir() {
@@ -108,6 +124,26 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
 
     async removeAppDataFile(relativePath) {
       appData.delete(relativePath)
+      appDataBinary.delete(relativePath)
+    },
+
+    async readAppDataBinaryFile(relativePath) {
+      return appDataBinary.get(relativePath) ?? null
+    },
+
+    async writeAppDataBinaryFile(relativePath, contents) {
+      appDataBinary.set(relativePath, contents)
+    },
+
+    async listAppDataDir(relativePath) {
+      const prefix = relativePath.replace(/\/+$/, '') + '/'
+      const names = new Set<string>()
+      for (const key of [...appData.keys(), ...appDataBinary.keys()]) {
+        if (!key.startsWith(prefix)) continue
+        const rest = key.slice(prefix.length)
+        if (rest && !rest.includes('/')) names.add(rest)
+      }
+      return [...names].sort()
     },
 
     async checkRecentFiles(): Promise<RecentFileCheck[]> {

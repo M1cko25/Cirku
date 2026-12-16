@@ -1,6 +1,8 @@
 import { Box3, Group, Material, Mesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'meshoptimizer'
 import type { Vec3 } from './camera'
+import { base64ToUint8Array } from './modelImportShared'
 
 export interface ModelBounds {
   min: Vec3
@@ -16,7 +18,17 @@ export interface CachedPartModel {
 }
 
 const loader = new GLTFLoader()
+let meshoptReadyPromise: Promise<void> | null = null
 const modelCache = new Map<string, Promise<CachedPartModel>>()
+
+function ensureMeshoptDecoder(): Promise<void> {
+  if (!meshoptReadyPromise) {
+    meshoptReadyPromise = MeshoptDecoder.ready.then(() => {
+      loader.setMeshoptDecoder(MeshoptDecoder)
+    })
+  }
+  return meshoptReadyPromise
+}
 
 function computeMeshBounds(root: Group): ModelBounds {
   root.updateMatrixWorld(true)
@@ -64,29 +76,72 @@ export function loadPartModel(url: string): Promise<CachedPartModel> {
   const existing = modelCache.get(url)
   if (existing) return existing
 
-  const promise = new Promise<CachedPartModel>((resolve, reject) => {
-    loader.load(
-      url,
-      (gltf) => {
-        const template = gltf.scene
-        template.traverse((obj) => {
-          if (obj instanceof Mesh) {
-            obj.castShadow = true
-            obj.receiveShadow = true
-          }
-        })
-        const bounds = computeMeshBounds(template)
-        resolve({ url, template, bounds })
-      },
-      undefined,
-      (error) => {
-        reject(error instanceof Error ? error : new Error(String(error)))
-      },
-    )
-  })
+  const promise = ensureMeshoptDecoder().then(
+    () =>
+      new Promise<CachedPartModel>((resolve, reject) => {
+        loader.load(
+          url,
+          (gltf) => {
+            const template = gltf.scene
+            template.traverse((obj) => {
+              if (obj instanceof Mesh) {
+                obj.castShadow = true
+                obj.receiveShadow = true
+              }
+            })
+            const bounds = computeMeshBounds(template)
+            resolve({ url, template, bounds })
+          },
+          undefined,
+          (error) => {
+            reject(error instanceof Error ? error : new Error(String(error)))
+          },
+        )
+      }),
+  )
 
   modelCache.set(url, promise)
   return promise
+}
+
+/** Parse and cache an embedded base64 GLB (imported room/object model, supports Meshopt). */
+export function loadGlbFromBase64(cacheKey: string, glbBase64: string): Promise<CachedPartModel> {
+  const key = `glb-b64:${cacheKey}:${glbBase64.length}:${glbBase64.slice(0, 24)}`
+  const existing = modelCache.get(key)
+  if (existing) return existing
+
+  const promise = ensureMeshoptDecoder().then(async () => {
+    const bytes = base64ToUint8Array(glbBase64)
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    const gltf = await loader.parseAsync(buffer as ArrayBuffer, '')
+    const template = gltf.scene
+    template.traverse((obj) => {
+      if (obj instanceof Mesh) {
+        obj.castShadow = true
+        obj.receiveShadow = true
+      }
+    })
+    const bounds = computeMeshBounds(template)
+    return { url: key, template, bounds }
+  })
+
+  modelCache.set(key, promise)
+  return promise
+}
+
+/** Clone a cached imported room/object model for scene placement. */
+export function instantiateSceneModel(cached: CachedPartModel, modelId: string): Group {
+  const clone = cached.template.clone(true)
+  clone.traverse((obj) => {
+    if (obj instanceof Mesh) {
+      obj.castShadow = true
+      obj.receiveShadow = true
+      obj.userData.isSceneModelMesh = true
+      obj.userData.sceneModelId = modelId
+      obj.userData.meshName = obj.name || obj.parent?.name || 'Mesh'
+    }
+  })
+  return clone
 }
 
 /** Clone a cached part model for placement (shares geometries and materials for performance). */
@@ -143,4 +198,12 @@ export function instantiateGhostModel(cached: CachedPartModel): {
 /** Clear cached entries (primarily for tests). */
 export function clearModelCache(): void {
   modelCache.clear()
+}
+
+/** Parse GLB bytes without caching (Part Builder live preview; supports Meshopt). */
+export async function parseGlbBytes(bytes: Uint8Array): Promise<Group> {
+  await ensureMeshoptDecoder()
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  const gltf = await loader.parseAsync(buffer as ArrayBuffer, '')
+  return gltf.scene
 }

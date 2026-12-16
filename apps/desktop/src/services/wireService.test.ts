@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { IDENTITY_TRANSFORM, type PartInstance, type Wire } from '@cirku/project-format'
 import { BREADBOARD_HOLE_TOP_Y, snapPartToBreadboards } from '@cirku/scene'
-import { buildProjectNetsSummary, formatPinHoverTooltip, pickAutoWireColor } from './wireService'
+import {
+  buildOccupancyProblems,
+  buildProjectNetsSummary,
+  formatPinHoverTooltip,
+  getWirePinInteractionState,
+  pickAutoWireColor,
+  WIRE_OCCUPIED_TOOLTIP,
+} from './wireService'
 
 function makePart(
   id: string,
@@ -110,5 +117,99 @@ describe('wireService', () => {
     expect(openNet).toBeDefined()
     expect(openNet!.pinCount).toBe(1) // Only Uno D7 (j25 strip is empty)
     expect(openNet!.isOpen).toBe(true)
+  })
+
+  it('refuses occupied pins, occupied breadboard holes, and part-leg holes with red highlight and exact tooltip', () => {
+    const ledSnap = snapPartToBreadboards({
+      partId: 'led_5mm',
+      worldPosition: [0.0002, BREADBOARD_HOLE_TOP_Y, 0.0039],
+      yawRad: 0,
+      breadboards: [
+        {
+          id: bb.id,
+          partId: bb.partId,
+          position: bb.transform.position,
+          rotation: bb.transform.rotation,
+        },
+      ],
+    })!
+    const led = makePart('led-1', 'led_5mm', 'LED 1', ledSnap.snappedPosition)
+    const anodeHole = ledSnap.contacts.find((c) => c.pinId === 'anode')!.holeId
+    const freeRowHole = `a${anodeHole.slice(1)}`
+
+    const wires: Wire[] = [
+      {
+        id: 'w1',
+        from: { partInstanceId: 'uno-1', pinId: 'D13' },
+        to: { partInstanceId: 'bb-1', pinId: 'a5' },
+        color: '#eab308',
+        bends: [],
+      },
+    ]
+    const project = { parts: [uno, bb, led], wires }
+
+    // Wire-occupied MCU pin
+    const d13State = getWirePinInteractionState(project, {
+      partInstanceId: 'uno-1',
+      pinId: 'D13',
+    })
+    expect(d13State.occupied).toBe(true)
+    expect(d13State.highlight).toBe('occupied')
+    expect(d13State.tooltip.detail).toBe(WIRE_OCCUPIED_TOOLTIP)
+    expect(d13State.tooltip.detail).toBe('Already connected — use another hole in this row')
+
+    // Wire-occupied breadboard hole
+    const a5State = getWirePinInteractionState(project, {
+      partInstanceId: 'bb-1',
+      pinId: 'a5',
+    })
+    expect(a5State.occupied).toBe(true)
+    expect(a5State.highlight).toBe('occupied')
+    expect(a5State.tooltip.detail).toBe('Already connected — use another hole in this row')
+
+    // Part-leg-occupied breadboard hole
+    const legHoleState = getWirePinInteractionState(project, {
+      partInstanceId: 'bb-1',
+      pinId: anodeHole,
+    })
+    expect(legHoleState.occupied).toBe(true)
+    expect(legHoleState.highlight).toBe('occupied')
+    expect(legHoleState.tooltip.detail).toBe('Already connected — use another hole in this row')
+
+    // Free hole in the same breadboard row
+    const freeState = getWirePinInteractionState(project, {
+      partInstanceId: 'bb-1',
+      pinId: freeRowHole,
+    })
+    expect(freeState.occupied).toBe(false)
+    expect(freeState.highlight).toBe('normal')
+  })
+
+  it('builds Problems warnings for legacy projects with doubled wires or leg+wire collisions', () => {
+    const project = {
+      parts: [uno, bb],
+      wires: [
+        {
+          id: 'w1',
+          from: { partInstanceId: 'uno-1', pinId: 'D13' },
+          to: { partInstanceId: 'bb-1', pinId: 'a5' },
+          color: '#eab308',
+          bends: [],
+        },
+        {
+          id: 'w2',
+          from: { partInstanceId: 'uno-1', pinId: 'D12' },
+          to: { partInstanceId: 'bb-1', pinId: 'a5' },
+          color: '#2563eb',
+          bends: [],
+        },
+      ] as Wire[],
+    }
+    const problems = buildOccupancyProblems(project)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]!.severity).toBe('warning')
+    expect(problems[0]!.partInstanceId).toBe('bb-1')
+    expect(problems[0]!.wireId).toBe('w1')
+    expect(problems[0]!.message).toContain('a5')
   })
 })

@@ -12,29 +12,37 @@ import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import SettingsDialog from '@/components/layout/SettingsDialog.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
+import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
+import ModelSetupScreen from '@/components/models/ModelSetupScreen.vue'
+import PartBuilderScreen from '@/components/parts/PartBuilderScreen.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
 import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
+import WorldPanel from '@/components/world/WorldPanel.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
 import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
 import { useCompilerStore } from '@/stores/compiler'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
+import { buildOccupancyProblems } from '@/services/wireService'
 
 const platform = usePlatform()
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
+const customPartsStore = useCustomPartsStore()
 
 useEditorShortcuts()
 useProjectFileSession()
 
 onMounted(() => {
   void compilerStore.initToolchain(platform)
+  void customPartsStore.loadLocal(platform)
   simStore.setPreRunValidator(() => {
     const erc = evaluateCircuitErc(projectStore.project.parts, projectStore.project.wires)
     editorStore.setErcProblems(erc.problems)
@@ -91,6 +99,51 @@ watch(
   },
 )
 
+watch(
+  () => projectStore.project.environment.zones,
+  (zones) => {
+    const activeIds = new Set((zones ?? []).map((z) => z.id))
+    if (editorStore.selectedZoneId && !activeIds.has(editorStore.selectedZoneId)) {
+      editorStore.selectZone(null)
+    }
+  },
+)
+
+watch(
+  () => projectStore.project.environment.people,
+  (people) => {
+    const activeIds = new Set((people ?? []).map((p) => p.id))
+    if (editorStore.selectedPersonId && !activeIds.has(editorStore.selectedPersonId)) {
+      editorStore.selectPerson(null)
+    }
+    if (editorStore.drawingPathPersonId && !activeIds.has(editorStore.drawingPathPersonId)) {
+      editorStore.stopDrawingPersonPath()
+    }
+  },
+)
+
+watch(
+  () => projectStore.project.scene.models,
+  (models) => {
+    const activeIds = new Set((models ?? []).map((m) => m.id))
+    if (editorStore.selectedModelId && !activeIds.has(editorStore.selectedModelId)) {
+      editorStore.selectModel(null)
+    }
+    if (editorStore.modelSetupId && !activeIds.has(editorStore.modelSetupId)) {
+      editorStore.closeModelSetup()
+    }
+  },
+)
+
+// Keep Problems warnings in sync for legacy projects with doubled pins or breadboard holes (step 3.0).
+watch(
+  () => [projectStore.project.parts, projectStore.project.wires] as const,
+  () => {
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
+  },
+  { immediate: true },
+)
+
 // Live Electrical Rule Checks (2.9): keep Problems tab synced with circuit edits.
 watch(
   () => [projectStore.project.parts, projectStore.project.wires] as const,
@@ -118,7 +171,8 @@ watch(
             :style="{ width: `${editorStore.leftWidth}px` }"
           >
             <PartsPanel v-if="editorStore.activeLeftTab === 'parts'" />
-            <ScenePanel v-else />
+            <ScenePanel v-else-if="editorStore.activeLeftTab === 'scene'" />
+            <WorldPanel v-else />
           </div>
           <ResizeHandle
             axis="horizontal"
@@ -170,6 +224,9 @@ watch(
       <StatusBar />
       <DiagnosticsDialog />
       <ProjectFileDialogs />
+      <ModelImportDialog />
+      <ModelSetupScreen />
+      <PartBuilderScreen />
       <SettingsDialog />
       <CoreDownloadDialog />
 

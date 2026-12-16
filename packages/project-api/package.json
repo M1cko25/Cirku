@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@cirku/parts": "*",
     "@cirku/project-format": "*",
     "zod": "^4.6.7"
   },

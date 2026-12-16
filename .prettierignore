@@ -8,5 +8,6 @@ tools
 packages/parts/src
 apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/icons
+apps/desktop/src-tauri/resources/arduino-libraries
 supabase
 *.md

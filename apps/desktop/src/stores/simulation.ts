@@ -1,24 +1,30 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   AvrEmulator,
+  AvrPartRuntimeBridge,
   createAvrSimDevice,
   createAvrWorker,
   createAvrWorkerSimDevice,
   type AvrWorkerHandle,
 } from '@cirku/emulators'
-import { partCatalog } from '@cirku/parts'
+import { createDefaultBehaviourRegistry, type PartVisualState } from '@cirku/parts'
+import { registerCustomPartBehaviours } from '@cirku/parts/custom'
+import type { PartInstance } from '@cirku/project-format'
 import type { ViewportBoardLedState, ViewportFloatingBadge } from '@cirku/scene'
 import {
   DEFAULT_SLICE_NS,
   makePinKey,
   SimScheduler,
   solveCircuit,
+  WorldSimulation,
   type NetSolverResult,
   type PinDriveInput,
   type PinDriverMode,
+  type WalkingPersonState,
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
+import { BuzzerAudioController } from '@/services/buzzerAudio'
 import { getArduinoBoardSpec, isArduinoBoardPartId } from '@/services/compilerService'
 import {
   encodeSerialTx,
@@ -28,7 +34,21 @@ import {
   type SerialOutputLine,
 } from '@/services/serialBuffer'
 import { getProjectBreadboardContacts } from '@/services/wireService'
+import { getEffectiveManifestCatalog } from '@/services/partsCatalog'
+import {
+  appendSparklineSample,
+  buildWorldSimulationFromProject,
+  DEFAULT_SOIL_MOISTURE_PCT,
+  evaluateCurrentHour,
+  evaluatePeopleForProject,
+  evaluateSensorInspectorTelemetry,
+  getDayNightSettings,
+  syncWorldSimulationFromProject,
+  type SensorInspectorTelemetry,
+  type ZoneSparklineSample,
+} from '@/services/worldService'
 import { useCompilerStore } from '@/stores/compiler'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
@@ -76,6 +96,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   const realTimeRatio = ref<number>(0)
   const ledBrightnessByPartId = ref<Record<string, number>>({})
   const boardLedsByPartId = ref<Record<string, ViewportBoardLedState>>({})
+  const partVisualByPartId = ref<Record<string, PartVisualState>>({})
   const pressedButtonIds = ref<Set<string>>(new Set())
   const potRatios = ref<Record<string, number>>({})
   const livePinReadingsByPartId = ref<Record<string, Record<string, LivePinReading>>>({})
@@ -84,6 +105,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const baudRate = ref<number>(9600)
   const lineEnding = ref<SerialLineEnding>('\n')
   const lastError = ref<string | null>(null)
+  const sparklineByZoneId = ref<Record<string, ZoneSparklineSample[]>>({})
+  const worldEvalTick = ref(0)
   /** Optional pre-run ERC guard hook registered by app shell / ERC service. */
   let preRunValidator: (() => string | null) | null = null
   /** Optional listener notified whenever a complete Serial line arrives (used by Plotter). */
@@ -97,7 +120,11 @@ export const useSimulationStore = defineStore('simulation', () => {
   const formattedSimTime = computed(() => formatSimTime(simTimeNs.value))
 
   let scheduler: SimScheduler | null = null
+  let activeWorld: WorldSimulation | null = null
+  let lastSparklineRecordSec = -1
   let boardHandles: RunningBoardHandle[] = []
+  let partBridges: AvrPartRuntimeBridge[] = []
+  const buzzerAudio = new BuzzerAudioController()
   let pinStates = new Map<string, PinStateRecord>()
   const lastExternalPinSent = new Map<string, boolean>()
   const lastAdcSent = new Map<string, number>()
@@ -154,6 +181,77 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   function setLineEnding(next: SerialLineEnding) {
     lineEnding.value = next
+  }
+
+  function recordSparklineSamples(nowNs: bigint) {
+    if (!activeWorld) return
+    const nowSec = Number(nowNs) / 1_000_000_000
+    if (lastSparklineRecordSec >= 0 && nowSec - lastSparklineRecordSec < 0.45) return
+    lastSparklineRecordSec = nowSec
+
+    const nextHistory: Record<string, ZoneSparklineSample[]> = { ...sparklineByZoneId.value }
+    const globalSample = activeWorld.sampleEnvironment([1e6, 1e6, 1e6], nowNs)
+    nextHistory.global = appendSparklineSample(nextHistory.global ?? [], {
+      timeSec: nowSec,
+      temperatureC: globalSample.temperatureC,
+      humidityPct: globalSample.humidityPct,
+      lightLux: globalSample.lightLux,
+      soilMoisturePct: globalSample.soilMoisturePct,
+    })
+
+    for (const zone of projectStore.project.environment.zones ?? []) {
+      const env = projectStore.project.environment
+      nextHistory[zone.id] = appendSparklineSample(nextHistory[zone.id] ?? [], {
+        timeSec: nowSec,
+        temperatureC: zone.fields.temperatureC ?? globalSample.temperatureC,
+        humidityPct: zone.fields.humidityPct ?? env.humidityPct,
+        lightLux: zone.fields.lightLux ?? globalSample.lightLux,
+        soilMoisturePct:
+          zone.fields.soilMoisturePct ?? env.soilMoisturePct ?? DEFAULT_SOIL_MOISTURE_PCT,
+      })
+    }
+
+    sparklineByZoneId.value = nextHistory
+  }
+
+  // Sync live environment/zone/day-night/person/model edits into the running WorldSimulation immediately.
+  watch(
+    () => [projectStore.project.environment, projectStore.project.scene.models] as const,
+    () => {
+      if (activeWorld) {
+        syncWorldSimulationFromProject(activeWorld, projectStore.project, simTimeNs.value)
+        lastSparklineRecordSec = -1
+        recordSparklineSamples(simTimeNs.value)
+      }
+      worldEvalTick.value++
+    },
+    { deep: true },
+  )
+
+  const currentHourOfDay = computed(() => {
+    void worldEvalTick.value
+    return evaluateCurrentHour(projectStore.project, simTimeNs.value)
+  })
+
+  const isDayNightVisualActive = computed(() => {
+    const dn = getDayNightSettings(projectStore.project.environment)
+    return dn.enabled || Math.abs(dn.startHour - 12) > 0.01
+  })
+
+  const evaluatedPeople = computed<WalkingPersonState[]>(() => {
+    void worldEvalTick.value
+    return evaluatePeopleForProject(projectStore.project, simTimeNs.value, activeWorld)
+  })
+
+  function getSensorTelemetry(part: PartInstance): SensorInspectorTelemetry | null {
+    void worldEvalTick.value
+    if (!activeWorld || status.value === 'idle') return null
+    return evaluateSensorInspectorTelemetry(
+      part,
+      activeWorld,
+      projectStore.project,
+      simTimeNs.value,
+    )
   }
 
   function getPotRatio(partInstanceId: string): number {
@@ -218,7 +316,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (boardHandles.length === 0) return
 
     for (const handle of boardHandles) {
-      const manifest = partCatalog.get(handle.partId)
+      const manifest = getEffectiveManifestCatalog().get(handle.partId)
       if (!manifest) continue
 
       for (const pin of manifest.pins) {
@@ -261,7 +359,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   ): Record<string, Record<string, LivePinReading>> {
     const readings: Record<string, Record<string, LivePinReading>> = {}
     for (const part of projectStore.project.parts) {
-      const manifest = partCatalog.get(part.partId)
+      const manifest = getEffectiveManifestCatalog().get(part.partId)
       if (!manifest) continue
       const partMap: Record<string, LivePinReading> = {}
 
@@ -335,7 +433,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       parts,
       wires,
       contacts,
-      catalog: partCatalog,
+      catalog: getEffectiveManifestCatalog(),
       pinDrivers,
       pressedButtons: pressedButtonIds.value,
       potRatios: potRatios.value,
@@ -344,12 +442,34 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   function applySolvedVisuals(solved: NetSolverResult, nowNs: bigint) {
     const parts = projectStore.project.parts
+    recordSparklineSamples(nowNs)
+    worldEvalTick.value++
 
     const nextLeds: Record<string, number> = {}
+    const nextVisuals: Record<string, PartVisualState> = {}
+
     for (const led of solved.leds) {
       nextLeds[led.partInstanceId] = led.lit ? led.brightness : 0
     }
+    // Servo, relay, OLED, NeoPixel and buzzer states come from the cycle-accurate part bridges (ADR-024).
+    for (const bridge of partBridges) {
+      Object.assign(nextVisuals, bridge.getAllVisualStates())
+    }
+
     ledBrightnessByPartId.value = nextLeds
+    partVisualByPartId.value = nextVisuals
+
+    // Drive optional Web Audio tone for the first active buzzer (safely no-ops in headless Node)
+    let activeBuzzerFreq = 0
+    let activeBuzzerVol = 0
+    for (const vis of Object.values(nextVisuals)) {
+      if (vis.kind === 'buzzer' && vis.active && vis.frequencyHz > 0) {
+        activeBuzzerFreq = vis.frequencyHz
+        activeBuzzerVol = vis.volume
+        break
+      }
+    }
+    buzzerAudio.update(activeBuzzerFreq > 0, activeBuzzerFreq, activeBuzzerVol)
 
     const nextBoardLeds: Record<string, ViewportBoardLedState> = {}
     for (const part of parts) {
@@ -410,6 +530,11 @@ export const useSimulationStore = defineStore('simulation', () => {
       cancelAnimationFrame(rafId)
       rafId = null
     }
+    for (const bridge of partBridges) {
+      bridge.dispose()
+    }
+    partBridges = []
+    buzzerAudio.silence()
     for (const handle of boardHandles) {
       try {
         handle.dispose()
@@ -419,6 +544,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
     boardHandles = []
     scheduler = null
+    activeWorld = null
+    lastSparklineRecordSec = -1
     pinStates = new Map()
     lastExternalPinSent.clear()
     lastAdcSent.clear()
@@ -546,7 +673,14 @@ export const useSimulationStore = defineStore('simulation', () => {
       txPulseUntilNs.set(ev.deviceId, ev.timeNs + 60_000_000n)
     })
 
-    const canUseWorker = typeof Worker !== 'undefined'
+    const registry = createDefaultBehaviourRegistry()
+    registerCustomPartBehaviours(registry, useCustomPartsStore().packages)
+    const hasInteractiveParts = projectStore.project.parts.some((p) => registry.has(p.partId))
+    const canUseWorker = typeof Worker !== 'undefined' && !hasInteractiveParts
+    const world = buildWorldSimulationFromProject(projectStore.project, 1)
+    activeWorld = world
+    sparklineByZoneId.value = {}
+    lastSparklineRecordSec = -1
 
     for (const board of boards) {
       const spec = getArduinoBoardSpec(board.partId)
@@ -582,6 +716,25 @@ export const useSimulationStore = defineStore('simulation', () => {
         const emu = new AvrEmulator({ mcu: spec.mcu, deviceId: board.id })
         emu.loadHex(hex)
         nextScheduler.registerDevice(createAvrSimDevice(emu, { id: board.id }))
+        if (hasInteractiveParts) {
+          const bridge = new AvrPartRuntimeBridge({
+            emulator: emu,
+            boardPartInstanceId: board.id,
+            parts: projectStore.project.parts,
+            wires: projectStore.project.wires,
+            catalog: getEffectiveManifestCatalog(),
+            world,
+            registry,
+            seed: 1,
+          })
+          partBridges.push(bridge)
+          nextScheduler.registerAfterSliceHook({
+            id: `part-bridge-${board.id}`,
+            onAfterSlice(ctx) {
+              bridge.afterSlice(ctx.endNs, ctx.durationNs)
+            },
+          })
+        }
         boardHandles.push({
           partInstanceId: board.id,
           partId: board.partId,
@@ -719,6 +872,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   function pause() {
     if (status.value !== 'running') return
     status.value = 'paused'
+    buzzerAudio.silence()
     if (rafId !== null) {
       cancelAnimationFrame(rafId)
       rafId = null
@@ -758,6 +912,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     pressedButtonIds.value = new Set()
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
+    partVisualByPartId.value = {}
+    sparklineByZoneId.value = {}
+    worldEvalTick.value++
     livePinReadingsByPartId.value = {}
   }
 
@@ -780,6 +937,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     realTimeRatio,
     ledBrightnessByPartId,
     boardLedsByPartId,
+    partVisualByPartId,
     pressedButtonIds,
     potRatios,
     livePinReadingsByPartId,
@@ -788,6 +946,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     baudRate,
     lineEnding,
     lastError,
+    currentHourOfDay,
+    isDayNightVisualActive,
+    evaluatedPeople,
+    sparklineByZoneId,
+    getSensorTelemetry,
     isRunning,
     isPaused,
     isCompiling,

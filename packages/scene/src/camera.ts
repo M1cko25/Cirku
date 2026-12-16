@@ -53,6 +53,24 @@ export interface ViewportBoardLedState {
   rx: boolean
 }
 
+export interface ViewportRelayVisualState {
+  powered: boolean
+  energized: boolean
+}
+
+export interface ViewportOledVisualState {
+  width: number
+  height: number
+  framebuffer: Uint8Array
+  displayOn: boolean
+  inverted: boolean
+}
+
+export interface ViewportNeoPixelVisualState {
+  pixelsRgb: Uint8Array
+  pixelCount: number
+}
+
 export interface ViewportFloatingBadge {
   id: string
   partInstanceId: string
@@ -81,6 +99,14 @@ export interface ViewportPartItem {
   ledBrightness?: number
   /** Runtime onboard indicator LEDs for MCU boards (power, L13, TX, RX). */
   boardLeds?: ViewportBoardLedState
+  /** Runtime servo horn angle in degrees (typically `0..180`). */
+  servoAngleDeg?: number
+  /** Runtime relay power/status LEDs. */
+  relayState?: ViewportRelayVisualState
+  /** Runtime SSD1306 OLED framebuffer state. */
+  oledState?: ViewportOledVisualState
+  /** Runtime NeoPixel per-pixel RGB buffer. */
+  neoPixelState?: ViewportNeoPixelVisualState
   /** Runtime tactile push-button pressed state. */
   pressed?: boolean
   /** Runtime potentiometer wiper ratio in `[0, 1]`. */
