@@ -6,6 +6,14 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), Orca worker — Storage cleanup (no UI)
+- **Steps:** none from the phase plan; storage cleanup approved by Mico ("yup"), branch `phase-4/storage-cleanup` from `main`.
+- **Changed:** migration `20261216190000_storage_cleanup.sql` (queue table, delete triggers, owner-scoped reference check, owner lock, `save_project_version` now definer with ref checks, `storage_used()` without queued files, service-only worker rpcs, `share_owner`); Edge Function `supabase/functions/storage-cleanup`; `share` signs only the owner's files; app: `storageCleanupService.ts` (calls the function, at most every 10 min, forced after deleting a cloud project or part), `AssetMissingError` plus one forced re-upload retry in `cloudSync`; regenerated `database.types.ts`. Vault: ADR-039, [[ERD]] + `cirku.dbml` (queue table, functions, `thumbnail_path` is `<uid>/<id>.png` without the bucket), [[Architecture]].
+- **Checked:** `npm run test:rls` 31 pass (8 new in `storage-cleanup.test.mjs`), also after `supabase db reset`; `npm run lint`, `npm run typecheck`, `npm test` (394), `npm run format:check`. Not clicked through in the app (no UI change).
+- **Left:** deploy to the cloud project (Mico): `npx supabase db push`, `npx supabase functions deploy storage-cleanup --no-verify-jwt`, `npx supabase functions deploy share --no-verify-jwt`; optional schedule. Re-upload of edited custom parts is a separate task.
+- **Gotchas:** the local Edge runtime serves `supabase/functions` of the worktree that ran `supabase start`; restart the stack from your worktree to test function changes. `storage.objects` rows cannot be deleted with SQL (use the Storage API). The local stack was left running from this worktree.
+- **Verify:** `npx supabase start` from this worktree, `npm run test:rls`.
+---
 ## 2026-12-16 — Claude (Opus 5.5), Orca worker — Sign-out confirmation
 - **Steps:** none from the phase plan; the "Sign-out confirmation" bullet of [[Accounts and Cloud v1]] section A (approved by Mico), branch `phase-4/sign-out-confirm`.
 - **Changed:** `components/account/SignOutDialog.vue` (+ shadcn-vue `components/ui/alert-dialog/`), mounted in `EditorShell`; the avatar menu and Settings → Account call `auth.requestSignOut()`; Cancel closes it, Sign out calls the existing `signOut` (and its "Signed out" toast). Unsynced count = `cloudSync.unsyncedChanges`: edits to the open cloud project since its last successful sync, from a new `project.editCount` (commands, undo/redo, code edits; not camera moves, saves or opening files); a save that is syncing, offline or failed counts at least 1; local-only projects count 0. Fixed on the way: `EditorShell` refreshed the sync state on every edit (array getter in `watch`), which reset the count and turned an Offline / Sync error icon back to Synced.

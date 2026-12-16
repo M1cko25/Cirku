@@ -8,12 +8,17 @@ updated: 2026-12-16
 
 ## Current phase
 **Phase 4 — Supabase backend.** Steps 4.0b and 4.1–4.9 are done; 4.0a is partial (sim speed). 4.0a/4.0b are
-merged into `main` (PR #19). Steps 4.1–4.9 (accounts and cloud) are on branch `phase-4/cloud` (pushed; `main` merged in),
-waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
+merged into `main` (PR #19). Steps 4.1–4.9 (accounts and cloud) are merged into `main` (PR #20, sign-out confirmation PR #21);
+storage cleanup is on `phase-4/storage-cleanup`, waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
-2026-12-16 — Claude (Opus 5.5), Orca worker: **4.1–4.9 accounts and cloud** on `phase-4/cloud` per [[Accounts and Cloud v1]] (paused once for Mico, then finished).
+2026-12-16 — Claude (Opus 5.5), Orca worker: **storage cleanup** (no UI) on `phase-4/storage-cleanup`, ADR-039.
+- Deleted projects', versions', models' and parts' files are queued by triggers and removed by the new `storage-cleanup` Edge Function (Storage API), only when nothing of the owner still refers to them; queued files stop counting in Settings → Account at once.
+- `share` now signs only the owner's files. 31 RLS/integration tests pass on the local stack; nothing deployed.
+- **To deploy (Mico):** `npx supabase db push` (migration `20261216190000_storage_cleanup.sql`), `npx supabase functions deploy storage-cleanup --no-verify-jwt`, `npx supabase functions deploy share --no-verify-jwt`, then a new app build. Optional: a schedule POSTing to `/functions/v1/storage-cleanup` with the secret key.
+
+Earlier, 2026-12-16 — Claude (Opus 5.5), Orca worker: **4.1–4.9 accounts and cloud** on `phase-4/cloud` per [[Accounts and Cloud v1]] (paused once for Mico, then finished; merged as PR #20; sign-out confirmation PR #21).
 - 8 migrations (`supabase/migrations/`), Edge Functions `share` and `delete-account`, RLS tests (`npm run test:rls`, 23 tests, local stack only).
 - App: sign in (magic link; GitHub/Google ready but need OAuth apps), session in the OS keychain, `cirku://` deep links, keep-in-cloud prompt, sync on save, conflict prompt, version history, Open from cloud, share links (read-only + Remix), share page `apps/share-page/`, custom part visibility/upload, limits as messages.
 - All flows checked in the real app against the local stack (screenshots `06 Design/assets/phase-4-*.png`). Found and fixed on the way: Open from cloud listed other users' public projects; Enter on a part's visibility button also placed the part; clients could write project versions directly and skip the size/storage limits.
@@ -21,7 +26,7 @@ Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[D
 - Nothing was pushed or deployed to the linked cloud Supabase project.
 
 ## Next step
-1. Mico: review `phase-4/cloud` and open/merge the PR (workers may not open PRs).
+1. Mico: review `phase-4/storage-cleanup`, open/merge the PR (workers may not open PRs), then deploy it (Last session above).
 2. Mico: the cloud setup list below (only needed to use accounts outside the local stack).
 3. Then Phase 5 per [[Implementation Phases]], or 4.0a sim speed if Mico picks an option.
 
