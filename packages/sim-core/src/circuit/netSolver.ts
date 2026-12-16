@@ -45,6 +45,8 @@ export interface NetDriver {
   readonly kind: NetDriverKind
   readonly voltage: number
   readonly pwmDuty?: number
+  /** True for the output of a current-limited (CV/CC) source such as `bench_psu`. */
+  readonly currentLimited?: boolean
 }
 
 export interface ResolvedNet {
@@ -66,6 +68,8 @@ export interface LedEvaluation {
   readonly partInstanceId: string
   readonly anodeNetId: string | null
   readonly cathodeNetId: string | null
+  /** Driven net that feeds the anode through series resistors (null when unpowered). */
+  readonly anodeSourceNetId: string | null
   readonly supplyVoltage: number | null
   readonly cathodeVoltage: number | null
   readonly forwardVoltage: number
@@ -114,6 +118,35 @@ export interface NetSolverInput {
   readonly defaultSupplyVoltage?: number
   /** Internal pull-up resistance in ohms (default: 40_000). */
   readonly pullupResistanceOhm?: number
+  /**
+   * Live bench power supply settings keyed by part instance ID (e.g. knobs turned while running).
+   * Missing fields fall back to the part's properties, then the manifest defaults.
+   */
+  readonly benchSupplies?: Readonly<Record<string, Partial<BenchSupplySettings>>>
+}
+
+/** User settings of a current-limited bench power supply (`bench_psu`). */
+export interface BenchSupplySettings {
+  /** Set voltage in volts. */
+  readonly vSet: number
+  /** Current limit in amps. */
+  readonly iLimit: number
+  /** Output switch; off disconnects the + and - terminals. */
+  readonly outputOn: boolean
+}
+
+export type BenchSupplyMode = 'cv' | 'cc' | 'off'
+
+/** Solved operating point of one bench power supply. */
+export interface BenchSupplyEvaluation {
+  readonly partInstanceId: string
+  readonly settings: BenchSupplySettings
+  /** `cv` = holding the set voltage, `cc` = holding the current limit, `off` = output off. */
+  readonly mode: BenchSupplyMode
+  /** Output voltage in volts (between + and -). */
+  readonly voltage: number
+  /** Output current in amps (never negative: the supply does not sink current). */
+  readonly current: number
 }
 
 export interface NetSolverResult {
@@ -126,6 +159,8 @@ export interface NetSolverResult {
   readonly netById: ReadonlyMap<string, ResolvedNet>
   /** Resolved analog voltages (volts) on nets driven by voltage dividers / potentiometers. */
   readonly analogNetVoltages: ReadonlyMap<string, number>
+  /** Operating point of every bench power supply (CV / CC / off), sorted by part instance ID. */
+  readonly supplies: readonly BenchSupplyEvaluation[]
   /** Helper to read the resolved net for a specific part pin. */
   getPinNet(partInstanceId: string, pinId: string): ResolvedNet | undefined
 }
@@ -274,13 +309,268 @@ function findDrivenPath(
   return best
 }
 
+/** Bench supply output pin IDs (`bench_psu`): + and - switch with the output, earth is always tied to 0 V. */
+export const BENCH_SUPPLY_POSITIVE_PIN = 'positive'
+export const BENCH_SUPPLY_NEGATIVE_PIN = 'negative'
+
+/** Smallest resistance used in the load-current calculation, so a 0 Ω resistor stays finite. */
+const MIN_LOAD_RESISTANCE_OHM = 1e-3
+/** Leak to 0 V on undriven nodes so floating resistor chains do not make the matrix singular. */
+const FLOATING_NODE_LEAK_S = 1e-9
+/** Bisection steps when a supply goes into constant-current mode (30 V / 2^28 ≈ 0.1 µV). */
+const CC_BISECTION_STEPS = 28
+
+/**
+ * True when a manifest describes a current-limited bench supply: numeric `v_set` and `i_limit`
+ * properties plus `positive` / `negative` pins (ADR-029).
+ */
+export function isBenchSupplyManifest(manifest: PartManifest | undefined): boolean {
+  if (!manifest) return false
+  const props = manifest.properties ?? {}
+  return (
+    typeof props.v_set === 'number' &&
+    typeof props.i_limit === 'number' &&
+    manifest.pins.some((p) => p.id === BENCH_SUPPLY_POSITIVE_PIN) &&
+    manifest.pins.some((p) => p.id === BENCH_SUPPLY_NEGATIVE_PIN)
+  )
+}
+
+/**
+ * Effective settings of a bench supply: live override, then the part's property overrides, then
+ * the manifest defaults. Voltage and current are clamped to `[0, v_max]` / `[0, i_max]` when the
+ * manifest declares them.
+ */
+export function resolveBenchSupplySettings(
+  part: PartInstance,
+  manifest: PartManifest | undefined,
+  live?: Partial<BenchSupplySettings>,
+): BenchSupplySettings {
+  const vMax = getNumericProperty(part, manifest, 'v_max', Number.POSITIVE_INFINITY)
+  const iMax = getNumericProperty(part, manifest, 'i_max', Number.POSITIVE_INFINITY)
+  const rawV =
+    typeof live?.vSet === 'number' && Number.isFinite(live.vSet)
+      ? live.vSet
+      : getNumericProperty(part, manifest, 'v_set', 0)
+  const rawI =
+    typeof live?.iLimit === 'number' && Number.isFinite(live.iLimit)
+      ? live.iLimit
+      : getNumericProperty(part, manifest, 'i_limit', 0)
+  let outputOn: boolean
+  if (typeof live?.outputOn === 'boolean') {
+    outputOn = live.outputOn
+  } else if (typeof part.properties.output_on === 'boolean') {
+    outputOn = part.properties.output_on
+  } else {
+    outputOn = manifest?.properties?.output_on !== false
+  }
+  return {
+    vSet: Math.min(vMax, Math.max(0, rawV)),
+    iLimit: Math.min(iMax, Math.max(0, rawI)),
+    outputOn,
+  }
+}
+
+/** Per-supply drive used by one solver pass: output voltage applied at the + terminal. */
+interface SupplyDrive {
+  readonly voltage: number
+  readonly outputOn: boolean
+}
+
+interface SolvePass {
+  readonly result: Omit<NetSolverResult, 'supplies'>
+  /** Load current drawn from each supply at this pass's drive voltage (Infinity on a hard short). */
+  readonly supplyCurrents: ReadonlyMap<string, number>
+}
+
+/** Solve `A x = b` in place with partial pivoting (small dense systems only). */
+function solveLinearSystem(a: number[][], b: number[]): number[] {
+  const n = b.length
+  for (let col = 0; col < n; col++) {
+    let pivot = col
+    for (let row = col + 1; row < n; row++) {
+      if (Math.abs(a[row]![col]!) > Math.abs(a[pivot]![col]!)) pivot = row
+    }
+    if (pivot !== col) {
+      ;[a[col], a[pivot]] = [a[pivot]!, a[col]!]
+      ;[b[col], b[pivot]] = [b[pivot]!, b[col]!]
+    }
+    const diag = a[col]![col]!
+    if (Math.abs(diag) < 1e-30) continue
+    for (let row = col + 1; row < n; row++) {
+      const factor = a[row]![col]! / diag
+      if (factor === 0) continue
+      for (let k = col; k < n; k++) a[row]![k]! -= factor * a[col]![k]!
+      b[row]! -= factor * b[col]!
+    }
+  }
+  const x = new Array<number>(n).fill(0)
+  for (let row = n - 1; row >= 0; row--) {
+    let sum = b[row]!
+    for (let k = row + 1; k < n; k++) sum -= a[row]![k]! * x[k]!
+    const diag = a[row]![row]!
+    x[row] = Math.abs(diag) < 1e-30 ? 0 : sum / diag
+  }
+  return x
+}
+
+/**
+ * Current flowing out of `sourceNetId` into the resistor network (nodal analysis). Driven nets
+ * (`high` / `low`) are fixed voltages; every other net reached through resistors is solved.
+ */
+function resistiveCurrentFromNet(
+  sourceNetId: string,
+  sourceVoltage: number,
+  netById: ReadonlyMap<string, ResolvedNet>,
+  resistorAdj: ReadonlyMap<string, readonly ResistorEdge[]>,
+): number {
+  const fixedVoltage = (netId: string): number | null => {
+    if (netId === sourceNetId) return sourceVoltage
+    const net = netById.get(netId)
+    if (net && (net.level === 'high' || net.level === 'low') && net.voltage !== null) {
+      return net.voltage
+    }
+    return null
+  }
+
+  // Collect the unknown nodes reachable from the source without crossing a driven net.
+  const unknown: string[] = []
+  const seen = new Set<string>([sourceNetId])
+  const stack = [sourceNetId]
+  while (stack.length > 0) {
+    const netId = stack.pop()!
+    for (const edge of resistorAdj.get(netId) ?? []) {
+      if (seen.has(edge.otherNetId)) continue
+      seen.add(edge.otherNetId)
+      if (fixedVoltage(edge.otherNetId) === null) {
+        unknown.push(edge.otherNetId)
+        stack.push(edge.otherNetId)
+      }
+    }
+  }
+  unknown.sort(compareAscii)
+  const index = new Map(unknown.map((id, i) => [id, i]))
+
+  const n = unknown.length
+  const g: number[][] = unknown.map(() => new Array<number>(n).fill(0))
+  const rhs = new Array<number>(n).fill(0)
+  for (let i = 0; i < n; i++) {
+    g[i]![i] = FLOATING_NODE_LEAK_S
+    for (const edge of resistorAdj.get(unknown[i]!) ?? []) {
+      const conductance = 1 / Math.max(MIN_LOAD_RESISTANCE_OHM, edge.resistanceOhm)
+      g[i]![i]! += conductance
+      const j = index.get(edge.otherNetId)
+      if (j !== undefined) {
+        g[i]![j]! -= conductance
+      } else {
+        rhs[i]! += conductance * (fixedVoltage(edge.otherNetId) ?? 0)
+      }
+    }
+  }
+  const solved = n > 0 ? solveLinearSystem(g, rhs) : []
+
+  let current = 0
+  for (const edge of resistorAdj.get(sourceNetId) ?? []) {
+    const j = index.get(edge.otherNetId)
+    const otherV = j !== undefined ? solved[j]! : (fixedVoltage(edge.otherNetId) ?? sourceVoltage)
+    current += (sourceVoltage - otherV) / Math.max(MIN_LOAD_RESISTANCE_OHM, edge.resistanceOhm)
+  }
+  return current
+}
+
 /**
  * Deterministic circuit net solver.
  * Resolves wires and internal breadboard strips/rails into electrical nets, computes per-net
  * digital logic levels & voltages, detects shorts and driver fights, and evaluates Ohm's-law
  * LED current & lit state through series resistors.
+ *
+ * Bench power supplies (ADR-029) are solved on top: each one first holds its set voltage (CV);
+ * if the load would draw more than its current limit, the output voltage is lowered by bisection
+ * until the load current equals the limit (CC). A short gives the limit at 0 V instead of an error.
  */
 export function solveCircuit(input: NetSolverInput): NetSolverResult {
+  const supplyParts = input.parts
+    .filter((p) => isBenchSupplyManifest(input.catalog.get(p.partId)))
+    .sort((a, b) => compareAscii(a.id, b.id))
+
+  if (supplyParts.length === 0) {
+    return { ...solvePass(input, new Map()).result, supplies: [] }
+  }
+
+  const settingsById = new Map<string, BenchSupplySettings>()
+  const drive = new Map<string, SupplyDrive>()
+  for (const part of supplyParts) {
+    const settings = resolveBenchSupplySettings(
+      part,
+      input.catalog.get(part.partId),
+      input.benchSupplies?.[part.id],
+    )
+    settingsById.set(part.id, settings)
+    drive.set(part.id, { voltage: settings.vSet, outputOn: settings.outputOn })
+  }
+
+  const evaluations = new Map<string, BenchSupplyEvaluation>()
+  let pass = solvePass(input, drive)
+
+  // Gauss-Seidel over supplies in ID order: each one is settled with the others held fixed.
+  for (const part of supplyParts) {
+    const settings = settingsById.get(part.id)!
+    if (!settings.outputOn) {
+      evaluations.set(part.id, {
+        partInstanceId: part.id,
+        settings,
+        mode: 'off',
+        voltage: 0,
+        current: 0,
+      })
+      continue
+    }
+
+    const currentAtSet = pass.supplyCurrents.get(part.id) ?? 0
+    if (currentAtSet <= settings.iLimit) {
+      evaluations.set(part.id, {
+        partInstanceId: part.id,
+        settings,
+        mode: 'cv',
+        voltage: settings.vSet,
+        current: Math.max(0, currentAtSet),
+      })
+      continue
+    }
+
+    // Constant current: find the highest output voltage whose load current stays at the limit.
+    let lo = 0
+    let hi = settings.vSet
+    for (let step = 0; step < CC_BISECTION_STEPS; step++) {
+      const mid = (lo + hi) / 2
+      drive.set(part.id, { voltage: mid, outputOn: true })
+      const trial = solvePass(input, drive)
+      if ((trial.supplyCurrents.get(part.id) ?? 0) > settings.iLimit) hi = mid
+      else lo = mid
+    }
+    // Settle on the upper bracket so loads with a hard knee (an LED with no resistor) still see
+    // their forward voltage and report as they would on any other supply.
+    const settled = hi < 1e-6 ? 0 : hi
+    drive.set(part.id, { voltage: settled, outputOn: true })
+    pass = solvePass(input, drive)
+    evaluations.set(part.id, {
+      partInstanceId: part.id,
+      settings,
+      mode: 'cc',
+      voltage: settled,
+      current: settings.iLimit,
+    })
+  }
+
+  return {
+    ...pass.result,
+    supplies: supplyParts.map((p) => evaluations.get(p.id)!),
+  }
+}
+
+function solvePass(
+  input: NetSolverInput,
+  supplyDrive: ReadonlyMap<string, SupplyDrive>,
+): SolvePass {
   const defaultSupplyVoltage = input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE
   const pullupResistanceOhm = input.pullupResistanceOhm ?? DEFAULT_PULLUP_RESISTANCE_OHM
 
@@ -450,9 +740,28 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
       const part = partById.get(ref.partInstanceId)
       const manifest = part ? input.catalog.get(part.partId) : undefined
       const manifestPin = findManifestPin(manifest, ref.pinId)
+      const benchDrive = supplyDrive.get(ref.partInstanceId)
 
-      // Static power/ground pins from part.json
-      if (manifestPin?.type === 'gnd') {
+      // Bench supply output terminals follow the output switch and the solved output voltage.
+      if (
+        benchDrive &&
+        (ref.pinId === BENCH_SUPPLY_POSITIVE_PIN || ref.pinId === BENCH_SUPPLY_NEGATIVE_PIN)
+      ) {
+        if (benchDrive.outputOn) {
+          drivers.push(
+            ref.pinId === BENCH_SUPPLY_POSITIVE_PIN
+              ? {
+                  partInstanceId: ref.partInstanceId,
+                  pinId: ref.pinId,
+                  kind: 'vcc',
+                  voltage: benchDrive.voltage,
+                  currentLimited: true,
+                }
+              : { partInstanceId: ref.partInstanceId, pinId: ref.pinId, kind: 'gnd', voltage: 0 },
+          )
+        }
+      } else if (manifestPin?.type === 'gnd') {
+        // Static power/ground pins from part.json
         drivers.push({
           partInstanceId: ref.partInstanceId,
           pinId: ref.pinId,
@@ -519,19 +828,25 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     const outputLowDrivers = drivers.filter((d) => d.kind === 'output_low')
     const pullupDrivers = drivers.filter((d) => d.kind === 'input_pullup')
 
-    const strongHigh = [...vccDrivers, ...outputHighDrivers]
     const strongLow = [...gndDrivers, ...outputLowDrivers]
+    // A current-limited supply pulled to 0 V is in constant current, not a short: it drops out of
+    // the net's level and only counts for driver fights with MCU outputs.
+    const limitedShorted = strongLow.length > 0
+    const levelVccDrivers = limitedShorted
+      ? vccDrivers.filter((d) => !d.currentLimited)
+      : vccDrivers
+    const strongHigh = [...levelVccDrivers, ...outputHighDrivers]
 
     let level: NetLevel
     let digitalValue: boolean | null
     let voltage: number | null
 
-    if (vccDrivers.length > 0 && gndDrivers.length > 0) {
+    if (levelVccDrivers.length > 0 && gndDrivers.length > 0) {
       diagnostics.push({
         code: 'short_vcc_gnd',
         severity: 'error',
         netId,
-        pins: [...vccDrivers, ...gndDrivers].map((d) => ({
+        pins: [...levelVccDrivers, ...gndDrivers].map((d) => ({
           partInstanceId: d.partInstanceId,
           pinId: d.pinId,
         })),
@@ -539,16 +854,17 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
       })
     }
 
+    const fightHigh = [...vccDrivers, ...outputHighDrivers]
     const hasOutputFight =
       (outputHighDrivers.length > 0 && strongLow.length > 0) ||
-      (outputLowDrivers.length > 0 && strongHigh.length > 0)
+      (outputLowDrivers.length > 0 && fightHigh.length > 0)
 
     if (hasOutputFight) {
       diagnostics.push({
         code: 'driver_conflict',
         severity: 'error',
         netId,
-        pins: [...strongHigh, ...strongLow].map((d) => ({
+        pins: [...fightHigh, ...strongLow].map((d) => ({
           partInstanceId: d.partInstanceId,
           pinId: d.pinId,
         })),
@@ -610,7 +926,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
             netId,
             partInstanceId: part.id,
             pins: [ref],
-            message: `${voltage} V wired into a ${manifestPin.voltage} V pin (${part.name} ${ref.pinId})`,
+            message: `${+voltage.toFixed(2)} V wired into a ${manifestPin.voltage} V pin (${part.name} ${ref.pinId})`,
           })
         }
       }
@@ -717,6 +1033,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
         partInstanceId: part.id,
         anodeNetId,
         cathodeNetId,
+        anodeSourceNetId: anodePath?.netId ?? null,
         supplyVoltage: anodePath?.voltage ?? null,
         cathodeVoltage: cathodePath?.voltage ?? null,
         forwardVoltage,
@@ -739,6 +1056,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
         partInstanceId: part.id,
         anodeNetId,
         cathodeNetId,
+        anodeSourceNetId: anodePath?.netId ?? null,
         supplyVoltage: anodePath.voltage,
         cathodeVoltage: cathodePath.voltage,
         forwardVoltage,
@@ -767,6 +1085,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
         partInstanceId: part.id,
         anodeNetId,
         cathodeNetId,
+        anodeSourceNetId: anodePath?.netId ?? null,
         supplyVoltage: anodePath.voltage,
         cathodeVoltage: cathodePath.voltage,
         forwardVoltage,
@@ -803,6 +1122,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     leds.push({
       partInstanceId: part.id,
       anodeNetId,
+      anodeSourceNetId: anodePath.netId,
       cathodeNetId,
       supplyVoltage: anodePath.voltage,
       cathodeVoltage: cathodePath.voltage,
@@ -816,16 +1136,40 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     })
   }
 
+  // 8. Load current drawn from each bench supply at this pass's output voltage.
+  const supplyCurrents = new Map<string, number>()
+  for (const [partInstanceId, sd] of supplyDrive) {
+    const posNetId = pinToNetId.get(makePinKey(partInstanceId, BENCH_SUPPLY_POSITIVE_PIN))
+    if (!sd.outputOn || !posNetId) {
+      supplyCurrents.set(partInstanceId, 0)
+      continue
+    }
+    const posNet = netById.get(posNetId)
+    // + pulled straight to 0 V (wire to GND / - / an output LOW): a hard short.
+    if (posNet?.drivers.some((d) => d.kind === 'gnd' || d.kind === 'output_low')) {
+      supplyCurrents.set(partInstanceId, sd.voltage > 0 ? Number.POSITIVE_INFINITY : 0)
+      continue
+    }
+    let current = resistiveCurrentFromNet(posNetId, sd.voltage, netById, resistorAdj)
+    for (const led of leds) {
+      if (led.anodeSourceNetId === posNetId && led.currentA > 0) current += led.currentA
+    }
+    supplyCurrents.set(partInstanceId, current)
+  }
+
   return {
-    nets,
-    leds,
-    diagnostics,
-    pinToNetId,
-    netById,
-    analogNetVoltages,
-    getPinNet(partInstanceId: string, pinId: string) {
-      const id = pinToNetId.get(makePinKey(partInstanceId, pinId))
-      return id ? netById.get(id) : undefined
+    result: {
+      nets,
+      leds,
+      diagnostics,
+      pinToNetId,
+      netById,
+      analogNetVoltages,
+      getPinNet(partInstanceId: string, pinId: string) {
+        const id = pinToNetId.get(makePinKey(partInstanceId, pinId))
+        return id ? netById.get(id) : undefined
+      },
     },
+    supplyCurrents,
   }
 }

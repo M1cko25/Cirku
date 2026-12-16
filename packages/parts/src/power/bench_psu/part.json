@@ -1,0 +1,37 @@
+{
+  "id": "bench_psu",
+  "name": "Bench power supply (0–30 V, 0–5 A)",
+  "category": "power",
+  "fidelity": "behavioural",
+  "properties": {
+    "v_set": 5.0,
+    "i_limit": 1.0,
+    "output_on": true,
+    "v_max": 30.0,
+    "i_max": 5.0
+  },
+  "pins": [
+    {
+      "id": "positive",
+      "label": "+ (red)",
+      "type": "power",
+      "voltage": 30
+    },
+    {
+      "id": "negative",
+      "label": "- (black)",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "earth",
+      "label": "GND / earth (green)",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

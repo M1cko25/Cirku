@@ -6,6 +6,23 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), Orca worker — Bench power supply (step 3.11)
+- **Steps:** 3.11 done on `phase-3/bench-psu`. `origin/main` (PR #14 merged) was merged in first.
+- **Changed:**
+  - **Part** `packages/parts/src/power/bench_psu/` (part.json, model.glb, thumbnail.png). Pins `positive` (power, 30 V max), `negative` (gnd), `earth` (gnd). Properties `v_set` 5, `i_limit` 1, `output_on` true, `v_max` 30, `i_max` 5 (+ `propertyMeta.ts`). Model from `tools/blender/cirku_parts/power.py` `build_bench_psu` (registered in `build_family.py`): panel texture, `screen_v` / `screen_a`, `light_cv` / `light_cc` / `light_output`, `ctrl_voltage` / `ctrl_current` (rotate) / `ctrl_output` (press), posts with side pins (-Y = front). Sources `assets-src/power/bench_psu.blend` + textures (LFS).
+  - **sim-core** `circuit/netSolver.ts` (ADR-029): `isBenchSupplyManifest`, `resolveBenchSupplySettings`, `NetSolverInput.benchSupplies` (live settings), `NetSolverResult.supplies` (cv/cc/off, V, A), `LedEvaluation.anodeSourceNetId`, `NetDriver.currentLimited`. Tests `circuit/benchSupply.test.ts` (open circuit, CV resistive, series/parallel, LED CV, CC, live override, short, output off, earth, LED without resistor, 12 V into Uno 5V / GPIO, determinism).
+  - **scene** `benchSupplyVisuals.ts` (+ test): canvas 7-segment readouts, lights, knob rotation, `findBenchSupplyControl`. `ViewportPartItem.benchSupply`; SceneRig wheel on knobs while running (capture listener on the canvas parent, so no zoom) and OUTPUT click; new emits `benchSupplyKnob`, `benchSupplyOutputToggle` (also on CirkuViewport).
+  - **desktop** `services/benchSupply.ts` (+ test), `components/inspector/BenchSupplyOutputSection.vue`, `LiveReadingTile.vue` (now also used by the sensor readings), `PartPropertiesSection` `excludeKeys`, simulation store (`benchSupplyLive`, `benchSupplyById`, `getBenchSupplySettings`, `setBenchSupplySetting`, live changes written to the project on Stop), ERC uses the set voltage and live settings, ViewportContainer wiring. Store test in `simulation.test.ts`.
+- **Left:** Mico's review + PR. Choices to confirm are listed in [[Bench Power Supply v1#Built (step 3.11, 2026-12-16)]]. Boards/modules draw no modelled current (an Uno on the supply shows 0 A). No Part SDK behaviour module: the electrical behaviour is in the solver (the behaviour API cannot express a current-limited source; registering one would also force the slower non-worker AVR path).
+- **Gotchas:**
+  - A fresh worktree has no `src-tauri/binaries/arduino-cli-*.exe` or `resources/arduino-data` (git-ignored); `tauri dev` fails in the build script until they are copied in.
+  - Port 1420 may be taken by another worktree's Vite; run `npx tauri dev --config '{"build":{"devUrl":"http://localhost:1430","beforeDevCommand":"npx vite --port 1430 --strictPort"}}'` from `apps/desktop`.
+  - Over CDP, a text field's `@blur` does not fire with `el.blur()` when the window is in the background; dispatch `new FocusEvent('blur')`. `Input.dispatchMouseEvent` (wheel/click) works without touching the real mouse.
+  - `add_part` ignores `properties`; use `set_part_property` afterwards.
+  - `build_family.py` rewrites `assets-src/build_report.json` with only the parts you built; revert it unless you build `all`.
+- **Verify:** `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (66 files, 336 tests), `cargo check`. In `npm run dev`: add the bench supply, a 220 Ω resistor and a red LED (+ → R → LED anode, cathode → −), Run: 5.00 V / 0.014 A, CV. Type 0.005 in Current limit: CC badge, 3.10 V, LED dimmer. Model: `blender -b --factory-startup -P tools/blender/build_family.py -- bench_psu` prints `"ok": true`.
+
+---
 ## 2026-12-16 — Claude (Opus 5.5), Orca worker — Merge origin/main (PR #15, Phase 2 milestone 2) into phase-3/parts-world
 - **Why:** PR #14 conflicted with main after PR #15 (2D breadboard view, push button/pot, plotter, ERC, toolchain manager, ADR-020 Monaco trim) was merged.
 - **Resolved, keeping both sides:**

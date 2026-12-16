@@ -3,11 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { AlertTriangle, Copy, Trash2 } from '@lucide/vue'
 import type { PartInstance } from '@cirku/project-format'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
+import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
+import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
 import PartPinsSection from '@/components/inspector/PartPinsSection.vue'
 import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.vue'
 import { Separator } from '@/components/ui/separator'
 import { createDuplicatePartPayload } from '@/services/partPlacement'
-import { getCatalogPart } from '@/services/partsCatalog'
+import { isBenchSupplyManifest } from '@cirku/sim-core'
+import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import { formatRotationDeg, parseRotationDeg } from '@/services/propertyUnits'
 import { formatCm, parseCmInput } from '@/services/units'
 import { useEditorStore } from '@/stores/editor'
@@ -25,6 +28,12 @@ const simStore = useSimulationStore()
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 
 const liveSensorTelemetry = computed(() => simStore.getSensorTelemetry(props.part))
+
+/** Bench power supply (3.11): Output section at the top; its settings leave the Properties list. */
+const isBenchSupply = computed(() =>
+  isBenchSupplyManifest(getEffectiveManifestCatalog().get(props.part.partId)),
+)
+const BENCH_SUPPLY_KEYS = ['v_set', 'i_limit', 'output_on'] as const
 
 const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id
@@ -271,6 +280,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
 
     <Separator class="bg-cirku-border" />
 
+    <!-- Bench power supply Output section (Bench Power Supply v1) -->
+    <template v-if="isBenchSupply">
+      <BenchSupplyOutputSection :part="part" />
+      <Separator class="bg-cirku-border" />
+    </template>
+
     <!-- Live Sensor Readings & "Environment here" while running/paused (World and Custom Parts v1 A) -->
     <template v-if="liveSensorTelemetry">
       <section class="space-y-2.5" aria-label="Live sensor readings">
@@ -289,26 +304,14 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
             liveSensorTelemetry.tiles.length > 1 ? 'grid-cols-2' : 'grid-cols-1',
           ]"
         >
-          <div
+          <LiveReadingTile
             v-for="tile in liveSensorTelemetry.tiles"
             :key="tile.label"
-            :class="[
-              'rounded-lg border px-2.5 py-2',
-              tile.accent === 'active'
-                ? 'border-brand/40 bg-brand-subtle'
-                : 'border-cirku-border bg-cirku-subtle/60',
-            ]"
-          >
-            <div class="text-[10px] font-medium text-cirku-muted">{{ tile.label }}</div>
-            <div
-              class="mt-0.5 flex items-baseline gap-1 font-mono text-base font-semibold text-cirku-text"
-            >
-              <span>{{ tile.value }}</span>
-              <span v-if="tile.unit" class="text-xs font-normal text-cirku-muted">
-                {{ tile.unit }}
-              </span>
-            </div>
-          </div>
+            :label="tile.label"
+            :value="tile.value"
+            :unit="tile.unit"
+            :accent="tile.accent === 'active' ? 'active' : 'normal'"
+          />
         </div>
 
         <div class="space-y-1.5 rounded-lg border border-cirku-border bg-cirku-subtle/40 p-2.5">
@@ -442,6 +445,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       :manifest-properties="catalogEntry?.properties ?? {}"
       :pin-count="catalogEntry?.pinCount ?? 0"
       :fidelity="catalogEntry?.fidelity ?? 'unknown'"
+      :exclude-keys="isBenchSupply ? BENCH_SUPPLY_KEYS : undefined"
     />
 
     <Separator class="bg-cirku-border" />

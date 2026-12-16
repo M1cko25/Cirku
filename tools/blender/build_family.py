@@ -115,6 +115,8 @@ REGISTRY = {
     "battery_9v": (power.build_battery_9v, dict(tex_dir=TEX)),
     "battery_aa_2x": (power.build_aa_holder, dict(tex_dir=TEX)),
     "battery_18650": (power.build_18650_holder, dict(tex_dir=TEX)),
+    # step 3.11
+    "bench_psu": (power.build_bench_psu, dict(tex_dir=TEX)),
     # wave 5
     "pi4b": (pi.build_pi4, dict(tex_dir=TEX)),
     "pi5": (pi.build_pi5, dict(tex_dir=TEX)),

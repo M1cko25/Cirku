@@ -14,10 +14,14 @@ import type { PartInstance } from '@cirku/project-format'
 import type { ViewportBoardLedState, ViewportFloatingBadge } from '@cirku/scene'
 import {
   DEFAULT_SLICE_NS,
+  isBenchSupplyManifest,
   makePinKey,
+  resolveBenchSupplySettings,
   SimScheduler,
   solveCircuit,
   WorldSimulation,
+  type BenchSupplyEvaluation,
+  type BenchSupplySettings,
   type NetSolverResult,
   type PinDriveInput,
   type PinDriverMode,
@@ -99,6 +103,10 @@ export const useSimulationStore = defineStore('simulation', () => {
   const partVisualByPartId = ref<Record<string, PartVisualState>>({})
   const pressedButtonIds = ref<Set<string>>(new Set())
   const potRatios = ref<Record<string, number>>({})
+  /** Bench supply settings changed while running (knobs / inspector); written to the project on Stop. */
+  const benchSupplyLive = ref<Record<string, Partial<BenchSupplySettings>>>({})
+  /** Solved CV / CC operating point of every bench supply while running. */
+  const benchSupplyById = ref<Record<string, BenchSupplyEvaluation>>({})
   const livePinReadingsByPartId = ref<Record<string, Record<string, LivePinReading>>>({})
   const floatingBadges = ref<ViewportFloatingBadge[]>([])
   const serialLinesByBoardId = ref<Record<string, SerialOutputLine[]>>({})
@@ -437,6 +445,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       pinDrivers,
       pressedButtons: pressedButtonIds.value,
       potRatios: potRatios.value,
+      benchSupplies: benchSupplyLive.value,
     })
   }
 
@@ -458,6 +467,9 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     ledBrightnessByPartId.value = nextLeds
     partVisualByPartId.value = nextVisuals
+    const nextSupplies: Record<string, BenchSupplyEvaluation> = {}
+    for (const supply of solved.supplies) nextSupplies[supply.partInstanceId] = supply
+    benchSupplyById.value = nextSupplies
 
     // Drive optional Web Audio tone for the first active buzzer (safely no-ops in headless Node)
     let activeBuzzerFreq = 0
@@ -522,6 +534,68 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
     if (scheduler) {
       await recomputeAndSync(scheduler.nowNs)
+    }
+  }
+
+  /**
+   * Effective settings of a bench supply: live (running) changes first, then the part's properties.
+   */
+  function getBenchSupplySettings(part: PartInstance): BenchSupplySettings {
+    const manifest = getEffectiveManifestCatalog().get(part.partId)
+    return resolveBenchSupplySettings(part, manifest, benchSupplyLive.value[part.id])
+  }
+
+  /**
+   * Change a bench supply's voltage, current limit or output switch. When stopped this is an
+   * undoable project edit; while running it applies live and is written to the project on Stop.
+   */
+  async function setBenchSupplySetting(
+    partInstanceId: string,
+    patch: Partial<BenchSupplySettings>,
+  ): Promise<void> {
+    const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+    if (!part) return
+    const manifest = getEffectiveManifestCatalog().get(part.partId)
+    if (!isBenchSupplyManifest(manifest)) return
+    const current = getBenchSupplySettings(part)
+    const next = resolveBenchSupplySettings(part, manifest, { ...current, ...patch })
+
+    if (status.value === 'idle') {
+      writeBenchSupplyToProject(part.id, current, next)
+      return
+    }
+    benchSupplyLive.value = { ...benchSupplyLive.value, [partInstanceId]: next }
+    if (scheduler) {
+      await recomputeAndSync(scheduler.nowNs)
+    }
+  }
+
+  function writeBenchSupplyToProject(
+    partInstanceId: string,
+    from: BenchSupplySettings,
+    to: BenchSupplySettings,
+  ) {
+    const edits: [string, number | boolean][] = []
+    if (Math.abs(from.vSet - to.vSet) > 1e-9) edits.push(['v_set', to.vSet])
+    if (Math.abs(from.iLimit - to.iLimit) > 1e-9) edits.push(['i_limit', to.iLimit])
+    if (from.outputOn !== to.outputOn) edits.push(['output_on', to.outputOn])
+    for (const [key, value] of edits) {
+      projectStore.run('set_part_property', { id: partInstanceId, key, value })
+    }
+  }
+
+  /** On Stop, keep the knob positions: write live bench supply changes to the project (undoable). */
+  function commitBenchSupplyLive() {
+    const live = benchSupplyLive.value
+    benchSupplyLive.value = {}
+    benchSupplyById.value = {}
+    for (const [partInstanceId, settings] of Object.entries(live)) {
+      const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+      if (!part) continue
+      const manifest = getEffectiveManifestCatalog().get(part.partId)
+      const saved = resolveBenchSupplySettings(part, manifest)
+      const next = resolveBenchSupplySettings(part, manifest, settings)
+      writeBenchSupplyToProject(partInstanceId, saved, next)
     }
   }
 
@@ -910,6 +984,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     simTimeNs.value = 0n
     realTimeRatio.value = 0
     pressedButtonIds.value = new Set()
+    commitBenchSupplyLive()
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
     partVisualByPartId.value = {}
@@ -940,6 +1015,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     partVisualByPartId,
     pressedButtonIds,
     potRatios,
+    benchSupplyLive,
+    benchSupplyById,
     livePinReadingsByPartId,
     floatingBadges,
     serialLinesByBoardId,
@@ -958,6 +1035,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     setPreRunValidator,
     onSerialLine,
     getPotRatio,
+    getBenchSupplySettings,
+    setBenchSupplySetting,
     setButtonPressed,
     setPotRatio,
     setSpeed,

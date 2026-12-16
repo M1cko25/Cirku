@@ -120,7 +120,7 @@ total stays about the same (29–36 weeks for one developer).
   - done 2026-12-16: implemented full-window `ModelSetupScreen.vue` + `ModelSetupViewport.vue` (Surfaces: wood/glass/concrete/metal/fabric/plant, Zones aligned to model, click-to-drop Mount points, Moving parts hinge/slide with live preview slider, General scale/seating/collider role/lock) persisted via undoable `update_model`/`add_zone` commands in `.cirku` and sidecar `.cirku-model.json`.
 - [x] 3.9 Custom parts: `spec.json` geometry DSL + in-app part builder (worker → GLB), `.cirkupart` package, stored in the app data folder `custom-parts/`, pin-placement for user GLBs. See [[3D Asset Plan#7. Custom components made by the user's AI]].
 - [x] 3.10 Graphics quality Low/Medium/High/Auto (Mico 2026-12-16, for low-end laptops) and a speed check of the World panel: room model + walking person + day/night + 50 parts. Targets: ≥30 fps on Low with Intel UHD 620-class graphics and 8 GB RAM; ≥60 fps on High on the dev laptop. Record results next to [[Perf Check 50 Parts]]. *Done 2026-12-16: levels + Auto shipped; High passes with the sim idle (104 fps), fails while the sim runs (23–35 fps, CPU-bound main-thread sim); the UHD 620 target is still unmeasured.*
-- [ ] 3.11 Bench power supply part (0–30 V, 0–5 A, CV/CC current limit, live V/A displays, knobs) — Mico 2026-12-16; UI: [[Bench Power Supply v1]] (approved)
+- [x] 3.11 Bench power supply part (0–30 V, 0–5 A, CV/CC current limit, live V/A displays, knobs) — Mico 2026-12-16; UI: [[Bench Power Supply v1]] (approved)
 
 **Exit gate:** a room model is imported, a PIR and DHT22 on an Uno react to a walking person and to day/night.
 

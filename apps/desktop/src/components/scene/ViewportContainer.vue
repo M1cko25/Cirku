@@ -21,8 +21,10 @@ import Breadboard2DView from '@/components/scene/Breadboard2DView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
+import { isBenchSupplyManifest } from '@cirku/sim-core'
+import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
-import { getCatalogPart } from '@/services/partsCatalog'
+import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   buildProjectNetsSummary,
   countSignalWires,
@@ -89,6 +91,12 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
           : undefined,
       pressed: simStore.pressedButtonIds.has(part.id),
       potRatio: simStore.getPotRatio(part.id),
+      benchSupply: isBenchSupplyManifest(getEffectiveManifestCatalog().get(part.partId))
+        ? buildBenchSupplyViewState(
+            simStore.getBenchSupplySettings(part),
+            simStore.benchSupplyById[part.id],
+          )
+        : undefined,
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
@@ -416,6 +424,25 @@ function onPotChange(partInstanceId: string, ratio: number) {
   void simStore.setPotRatio(partInstanceId, ratio)
 }
 
+function onBenchSupplyKnob(
+  partInstanceId: string,
+  control: 'voltage' | 'current',
+  steps: number,
+  fine: boolean,
+) {
+  const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+  if (!part) return
+  const patch = turnBenchSupplyKnob(simStore.getBenchSupplySettings(part), control, steps, fine)
+  void simStore.setBenchSupplySetting(partInstanceId, patch)
+}
+
+function onBenchSupplyOutputToggle(partInstanceId: string) {
+  const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+  if (!part) return
+  const outputOn = !simStore.getBenchSupplySettings(part).outputOn
+  void simStore.setBenchSupplySetting(partInstanceId, { outputOn })
+}
+
 function onProjectedBadges(badges: ViewportProjectedBadge[]) {
   projectedBadges.value = badges
 }
@@ -497,6 +524,8 @@ watch(
         @wire-finish="onWireFinish"
         @button-press="onButtonPress"
         @pot-change="onPotChange"
+        @bench-supply-knob="onBenchSupplyKnob"
+        @bench-supply-output-toggle="onBenchSupplyOutputToggle"
         @projected-badges="onProjectedBadges"
         @part-transform-preview="onPartTransformPreview"
         @part-transform-commit="onPartTransformCommit"

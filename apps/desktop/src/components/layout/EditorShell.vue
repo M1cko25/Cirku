@@ -144,11 +144,12 @@ watch(
   { immediate: true },
 )
 
-// Live Electrical Rule Checks (2.9): keep Problems tab synced with circuit edits.
+// Live Electrical Rule Checks (2.9): keep Problems tab synced with circuit edits, including
+// bench supply settings changed while running (3.11).
 watch(
-  () => [projectStore.project.parts, projectStore.project.wires] as const,
-  ([parts, wires]) => {
-    const erc = evaluateCircuitErc(parts, wires)
+  () => [projectStore.project.parts, projectStore.project.wires, simStore.benchSupplyLive] as const,
+  ([parts, wires, benchSupplies]) => {
+    const erc = evaluateCircuitErc(parts, wires, { benchSupplies })
     editorStore.setErcProblems(erc.problems)
   },
   { immediate: true, deep: true },

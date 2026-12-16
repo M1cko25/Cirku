@@ -48,3 +48,14 @@ amperes and volts" before Phase 4. Written UI description per [[Decisions]] ADR-
 
 ## Out of scope
 - Simulating mains AC, ripple or transformer noise; multiple channels (a second dual-channel model can come later).
+
+## Built (step 3.11, 2026-12-16)
+![[phase-3-bench-psu.png]]
+Running in `npm run dev`: 5 V supply, 220 Ω and a red LED; current limit set to 0.005 A, so the supply is in CC at 3.10 V / 0.005 A and the LED is dimmer. Solver details in [[Decisions]] ADR-029.
+
+Choices made where the description was silent (for Mico to confirm):
+- Wheel steps: VOLTAGE 0.1 V per notch (Shift 0.01 V), CURRENT 0.01 A per notch (Shift 0.001 A).
+- Changes made while running are kept: they are written to the project when you press Stop (each is one undoable edit).
+- The OUTPUT button light is amber and is lit whenever the output is on, also when stopped.
+- The Live block shows no badge when the output is off.
+- `v_set`, `i_limit` and `output_on` are not repeated in the Properties list (they are in Output); max voltage and current are shown there read-only.

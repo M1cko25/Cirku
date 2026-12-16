@@ -2,8 +2,12 @@ import { partCatalog } from '@cirku/parts'
 import type { PartManifest, PartPin } from '@cirku/parts/types'
 import type { PartInstance, PinRef, Wire } from '@cirku/project-format'
 import {
+  BENCH_SUPPLY_POSITIVE_PIN,
+  isBenchSupplyManifest,
   makePinKey,
+  resolveBenchSupplySettings,
   solveCircuit,
+  type BenchSupplySettings,
   type CircuitDiagnostic,
   type NetSolverResult,
   type PinDriveInput,
@@ -57,6 +61,15 @@ function findWireOnNet(netPinKeys: ReadonlySet<string>, wires: readonly Wire[]):
   )
 }
 
+function benchSupplyOutputVoltage(
+  part: PartInstance,
+  manifest: PartManifest | undefined,
+  live: Partial<BenchSupplySettings> | undefined,
+): number {
+  const settings = resolveBenchSupplySettings(part, manifest, live)
+  return settings.outputOn ? settings.vSet : 0
+}
+
 function isBlockingCode(code: CircuitDiagnostic['code']): boolean {
   return (
     code === 'short_vcc_gnd' ||
@@ -82,6 +95,7 @@ export function evaluateCircuitErc(
     readonly pinDrivers?: readonly PinDriveInput[]
     readonly pressedButtons?: ReadonlySet<string>
     readonly potRatios?: Readonly<Record<string, number>>
+    readonly benchSupplies?: Readonly<Record<string, Partial<BenchSupplySettings>>>
   },
 ): ErcEvaluation {
   const contacts = getProjectBreadboardContacts(parts)
@@ -93,6 +107,7 @@ export function evaluateCircuitErc(
     pinDrivers: options?.pinDrivers,
     pressedButtons: options?.pressedButtons,
     potRatios: options?.potRatios,
+    benchSupplies: options?.benchSupplies,
   })
 
   const partById = new Map<string, PartInstance>(parts.map((p) => [p.id, p]))
@@ -193,8 +208,13 @@ export function evaluateCircuitErc(
       const manifest = part ? partCatalog.get(part.partId) : undefined
       const pin = findManifestPin(manifest, ref.pinId)
       if (!pin || pin.type === 'gnd') continue
-      if (typeof pin.voltage === 'number' && pin.voltage > maxCapableVoltage) {
-        maxCapableVoltage = pin.voltage
+      // A bench supply can output anything up to its maximum: use its set voltage instead.
+      const capable =
+        part && ref.pinId === BENCH_SUPPLY_POSITIVE_PIN && isBenchSupplyManifest(manifest)
+          ? benchSupplyOutputVoltage(part, manifest, options?.benchSupplies?.[part.id])
+          : pin.voltage
+      if (typeof capable === 'number' && capable > maxCapableVoltage) {
+        maxCapableVoltage = capable
       }
     }
     if (maxCapableVoltage <= 0) continue
