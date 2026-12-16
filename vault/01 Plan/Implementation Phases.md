@@ -167,3 +167,14 @@ total stays about the same (29–36 weeks for one developer).
 - Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
 - BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward; bridge to real MQTT brokers.
 - Community part and model library; classroom features (assignments, auto-graded tests); Realtime collaboration; headless CI runner; STEP import; ngspice analog mode; WebGPU renderer; local AI models.
+
+## Phase 9 — Cameras (ESP32-CAM, Raspberry Pi camera)
+Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ESP32 layer, Pi Tier 1 with Pyodide) and the Phase 3 world.
+- [ ] 9.1 **Virtual camera part:** camera modules (OV2640 for ESP32-CAM, Pi Camera Module v2/v3) with a lens position and field of view; the app renders the 3D scene from that spot into an offscreen target at the module's resolution (QVGA–UXGA for OV2640). On Low graphics (3.10) frames are smaller and less frequent.
+- [ ] 9.2 **Picture sources:** 3D scene from the camera's spot (default: walking person and day/night show up), the user's webcam, or an image/video file, chosen in the camera's inspector. Webcam access only after the user picks it (OS permission prompt).
+- [ ] 9.3 **ESP32-CAM:** `esp_camera_init` / `esp_camera_fb_get()` in the ESP32 layer return real JPEG frames from 9.1/9.2; the CameraWebServer example streams through the virtual network to a browser view; photos to a virtual SD card.
+- [ ] 9.4 **Pi camera:** a `picamera2` stand-in in the Pyodide (Tier 1) layer returning frames; OpenCV (Pyodide build) so face/motion-detection scripts run.
+- [ ] 9.5 **Camera preview panel:** see what the camera sees while running (UI: describe for Mico's approval first, ADR-015); frame rate and resolution shown.
+- [ ] 9.6 Determinism: in 3D-scene mode the same seed gives the same frames (fixed render settings); webcam/video sources are marked as non-deterministic in test runs.
+
+**Exit gate:** an ESP32-CAM sketch streams the 3D room to a browser view, and a Pi Python script with OpenCV detects the walking person.
