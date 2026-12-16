@@ -4,6 +4,7 @@ import { listen } from '@tauri-apps/api/event'
 import { documentDir, join } from '@tauri-apps/api/path'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open, save } from '@tauri-apps/plugin-dialog'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import {
   BaseDirectory,
   exists,
@@ -28,6 +29,7 @@ import type {
 
 const OPEN_FILE_EVENT = 'cirku://open-file'
 const TOOLCHAIN_PROGRESS_EVENT = 'toolchain://progress'
+const DEEP_LINK_EVENT = 'cirku://deep-link'
 
 function detectPlatformOs(): PlatformOs {
   if (typeof navigator === 'undefined') return 'windows'
@@ -192,5 +194,19 @@ export function createDesktopPlatform(): Platform {
       invoke<InstalledCoreInfo>('update_board_core', { coreId }),
 
     removeBoardCore: (coreId: BoardCoreId) => invoke<void>('remove_board_core', { coreId }),
+
+    openExternalUrl: (url) => openUrl(url),
+
+    secureStoreGet: (key) => invoke<string | null>('secure_store_get', { key }),
+
+    secureStoreSet: (key, value) => invoke<void>('secure_store_set', { key, value }),
+
+    secureStoreDelete: (key) => invoke<void>('secure_store_delete', { key }),
+
+    getDeviceName: () => invoke<string>('get_device_name'),
+
+    takePendingDeepLinks: () => invoke<string[]>('take_pending_deep_links'),
+
+    onDeepLink: (handler) => listen<string>(DEEP_LINK_EVENT, (event) => handler(event.payload)),
   }
 }

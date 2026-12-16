@@ -2,9 +2,11 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Loader2, Pause, Play, Redo2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
+import AccountButton from '@/components/account/AccountButton.vue'
 import FileMenu from '@/components/layout/FileMenu.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useAuthStore } from '@/stores/auth'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
@@ -16,6 +18,7 @@ const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 const filesStore = useProjectFilesStore()
 const simStore = useSimulationStore()
+const authStore = useAuthStore()
 
 const viewModeOptions: readonly { value: ViewMode; label: string }[] = [
   { value: '3d', label: '3D' },
@@ -311,6 +314,15 @@ watch(
           </TooltipContent>
         </Tooltip>
       </div>
+
+      <span
+        v-if="authStore.status === 'signed-in' || authStore.status === 'signed-out'"
+        class="h-4 w-px bg-cirku-border"
+        aria-hidden="true"
+      />
+
+      <!-- Account (Accounts and Cloud v1 A, step 4.2) -->
+      <AccountButton />
     </div>
   </header>
 </template>

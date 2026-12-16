@@ -35,6 +35,7 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
   const binaryFiles = new Map<string, Uint8Array>(Object.entries(initialBinaryFiles ?? {}))
   const appData = new Map<string, string>(Object.entries(initialAppData ?? {}))
   const appDataBinary = new Map<string, Uint8Array>()
+  const secureStore = new Map<string, string>()
   const progressHandlers = new Set<(progress: ToolchainProgress) => void>()
   const mockCores: InstalledCoreInfo[] = [
     {
@@ -324,6 +325,34 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
         stdout: '',
         stderr: '',
       }
+    },
+
+    async openExternalUrl() {
+      // No-op in mock mode.
+    },
+
+    async secureStoreGet(key: string) {
+      return secureStore.get(key) ?? null
+    },
+
+    async secureStoreSet(key: string, value: string) {
+      secureStore.set(key, value)
+    },
+
+    async secureStoreDelete(key: string) {
+      secureStore.delete(key)
+    },
+
+    async getDeviceName() {
+      return 'MOCK-PC'
+    },
+
+    async takePendingDeepLinks() {
+      return []
+    },
+
+    async onDeepLink() {
+      return () => {}
     },
 
     ...overrides,

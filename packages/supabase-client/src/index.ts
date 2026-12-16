@@ -7,6 +7,8 @@ import type { Database } from './database.types'
 
 export type { Database, Json, Tables, TablesInsert, TablesUpdate, Enums } from './database.types'
 
+export type { Session, User } from '@supabase/supabase-js'
+
 export type CirkuSupabase = SupabaseClient<Database>
 
 export interface SupabaseEnv {

@@ -46,6 +46,20 @@
     "fs:allow-mkdir",
     "fs:allow-remove",
     "fs:allow-write-file",
-    "fs:allow-read-dir"
+    "fs:allow-read-dir",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://127.0.0.1:*"
+        },
+        {
+          "url": "http://localhost:*"
+        }
+      ]
+    }
   ]
 }
