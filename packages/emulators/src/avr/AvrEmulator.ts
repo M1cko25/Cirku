@@ -16,6 +16,7 @@ import {
 import type { I2cTransaction } from '@cirku/parts/sdk'
 import type { PinDriverMode, SimEvent } from '@cirku/sim-core'
 import { parseIntelHexInto } from '../intelHex'
+import { avrInstructionFast } from './fastInstruction.generated'
 import {
   getAvrMcuProfile,
   type AvrMcuProfile,
@@ -33,6 +34,44 @@ export interface AvrEmulatorOptions {
   clockHz?: number
   /** Logic HIGH voltage in volts (defaults to profile's defaultLogicVoltage, 5 V). */
   logicVoltage?: number
+  /**
+   * Instruction loop: `'fast'` (default) uses the table-decoded copy of avr8js's instruction set
+   * and skips `cpu.tick()` when no clock event or interrupt is due; `'avr8js'` runs avr8js's
+   * own `avrInstruction` + `tick` every instruction. Both give identical results (tests compare
+   * them); the stock loop is kept as the reference.
+   */
+  core?: AvrCoreLoop
+}
+
+export type AvrCoreLoop = 'fast' | 'avr8js'
+
+/** Run `cpu` until `cpu.cycles >= targetCycles` with avr8js's own decoder and tick. */
+function runCyclesStock(cpu: CPU, targetCycles: number): void {
+  while (cpu.cycles < targetCycles) {
+    avrInstruction(cpu)
+    cpu.tick()
+  }
+}
+
+/**
+ * Same as `runCyclesStock`, faster: table-decoded instructions, and `cpu.tick()` only when it
+ * would do something (a clock event is due, or an interrupt is pending while SREG.I is set),
+ * which are exactly the two checks `tick()` makes.
+ */
+function runCyclesFast(cpu: CPU, targetCycles: number): void {
+  const data = cpu.data
+  // `nextClockEvent` is private in avr8js's typings (a sorted linked list, head = next due).
+  const events = cpu as unknown as { readonly nextClockEvent: { readonly cycles: number } | null }
+  while (cpu.cycles < targetCycles) {
+    avrInstructionFast(cpu)
+    const event = events.nextClockEvent
+    if (
+      (event !== null && event.cycles <= cpu.cycles) ||
+      (cpu.nextInterrupt >= 0 && (data[95]! & 0x80) !== 0)
+    ) {
+      cpu.tick()
+    }
+  }
 }
 
 /** Cycle-accurate callback invoked immediately when an AVR GPIO pin changes drive mode. */
@@ -104,7 +143,9 @@ export class AvrEmulator {
   readonly deviceId: string
   readonly clockHz: number
   readonly logicVoltage: number
+  readonly coreLoop: AvrCoreLoop
 
+  #runCycles: (cpu: CPU, targetCycles: number) => void
   #progMem: Uint16Array
   #cpu!: CPU
   #ports = new Map<AvrPortName, AVRIOPort>()
@@ -136,6 +177,8 @@ export class AvrEmulator {
     this.deviceId = options.deviceId ?? 'avr-0'
     this.clockHz = options.clockHz ?? this.profile.defaultClockHz
     this.logicVoltage = options.logicVoltage ?? this.profile.defaultLogicVoltage
+    this.coreLoop = options.core ?? 'fast'
+    this.#runCycles = this.coreLoop === 'avr8js' ? runCyclesStock : runCyclesFast
     if (this.clockHz <= 0) {
       throw new RangeError('clockHz must be greater than 0')
     }
@@ -191,10 +234,7 @@ export class AvrEmulator {
     this.#sliceEvents = []
 
     this.#drainUartRx()
-    while (this.#cpu.cycles < targetCycles) {
-      avrInstruction(this.#cpu)
-      this.#cpu.tick()
-    }
+    this.#runCycles(this.#cpu, targetCycles)
     this.#drainUartRx()
 
     this.#timeNs = nextTimeNs
@@ -216,10 +256,7 @@ export class AvrEmulator {
     this.#sliceEvents = []
 
     this.#drainUartRx()
-    while (this.#cpu.cycles < targetCycles) {
-      avrInstruction(this.#cpu)
-      this.#cpu.tick()
-    }
+    this.#runCycles(this.#cpu, targetCycles)
     this.#drainUartRx()
 
     this.#timeNs = this.#cyclesToNs(this.#cpu.cycles)
