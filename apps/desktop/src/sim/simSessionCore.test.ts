@@ -4,11 +4,10 @@ import { fileURLToPath } from 'node:url'
 import * as Comlink from 'comlink'
 import { describe, expect, it } from 'vitest'
 import { partCatalog } from '@cirku/parts'
-import { computeBreadboardContacts } from '@cirku/parts/breadboard'
-import { IDENTITY_TRANSFORM, type PartInstance, type Wire } from '@cirku/project-format'
-import { SimSessionCore, SOLVE_EVERY_SLICES } from './simSessionCore'
+import { SimSessionCore, SOLVE_EVERY_SLICES, type SimSessionCoreOptions } from './simSessionCore'
 import { createSimWorkerTarget, type SimRunnerClock, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot } from './simTypes'
+import { pirDht22Config as makeConfig } from './fixtures/pirDht22'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 /** Real Adafruit DHT22 + PIR sketch, prebuilt for the Phase 3 exit gate. */
@@ -17,101 +16,61 @@ const PIR_DHT22_HEX = readFileSync(
   'utf8',
 )
 
-function makePart(
-  id: string,
-  partId: string,
-  properties: Record<string, unknown> = {},
-  position: [number, number, number] = [0, 0, 0],
-): PartInstance {
-  return {
-    id,
-    partId,
-    name: id,
-    transform: { ...IDENTITY_TRANSFORM, position },
-    properties,
-    pinLabels: {},
-  } as PartInstance
-}
-
-function wire(id: string, a: string, ap: string, b: string, bp: string): Wire {
-  return {
-    id,
-    from: { partInstanceId: a, pinId: ap },
-    to: { partInstanceId: b, pinId: bp },
-    color: '#e5484d',
-    bends: [],
-  }
-}
-
-/** Uno + DHT22 (D2) + PIR (D3) with a walking person and a fast day/night cycle (4 s = 24 h). */
 function pirDht22Config(seed = 1): SimSessionConfig {
-  const parts = [
-    makePart('uno-1', 'uno'),
-    makePart('dht-1', 'dht22', { model: 'DHT22' }, [0, 0.5, 0]),
-    makePart(
-      'pir-1',
-      'pir_hcsr501',
-      { delay_s: 0.35, retrigger: false, range_m: 3.0, fov_deg: 60 },
-      [0, 0.8, 0],
-    ),
-  ]
-  const wires = [
-    wire('w1', 'uno-1', '5V', 'dht-1', 'VCC'),
-    wire('w2', 'uno-1', 'GND_1', 'dht-1', 'GND'),
-    wire('w3', 'uno-1', 'D2', 'dht-1', 'DATA'),
-    wire('w4', 'uno-1', 'IOREF', 'pir-1', 'VCC'),
-    wire('w5', 'uno-1', 'GND_2', 'pir-1', 'GND'),
-    wire('w6', 'pir-1', 'OUT', 'uno-1', 'D3'),
-  ]
-  const manifests = ['uno', 'dht22', 'pir_hcsr501'].map((id) => partCatalog.get(id)!)
-  return {
-    seed,
-    parts,
-    wires,
-    contacts: computeBreadboardContacts(
-      parts.map((p) => ({
-        id: p.id,
-        partId: p.partId,
-        position: p.transform.position,
-        rotation: p.transform.rotation,
-      })),
-    ),
-    manifests,
-    boards: [{ id: 'uno-1', partId: 'uno', mcu: 'atmega328p', hex: PIR_DHT22_HEX }],
-    customBehaviours: [],
-    world: {
-      environment: {
-        temperatureC: 22,
-        humidityPct: 58,
-        lightLux: 200,
-        dayNight: {
-          enabled: true,
-          startHour: 3,
-          dayLengthPreset: 'custom',
-          dayLengthSimSeconds: 4,
-        },
-        people: [
-          {
-            id: '00000000-0000-4000-8000-000000000001',
-            name: 'Person',
-            waypoints: [
-              [-2, 0, 1],
-              [2, 0, 1],
-            ],
-            speedPreset: 'run',
-            speedMps: 2,
-            loopMode: 'once',
-            paused: false,
-            visible: true,
-          },
-        ],
-      },
-      scene: { models: [] },
+  return makeConfig(PIR_DHT22_HEX, seed)
+}
+
+const fixture = (name: string) =>
+  readFileSync(join(__dirname, '../../../../packages/emulators/src/fixtures', name), 'utf8')
+
+/** The PIR + DHT22 config plus a Nano and a Mega running the app's default Blink. */
+function threeBoardConfig(seed = 1): SimSessionConfig {
+  const base = pirDht22Config(seed)
+  const extra = [
+    { id: 'nano-1', partId: 'nano', mcu: 'atmega328p' as const, hex: fixture('blink-nano.hex') },
+    {
+      id: 'mega-1',
+      partId: 'mega2560',
+      mcu: 'atmega2560' as const,
+      hex: fixture('blink-mega2560.hex'),
     },
-    pressedButtons: [],
-    potRatios: {},
-    benchSupplies: {},
+  ]
+  return {
+    ...base,
+    parts: [
+      ...base.parts,
+      ...extra.map((b, i) => ({
+        ...base.parts[0]!,
+        id: b.id,
+        partId: b.partId,
+        name: b.id,
+        transform: {
+          ...base.parts[0]!.transform,
+          position: [0.5 + i, 0, 0] as [number, number, number],
+        },
+      })),
+    ],
+    manifests: [...base.manifests, ...extra.map((b) => partCatalog.get(b.partId)!)],
+    boards: [...base.boards, ...extra],
   }
+}
+
+/** Every snapshot of a run, stepping like the worker (uneven chunks, inputs in between). */
+function runSnapshots(config: SimSessionConfig, options: SimSessionCoreOptions): SimSnapshot[] {
+  const core = new SimSessionCore(config, options)
+  const out: SimSnapshot[] = [core.takeSnapshot()]
+  const chunks = [1, 3, 16, 7, 4, 16, 2, 9]
+  let done = 0
+  for (let i = 0; done < 1200; i++) {
+    const n = chunks[i % chunks.length]!
+    core.stepSlices(n)
+    done += n
+    if (i === 20) core.sendUart('uno-1', [65, 10])
+    if (i === 40) core.setPotRatio('nope', 0.5)
+    out.push(core.takeSnapshot({ realTimeRatio: 1 }))
+  }
+  core.dispose()
+  return out
 }
 
 interface SerialCapture {
@@ -204,6 +163,21 @@ describe('SimSessionCore (simulation worker core, ADR-031)', () => {
       target.dispose()
     }
   }, 60_000)
+
+  it('optimised path (table-decoded AVR loop, reused solves) gives identical snapshots to the old path', () => {
+    // Old path = avr8js's stock instruction loop + re-solving the circuit every time (before the
+    // sim-speed work). Same seed and inputs -> every snapshot identical: serial bytes and their
+    // sim times, LEDs, visuals, pin readings, board LEDs, badges.
+    for (const config of [pirDht22Config(3), threeBoardConfig(5)]) {
+      const old = runSnapshots(config, { avrCore: 'avr8js', reuseSolve: false })
+      const optimised = runSnapshots(config, {})
+      expect(optimised.length).toBe(old.length)
+      expect(optimised).toEqual(old)
+      // The run did something worth comparing.
+      expect(old.some((s) => s.uart.length > 0)).toBe(true)
+      expect(old.some((s) => s.pinReadings !== undefined && s.seq > 1)).toBe(true)
+    }
+  }, 120_000)
 
   it('solves the circuit on a fixed simulated-time grid', () => {
     expect(SOLVE_EVERY_SLICES).toBeGreaterThan(0)

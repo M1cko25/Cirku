@@ -1,4 +1,9 @@
-import { AvrEmulator, AvrPartRuntimeBridge, createAvrSimDevice } from '@cirku/emulators'
+import {
+  AvrEmulator,
+  AvrPartRuntimeBridge,
+  createAvrSimDevice,
+  type AvrCoreLoop,
+} from '@cirku/emulators'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import type { PartVisualState } from '@cirku/parts/sdk'
@@ -42,6 +47,11 @@ const UART_LED_PULSE_NS = 60_000_000n
 
 /** At most this many pin badges per snapshot (the store shows the last 4). */
 const MAX_BADGES_PER_SNAPSHOT = 8
+
+export interface SimSessionCoreOptions {
+  readonly avrCore?: AvrCoreLoop
+  readonly reuseSolve?: boolean
+}
 
 interface PinStateRecord {
   partInstanceId: string
@@ -99,10 +109,27 @@ export class SimSessionCore {
   #potRatios: Record<string, number>
   #benchSupplies: Record<string, Partial<BenchSupplySettings>>
   #solved: NetSolverResult
+  /** Bumped on every MCU pin / PWM change and every user input: the solve's inputs changed. */
+  #inputsVersion = 0
+  /** `#inputsVersion` the current `#solved` was computed from. */
+  #solvedVersion = -1
+  /** Pin readings built from `#solved` + pin states, reused while neither changed. */
+  #pinReadingsCache: {
+    solved: NetSolverResult
+    version: number
+    value: Record<string, Record<string, LivePinReading>>
+  } | null = null
+  readonly #reuseSolve: boolean
   #sliceCount = 0
   #seq = 0
 
-  constructor(config: SimSessionConfig) {
+  /**
+   * Options select the reference (pre-optimisation) paths for the identical-output test and the
+   * benchmark's A/B mode: `avrCore: 'avr8js'` runs avr8js's stock instruction loop (default
+   * `'fast'`); `reuseSolve: false` re-solves the circuit every time even if nothing changed.
+   */
+  constructor(config: SimSessionConfig, options: SimSessionCoreOptions = {}) {
+    this.#reuseSolve = options.reuseSolve ?? true
     this.#config = config
     this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
     this.#pressedButtons = new Set(config.pressedButtons)
@@ -123,7 +150,11 @@ export class SimSessionCore {
     const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
 
     for (const board of config.boards) {
-      const emulator = new AvrEmulator({ mcu: board.mcu, deviceId: board.id })
+      const emulator = new AvrEmulator({
+        mcu: board.mcu,
+        deviceId: board.id,
+        core: options.avrCore,
+      })
       emulator.loadHex(board.hex)
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
       this.#boards.push({ id: board.id, partId: board.partId, emulator })
@@ -150,6 +181,7 @@ export class SimSessionCore {
     }
 
     this.#solved = this.#solve()
+    this.#solvedVersion = this.#inputsVersion
     this.#syncExternalInputsToBoards(this.#solved)
   }
 
@@ -166,24 +198,34 @@ export class SimSessionCore {
     }
   }
 
-  /** Solve the circuit now and feed external levels (buttons, pots, dividers) to the MCU inputs. */
+  /**
+   * Solve the circuit now and feed external levels (buttons, pots, dividers) to the MCU inputs.
+   * `solveCircuit` is a pure function of the pin drivers and user inputs, so when none of them
+   * changed since the last solve the previous result is kept (same result, and feeding it to the
+   * boards again would send nothing new).
+   */
   recompute(): void {
+    if (this.#reuseSolve && this.#solvedVersion === this.#inputsVersion) return
+    this.#solvedVersion = this.#inputsVersion
     this.#solved = this.#solve()
     this.#syncExternalInputsToBoards(this.#solved)
   }
 
   setButtonPressed(partInstanceId: string, pressed: boolean): void {
+    this.#inputsVersion++
     if (pressed) this.#pressedButtons.add(partInstanceId)
     else this.#pressedButtons.delete(partInstanceId)
     this.recompute()
   }
 
   setPotRatio(partInstanceId: string, ratio: number): void {
+    this.#inputsVersion++
     this.#potRatios = { ...this.#potRatios, [partInstanceId]: ratio }
     this.recompute()
   }
 
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): void {
+    this.#inputsVersion++
     this.#benchSupplies = { ...this.#benchSupplies, [partInstanceId]: settings }
     this.recompute()
   }
@@ -193,6 +235,7 @@ export class SimSessionCore {
     if (!board) return false
     for (const byte of bytes) board.emulator.sendUart(byte & 0xff)
     this.#rxPulseUntilNs.set(boardId, this.nowNs + UART_LED_PULSE_NS)
+    this.#inputsVersion++
     this.recompute()
     return true
   }
@@ -251,7 +294,7 @@ export class SimSessionCore {
       visuals: this.#ifChanged('visuals', visuals),
       supplies: this.#ifChanged('supplies', supplies),
       boardLeds: this.#ifChanged('boardLeds', boardLeds),
-      pinReadings: this.#ifChanged('pinReadings', this.#buildLivePinReadings(solved)),
+      pinReadings: this.#pinReadingsIfChanged(solved),
       badges,
       uart,
       error: extra.error,
@@ -261,6 +304,24 @@ export class SimSessionCore {
   dispose(): void {
     for (const bridge of this.#bridges) bridge.dispose()
     this.#bridges.length = 0
+  }
+
+  /** Pin readings only change when the solve or the MCU pin states do; skip rebuilding otherwise. */
+  #pinReadingsIfChanged(
+    solved: NetSolverResult,
+  ): Record<string, Record<string, LivePinReading>> | undefined {
+    const cache = this.#pinReadingsCache
+    if (
+      this.#reuseSolve &&
+      cache &&
+      cache.solved === solved &&
+      cache.version === this.#inputsVersion
+    ) {
+      return undefined
+    }
+    const value = this.#buildLivePinReadings(solved)
+    this.#pinReadingsCache = { solved, version: this.#inputsVersion, value }
+    return this.#ifChanged('pinReadings', value)
   }
 
   #ifChanged<T>(section: string, value: T): T | undefined {
@@ -279,6 +340,7 @@ export class SimSessionCore {
   #subscribeBus() {
     const bus = this.scheduler.bus
     bus.on('pin:change', (ev) => {
+      this.#inputsVersion++
       const key = makePinKey(ev.deviceId, ev.pinId)
       const prev = this.#pinStates.get(key)
       this.#pinStates.set(key, {
@@ -298,6 +360,7 @@ export class SimSessionCore {
       }
     })
     bus.on('pwm:change', (ev) => {
+      this.#inputsVersion++
       const key = makePinKey(ev.deviceId, ev.pinId)
       const prev = this.#pinStates.get(key)
       this.#pinStates.set(key, {
