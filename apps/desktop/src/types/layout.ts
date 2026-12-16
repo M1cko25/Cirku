@@ -2,8 +2,11 @@ import type { CameraPreset, PinRef, Transform } from '@cirku/project-format'
 import type { Vec3, ViewportPinPick } from '@cirku/scene'
 
 export type LeftTab = 'parts' | 'scene' | 'world'
-export type BottomTab = 'code' | 'serial' | 'problems'
+export type BottomTab = 'code' | 'serial' | 'plotter' | 'problems'
+/** Tabs of the Settings dialog (File → Settings…, Ctrl+,). */
+export type SettingsSection = 'compilers' | 'graphics'
 export type ViewportTool = 'select' | 'move' | 'rotate' | 'wire'
+export type ViewMode = '3d' | 'breadboard' | 'split'
 export type CameraPresetId = CameraPreset
 
 export interface DraftWireState {

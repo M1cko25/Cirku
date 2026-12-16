@@ -35,7 +35,7 @@ Notes:
 
 Goal from [[Implementation Phases]] 3.10: room model + walking person + day/night + 50 parts.
 Targets: **≥60 fps on High** on the dev laptop; **≥30 fps on Low** with Intel UHD 620-class graphics and 8 GB RAM.
-Graphics levels are described in ADR-026 ([[Decisions]]).
+Graphics levels are described in ADR-027 ([[Decisions]]).
 
 ## How to repeat
 1. `node tools/perf/make-world-perf-project.mjs` writes `apps/desktop/perf/world-fifty-parts.cirku` (git-ignored, ~2 MB)

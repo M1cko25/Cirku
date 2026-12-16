@@ -1,5 +1,5 @@
 /**
- * Sandbox test for custom part behaviour scripts (step 3.9, 3D Asset Plan 7.3/7.6, ADR-025).
+ * Sandbox test for custom part behaviour scripts (step 3.9, 3D Asset Plan 7.3/7.6, ADR-026).
  *
  * The script runs in a throw-away classic Web Worker built from a Blob (allowed by `worker-src blob:`;
  * no `eval`, so the app CSP stays strict). Before the script runs, the worker removes every network

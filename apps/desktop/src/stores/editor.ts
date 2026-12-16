@@ -18,6 +18,8 @@ import type {
   PlacingLandingPose,
   PlacingState,
   QuickPlaceRequest,
+  SettingsSection,
+  ViewMode,
   ViewportTool,
 } from '@/types/layout'
 
@@ -54,11 +56,13 @@ export const useEditorStore = defineStore('editor', () => {
   const hiddenPartIds = ref<Set<string>>(new Set())
   const fullscreen = ref(false)
   const activeTool = ref<ViewportTool>('select')
+  const viewMode = ref<ViewMode>('3d')
+  const settingsOpen = ref(false)
+  /** Which Settings tab is shown: Compilers (Phase 2) or Graphics (step 3.10). */
+  const settingsSection = ref<SettingsSection>('compilers')
   const cameraHintDismissed = ref(false)
   const fps = ref(60)
   const diagnosticsOpen = ref(false)
-  /** Settings dialog (File → Settings…, Ctrl+,). Only the Graphics section exists so far. */
-  const settingsOpen = ref(false)
 
   const placing = shallowRef<PlacingState | null>(null)
   const placingLandingPose = shallowRef<PlacingLandingPose | null>(null)
@@ -291,6 +295,17 @@ export const useEditorStore = defineStore('editor', () => {
     ]
   }
 
+  function setErcProblems(ercProblems: readonly EditorProblem[]) {
+    const kept = problems.value.filter((p) => p.source !== 'erc')
+    problems.value = [
+      ...kept,
+      ...ercProblems.map((p) => ({
+        ...p,
+        source: 'erc' as const,
+      })),
+    ]
+  }
+
   function setHoveredPin(partInstanceId: string, pinId: string) {
     hoveredPin.value = { partInstanceId, pinId }
   }
@@ -305,6 +320,20 @@ export const useEditorStore = defineStore('editor', () => {
       hoveredWirePin.value = null
     }
     activeTool.value = tool
+  }
+
+  function setViewMode(mode: ViewMode) {
+    viewMode.value = mode
+  }
+
+  /** Open or close Settings; pass a section to jump to it (the fps readout opens Graphics). */
+  function setSettingsOpen(open: boolean, section?: SettingsSection) {
+    if (section) settingsSection.value = section
+    settingsOpen.value = open
+  }
+
+  function setSettingsSection(section: SettingsSection) {
+    settingsSection.value = section
   }
 
   function togglePartVisibility(id: string) {
@@ -358,10 +387,6 @@ export const useEditorStore = defineStore('editor', () => {
 
   function setDiagnosticsOpen(open: boolean) {
     diagnosticsOpen.value = open
-  }
-
-  function setSettingsOpen(open: boolean) {
-    settingsOpen.value = open
   }
 
   function startPlacing(partId: string, clientX: number, clientY: number, freeSnap = false) {
@@ -486,10 +511,12 @@ export const useEditorStore = defineStore('editor', () => {
     hiddenPartIds,
     fullscreen,
     activeTool,
+    viewMode,
+    settingsOpen,
+    settingsSection,
     cameraHintDismissed,
     fps,
     diagnosticsOpen,
-    settingsOpen,
     placing,
     placingLandingPose,
     quickPlaceRequest,
@@ -528,7 +555,10 @@ export const useEditorStore = defineStore('editor', () => {
     requestCodeReveal,
     setCompilerProblems,
     setWiringProblems,
+    setErcProblems,
     setActiveTool,
+    setViewMode,
+    setSettingsOpen,
     togglePartVisibility,
     isPartHidden,
     toggleFullscreen,
@@ -540,7 +570,7 @@ export const useEditorStore = defineStore('editor', () => {
     requestCameraFocus,
     requestCameraHome,
     setDiagnosticsOpen,
-    setSettingsOpen,
+    setSettingsSection,
     startPlacing,
     updatePlacingPointer,
     setPlacingFreeSnap,

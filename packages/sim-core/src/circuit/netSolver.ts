@@ -82,6 +82,7 @@ export type CircuitDiagnosticCode =
   | 'short_vcc_gnd'
   | 'driver_conflict'
   | 'voltage_conflict'
+  | 'overvoltage_pin'
   | 'led_no_resistor'
   | 'led_overcurrent'
   | 'invalid_pin'
@@ -105,6 +106,10 @@ export interface NetSolverInput {
   readonly catalog: ReadonlyMap<string, PartManifest>
   /** Dynamic runtime pin states (e.g. from MCU emulators). */
   readonly pinDrivers?: readonly PinDriveInput[]
+  /** Set of currently pressed tactile push-button part instance IDs (closes pins 1-2 to 3-4). */
+  readonly pressedButtons?: ReadonlySet<string>
+  /** Potentiometer wiper positions in `[0, 1]` keyed by part instance ID (default 0.5). */
+  readonly potRatios?: Readonly<Record<string, number>>
   /** Fallback supply voltage in volts (default: 5). */
   readonly defaultSupplyVoltage?: number
   /** Internal pull-up resistance in ohms (default: 40_000). */
@@ -119,6 +124,8 @@ export interface NetSolverResult {
   readonly pinToNetId: ReadonlyMap<string, string>
   /** Lookup map from net id to ResolvedNet. */
   readonly netById: ReadonlyMap<string, ResolvedNet>
+  /** Resolved analog voltages (volts) on nets driven by voltage dividers / potentiometers. */
+  readonly analogNetVoltages: ReadonlyMap<string, number>
   /** Helper to read the resolved net for a specific part pin. */
   getPinNet(partInstanceId: string, pinId: string): ResolvedNet | undefined
 }
@@ -385,6 +392,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
 
     const internalPairs = manifest.properties?.internal_pairs
     if (Array.isArray(internalPairs)) {
+      const allPresent: string[] = []
       for (const pair of internalPairs) {
         if (Array.isArray(pair) && pair.length >= 2) {
           const present = pair
@@ -395,6 +403,14 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
           for (let i = 1; i < present.length; i++) {
             uf.union(present[0]!, present[i]!)
           }
+          allPresent.push(...present)
+        }
+      }
+      // Tactile push button pressed: close switch across all internal pairs
+      if (input.pressedButtons?.has(part.id) && allPresent.length >= 2) {
+        allPresent.sort(compareAscii)
+        for (let i = 1; i < allPresent.length; i++) {
+          uf.union(allPresent[0]!, allPresent[i]!)
         }
       }
     }
@@ -580,6 +596,26 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
       voltage = null
     }
 
+    if (voltage !== null && voltage > 0) {
+      for (const ref of pins) {
+        const part = partById.get(ref.partInstanceId)
+        const manifest = part ? input.catalog.get(part.partId) : undefined
+        const manifestPin = findManifestPin(manifest, ref.pinId)
+        if (!part || !manifestPin) continue
+        if (manifestPin.type === 'power' || manifestPin.type === 'gnd') continue
+        if (typeof manifestPin.voltage === 'number' && voltage > manifestPin.voltage + 0.35) {
+          diagnostics.push({
+            code: 'overvoltage_pin',
+            severity: 'error',
+            netId,
+            partInstanceId: part.id,
+            pins: [ref],
+            message: `${voltage} V wired into a ${manifestPin.voltage} V pin (${part.name} ${ref.pinId})`,
+          })
+        }
+      }
+    }
+
     const resolved: ResolvedNet = {
       id: netId,
       pins,
@@ -591,6 +627,39 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     nets.push(resolved)
     netById.set(netId, resolved)
   })
+
+  // 5b. Evaluate potentiometer voltage dividers -> analogNetVoltages
+  const analogNetVoltages = new Map<string, number>()
+  for (const part of input.parts) {
+    const manifest = input.catalog.get(part.partId)
+    const isPot =
+      part.partId === 'pot_rotary_10k' ||
+      part.partId === 'pot_trimmer_10k' ||
+      Boolean(
+        manifest?.pins.some((p) => p.id === 'wiper') &&
+        manifest.pins.some((p) => p.id === '1') &&
+        manifest.pins.some((p) => p.id === '3'),
+      )
+    if (!isPot) continue
+
+    const net1Id = pinToNetId.get(makePinKey(part.id, '1'))
+    const net3Id = pinToNetId.get(makePinKey(part.id, '3'))
+    const wiperNetId = pinToNetId.get(makePinKey(part.id, 'wiper'))
+    if (!net1Id || !net3Id || !wiperNetId) continue
+
+    const v1 = netById.get(net1Id)?.voltage ?? null
+    const v3 = netById.get(net3Id)?.voltage ?? null
+    if (v1 === null || v3 === null) continue
+
+    const rawAngle = getNumericProperty(part, manifest, 'angle_deg', 135)
+    const defaultRatio = Math.min(1, Math.max(0, rawAngle / 270))
+    const rawRatio = input.potRatios?.[part.id]
+    const ratio =
+      typeof rawRatio === 'number' && Number.isFinite(rawRatio)
+        ? Math.min(1, Math.max(0, rawRatio))
+        : defaultRatio
+    analogNetVoltages.set(wiperNetId, v1 + (v3 - v1) * ratio)
+  }
 
   // 6. Build passive resistor graph between resolved nets for LED Ohm's-law analysis
   const resistorAdj = new Map<string, ResistorEdge[]>()
@@ -753,6 +822,7 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     diagnostics,
     pinToNetId,
     netById,
+    analogNetVoltages,
     getPinNet(partInstanceId: string, pinId: string) {
       const id = pinToNetId.get(makePinKey(partInstanceId, pinId))
       return id ? netById.get(id) : undefined

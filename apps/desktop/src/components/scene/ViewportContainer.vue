@@ -13,9 +13,11 @@ import {
   type ViewportPinPick,
   type ViewportPlacingSpec,
   type ViewportSceneModelItem,
+  type ViewportProjectedBadge,
   type ViewportWireItem,
   type ViewportZoneItem,
 } from '@cirku/scene'
+import Breadboard2DView from '@/components/scene/Breadboard2DView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
@@ -48,6 +50,7 @@ function onFps(fps: number) {
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
 const isFileDragOver = ref(false)
+const projectedBadges = ref<ViewportProjectedBadge[]>([])
 
 const viewportParts = computed<ViewportPartItem[]>(() =>
   projectStore.project.parts.map((part) => {
@@ -84,6 +87,8 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
         visual?.kind === 'neopixel'
           ? { pixelsRgb: visual.pixelsRgb, pixelCount: visual.pixelCount }
           : undefined,
+      pressed: simStore.pressedButtonIds.has(part.id),
+      potRatio: simStore.getPotRatio(part.id),
       position: part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
@@ -403,6 +408,18 @@ function onWireFinish(pick: ViewportPinPick) {
   editorStore.selectWire(wireId)
 }
 
+function onButtonPress(partInstanceId: string, pressed: boolean) {
+  void simStore.setButtonPressed(partInstanceId, pressed)
+}
+
+function onPotChange(partInstanceId: string, ratio: number) {
+  void simStore.setPotRatio(partInstanceId, ratio)
+}
+
+function onProjectedBadges(badges: ViewportProjectedBadge[]) {
+  projectedBadges.value = badges
+}
+
 function onModelError(payload: {
   partInstanceId: string
   partId: string
@@ -433,57 +450,128 @@ watch(
 <template>
   <div
     ref="containerRef"
-    class="relative min-h-0 flex-1 overflow-hidden bg-cirku-viewport"
+    class="relative flex min-h-0 flex-1 overflow-hidden bg-cirku-viewport"
     @dragover="onViewportDragOver"
     @dragleave="onViewportDragLeave"
     @drop="void onViewportDrop($event)"
   >
-    <CirkuViewport
-      ref="viewportRef"
-      :graphics="graphicsStore.profile"
-      :camera="projectStore.project.scene.camera"
-      :camera-request="editorStore.cameraRequest"
-      :parts="viewportParts"
-      :wires="viewportWires"
-      :models="viewportModels"
-      :zones="viewportZones"
-      :people="viewportPeople"
-      :day-night="viewportDayNight"
-      :drawing-path-person-id="editorStore.drawingPathPersonId"
-      :selected-part-id="editorStore.selectedPartId"
-      :selected-wire-id="editorStore.selectedWireId"
-      :selected-model-id="editorStore.selectedModelId"
-      :highlighted-pin="editorStore.hoveredPin"
-      :highlighted-wire-ids="highlightedWireIds"
-      :highlighted-net-pins="highlightedNetPins"
-      :occupied-pin-keys="occupiedPinKeys"
-      :draft-wire="editorStore.draftWire"
-      :active-tool="editorStore.activeTool"
-      :grid-snap-m="projectStore.project.scene.gridSnapM"
-      :placing="viewportPlacing"
-      :locked="simStore.isEditingLocked"
-      @camera-change="onCameraChange"
-      @camera-move-start="editorStore.dismissCameraHint()"
-      @select-part="editorStore.selectPart"
-      @select-wire="editorStore.selectWire"
-      @select-model="editorStore.selectModel"
-      @model-transform-commit="onModelTransformCommit"
-      @pin-hover="onPinHover"
-      @wire-start="onWireStart"
-      @wire-add-bend="onWireAddBend"
-      @wire-finish="onWireFinish"
-      @part-transform-preview="onPartTransformPreview"
-      @part-transform-commit="onPartTransformCommit"
-      @part-transform-end="onPartTransformEnd"
-      @placing-pose-change="onPlacingPoseChange"
-      @model-error="onModelError"
-      @zone-resize-commit="onZoneResizeCommit"
-      @person-select="onPersonSelect"
-      @person-waypoint-add="onPersonWaypointAdd"
-      @person-waypoint-move="onPersonWaypointMove"
-      @person-waypoint-delete="onPersonWaypointDelete"
-      @fps="onFps"
-    />
+    <!-- 3D Pane (shown in '3d' and 'split' modes) -->
+    <div
+      v-if="editorStore.viewMode === '3d' || editorStore.viewMode === 'split'"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+    >
+      <CirkuViewport
+        ref="viewportRef"
+        :graphics="graphicsStore.profile"
+        :camera="projectStore.project.scene.camera"
+        :camera-request="editorStore.cameraRequest"
+        :parts="viewportParts"
+        :wires="viewportWires"
+        :models="viewportModels"
+        :zones="viewportZones"
+        :people="viewportPeople"
+        :day-night="viewportDayNight"
+        :drawing-path-person-id="editorStore.drawingPathPersonId"
+        :selected-part-id="editorStore.selectedPartId"
+        :selected-wire-id="editorStore.selectedWireId"
+        :selected-model-id="editorStore.selectedModelId"
+        :highlighted-pin="editorStore.hoveredPin"
+        :highlighted-wire-ids="highlightedWireIds"
+        :highlighted-net-pins="highlightedNetPins"
+        :occupied-pin-keys="occupiedPinKeys"
+        :draft-wire="editorStore.draftWire"
+        :floating-badges="simStore.floatingBadges"
+        :active-tool="editorStore.activeTool"
+        :grid-snap-m="projectStore.project.scene.gridSnapM"
+        :placing="viewportPlacing"
+        :locked="simStore.isEditingLocked"
+        @camera-change="onCameraChange"
+        @camera-move-start="editorStore.dismissCameraHint()"
+        @select-part="editorStore.selectPart"
+        @select-wire="editorStore.selectWire"
+        @select-model="editorStore.selectModel"
+        @model-transform-commit="onModelTransformCommit"
+        @pin-hover="onPinHover"
+        @wire-start="onWireStart"
+        @wire-add-bend="onWireAddBend"
+        @wire-finish="onWireFinish"
+        @button-press="onButtonPress"
+        @pot-change="onPotChange"
+        @projected-badges="onProjectedBadges"
+        @part-transform-preview="onPartTransformPreview"
+        @part-transform-commit="onPartTransformCommit"
+        @part-transform-end="onPartTransformEnd"
+        @placing-pose-change="onPlacingPoseChange"
+        @model-error="onModelError"
+        @zone-resize-commit="onZoneResizeCommit"
+        @person-select="onPersonSelect"
+        @person-waypoint-add="onPersonWaypointAdd"
+        @person-waypoint-move="onPersonWaypointMove"
+        @person-waypoint-delete="onPersonWaypointDelete"
+        @fps="onFps"
+      />
+
+      <!-- Live floating pin change badges (2.5, 04-running-serial.png) -->
+      <div
+        v-for="badge in projectedBadges"
+        :key="badge.id"
+        :style="{ left: `${badge.screenX}px`, top: `${badge.screenY}px` }"
+        :class="[
+          'pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap shadow-sm select-none',
+          badge.tone === 'high'
+            ? 'bg-status-run text-white'
+            : badge.tone === 'info'
+              ? 'bg-status-info text-white'
+              : 'bg-cirku-inverse/90 text-white',
+        ]"
+      >
+        {{ badge.text }}
+      </div>
+
+      <!-- Walking-person path drawing hint badge -->
+      <div
+        v-if="editorStore.drawingPathPersonId"
+        class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
+      >
+        Click on the floor to add path points · Enter to finish · Right-click a dot to delete
+      </div>
+
+      <!-- Dark pin/hole hover tooltip (Wire tool; red when pin/hole is occupied) -->
+      <div
+        v-if="hoveredPinTooltip"
+        :style="hoveredPinTooltip.style"
+        :class="[
+          'pointer-events-none absolute z-20 flex flex-col rounded-lg px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none',
+          hoveredPinTooltip.occupied
+            ? 'border border-red-400/80 bg-red-700/95'
+            : 'bg-cirku-inverse/95',
+        ]"
+      >
+        <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
+        <span
+          v-if="hoveredPinTooltip.detail"
+          :class="['text-[10px]', hoveredPinTooltip.occupied ? 'text-red-100' : 'text-white/75']"
+        >
+          {{ hoveredPinTooltip.detail }}
+        </span>
+      </div>
+
+      <!-- Top-right camera presets + fullscreen (3D view) -->
+      <div class="pointer-events-none absolute top-3 right-3 z-10">
+        <ViewportCameraBar />
+      </div>
+    </div>
+
+    <!-- 2D Breadboard SVG Pane (shown in 'breadboard' and 'split' modes, ADR-013) -->
+    <div
+      v-if="editorStore.viewMode === 'breadboard' || editorStore.viewMode === 'split'"
+      :class="[
+        'relative min-h-0 min-w-0 flex-1 overflow-hidden',
+        editorStore.viewMode === 'split' ? 'border-l border-cirku-border' : '',
+      ]"
+    >
+      <Breadboard2DView />
+    </div>
 
     <!-- Drag-and-drop 3D model overlay (World and Custom Parts v1 C) -->
     <div
@@ -493,34 +581,6 @@ watch(
       <div class="rounded-lg bg-cirku-panel px-4 py-2.5 text-xs font-semibold text-brand shadow-md">
         Drop 3D model to import (.glb, .gltf, .obj, .stl)
       </div>
-    </div>
-
-    <!-- Walking-person path drawing hint badge -->
-    <div
-      v-if="editorStore.drawingPathPersonId"
-      class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
-    >
-      Click on the floor to add path points · Enter to finish · Right-click a dot to delete
-    </div>
-
-    <!-- Dark pin/hole hover tooltip (Wire tool; red when pin/hole is occupied) -->
-    <div
-      v-if="hoveredPinTooltip"
-      :style="hoveredPinTooltip.style"
-      :class="[
-        'pointer-events-none absolute z-20 flex flex-col rounded-lg px-2.5 py-1.5 text-[11px] whitespace-nowrap text-white shadow-md select-none',
-        hoveredPinTooltip.occupied
-          ? 'border border-red-400/80 bg-red-700/95'
-          : 'bg-cirku-inverse/95',
-      ]"
-    >
-      <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
-      <span
-        v-if="hoveredPinTooltip.detail"
-        :class="['text-[10px]', hoveredPinTooltip.occupied ? 'text-red-100' : 'text-white/75']"
-      >
-        {{ hoveredPinTooltip.detail }}
-      </span>
     </div>
 
     <!-- Wire-drawing hint badge -->
@@ -541,11 +601,6 @@ watch(
       <span class="text-white/75">· Release to place · R rotate · Esc cancel</span>
     </div>
 
-    <!-- Top-right camera presets + fullscreen -->
-    <div class="pointer-events-none absolute top-3 right-3 z-10">
-      <ViewportCameraBar />
-    </div>
-
     <!-- Bottom-left counts chip -->
     <div
       class="pointer-events-none absolute bottom-3 left-3 z-10 rounded-lg border border-cirku-border bg-cirku-panel/95 px-2.5 py-1 text-xs font-medium text-cirku-muted shadow-sm backdrop-blur-xs select-none"
@@ -557,7 +612,7 @@ watch(
     <div
       class="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-2"
     >
-      <ViewportHintBar />
+      <ViewportHintBar v-if="editorStore.viewMode !== 'breadboard'" />
       <ViewportToolbar :locked="simStore.isEditingLocked" />
     </div>
   </div>

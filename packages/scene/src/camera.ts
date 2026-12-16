@@ -71,6 +71,22 @@ export interface ViewportNeoPixelVisualState {
   pixelCount: number
 }
 
+export interface ViewportFloatingBadge {
+  id: string
+  partInstanceId: string
+  pinId: string
+  text: string
+  tone: 'high' | 'low' | 'info'
+}
+
+export interface ViewportProjectedBadge {
+  id: string
+  text: string
+  tone: 'high' | 'low' | 'info'
+  screenX: number
+  screenY: number
+}
+
 export interface ViewportPartItem {
   id: string
   partId: string
@@ -91,6 +107,10 @@ export interface ViewportPartItem {
   oledState?: ViewportOledVisualState
   /** Runtime NeoPixel per-pixel RGB buffer. */
   neoPixelState?: ViewportNeoPixelVisualState
+  /** Runtime tactile push-button pressed state. */
+  pressed?: boolean
+  /** Runtime potentiometer wiper ratio in `[0, 1]`. */
+  potRatio?: number
   position: Vec3
   rotation: [number, number, number, number]
   scale: number

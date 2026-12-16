@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { usePlatform } from '@cirku/ui'
 import { createDuplicatePartPayload } from '@/services/partPlacement'
+import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
@@ -17,6 +18,7 @@ export function useEditorShortcuts() {
   const platform = usePlatform()
   const projectStore = useProjectStore()
   const editorStore = useEditorStore()
+  const compilerStore = useCompilerStore()
   const filesStore = useProjectFilesStore()
   const simStore = useSimulationStore()
 
@@ -29,11 +31,17 @@ export function useEditorShortcuts() {
       editorStore.diagnosticsOpen ||
       editorStore.settingsOpen ||
       editorStore.pendingModelImport ||
-      editorStore.modelSetupId,
+      editorStore.modelSetupId ||
+      compilerStore.pendingCorePrompt,
     )
   }
 
   function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && editorStore.settingsOpen && !compilerStore.activeCoreActionId) {
+      event.preventDefault()
+      editorStore.setSettingsOpen(false)
+      return
+    }
     if (hasBlockingModal()) return
 
     const mod = event.ctrlKey || event.metaKey
@@ -63,7 +71,7 @@ export function useEditorShortcuts() {
         else void filesStore.saveProject(platform)
         return
       }
-      if (event.key === ',' && !event.shiftKey) {
+      if (key === ',' && !event.shiftKey) {
         event.preventDefault()
         editorStore.setSettingsOpen(true)
         return

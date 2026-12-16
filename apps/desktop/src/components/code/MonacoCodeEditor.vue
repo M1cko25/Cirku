@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type * as MonacoApi from 'monaco-editor'
+import type * as MonacoApi from 'monaco-editor/editor.js'
 import type { CompileDiagnostic } from '@cirku/ui'
 
 const props = withDefaults(
@@ -80,9 +80,21 @@ onMounted(async () => {
   }
 
   try {
+    // Load only Monaco core + C++ (Arduino) & Python grammars (trimmed per owner decision).
     const [{ default: EditorWorker }, monaco] = await Promise.all([
       import('monaco-editor/editor/editor.worker.js?worker'),
-      import('monaco-editor'),
+      import('monaco-editor/editor.js'),
+      import('monaco-editor/languages/definitions/cpp/register.js'),
+      import('monaco-editor/languages/definitions/python/register.js'),
+      import('monaco-editor/editor/browser/coreCommands.js'),
+      import('monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js'),
+      import('monaco-editor/editor/contrib/comment/browser/comment.js'),
+      import('monaco-editor/editor/contrib/find/browser/findController.js'),
+      import('monaco-editor/editor/contrib/folding/browser/folding.js'),
+      import('monaco-editor/editor/contrib/hover/browser/hoverContribution.js'),
+      import('monaco-editor/editor/contrib/indentation/browser/indentation.js'),
+      import('monaco-editor/editor/contrib/linesOperations/browser/linesOperations.js'),
+      import('monaco-editor/editor/contrib/wordOperations/browser/wordOperations.js'),
     ])
     if (disposed || !containerRef.value) return
 

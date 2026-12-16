@@ -37,7 +37,7 @@ export {
 /**
  * Register behaviours for custom parts on top of the library registry:
  * "based on" reuses the base part's module, templates build a small module.
- * Script behaviours are not run in the live simulation yet (see ADR-025).
+ * Script behaviours are not run in the live simulation yet (see ADR-026).
  */
 export function registerCustomPartBehaviours(
   registry: PartBehaviourRegistry,

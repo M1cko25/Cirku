@@ -4,11 +4,12 @@ import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
+import CoreDownloadDialog from '@/components/layout/CoreDownloadDialog.vue'
 import DiagnosticsDialog from '@/components/layout/DiagnosticsDialog.vue'
-import SettingsDialog from '@/components/settings/SettingsDialog.vue'
 import LeftRail from '@/components/layout/LeftRail.vue'
 import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
+import SettingsDialog from '@/components/layout/SettingsDialog.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
@@ -21,6 +22,7 @@ import WorldPanel from '@/components/world/WorldPanel.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
+import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
 import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
@@ -41,9 +43,20 @@ useProjectFileSession()
 onMounted(() => {
   void compilerStore.initToolchain(platform)
   void customPartsStore.loadLocal(platform)
+  simStore.setPreRunValidator(() => {
+    const erc = evaluateCircuitErc(projectStore.project.parts, projectStore.project.wires)
+    editorStore.setErcProblems(erc.problems)
+    const msg = formatBlockingRunMessage(erc.blockingErrors)
+    if (msg) {
+      editorStore.openBottomTab('problems')
+      return msg
+    }
+    return null
+  })
 })
 
 onBeforeUnmount(() => {
+  simStore.setPreRunValidator(null)
   simStore.stop()
   compilerStore.dispose()
 })
@@ -57,6 +70,8 @@ watch(
 )
 
 // Clear selection and stale problems if parts or wires were removed (e.g. via undo).
+// Also prompt for on-demand ESP32 / RP2040 cores the first time those boards are placed (2.11).
+const seenPartIds = new Set<string>(projectStore.project.parts.map((p) => p.id))
 watch(
   () => projectStore.project.parts,
   (parts) => {
@@ -65,6 +80,12 @@ watch(
       editorStore.selectPart(null)
     }
     editorStore.pruneProblemsForParts(activeIds)
+    for (const part of parts) {
+      if (!seenPartIds.has(part.id)) {
+        seenPartIds.add(part.id)
+        compilerStore.checkMissingCoreForPart(part.partId)
+      }
+    }
   },
 )
 
@@ -121,6 +142,16 @@ watch(
     editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
   },
   { immediate: true },
+)
+
+// Live Electrical Rule Checks (2.9): keep Problems tab synced with circuit edits.
+watch(
+  () => [projectStore.project.parts, projectStore.project.wires] as const,
+  ([parts, wires]) => {
+    const erc = evaluateCircuitErc(parts, wires)
+    editorStore.setErcProblems(erc.problems)
+  },
+  { immediate: true, deep: true },
 )
 </script>
 
@@ -192,11 +223,12 @@ watch(
 
       <StatusBar />
       <DiagnosticsDialog />
-      <SettingsDialog />
       <ProjectFileDialogs />
       <ModelImportDialog />
       <ModelSetupScreen />
       <PartBuilderScreen />
+      <SettingsDialog />
+      <CoreDownloadDialog />
 
       <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->
       <div

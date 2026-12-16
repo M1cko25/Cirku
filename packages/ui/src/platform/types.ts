@@ -36,6 +36,18 @@ export interface ToolchainProgress {
   message: string
 }
 
+export type BoardCoreId = 'arduino:avr' | 'esp32:esp32' | 'rp2040:rp2040'
+
+export interface InstalledCoreInfo {
+  id: BoardCoreId
+  name: string
+  version: string | null
+  installed: boolean
+  sizeBytes: number
+  bundled: boolean
+  approxDownloadMb: number
+}
+
 export interface CompileDiagnostic {
   file: string
   line: number
@@ -97,4 +109,8 @@ export interface Platform {
   ensureAvrToolchain(): Promise<ToolchainStatus>
   onToolchainProgress(handler: (progress: ToolchainProgress) => void): Promise<() => void>
   compileSketch(request: CompileSketchRequest): Promise<CompileSketchResult>
+  listInstalledCores(): Promise<InstalledCoreInfo[]>
+  installBoardCore(coreId: BoardCoreId): Promise<InstalledCoreInfo>
+  updateBoardCore(coreId: BoardCoreId): Promise<InstalledCoreInfo>
+  removeBoardCore(coreId: BoardCoreId): Promise<void>
 }

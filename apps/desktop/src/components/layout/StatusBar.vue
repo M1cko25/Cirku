@@ -89,7 +89,7 @@ const simRateText = computed(() => {
             type="button"
             data-testid="status-fps"
             class="rounded px-1 py-0.5 font-mono text-[11px] text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
-            @click="editorStore.setSettingsOpen(true)"
+            @click="editorStore.setSettingsOpen(true, 'graphics')"
           >
             {{ editorStore.fps }} fps
           </button>

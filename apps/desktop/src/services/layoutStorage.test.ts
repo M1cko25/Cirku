@@ -44,13 +44,14 @@ describe('layoutStorage', () => {
       rightWidth: 10,
       bottomHeight: -50,
       activeLeftTab: 'unknown-tab' as never,
-      activeBottomTab: 'plotter' as never,
+      activeBottomTab: 'console' as never,
     })
     expect(clamped.leftWidth).toBe(LAYOUT_BOUNDS.leftMax)
     expect(clamped.rightWidth).toBe(LAYOUT_BOUNDS.rightMin)
     expect(clamped.bottomHeight).toBe(LAYOUT_BOUNDS.bottomMin)
     expect(clamped.activeLeftTab).toBe('parts')
-    expect(clamped.activeBottomTab).toBe('serial')
+    expect(clamped.activeBottomTab).toBe(DEFAULT_LAYOUT.activeBottomTab)
+    expect(clampLayout({ activeBottomTab: 'plotter' }).activeBottomTab).toBe('plotter')
 
     const withWorld = clampLayout({ activeLeftTab: 'world' })
     expect(withWorld.activeLeftTab).toBe('world')
