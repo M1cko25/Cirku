@@ -4,10 +4,12 @@ import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
+import CoreDownloadDialog from '@/components/layout/CoreDownloadDialog.vue'
 import DiagnosticsDialog from '@/components/layout/DiagnosticsDialog.vue'
 import LeftRail from '@/components/layout/LeftRail.vue'
 import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
+import SettingsDialog from '@/components/layout/SettingsDialog.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
@@ -60,6 +62,8 @@ watch(
 )
 
 // Clear selection and stale problems if parts or wires were removed (e.g. via undo).
+// Also prompt for on-demand ESP32 / RP2040 cores the first time those boards are placed (2.11).
+const seenPartIds = new Set<string>(projectStore.project.parts.map((p) => p.id))
 watch(
   () => projectStore.project.parts,
   (parts) => {
@@ -68,6 +72,12 @@ watch(
       editorStore.selectPart(null)
     }
     editorStore.pruneProblemsForParts(activeIds)
+    for (const part of parts) {
+      if (!seenPartIds.has(part.id)) {
+        seenPartIds.add(part.id)
+        compilerStore.checkMissingCoreForPart(part.partId)
+      }
+    }
   },
 )
 
@@ -160,6 +170,8 @@ watch(
       <StatusBar />
       <DiagnosticsDialog />
       <ProjectFileDialogs />
+      <SettingsDialog />
+      <CoreDownloadDialog />
 
       <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->
       <div

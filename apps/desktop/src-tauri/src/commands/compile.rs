@@ -33,6 +33,115 @@ pub struct ToolchainProgress {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct InstalledCoreInfo {
+    pub id: String,
+    pub name: String,
+    pub version: Option<String>,
+    pub installed: bool,
+    pub size_bytes: u64,
+    pub bundled: bool,
+    pub approx_download_mb: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct KnownCoreSpec {
+    pub id: &'static str,
+    pub vendor: &'static str,
+    pub arch: &'static str,
+    pub name: &'static str,
+    pub bundled: bool,
+    pub approx_download_mb: u32,
+}
+
+const KNOWN_CORES: &[KnownCoreSpec] = &[
+    KnownCoreSpec {
+        id: "arduino:avr",
+        vendor: "arduino",
+        arch: "avr",
+        name: "Arduino AVR Boards",
+        bundled: true,
+        approx_download_mb: 145,
+    },
+    KnownCoreSpec {
+        id: "esp32:esp32",
+        vendor: "esp32",
+        arch: "esp32",
+        name: "ESP32 Boards",
+        bundled: false,
+        approx_download_mb: 300,
+    },
+    KnownCoreSpec {
+        id: "rp2040:rp2040",
+        vendor: "rp2040",
+        arch: "rp2040",
+        name: "Raspberry Pi Pico / RP2040",
+        bundled: false,
+        approx_download_mb: 220,
+    },
+];
+
+/// Strictly allow only known Cirku board core identifiers (prevents CLI flag injection).
+pub fn validate_core_id(core_id: &str) -> Result<&'static KnownCoreSpec, String> {
+    let trimmed = core_id.trim();
+    KNOWN_CORES
+        .iter()
+        .find(|spec| spec.id == trimmed)
+        .ok_or_else(|| format!("Unsupported board core: \"{core_id}\""))
+}
+
+pub fn compute_dir_size_bytes(dir: &Path) -> u64 {
+    let mut total: u64 = 0;
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                total = total.saturating_add(compute_dir_size_bytes(&path));
+            } else if let Ok(meta) = entry.metadata() {
+                total = total.saturating_add(meta.len());
+            }
+        }
+    }
+    total
+}
+
+pub fn detect_installed_core_version(data_dir: &Path, vendor: &str, arch: &str) -> Option<String> {
+    let arch_dir = data_dir.join("packages").join(vendor).join("hardware").join(arch);
+    let mut versions: Vec<String> = fs::read_dir(arch_dir)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            if entry.path().is_dir() {
+                entry.file_name().into_string().ok()
+            } else {
+                None
+            }
+        })
+        .collect();
+    versions.sort();
+    versions.pop()
+}
+
+fn inspect_core_info(data_dir: &Path, spec: &KnownCoreSpec) -> InstalledCoreInfo {
+    let version = detect_installed_core_version(data_dir, spec.vendor, spec.arch);
+    let installed = version.is_some();
+    let size_bytes = if installed {
+        compute_dir_size_bytes(&data_dir.join("packages").join(spec.vendor))
+    } else {
+        0
+    };
+    InstalledCoreInfo {
+        id: spec.id.to_string(),
+        name: spec.name.to_string(),
+        version,
+        installed,
+        size_bytes,
+        bundled: spec.bundled,
+        approx_download_mb: spec.approx_download_mb,
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct CompileDiagnostic {
     pub file: String,
     pub line: u32,
@@ -626,6 +735,207 @@ pub async fn compile_arduino_sketch(
     })
 }
 
+fn resolve_arduino_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
+    Ok(app_data.join("toolchains").join("arduino-data"))
+}
+
+#[tauri::command]
+pub async fn list_installed_cores(app: AppHandle) -> Result<Vec<InstalledCoreInfo>, String> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let data_dir = resolve_arduino_data_dir(&handle)?;
+        Ok(KNOWN_CORES
+            .iter()
+            .map(|spec| inspect_core_info(&data_dir, spec))
+            .collect())
+    })
+    .await
+    .map_err(|e| format!("Core inspection task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn install_board_core(
+    app: AppHandle,
+    core_id: String,
+) -> Result<InstalledCoreInfo, String> {
+    let spec = validate_core_id(&core_id)?;
+    let data_dir = resolve_arduino_data_dir(&app)?;
+    fs::create_dir_all(&data_dir)
+        .map_err(|e| format!("Failed to create arduino-data dir: {e}"))?;
+    let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
+
+    let _ = app.emit(
+        TOOLCHAIN_PROGRESS_EVENT,
+        ToolchainProgress {
+            stage: "downloading".to_string(),
+            percent: 10,
+            message: format!("Updating board index for {}…", spec.name),
+        },
+    );
+
+    let update_out = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args([
+            "--config-file",
+            &cfg_path.to_string_lossy(),
+            "core",
+            "update-index",
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to update Arduino core index: {e}"))?;
+
+    if !update_out.status.success() {
+        let stderr = String::from_utf8_lossy(&update_out.stderr);
+        return Err(format!("Failed to update board index: {}", stderr.trim()));
+    }
+
+    let _ = app.emit(
+        TOOLCHAIN_PROGRESS_EVENT,
+        ToolchainProgress {
+            stage: "downloading".to_string(),
+            percent: 35,
+            message: format!("Downloading {} (~{} MB)…", spec.name, spec.approx_download_mb),
+        },
+    );
+
+    let install_out = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args([
+            "--config-file",
+            &cfg_path.to_string_lossy(),
+            "core",
+            "install",
+            spec.id,
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to install {}: {e}", spec.name))?;
+
+    if !install_out.status.success() {
+        let stderr = String::from_utf8_lossy(&install_out.stderr);
+        let stdout = String::from_utf8_lossy(&install_out.stdout);
+        let msg = if !stderr.trim().is_empty() {
+            stderr.trim()
+        } else {
+            stdout.trim()
+        };
+        return Err(format!("Failed to install {}: {msg}", spec.name));
+    }
+
+    let _ = app.emit(
+        TOOLCHAIN_PROGRESS_EVENT,
+        ToolchainProgress {
+            stage: "ready".to_string(),
+            percent: 100,
+            message: format!("{} installed", spec.name),
+        },
+    );
+
+    Ok(inspect_core_info(&data_dir, spec))
+}
+
+#[tauri::command]
+pub async fn update_board_core(
+    app: AppHandle,
+    core_id: String,
+) -> Result<InstalledCoreInfo, String> {
+    let spec = validate_core_id(&core_id)?;
+    let data_dir = resolve_arduino_data_dir(&app)?;
+    let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
+
+    let _ = app.emit(
+        TOOLCHAIN_PROGRESS_EVENT,
+        ToolchainProgress {
+            stage: "downloading".to_string(),
+            percent: 25,
+            message: format!("Checking updates for {}…", spec.name),
+        },
+    );
+
+    let _ = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args([
+            "--config-file",
+            &cfg_path.to_string_lossy(),
+            "core",
+            "update-index",
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to refresh board index: {e}"))?;
+
+    let upgrade_out = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args([
+            "--config-file",
+            &cfg_path.to_string_lossy(),
+            "core",
+            "upgrade",
+            spec.id,
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to update {}: {e}", spec.name))?;
+
+    if !upgrade_out.status.success() {
+        let stderr = String::from_utf8_lossy(&upgrade_out.stderr);
+        return Err(format!("Failed to update {}: {}", spec.name, stderr.trim()));
+    }
+
+    let _ = app.emit(
+        TOOLCHAIN_PROGRESS_EVENT,
+        ToolchainProgress {
+            stage: "ready".to_string(),
+            percent: 100,
+            message: format!("{} up to date", spec.name),
+        },
+    );
+
+    Ok(inspect_core_info(&data_dir, spec))
+}
+
+#[tauri::command]
+pub async fn remove_board_core(app: AppHandle, core_id: String) -> Result<(), String> {
+    let spec = validate_core_id(&core_id)?;
+    let data_dir = resolve_arduino_data_dir(&app)?;
+    let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
+
+    let out = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args([
+            "--config-file",
+            &cfg_path.to_string_lossy(),
+            "core",
+            "uninstall",
+            spec.id,
+        ])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to uninstall {}: {e}", spec.name))?;
+
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("Failed to remove {}: {}", spec.name, stderr.trim()));
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -681,5 +991,38 @@ mod tests {
     fn counts_intel_hex_program_bytes() {
         let hex = ":100000000C9434000C943E000C943E000C943E0082\n:040010001122334442\n:00000001FF\n";
         assert_eq!(count_intel_hex_bytes(hex), 20);
+    }
+
+    #[test]
+    fn validates_known_core_ids_strictly() {
+        assert_eq!(validate_core_id("arduino:avr").unwrap().vendor, "arduino");
+        assert_eq!(validate_core_id("esp32:esp32").unwrap().approx_download_mb, 300);
+        assert_eq!(validate_core_id("rp2040:rp2040").unwrap().approx_download_mb, 220);
+        assert!(validate_core_id("arduino:avr --all").is_err());
+        assert!(validate_core_id("evil:core").is_err());
+    }
+
+    #[test]
+    fn inspects_installed_core_version_and_size() {
+        let tmp = std::env::temp_dir().join(format!(
+            "cirku-core-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        let ver_dir = tmp.join("packages").join("arduino").join("hardware").join("avr").join("1.8.6");
+        fs::create_dir_all(&ver_dir).unwrap();
+        fs::write(ver_dir.join("boards.txt"), b"uno.name=Arduino Uno\n").unwrap();
+
+        let info = inspect_core_info(&tmp, validate_core_id("arduino:avr").unwrap());
+        assert!(info.installed);
+        assert_eq!(info.version.as_deref(), Some("1.8.6"));
+        assert!(info.size_bytes >= 20);
+
+        let esp = inspect_core_info(&tmp, validate_core_id("esp32:esp32").unwrap());
+        assert!(!esp.installed);
+        assert_eq!(esp.version, None);
+        assert_eq!(esp.size_bytes, 0);
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

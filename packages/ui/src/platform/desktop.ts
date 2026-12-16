@@ -13,7 +13,9 @@ import {
   writeTextFile,
 } from '@tauri-apps/plugin-fs'
 import type {
+  BoardCoreId,
   CompileSketchResult,
+  InstalledCoreInfo,
   Platform,
   PlatformOs,
   RecentFileCheck,
@@ -152,5 +154,15 @@ export function createDesktopPlatform(): Platform {
       listen<ToolchainProgress>(TOOLCHAIN_PROGRESS_EVENT, (event) => handler(event.payload)),
 
     compileSketch: (request) => invoke<CompileSketchResult>('compile_arduino_sketch', { request }),
+
+    listInstalledCores: () => invoke<InstalledCoreInfo[]>('list_installed_cores'),
+
+    installBoardCore: (coreId: BoardCoreId) =>
+      invoke<InstalledCoreInfo>('install_board_core', { coreId }),
+
+    updateBoardCore: (coreId: BoardCoreId) =>
+      invoke<InstalledCoreInfo>('update_board_core', { coreId }),
+
+    removeBoardCore: (coreId: BoardCoreId) => invoke<void>('remove_board_core', { coreId }),
   }
 }

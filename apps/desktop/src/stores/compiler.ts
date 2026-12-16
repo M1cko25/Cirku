@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PartInstance } from '@cirku/project-format'
 import type {
+  BoardCoreId,
   CompileDiagnostic,
   CompileSketchResult,
+  InstalledCoreInfo,
   Platform,
   ToolchainProgress,
   ToolchainStatus,
@@ -17,6 +19,10 @@ import {
   isArduinoBoardPartId,
   validateUploadedHex,
 } from '@/services/compilerService'
+import {
+  findMissingCoreForPart,
+  type BoardCoreRequirement,
+} from '@/services/toolchainService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
@@ -48,6 +54,11 @@ export const useCompilerStore = defineStore('compiler', () => {
   const toolchainStatus = ref<ToolchainStatus | null>(null)
   const toolchainProgress = ref<ToolchainProgress | null>(null)
   const isSettingUpToolchain = ref(false)
+  const installedCores = ref<InstalledCoreInfo[]>([])
+  const pendingCorePrompt = ref<BoardCoreRequirement | null>(null)
+  const dismissedCorePrompts = new Set<BoardCoreId>()
+  const activeCoreActionId = ref<BoardCoreId | null>(null)
+  const coreActionError = ref<string | null>(null)
   const isCompiling = ref(false)
   const activeBoardId = ref<string | null>(null)
   const boardBuilds = ref<Record<string, BoardBuildState>>({})
@@ -153,6 +164,7 @@ export const useCompilerStore = defineStore('compiler', () => {
         isSettingUpToolchain.value = false
         toolchainProgress.value = null
       }
+      await refreshInstalledCores(platform)
     } catch (err) {
       isSettingUpToolchain.value = false
       toolchainProgress.value = null
@@ -318,6 +330,78 @@ export const useCompilerStore = defineStore('compiler', () => {
     return true
   }
 
+  async function refreshInstalledCores(platform: Platform): Promise<void> {
+    try {
+      installedCores.value = await platform.listInstalledCores()
+    } catch {
+      // Non-fatal: Settings dialog will retry on open.
+    }
+  }
+
+  function checkMissingCoreForPart(partId: string): boolean {
+    if (installedCores.value.length === 0) return false
+    const missing = findMissingCoreForPart(partId, installedCores.value)
+    if (!missing || dismissedCorePrompts.has(missing.coreId)) return false
+    coreActionError.value = null
+    pendingCorePrompt.value = missing
+    return true
+  }
+
+  function dismissCorePrompt() {
+    if (pendingCorePrompt.value) {
+      dismissedCorePrompts.add(pendingCorePrompt.value.coreId)
+    }
+    pendingCorePrompt.value = null
+    coreActionError.value = null
+  }
+
+  async function installCore(platform: Platform, coreId: BoardCoreId): Promise<boolean> {
+    activeCoreActionId.value = coreId
+    coreActionError.value = null
+    try {
+      await platform.installBoardCore(coreId)
+      await refreshInstalledCores(platform)
+      toolchainStatus.value = await platform.getToolchainStatus()
+      return true
+    } catch (err) {
+      coreActionError.value = err instanceof Error ? err.message : String(err)
+      return false
+    } finally {
+      activeCoreActionId.value = null
+    }
+  }
+
+  async function updateCore(platform: Platform, coreId: BoardCoreId): Promise<boolean> {
+    activeCoreActionId.value = coreId
+    coreActionError.value = null
+    try {
+      await platform.updateBoardCore(coreId)
+      await refreshInstalledCores(platform)
+      return true
+    } catch (err) {
+      coreActionError.value = err instanceof Error ? err.message : String(err)
+      return false
+    } finally {
+      activeCoreActionId.value = null
+    }
+  }
+
+  async function removeCore(platform: Platform, coreId: BoardCoreId): Promise<boolean> {
+    activeCoreActionId.value = coreId
+    coreActionError.value = null
+    try {
+      await platform.removeBoardCore(coreId)
+      await refreshInstalledCores(platform)
+      toolchainStatus.value = await platform.getToolchainStatus()
+      return true
+    } catch (err) {
+      coreActionError.value = err instanceof Error ? err.message : String(err)
+      return false
+    } finally {
+      activeCoreActionId.value = null
+    }
+  }
+
   function resetAllBuilds() {
     boardBuilds.value = {}
     uploadError.value = null
@@ -333,6 +417,10 @@ export const useCompilerStore = defineStore('compiler', () => {
     toolchainStatus,
     toolchainProgress,
     isSettingUpToolchain,
+    installedCores,
+    pendingCorePrompt,
+    activeCoreActionId,
+    coreActionError,
     isCompiling,
     activeBoardId,
     arduinoBoards,
@@ -347,6 +435,12 @@ export const useCompilerStore = defineStore('compiler', () => {
     updateBoardSource,
     needsCompile,
     initToolchain,
+    refreshInstalledCores,
+    checkMissingCoreForPart,
+    dismissCorePrompt,
+    installCore,
+    updateCore,
+    removeCore,
     compileBoard,
     uploadHexForBoard,
     loadCustomHexForBoard,
