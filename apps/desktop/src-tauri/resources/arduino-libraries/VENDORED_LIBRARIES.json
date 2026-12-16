@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-16",
+  "libraries": [
+    {
+      "dir": "DHT_sensor_library",
+      "name": "DHT sensor library",
+      "version": "1.4.7",
+      "author": "Adafruit",
+      "license": "MIT",
+      "licenseFile": "license.txt",
+      "url": "https://github.com/adafruit/DHT-sensor-library",
+      "gpl3Compatible": true
+    },
+    {
+      "dir": "Adafruit_Unified_Sensor",
+      "name": "Adafruit Unified Sensor",
+      "version": "1.2.0",
+      "author": "Adafruit",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE.txt",
+      "url": "https://github.com/adafruit/Adafruit_Sensor",
+      "gpl3Compatible": true
+    },
+    {
+      "dir": "Adafruit_SSD1306",
+      "name": "Adafruit SSD1306",
+      "version": "2.5.18",
+      "author": "Adafruit",
+      "license": "BSD-3-Clause",
+      "licenseFile": "license.txt",
+      "url": "https://github.com/adafruit/Adafruit_SSD1306",
+      "gpl3Compatible": true
+    },
+    {
+      "dir": "Adafruit_GFX_Library",
+      "name": "Adafruit GFX Library",
+      "version": "2.0.1",
+      "author": "Adafruit",
+      "license": "BSD-2-Clause",
+      "licenseFile": "license.txt",
+      "url": "https://github.com/adafruit/Adafruit-GFX-Library",
+      "gpl3Compatible": true
+    },
+    {
+      "dir": "Adafruit_BusIO",
+      "name": "Adafruit BusIO",
+      "version": "1.17.4",
+      "author": "Adafruit",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "url": "https://github.com/adafruit/Adafruit_BusIO",
+      "gpl3Compatible": true
+    }
+  ]
+}

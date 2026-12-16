@@ -227,6 +227,22 @@ fn find_bundled_arduino_data(app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
+fn find_bundled_arduino_libraries(app: &AppHandle) -> Option<PathBuf> {
+    if let Ok(res_dir) = app.path().resource_dir() {
+        let candidate = res_dir.join("arduino-libraries");
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+    }
+    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("arduino-libraries");
+    if dev_candidate.is_dir() {
+        return Some(dev_candidate);
+    }
+    None
+}
+
 fn read_bundle_meta(dir: &Path) -> Option<BundleMeta> {
     let content = fs::read_to_string(dir.join("cirku-bundle.json")).ok()?;
     serde_json::from_str(&content).ok()
@@ -523,22 +539,28 @@ pub async fn compile_arduino_sketch(
     fs::write(&sketch_path, &request.source)
         .map_err(|e| format!("Failed to write temporary sketch file: {e}"))?;
 
+    let mut cli_args: Vec<String> = vec![
+        "--config-file".to_string(),
+        cfg_path.to_string_lossy().to_string(),
+        "compile".to_string(),
+        "--fqbn".to_string(),
+        fqbn,
+        "--build-path".to_string(),
+        build_out.to_string_lossy().to_string(),
+        "--format".to_string(),
+        "json".to_string(),
+    ];
+    if let Some(libs_dir) = find_bundled_arduino_libraries(&app) {
+        cli_args.push("--libraries".to_string());
+        cli_args.push(libs_dir.to_string_lossy().to_string());
+    }
+    cli_args.push(sketch_dir.to_string_lossy().to_string());
+
     let output = app
         .shell()
         .sidecar("arduino-cli")
         .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
-        .args([
-            "--config-file",
-            &cfg_path.to_string_lossy(),
-            "compile",
-            "--fqbn",
-            &fqbn,
-            "--build-path",
-            &build_out.to_string_lossy(),
-            "--format",
-            "json",
-            &sketch_dir.to_string_lossy(),
-        ])
+        .args(cli_args)
         .output()
         .await
         .map_err(|e| format!("Failed to run arduino-cli: {e}"))?;
