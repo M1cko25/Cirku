@@ -22,7 +22,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "vitest run"
+    "test": "vitest run",
+    "supabase:types": "supabase gen types typescript --local > packages/supabase-client/src/database.types.ts && prettier --write packages/supabase-client/src/database.types.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
