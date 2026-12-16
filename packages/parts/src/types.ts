@@ -3,6 +3,11 @@ export interface PartPin {
   label: string
   type: string
   voltage?: number
+  /**
+   * Electrical direction. For `power` pins, `input` marks a supply input (load side, e.g. a
+   * regulator IN+), so the net solver does not treat it as a voltage source.
+   */
+  direction?: string
 }
 
 export interface BreadboardRailConnectivity {

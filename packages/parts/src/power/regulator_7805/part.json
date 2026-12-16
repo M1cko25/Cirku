@@ -4,17 +4,18 @@
   "category": "power",
   "fidelity": "behavioural",
   "properties": {
-    "vout": 5.0,
-    "vin_min": 7.0,
-    "vin_max": 35.0,
-    "iout_max_a": 1.0,
+    "vout": 5,
+    "vin_min": 7,
+    "vin_max": 35,
+    "iout_max_a": 1,
     "package": "TO-220"
   },
   "pins": [
     {
       "id": "IN",
       "label": "IN",
-      "type": "power"
+      "type": "power",
+      "direction": "input"
     },
     {
       "id": "GND",
