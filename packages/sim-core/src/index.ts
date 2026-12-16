@@ -63,3 +63,26 @@ export {
   type EnvironmentZoneShape,
   type SphereZoneShape,
 } from './world/environment'
+export {
+  DayNightCycle,
+  NANOS_PER_SECOND,
+  SECONDS_PER_DAY,
+  type DayNightCycleOptions,
+  type DayNightSnapshot,
+} from './world/dayNight'
+export {
+  createDefaultDemoWalkingPerson,
+  DEFAULT_WALKING_PERSON_PATH,
+  intersectRayAabb,
+  intersectRayCylinder,
+  WalkingPersonAgent,
+  type PathLoopMode,
+  type PersonCollider,
+  type WalkingPersonOptions,
+  type WalkingPersonState,
+} from './world/walkingPerson'
+export {
+  WorldSimulation,
+  type WorldObstacleBox,
+  type WorldSimulationOptions,
+} from './world/worldSimulation'
