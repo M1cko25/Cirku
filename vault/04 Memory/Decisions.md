@@ -121,3 +121,12 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** Step 2.2 wraps `avr8js` inside a Web Worker via Comlink for the desktop app, while CI and headless determinism tests execute in Node without browser Web Workers.
 - **Decision:** Separate the pure `AvrEmulator` class (`packages/emulators/src/avr/AvrEmulator.ts`) and `createAvrWorkerTarget()` RPC implementation (`src/worker/avrWorkerApi.ts`) from the 3-line worker entry point (`src/worker/avr.worker.ts`, exported as `@cirku/emulators/avr-worker` and not re-exported by `src/index.ts`). `runSlice(durationNs)` returns `SimEvent[]` directly (with an optional `setEventListener` push callback) so slice-boundary event ordering is deterministic without `postMessage` races.
 - **Consequences:** Headless Node tests exercise the full AVR CPU/peripherals, Comlink RPC over Node's `MessageChannel`, and Blink+LED E2E determinism without a browser; Vite bundles `avr.worker.ts` cleanly across Windows, macOS, and Linux with zero Node built-ins in runtime code.
+
+---
+
+### ADR-020 — Trim Monaco editor to C++ and Python grammars only
+- **Date:** 2026-12-16
+- **Status:** Accepted (decided by Mico during Phase 2 Milestone 2)
+- **Context:** Importing full `monaco-editor` bundles 80+ language grammars, LSP client, and web language services (~5.2 MB JS chunk), whereas Cirku only needs Arduino C++ (Phase 2) and Python (Phase 5 Raspberry Pi / MicroPython).
+- **Decision:** Import `monaco-editor/editor.js` + only `languages/definitions/cpp/register.js`, `languages/definitions/python/register.js`, and lightweight core editing contributions (find, bracket matching, comment toggle, folding, hover, indentation, line/word ops).
+- **Consequences:** Drops ~3 MB of unused Monaco JS and 80+ unused language chunks from `apps/desktop/dist` while preserving full Arduino C++ and Python syntax highlighting, red diagnostic squiggles, find/replace, folding, and bracket matching.

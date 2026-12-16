@@ -8,10 +8,12 @@ import type {
   Vec3,
   ViewportCameraRequest,
   ViewportDraftWire,
+  ViewportFloatingBadge,
   ViewportPartItem,
   ViewportPinHighlight,
   ViewportPinPick,
   ViewportPlacingSpec,
+  ViewportProjectedBadge,
   ViewportToolMode,
   ViewportWireItem,
 } from './camera'
@@ -29,6 +31,7 @@ withDefaults(
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
     draftWire?: ViewportDraftWire | null
+    floatingBadges?: readonly ViewportFloatingBadge[]
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
@@ -44,6 +47,7 @@ withDefaults(
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
     draftWire: null,
+    floatingBadges: () => [],
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
@@ -60,6 +64,9 @@ const emit = defineEmits<{
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
   wireFinish: [pick: ViewportPinPick]
+  buttonPress: [partInstanceId: string, pressed: boolean]
+  potChange: [partInstanceId: string, ratio: number]
+  projectedBadges: [badges: ViewportProjectedBadge[]]
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
@@ -110,6 +117,7 @@ defineExpose({
         :highlighted-wire-ids="highlightedWireIds"
         :highlighted-net-pins="highlightedNetPins"
         :draft-wire="draftWire"
+        :floating-badges="floatingBadges"
         :active-tool="activeTool"
         :grid-snap-m="gridSnapM"
         :placing="placing"
@@ -122,6 +130,9 @@ defineExpose({
         @wire-start="emit('wireStart', $event)"
         @wire-add-bend="emit('wireAddBend', $event)"
         @wire-finish="emit('wireFinish', $event)"
+        @button-press="(id, pressed) => emit('buttonPress', id, pressed)"
+        @pot-change="(id, ratio) => emit('potChange', id, ratio)"
+        @projected-badges="emit('projectedBadges', $event)"
         @part-transform-preview="(id, transform) => emit('partTransformPreview', id, transform)"
         @part-transform-commit="(id, transform) => emit('partTransformCommit', id, transform)"
         @part-transform-end="emit('partTransformEnd')"

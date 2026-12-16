@@ -8,12 +8,13 @@ import {
   type AvrWorkerHandle,
 } from '@cirku/emulators'
 import { partCatalog } from '@cirku/parts'
-import type { ViewportBoardLedState } from '@cirku/scene'
+import type { ViewportBoardLedState, ViewportFloatingBadge } from '@cirku/scene'
 import {
   DEFAULT_SLICE_NS,
   makePinKey,
   SimScheduler,
   solveCircuit,
+  type NetSolverResult,
   type PinDriveInput,
   type PinDriverMode,
 } from '@cirku/sim-core'
@@ -36,9 +37,17 @@ export type SimSpeed = 0.25 | 0.5 | 1 | 2 | 4
 
 export const SIM_SPEED_OPTIONS: readonly SimSpeed[] = [0.25, 0.5, 1, 2, 4]
 
+export interface LivePinReading {
+  readonly label: string
+  readonly tone: 'high' | 'low' | 'pwm' | 'analog' | 'conflict' | 'floating'
+}
+
 interface RunningBoardHandle {
   readonly partInstanceId: string
+  readonly partId: string
   readonly sendUart: (bytes: Uint8Array) => Promise<void> | void
+  readonly setPin: (pinId: string, high: boolean) => Promise<void> | void
+  readonly setAdc: (channel: number, voltage: number) => Promise<void> | void
   readonly dispose: () => void
 }
 
@@ -48,6 +57,13 @@ interface PinStateRecord {
   mode: PinDriverMode
   pwmDuty?: number
 }
+
+interface TimedFloatingBadge extends ViewportFloatingBadge {
+  readonly expiresAtMs: number
+}
+
+const BADGE_TTL_MS = 1600
+const MAX_FLOATING_BADGES = 4
 
 export const useSimulationStore = defineStore('simulation', () => {
   const projectStore = useProjectStore()
@@ -60,10 +76,18 @@ export const useSimulationStore = defineStore('simulation', () => {
   const realTimeRatio = ref<number>(0)
   const ledBrightnessByPartId = ref<Record<string, number>>({})
   const boardLedsByPartId = ref<Record<string, ViewportBoardLedState>>({})
+  const pressedButtonIds = ref<Set<string>>(new Set())
+  const potRatios = ref<Record<string, number>>({})
+  const livePinReadingsByPartId = ref<Record<string, Record<string, LivePinReading>>>({})
+  const floatingBadges = ref<ViewportFloatingBadge[]>([])
   const serialLinesByBoardId = ref<Record<string, SerialOutputLine[]>>({})
   const baudRate = ref<number>(9600)
   const lineEnding = ref<SerialLineEnding>('\n')
   const lastError = ref<string | null>(null)
+  /** Optional pre-run ERC guard hook registered by app shell / ERC service. */
+  let preRunValidator: (() => string | null) | null = null
+  /** Optional listener notified whenever a complete Serial line arrives (used by Plotter). */
+  const serialLineListeners = new Set<(boardId: string, line: SerialOutputLine) => void>()
 
   const isRunning = computed(() => status.value === 'running')
   const isPaused = computed(() => status.value === 'paused')
@@ -75,7 +99,11 @@ export const useSimulationStore = defineStore('simulation', () => {
   let scheduler: SimScheduler | null = null
   let boardHandles: RunningBoardHandle[] = []
   let pinStates = new Map<string, PinStateRecord>()
+  const lastExternalPinSent = new Map<string, boolean>()
+  const lastAdcSent = new Map<string, number>()
   const serialBuffers = new Map<string, SerialLineBuffer>()
+  const lastCompletedLineId = new Map<string, number>()
+  let activeBadges: TimedFloatingBadge[] = []
   let txPulseUntilNs = new Map<string, bigint>()
   let rxPulseUntilNs = new Map<string, bigint>()
   let rafId: number | null = null
@@ -85,6 +113,17 @@ export const useSimulationStore = defineStore('simulation', () => {
   let ratioWindowWallMs = 0
   let ratioWindowSimMs = 0
   let runEpoch = 0
+
+  function setPreRunValidator(fn: (() => string | null) | null) {
+    preRunValidator = fn
+  }
+
+  function onSerialLine(listener: (boardId: string, line: SerialOutputLine) => void): () => void {
+    serialLineListeners.add(listener)
+    return () => {
+      serialLineListeners.delete(listener)
+    }
+  }
 
   function getOrCreateSerialBuffer(boardId: string): SerialLineBuffer {
     let buf = serialBuffers.get(boardId)
@@ -98,6 +137,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   function clearSerial(boardId: string) {
     const buf = serialBuffers.get(boardId)
     buf?.clear()
+    lastCompletedLineId.delete(boardId)
     serialLinesByBoardId.value = {
       ...serialLinesByBoardId.value,
       [boardId]: [],
@@ -116,7 +156,167 @@ export const useSimulationStore = defineStore('simulation', () => {
     lineEnding.value = next
   }
 
-  function recomputeVisualOutputs(nowNs: bigint) {
+  function getPotRatio(partInstanceId: string): number {
+    const existing = potRatios.value[partInstanceId]
+    if (typeof existing === 'number' && Number.isFinite(existing)) return existing
+    const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+    const rawAngle = part?.properties.angle_deg
+    if (typeof rawAngle === 'number' && Number.isFinite(rawAngle)) {
+      return Math.min(1, Math.max(0, rawAngle / 270))
+    }
+    return 0.5
+  }
+
+  function pushFloatingBadge(
+    partInstanceId: string,
+    pinId: string,
+    text: string,
+    tone: 'high' | 'low' | 'info',
+  ) {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const id = `${partInstanceId}:${pinId}`
+    activeBadges = activeBadges.filter((b) => b.id !== id && b.expiresAtMs > now)
+    activeBadges.push({
+      id,
+      partInstanceId,
+      pinId,
+      text,
+      tone,
+      expiresAtMs: now + BADGE_TTL_MS,
+    })
+    if (activeBadges.length > MAX_FLOATING_BADGES) {
+      activeBadges = activeBadges.slice(activeBadges.length - MAX_FLOATING_BADGES)
+    }
+    floatingBadges.value = activeBadges.map(
+      ({ id: bid, partInstanceId: pid, pinId: pin, text: t, tone: tn }) => ({
+        id: bid,
+        partInstanceId: pid,
+        pinId: pin,
+        text: t,
+        tone: tn,
+      }),
+    )
+  }
+
+  function pruneExpiredBadges() {
+    if (activeBadges.length === 0) return
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    const next = activeBadges.filter((b) => b.expiresAtMs > now)
+    if (next.length !== activeBadges.length) {
+      activeBadges = next
+      floatingBadges.value = activeBadges.map(({ id, partInstanceId, pinId, text, tone }) => ({
+        id,
+        partInstanceId,
+        pinId,
+        text,
+        tone,
+      }))
+    }
+  }
+
+  async function syncExternalInputsToBoards(solved: NetSolverResult): Promise<void> {
+    if (boardHandles.length === 0) return
+
+    for (const handle of boardHandles) {
+      const manifest = partCatalog.get(handle.partId)
+      if (!manifest) continue
+
+      for (const pin of manifest.pins) {
+        if (pin.type !== 'digital' && pin.type !== 'analog') continue
+        const key = makePinKey(handle.partInstanceId, pin.id)
+        const netId = solved.pinToNetId.get(key)
+        const net = netId ? solved.netById.get(netId) : undefined
+
+        // 1. Analog channel voltage (A0..A15) from potentiometer / voltage divider or driven net
+        const analogMatch = /^A(\d+)$/.exec(pin.id)
+        if (analogMatch && netId) {
+          const channel = Number.parseInt(analogMatch[1]!, 10)
+          const analogV = solved.analogNetVoltages.get(netId) ?? net?.voltage ?? null
+          if (analogV !== null) {
+            const adcKey = `${handle.partInstanceId}:A${channel}`
+            const prevV = lastAdcSent.get(adcKey)
+            if (prevV === undefined || Math.abs(prevV - analogV) > 0.005) {
+              lastAdcSent.set(adcKey, analogV)
+              await handle.setAdc(channel, analogV)
+            }
+          }
+        }
+
+        // 2. External digital input level for MCU pins configured as input / input_pullup
+        const mcuState = pinStates.get(key)
+        const isOutput = mcuState?.mode === 'output_high' || mcuState?.mode === 'output_low'
+        if (!isOutput && net && net.digitalValue !== null) {
+          const prevHigh = lastExternalPinSent.get(key)
+          if (prevHigh !== net.digitalValue) {
+            lastExternalPinSent.set(key, net.digitalValue)
+            await handle.setPin(pin.id, net.digitalValue)
+          }
+        }
+      }
+    }
+  }
+
+  function buildLivePinReadings(
+    solved: NetSolverResult,
+  ): Record<string, Record<string, LivePinReading>> {
+    const readings: Record<string, Record<string, LivePinReading>> = {}
+    for (const part of projectStore.project.parts) {
+      const manifest = partCatalog.get(part.partId)
+      if (!manifest) continue
+      const partMap: Record<string, LivePinReading> = {}
+
+      for (const pin of manifest.pins) {
+        const key = makePinKey(part.id, pin.id)
+        const mcuState = pinStates.get(key)
+        const netId = solved.pinToNetId.get(key)
+        const net = netId ? solved.netById.get(netId) : undefined
+        const analogV = netId ? solved.analogNetVoltages.get(netId) : undefined
+
+        if (typeof mcuState?.pwmDuty === 'number' && mcuState.pwmDuty > 0 && mcuState.pwmDuty < 1) {
+          partMap[pin.id] = {
+            label: `PWM ${Math.round(mcuState.pwmDuty * 100)} %`,
+            tone: 'pwm',
+          }
+        } else if (pin.type === 'analog' && typeof analogV === 'number') {
+          const adcVal = Math.round(Math.min(1, Math.max(0, analogV / 5)) * 1023)
+          partMap[pin.id] = {
+            label: `ADC ${adcVal}`,
+            tone: 'analog',
+          }
+        } else if (typeof analogV === 'number') {
+          partMap[pin.id] = {
+            label: `${analogV.toFixed(2)} V`,
+            tone: 'analog',
+          }
+        } else if (net) {
+          if (net.level === 'conflict') {
+            partMap[pin.id] = { label: 'CONFLICT', tone: 'conflict' }
+          } else if (net.level === 'high' || net.level === 'pullup_high') {
+            partMap[pin.id] = { label: 'HIGH', tone: 'high' }
+          } else if (net.level === 'low') {
+            partMap[pin.id] = { label: 'LOW', tone: 'low' }
+          } else {
+            partMap[pin.id] = { label: 'FLOAT', tone: 'floating' }
+          }
+        } else if (pin.type === 'power') {
+          partMap[pin.id] = { label: `${pin.voltage ?? 5} V`, tone: 'high' }
+        } else if (pin.type === 'gnd') {
+          partMap[pin.id] = { label: 'LOW', tone: 'low' }
+        } else if (mcuState?.mode === 'output_high' || mcuState?.mode === 'input_pullup') {
+          partMap[pin.id] = { label: 'HIGH', tone: 'high' }
+        } else if (mcuState?.mode === 'output_low') {
+          partMap[pin.id] = { label: 'LOW', tone: 'low' }
+        } else {
+          partMap[pin.id] = { label: 'LOW', tone: 'floating' }
+        }
+      }
+
+      readings[part.id] = partMap
+    }
+    return readings
+  }
+
+  function solveCurrentCircuit(): NetSolverResult {
     const parts = projectStore.project.parts
     const wires = projectStore.project.wires
     const contacts = getProjectBreadboardContacts(parts)
@@ -131,13 +331,19 @@ export const useSimulationStore = defineStore('simulation', () => {
       })
     }
 
-    const solved = solveCircuit({
+    return solveCircuit({
       parts,
       wires,
       contacts,
       catalog: partCatalog,
       pinDrivers,
+      pressedButtons: pressedButtonIds.value,
+      potRatios: potRatios.value,
     })
+  }
+
+  function applySolvedVisuals(solved: NetSolverResult, nowNs: bigint) {
+    const parts = projectStore.project.parts
 
     const nextLeds: Record<string, number> = {}
     for (const led of solved.leds) {
@@ -168,6 +374,35 @@ export const useSimulationStore = defineStore('simulation', () => {
       }
     }
     boardLedsByPartId.value = nextBoardLeds
+    livePinReadingsByPartId.value = buildLivePinReadings(solved)
+    pruneExpiredBadges()
+  }
+
+  async function recomputeAndSync(nowNs: bigint): Promise<void> {
+    const solved = solveCurrentCircuit()
+    applySolvedVisuals(solved, nowNs)
+    await syncExternalInputsToBoards(solved)
+  }
+
+  async function setButtonPressed(partInstanceId: string, pressed: boolean): Promise<void> {
+    const next = new Set(pressedButtonIds.value)
+    if (pressed) next.add(partInstanceId)
+    else next.delete(partInstanceId)
+    pressedButtonIds.value = next
+    if (scheduler) {
+      await recomputeAndSync(scheduler.nowNs)
+    }
+  }
+
+  async function setPotRatio(partInstanceId: string, ratio: number): Promise<void> {
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0.5))
+    potRatios.value = {
+      ...potRatios.value,
+      [partInstanceId]: clamped,
+    }
+    if (scheduler) {
+      await recomputeAndSync(scheduler.nowNs)
+    }
   }
 
   function teardownHandles() {
@@ -185,8 +420,12 @@ export const useSimulationStore = defineStore('simulation', () => {
     boardHandles = []
     scheduler = null
     pinStates = new Map()
+    lastExternalPinSent.clear()
+    lastAdcSent.clear()
     txPulseUntilNs = new Map()
     rxPulseUntilNs = new Map()
+    activeBadges = []
+    floatingBadges.value = []
     stepInFlight = false
     simAccumulatorNs = 0n
   }
@@ -194,6 +433,16 @@ export const useSimulationStore = defineStore('simulation', () => {
   async function initializeSession(platform: Platform): Promise<boolean> {
     const epoch = ++runEpoch
     lastError.value = null
+
+    // 0. Run Electrical Rule Check gate: blocking errors (shorts / 5V->3.3V) prevent Run
+    if (preRunValidator) {
+      const blockingMsg = preRunValidator()
+      if (blockingMsg) {
+        lastError.value = blockingMsg
+        editorStore.openBottomTab('problems')
+        return false
+      }
+    }
 
     const boards = projectStore.project.parts.filter((p) => isArduinoBoardPartId(p.partId))
 
@@ -230,6 +479,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     const clearedSerial: Record<string, SerialOutputLine[]> = {}
     for (const board of boards) {
       getOrCreateSerialBuffer(board.id).clear()
+      lastCompletedLineId.delete(board.id)
       clearedSerial[board.id] = []
     }
     serialLinesByBoardId.value = clearedSerial
@@ -244,6 +494,17 @@ export const useSimulationStore = defineStore('simulation', () => {
         mode: ev.mode,
         pwmDuty: prev?.pwmDuty,
       })
+      if (ev.mode === 'output_high' || ev.mode === 'output_low') {
+        const levelText = ev.mode === 'output_high' ? 'HIGH' : 'LOW'
+        if (prev?.mode !== ev.mode) {
+          pushFloatingBadge(
+            ev.deviceId,
+            ev.pinId,
+            `${ev.pinId} ${levelText}`,
+            ev.mode === 'output_high' ? 'high' : 'low',
+          )
+        }
+      }
     })
 
     nextScheduler.bus.on('pwm:change', (ev) => {
@@ -255,14 +516,32 @@ export const useSimulationStore = defineStore('simulation', () => {
         mode: prev?.mode ?? (ev.duty > 0 ? 'output_high' : 'output_low'),
         pwmDuty: ev.duty,
       })
+      if (ev.duty > 0 && ev.duty < 1) {
+        pushFloatingBadge(
+          ev.deviceId,
+          ev.pinId,
+          `${ev.pinId} PWM ${Math.round(ev.duty * 100)} %`,
+          'info',
+        )
+      }
     })
 
     nextScheduler.bus.on('uart:tx', (ev) => {
+      const byteVal = ev.byte & 0xff
       const buf = getOrCreateSerialBuffer(ev.deviceId)
-      const lines = buf.pushBytes(new Uint8Array([ev.byte & 0xff]), ev.timeNs)
+      const lines = buf.pushBytes(new Uint8Array([byteVal]), ev.timeNs)
       serialLinesByBoardId.value = {
         ...serialLinesByBoardId.value,
         [ev.deviceId]: [...lines],
+      }
+      if (byteVal === 0x0a && lines.length > 0) {
+        const latest = lines[lines.length - 1]!
+        if (lastCompletedLineId.get(ev.deviceId) !== latest.id) {
+          lastCompletedLineId.set(ev.deviceId, latest.id)
+          for (const listener of serialLineListeners) {
+            listener(ev.deviceId, latest)
+          }
+        }
       }
       txPulseUntilNs.set(ev.deviceId, ev.timeNs + 60_000_000n)
     })
@@ -282,11 +561,14 @@ export const useSimulationStore = defineStore('simulation', () => {
           nextScheduler.registerDevice(createAvrWorkerSimDevice(workerHandle.api, { id: board.id }))
           boardHandles.push({
             partInstanceId: board.id,
+            partId: board.partId,
             sendUart: async (bytes) => {
               for (const byte of bytes) {
                 await workerHandle.api.sendUart(byte)
               }
             },
+            setPin: (pinId, high) => workerHandle.api.setPin(pinId, high),
+            setAdc: (channel, voltage) => workerHandle.api.setAdc(channel, voltage),
             dispose: () => workerHandle.dispose(),
           })
         } catch (err) {
@@ -302,11 +584,14 @@ export const useSimulationStore = defineStore('simulation', () => {
         nextScheduler.registerDevice(createAvrSimDevice(emu, { id: board.id }))
         boardHandles.push({
           partInstanceId: board.id,
+          partId: board.partId,
           sendUart: (bytes) => {
             for (const byte of bytes) {
               emu.sendUart(byte)
             }
           },
+          setPin: (pinId, high) => emu.setPin(pinId, high),
+          setAdc: (channel, voltage) => emu.setAdc(channel, voltage),
           dispose: () => {},
         })
       }
@@ -323,6 +608,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     simAccumulatorNs = 0n
     ratioWindowWallMs = 0
     ratioWindowSimMs = 0
+    pressedButtonIds.value = new Set()
 
     // Cancel active editing states when entering simulation
     editorStore.cancelPlacing()
@@ -331,7 +617,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       editorStore.setActiveTool('select')
     }
 
-    recomputeVisualOutputs(0n)
+    await recomputeAndSync(0n)
     return true
   }
 
@@ -391,7 +677,7 @@ export const useSimulationStore = defineStore('simulation', () => {
             ratioWindowWallMs = 0
             ratioWindowSimMs = 0
           }
-          recomputeVisualOutputs(scheduler.nowNs)
+          await recomputeAndSync(scheduler.nowNs)
         }
       } catch (err) {
         if (activeEpoch === runEpoch) {
@@ -402,6 +688,8 @@ export const useSimulationStore = defineStore('simulation', () => {
       } finally {
         stepInFlight = false
       }
+    } else {
+      pruneExpiredBadges()
     }
 
     if (status.value === 'running' && activeEpoch === runEpoch) {
@@ -454,7 +742,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     try {
       await scheduler.stepSlice(DEFAULT_SLICE_NS)
       simTimeNs.value = scheduler.nowNs
-      recomputeVisualOutputs(scheduler.nowNs)
+      await recomputeAndSync(scheduler.nowNs)
       return true
     } finally {
       stepInFlight = false
@@ -467,8 +755,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     status.value = 'idle'
     simTimeNs.value = 0n
     realTimeRatio.value = 0
+    pressedButtonIds.value = new Set()
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
+    livePinReadingsByPartId.value = {}
   }
 
   async function sendSerial(boardPartId: string, text: string): Promise<boolean> {
@@ -478,7 +768,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (bytes.length === 0) return false
     await handle.sendUart(bytes)
     rxPulseUntilNs.set(boardPartId, scheduler.nowNs + 60_000_000n)
-    recomputeVisualOutputs(scheduler.nowNs)
+    await recomputeAndSync(scheduler.nowNs)
     return true
   }
 
@@ -490,6 +780,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     realTimeRatio,
     ledBrightnessByPartId,
     boardLedsByPartId,
+    pressedButtonIds,
+    potRatios,
+    livePinReadingsByPartId,
+    floatingBadges,
     serialLinesByBoardId,
     baudRate,
     lineEnding,
@@ -498,6 +792,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     isPaused,
     isCompiling,
     isEditingLocked,
+    setPreRunValidator,
+    onSerialLine,
+    getPotRatio,
+    setButtonPressed,
+    setPotRatio,
     setSpeed,
     setBaudRate,
     setLineEnding,

@@ -282,6 +282,27 @@ export function applyBoardLedStates(
   })
 }
 
+/** Depress or release a tactile push-button's `ctrl_cap` node in 3D. */
+export function applyButtonCapState(root: Group, pressed: boolean): void {
+  const cap = root.getObjectByName('ctrl_cap')
+  if (!cap) return
+  if (typeof cap.userData.cirkuRestY !== 'number') {
+    cap.userData.cirkuRestY = cap.position.y
+  }
+  const restY = cap.userData.cirkuRestY as number
+  cap.position.y = pressed ? restY - 0.001 : restY
+}
+
+/** Rotate a potentiometer's `ctrl_knob` or `ctrl_screw` node according to `ratio` in `[0, 1]`. */
+export function applyPotKnobState(root: Group, ratio: number): void {
+  const knob = root.getObjectByName('ctrl_knob') ?? root.getObjectByName('ctrl_screw')
+  if (!knob) return
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0.5))
+  const spanDeg = knob.name === 'ctrl_screw' ? 260 : 270
+  const rad = ((clamped - 0.5) * spanDeg * Math.PI) / 180
+  knob.rotation.y = -rad
+}
+
 /** High-contrast pin highlight marker positioned on `pin_<id>` GLB nodes when hovering a pin row. */
 export function createPinHighlightMarker(): Group {
   const group = new Group()

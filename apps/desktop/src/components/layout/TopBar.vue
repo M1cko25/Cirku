@@ -5,14 +5,23 @@ import { usePlatform } from '@cirku/ui'
 import FileMenu from '@/components/layout/FileMenu.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import { SIM_SPEED_OPTIONS, useSimulationStore, type SimSpeed } from '@/stores/simulation'
+import type { ViewMode } from '@/types/layout'
 
 const platform = usePlatform()
+const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 const filesStore = useProjectFilesStore()
 const simStore = useSimulationStore()
+
+const viewModeOptions: readonly { value: ViewMode; label: string }[] = [
+  { value: '3d', label: '3D' },
+  { value: 'breadboard', label: 'Breadboard' },
+  { value: 'split', label: 'Split' },
+]
 
 function onSpeedChange(event: Event) {
   const val = Number((event.target as HTMLSelectElement).value) as SimSpeed
@@ -233,49 +242,75 @@ watch(
       </div>
     </div>
 
-    <!-- Right: Undo and Redo -->
-    <div class="flex items-center gap-1">
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <span class="inline-flex">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Undo"
-              :disabled="simStore.isEditingLocked || !projectStore.canUndo"
-              class="size-7.5 text-cirku-text disabled:text-cirku-muted"
-              @click="projectStore.undo()"
-            >
-              <Undo2 class="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {{ simStore.isEditingLocked ? 'Stop the simulation to edit' : `Undo (${modKey}+Z)` }}
-        </TooltipContent>
-      </Tooltip>
+    <!-- Right: 3D / Breadboard / Split view switch (2.4) + Undo and Redo -->
+    <div class="flex items-center gap-2">
+      <div
+        role="group"
+        aria-label="Viewport view mode"
+        class="inline-flex h-7.5 items-center rounded-lg bg-cirku-subtle p-0.5"
+      >
+        <button
+          v-for="opt in viewModeOptions"
+          :key="opt.value"
+          type="button"
+          :aria-pressed="editorStore.viewMode === opt.value"
+          :class="[
+            'h-6.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+            editorStore.viewMode === opt.value
+              ? 'bg-cirku-panel text-cirku-text shadow-2xs'
+              : 'text-cirku-muted hover:text-cirku-text',
+          ]"
+          @click="editorStore.setViewMode(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
 
-      <Tooltip>
-        <TooltipTrigger as-child>
-          <span class="inline-flex">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Redo"
-              :disabled="simStore.isEditingLocked || !projectStore.canRedo"
-              class="size-7.5 text-cirku-text disabled:text-cirku-muted"
-              @click="projectStore.redo()"
-            >
-              <Redo2 class="size-4" />
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {{
-            simStore.isEditingLocked ? 'Stop the simulation to edit' : `Redo (${modKey}+Shift+Z)`
-          }}
-        </TooltipContent>
-      </Tooltip>
+      <span class="h-4 w-px bg-cirku-border" aria-hidden="true" />
+
+      <div class="flex items-center gap-0.5">
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <span class="inline-flex">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Undo"
+                :disabled="simStore.isEditingLocked || !projectStore.canUndo"
+                class="size-7.5 text-cirku-text disabled:text-cirku-muted"
+                @click="projectStore.undo()"
+              >
+                <Undo2 class="size-4" />
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {{ simStore.isEditingLocked ? 'Stop the simulation to edit' : `Undo (${modKey}+Z)` }}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <span class="inline-flex">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Redo"
+                :disabled="simStore.isEditingLocked || !projectStore.canRedo"
+                class="size-7.5 text-cirku-text disabled:text-cirku-muted"
+                @click="projectStore.redo()"
+              >
+                <Redo2 class="size-4" />
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {{
+              simStore.isEditingLocked ? 'Stop the simulation to edit' : `Redo (${modKey}+Shift+Z)`
+            }}
+          </TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   </header>
 </template>
