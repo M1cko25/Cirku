@@ -1,0 +1,584 @@
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef } from 'vue'
+import type { Platform } from '@cirku/ui'
+import type { ProjectDocument } from '@cirku/project-format'
+import {
+  asLocalCopy,
+  deleteCloudProject,
+  fetchStorageUsed,
+  fetchVersionDocument,
+  formatBytes,
+  listCloudProjects,
+  listVersions,
+  loadSyncMap,
+  parseCloudDocument,
+  renameCloudProject,
+  saveProjectVersion,
+  saveSyncMap,
+  syncKey,
+  type CloudProjectRow,
+  type CloudSyncEntry,
+  type CloudSyncMap,
+  type CloudVersionRow,
+} from '@/services/cloud/cloudProjectsService'
+import { fromCloudDocument, toCloudDocument } from '@/services/cloud/cloudDocument'
+import { cloudErrorMessage, getSupabase, isOfflineError } from '@/services/cloud/supabaseService'
+import {
+  buildDefaultSavePath,
+  extractFolderPath,
+  pickSaveProjectPath,
+  readProjectFile,
+  sanitizeFileName,
+  writeProjectFile,
+} from '@/services/projectFileService'
+import { useAuthStore } from '@/stores/auth'
+import { useProjectFilesStore } from '@/stores/projectFiles'
+import { useProjectStore } from '@/stores/project'
+import { useToastsStore } from '@/stores/toasts'
+
+/** Cloud icon state next to "Saved" (Accounts and Cloud v1, section B). */
+export type SyncState = 'none' | 'local-only' | 'syncing' | 'synced' | 'offline' | 'error'
+export type ConflictChoice = 'keep-mine' | 'use-cloud' | 'keep-both' | 'cancel'
+
+export interface ConflictPrompt {
+  projectName: string
+  deviceName: string
+  changedAt: string
+  resolve: (choice: ConflictChoice) => void
+}
+
+export interface KeepPrompt {
+  projectName: string
+  resolve: (keep: boolean) => void
+}
+
+const RETRY_MS = 30_000
+
+/**
+ * Cloud save and sync (step 4.3). The local `.cirku` file is the source of truth: Save writes it
+ * first, then (signed in, project kept in the cloud) stores a new cloud version. Signed out,
+ * nothing here runs.
+ */
+export const useCloudSyncStore = defineStore('cloudSync', () => {
+  const auth = useAuthStore()
+  const filesStore = useProjectFilesStore()
+  const projectStore = useProjectStore()
+
+  const syncState = ref<SyncState>('none')
+  const syncError = ref<string | null>(null)
+  const keepPrompt = shallowRef<KeepPrompt | null>(null)
+  const conflictPrompt = shallowRef<ConflictPrompt | null>(null)
+  const projectSettingsOpen = ref(false)
+
+  const openDialogOpen = ref(false)
+  const projects = ref<CloudProjectRow[]>([])
+  const projectsLoading = ref(false)
+  const projectsError = ref<string | null>(null)
+  const busyProjectId = ref<string | null>(null)
+
+  const historyProject = shallowRef<CloudProjectRow | null>(null)
+  const versions = ref<CloudVersionRow[]>([])
+  const versionsLoading = ref(false)
+  const versionsError = ref<string | null>(null)
+
+  const storageUsedBytes = ref<number | null>(null)
+
+  let syncMap: CloudSyncMap | null = null
+  let deviceName: string | null = null
+  let pending: { path: string; document: ProjectDocument } | null = null
+  let retryTimer: number | null = null
+  let initialised = false
+
+  const storageText = computed(() =>
+    storageUsedBytes.value === null
+      ? null
+      : `${formatBytes(storageUsedBytes.value)} of ${formatBytes(500 * 1024 * 1024)}`,
+  )
+
+  async function getMap(platform: Platform): Promise<CloudSyncMap> {
+    if (!syncMap) syncMap = await loadSyncMap(platform)
+    return syncMap
+  }
+
+  async function updateEntry(
+    platform: Platform,
+    localId: string,
+    patch: Partial<CloudSyncEntry>,
+  ): Promise<CloudSyncEntry> {
+    const userId = auth.user?.id
+    if (!userId) return {}
+    const map = await getMap(platform)
+    const key = syncKey(userId, localId)
+    const next = { ...(map[key] ?? {}), ...patch }
+    map[key] = next
+    try {
+      await saveSyncMap(platform, map)
+    } catch {
+      // Non-fatal: the choice is kept for this session.
+    }
+    return next
+  }
+
+  async function entryFor(platform: Platform, localId: string): Promise<CloudSyncEntry> {
+    const userId = auth.user?.id
+    if (!userId) return {}
+    return (await getMap(platform))[syncKey(userId, localId)] ?? {}
+  }
+
+  async function getDeviceName(platform: Platform): Promise<string> {
+    if (!deviceName) {
+      try {
+        deviceName = await platform.getDeviceName()
+      } catch {
+        deviceName = 'This PC'
+      }
+    }
+    return deviceName
+  }
+
+  function askKeepInCloud(projectName: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      keepPrompt.value = { projectName, resolve }
+    })
+  }
+
+  function resolveKeepPrompt(keep: boolean) {
+    const prompt = keepPrompt.value
+    keepPrompt.value = null
+    prompt?.resolve(keep)
+  }
+
+  function askConflict(info: Omit<ConflictPrompt, 'resolve'>): Promise<ConflictChoice> {
+    return new Promise((resolve) => {
+      conflictPrompt.value = { ...info, resolve }
+    })
+  }
+
+  function resolveConflict(choice: ConflictChoice) {
+    const prompt = conflictPrompt.value
+    conflictPrompt.value = null
+    prompt?.resolve(choice)
+  }
+
+  function scheduleRetry(platform: Platform) {
+    if (retryTimer !== null || typeof window === 'undefined') return
+    retryTimer = window.setInterval(() => void retryPending(platform), RETRY_MS)
+  }
+
+  function clearRetry() {
+    if (retryTimer !== null) {
+      window.clearInterval(retryTimer)
+      retryTimer = null
+    }
+  }
+
+  async function retryPending(platform: Platform) {
+    if (!pending || syncState.value === 'syncing') return
+    const job = pending
+    await pushVersion(platform, job.path, job.document)
+  }
+
+  function init(platform: Platform) {
+    if (initialised) return
+    initialised = true
+    filesStore.onAfterSave(({ path, document }) => {
+      void afterLocalSave(platform, path, document)
+    })
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => void retryPending(platform))
+    }
+  }
+
+  /** Recomputes the icon for the open project (after open / sign in / sign out). */
+  async function refreshStateForOpenProject(platform: Platform) {
+    if (!auth.isSignedIn) {
+      syncState.value = 'none'
+      return
+    }
+    const entry = await entryFor(platform, projectStore.project.id)
+    if (entry.keepInCloud === false) syncState.value = 'local-only'
+    else if (entry.keepInCloud && entry.baseVersionId) syncState.value = 'synced'
+    else syncState.value = 'none'
+    syncError.value = null
+  }
+
+  async function afterLocalSave(platform: Platform, path: string, document: ProjectDocument) {
+    if (!auth.isSignedIn || filesStore.readOnlyShare) return
+    let entry = await entryFor(platform, document.id)
+    if (entry.keepInCloud === undefined) {
+      const keep = await askKeepInCloud(document.name)
+      entry = await updateEntry(platform, document.id, { keepInCloud: keep })
+    }
+    if (!entry.keepInCloud) {
+      syncState.value = 'local-only'
+      return
+    }
+    await pushVersion(platform, path, document)
+  }
+
+  /** Stores a new cloud version of a saved local file. Handles conflicts and offline. */
+  async function pushVersion(
+    platform: Platform,
+    path: string,
+    document: ProjectDocument,
+    force = false,
+  ): Promise<boolean> {
+    const client = getSupabase(platform)
+    const userId = auth.user?.id
+    if (!client || !userId) return false
+    syncState.value = 'syncing'
+    syncError.value = null
+    try {
+      const entry = await entryFor(platform, document.id)
+      const cloudDoc = await toCloudDocument(
+        platform,
+        client,
+        document,
+        userId,
+        entry.projectId ?? null,
+      )
+      const result = await saveProjectVersion(client, {
+        localId: document.id,
+        title: document.name,
+        document: cloudDoc,
+        deviceName: await getDeviceName(platform),
+        baseVersionId: entry.baseVersionId ?? null,
+        force,
+        remixedFromSlug: entry.projectId ? undefined : entry.remixedFromSlug,
+      })
+      pending = null
+      clearRetry()
+      if (result.status === 'conflict') {
+        return handleConflict(platform, path, document, result.currentVersionId, {
+          deviceName: result.deviceName ?? 'another PC',
+          changedAt: result.createdAt,
+        })
+      }
+      await updateEntry(platform, document.id, {
+        projectId: result.projectId,
+        baseVersionId: result.versionId,
+        remixedFromSlug: undefined,
+      })
+      if (projectStore.project.id === document.id) syncState.value = 'synced'
+      void afterSynced(platform, result.projectId)
+      return true
+    } catch (err) {
+      if (isOfflineError(err)) {
+        pending = { path, document }
+        syncState.value = 'offline'
+        scheduleRetry(platform)
+      } else {
+        syncState.value = 'error'
+        syncError.value = cloudErrorMessage(err)
+      }
+      return false
+    }
+  }
+
+  /** Extension point for step 4.4 (thumbnail upload) and storage usage. */
+  const afterSyncedHooks = new Set<(platform: Platform, projectId: string) => Promise<void>>()
+  async function afterSynced(platform: Platform, projectId: string) {
+    for (const hook of afterSyncedHooks) {
+      try {
+        await hook(platform, projectId)
+      } catch {
+        // Thumbnails are best effort.
+      }
+    }
+    void refreshStorageUsed(platform)
+  }
+
+  async function handleConflict(
+    platform: Platform,
+    path: string,
+    mine: ProjectDocument,
+    cloudVersionId: string,
+    info: { deviceName: string; changedAt: string },
+  ): Promise<boolean> {
+    const client = getSupabase(platform)!
+    syncState.value = 'error'
+    syncError.value = `Changed on ${info.deviceName}. Choose which version to keep.`
+    const choice = await askConflict({ projectName: mine.name, ...info })
+    if (choice === 'cancel') return false
+    if (choice === 'keep-mine') {
+      await updateEntry(platform, mine.id, { baseVersionId: cloudVersionId })
+      return pushVersion(platform, path, mine, true)
+    }
+    try {
+      const cloudDoc = parseCloudDocument(
+        await fromCloudDocument(client, await fetchVersionDocument(client, cloudVersionId)),
+      )
+      await updateEntry(platform, mine.id, { baseVersionId: cloudVersionId })
+      if (choice === 'use-cloud') {
+        await filesStore.writeAndOpen(platform, path, cloudDoc, { skipUnsavedPrompt: true })
+        syncState.value = 'synced'
+        syncError.value = null
+        useToastsStore().show('Opened the cloud version.')
+        return true
+      }
+      // keep-both: the cloud version goes to the original file; yours becomes a copy next to it.
+      await writeProjectFile(platform, path, cloudDoc, cloudDoc.updatedAt)
+      const copy = asLocalCopy(mine, `${mine.name} (copy)`)
+      const folder = extractFolderPath(path)
+      const copyPath = buildDefaultSavePath(folder || null, sanitizeFileName(copy.name))
+      await updateEntry(platform, copy.id, { keepInCloud: true })
+      await filesStore.writeAndOpen(platform, copyPath, copy, { skipUnsavedPrompt: true })
+      useToastsStore().show(`Your version was saved as "${copy.name}".`)
+      return pushVersion(platform, copyPath, copy)
+    } catch (err) {
+      syncState.value = 'error'
+      syncError.value = cloudErrorMessage(err)
+      return false
+    }
+  }
+
+  async function syncNow(platform: Platform) {
+    const path = filesStore.currentFilePath
+    if (!path) return
+    if (projectStore.isDirty) {
+      await filesStore.saveProject(platform)
+      return
+    }
+    const read = await readProjectFile(platform, path)
+    if (read.ok) await pushVersion(platform, path, read.project)
+  }
+
+  async function setKeepInCloud(platform: Platform, keep: boolean) {
+    const id = projectStore.project.id
+    await updateEntry(platform, id, { keepInCloud: keep })
+    if (keep) await syncNow(platform)
+    else syncState.value = 'local-only'
+  }
+
+  async function keepInCloudForOpenProject(platform: Platform): Promise<boolean | undefined> {
+    return (await entryFor(platform, projectStore.project.id)).keepInCloud
+  }
+
+  // ---- Open from cloud -------------------------------------------------------------------
+
+  async function refreshProjects(platform: Platform) {
+    const client = getSupabase(platform)
+    if (!client) return
+    projectsLoading.value = true
+    projectsError.value = null
+    try {
+      projects.value = await listCloudProjects(client)
+    } catch (err) {
+      projectsError.value = cloudErrorMessage(err)
+    } finally {
+      projectsLoading.value = false
+    }
+  }
+
+  function openFromCloudDialog(platform: Platform) {
+    if (!auth.isSignedIn) {
+      auth.openSignIn(() => openFromCloudDialog(platform))
+      return
+    }
+    openDialogOpen.value = true
+    void refreshProjects(platform)
+  }
+
+  async function downloadDocument(platform: Platform, versionId: string) {
+    const client = getSupabase(platform)!
+    return parseCloudDocument(
+      await fromCloudDocument(client, await fetchVersionDocument(client, versionId)),
+    )
+  }
+
+  async function uniqueLocalPath(platform: Platform, title: string, localId: string) {
+    const dir = await platform.getDefaultProjectsDir()
+    for (let n = 1; n < 100; n++) {
+      const name = n === 1 ? title : `${title} (${n})`
+      const path = buildDefaultSavePath(dir, name)
+      try {
+        const text = await platform.readTextFile(path)
+        // Same project already downloaded here: reuse that file.
+        if (text.includes(`"id": "${localId}"`)) return path
+      } catch {
+        return path
+      }
+    }
+    return buildDefaultSavePath(dir, `${title} ${Date.now()}`)
+  }
+
+  async function openCloudProject(platform: Platform, row: CloudProjectRow): Promise<boolean> {
+    if (!row.currentVersionId) return false
+    if (!(await filesStore.confirmDiscardIfDirty(platform))) return false
+    busyProjectId.value = row.id
+    try {
+      const doc = await downloadDocument(platform, row.currentVersionId)
+      const path = await uniqueLocalPath(platform, row.title, doc.id)
+      await updateEntry(platform, doc.id, {
+        keepInCloud: true,
+        projectId: row.id,
+        baseVersionId: row.currentVersionId,
+      })
+      const ok = await filesStore.writeAndOpen(platform, path, doc, { skipUnsavedPrompt: true })
+      if (ok) {
+        openDialogOpen.value = false
+        syncState.value = 'synced'
+      }
+      return ok
+    } catch (err) {
+      projectsError.value = cloudErrorMessage(err)
+      return false
+    } finally {
+      busyProjectId.value = null
+    }
+  }
+
+  async function renameProject(platform: Platform, row: CloudProjectRow, title: string) {
+    const client = getSupabase(platform)
+    if (!client || !title.trim()) return
+    try {
+      await renameCloudProject(client, row.id, title)
+      await refreshProjects(platform)
+    } catch (err) {
+      projectsError.value = cloudErrorMessage(err)
+    }
+  }
+
+  async function downloadCopy(platform: Platform, row: CloudProjectRow) {
+    if (!row.currentVersionId) return
+    try {
+      const doc = asLocalCopy(await downloadDocument(platform, row.currentVersionId), row.title)
+      const path = await pickSaveProjectPath(platform, row.title, null)
+      if (!path) return
+      await writeProjectFile(platform, path, doc)
+      useToastsStore().show(`Saved a copy to ${path}`, 'success')
+    } catch (err) {
+      projectsError.value = cloudErrorMessage(err)
+    }
+  }
+
+  async function deleteProject(platform: Platform, row: CloudProjectRow) {
+    const client = getSupabase(platform)
+    if (!client) return
+    try {
+      await deleteCloudProject(client, row.id)
+      const map = await getMap(platform)
+      for (const [key, entry] of Object.entries(map)) {
+        if (entry.projectId === row.id) {
+          map[key] = { keepInCloud: false }
+        }
+      }
+      await saveSyncMap(platform, map)
+      if (projectStore.project.id === row.localId) syncState.value = 'local-only'
+      await refreshProjects(platform)
+      void refreshStorageUsed(platform)
+      useToastsStore().show(`Deleted "${row.title}" from your cloud. Local files are untouched.`)
+    } catch (err) {
+      projectsError.value = cloudErrorMessage(err)
+    }
+  }
+
+  // ---- Version history -------------------------------------------------------------------
+
+  async function openHistory(platform: Platform, row: CloudProjectRow) {
+    const client = getSupabase(platform)
+    if (!client) return
+    historyProject.value = row
+    versions.value = []
+    versionsError.value = null
+    versionsLoading.value = true
+    try {
+      versions.value = await listVersions(client, row.id)
+    } catch (err) {
+      versionsError.value = cloudErrorMessage(err)
+    } finally {
+      versionsLoading.value = false
+    }
+  }
+
+  async function openHistoryForOpenProject(platform: Platform) {
+    const entry = await entryFor(platform, projectStore.project.id)
+    if (!entry.projectId) return
+    await refreshProjects(platform)
+    const row = projects.value.find((p) => p.id === entry.projectId)
+    if (row) await openHistory(platform, row)
+  }
+
+  function closeHistory() {
+    historyProject.value = null
+  }
+
+  /** "Open this version" opens it as an unsaved copy (it never overwrites your file). */
+  async function openVersionAsCopy(platform: Platform, version: CloudVersionRow) {
+    const row = historyProject.value
+    if (!row) return
+    try {
+      const doc = await downloadDocument(platform, version.id)
+      const stamp = new Date(version.createdAt).toLocaleString(undefined, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      const copy = asLocalCopy(doc, `${row.title} (${stamp})`)
+      if (await filesStore.openUnsavedDocument(platform, copy)) {
+        historyProject.value = null
+        openDialogOpen.value = false
+        syncState.value = 'none'
+      }
+    } catch (err) {
+      versionsError.value = cloudErrorMessage(err)
+    }
+  }
+
+  async function refreshStorageUsed(platform: Platform) {
+    const client = getSupabase(platform)
+    if (!client || !auth.isSignedIn) {
+      storageUsedBytes.value = null
+      return
+    }
+    storageUsedBytes.value = await fetchStorageUsed(client)
+  }
+
+  /** Marks a newly opened shared project's remix origin (step 4.5). */
+  async function rememberRemix(platform: Platform, localId: string, slug: string) {
+    await updateEntry(platform, localId, { remixedFromSlug: slug })
+  }
+
+  return {
+    syncState,
+    syncError,
+    keepPrompt,
+    conflictPrompt,
+    projectSettingsOpen,
+    openDialogOpen,
+    projects,
+    projectsLoading,
+    projectsError,
+    busyProjectId,
+    historyProject,
+    versions,
+    versionsLoading,
+    versionsError,
+    storageUsedBytes,
+    storageText,
+    afterSyncedHooks,
+    init,
+    refreshStateForOpenProject,
+    resolveKeepPrompt,
+    resolveConflict,
+    pushVersion,
+    syncNow,
+    setKeepInCloud,
+    keepInCloudForOpenProject,
+    refreshProjects,
+    openFromCloudDialog,
+    openCloudProject,
+    renameProject,
+    downloadCopy,
+    deleteProject,
+    openHistory,
+    openHistoryForOpenProject,
+    closeHistory,
+    openVersionAsCopy,
+    refreshStorageUsed,
+    rememberRemix,
+    entryFor,
+    updateEntry,
+  }
+})

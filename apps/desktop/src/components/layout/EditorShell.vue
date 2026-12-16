@@ -3,6 +3,9 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import SignInDialog from '@/components/account/SignInDialog.vue'
+import CloudPrompts from '@/components/cloud/CloudPrompts.vue'
+import OpenFromCloudDialog from '@/components/cloud/OpenFromCloudDialog.vue'
+import VersionHistoryDialog from '@/components/cloud/VersionHistoryDialog.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import CoreDownloadDialog from '@/components/layout/CoreDownloadDialog.vue'
@@ -26,6 +29,8 @@ import { useDeepLinks } from '@/composables/useDeepLinks'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
 import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
+import { useAuthStore } from '@/stores/auth'
+import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
@@ -39,6 +44,9 @@ const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
 const customPartsStore = useCustomPartsStore()
+const authStore = useAuthStore()
+const cloudSync = useCloudSyncStore()
+cloudSync.init(platform)
 
 useEditorShortcuts()
 useProjectFileSession()
@@ -71,6 +79,16 @@ watch(
     simStore.stop()
     compilerStore.resetAllBuilds()
   },
+)
+
+// Cloud sync icon follows the open project and the signed-in user (step 4.3).
+watch(
+  () => [projectStore.project.id, authStore.status] as const,
+  () => {
+    void cloudSync.refreshStateForOpenProject(platform)
+    if (authStore.isSignedIn) void cloudSync.refreshStorageUsed(platform)
+  },
+  { immediate: true },
 )
 
 // Clear selection and stale problems if parts or wires were removed (e.g. via undo).
@@ -235,6 +253,9 @@ watch(
       <SettingsDialog />
       <CoreDownloadDialog />
       <SignInDialog />
+      <CloudPrompts />
+      <OpenFromCloudDialog />
+      <VersionHistoryDialog />
       <ToastHost />
 
       <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->

@@ -16,6 +16,7 @@ import { usePlatform, type BoardCoreId } from '@cirku/ui'
 import AccountSettingsSection from '@/components/account/AccountSettingsSection.vue'
 import { GRAPHICS_SETTING_OPTIONS } from '@/services/graphicsQuality'
 import { formatDiskSize } from '@/services/toolchainService'
+import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
@@ -46,8 +47,8 @@ const totalDiskBytes = computed(() =>
   compilerStore.installedCores.reduce((sum, c) => sum + (c.installed ? c.sizeBytes : 0), 0),
 )
 
-/** Filled in by the cloud store (step 4.7). */
-const accountStorageText = computed<string | null>(() => null)
+const cloudSync = useCloudSyncStore()
+const accountStorageText = computed(() => cloudSync.storageText)
 
 function close() {
   if (compilerStore.activeCoreActionId) return

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LogOut, Settings } from '@lucide/vue'
+import { CloudDownload, LogOut, Settings } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import {
   DropdownMenu,
@@ -9,12 +9,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuthStore } from '@/stores/auth'
+import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useEditorStore } from '@/stores/editor'
 
 /** Top bar, right side: Sign in (signed out) or the avatar menu (signed in). Step 4.2. */
 const platform = usePlatform()
 const auth = useAuthStore()
 const editorStore = useEditorStore()
+const cloud = useCloudSyncStore()
 </script>
 
 <template>
@@ -53,6 +55,10 @@ const editorStore = useEditorStore()
         <p class="truncate text-[11px] text-cirku-muted">{{ auth.email }}</p>
       </div>
       <DropdownMenuSeparator />
+      <DropdownMenuItem @select="cloud.openFromCloudDialog(platform)">
+        <CloudDownload class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>My cloud projects</span>
+      </DropdownMenuItem>
       <slot name="cloud-items" />
       <DropdownMenuItem @select="editorStore.setSettingsOpen(true, 'account')">
         <Settings class="size-3.5 shrink-0 text-cirku-muted" />

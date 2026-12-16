@@ -354,6 +354,20 @@ export type Database = {
     }
     Functions: {
       cirku_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      save_project_version: {
+        Args: {
+          p_base_version_id?: string
+          p_device_name: string
+          p_document: Json
+          p_force?: boolean
+          p_local_id: string
+          p_remixed_from_slug?: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      share_link_project: { Args: { p_slug: string }; Returns: string }
+      storage_used: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       asset_kind: 'model' | 'thumbnail' | 'part'

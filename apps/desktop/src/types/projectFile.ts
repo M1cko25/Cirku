@@ -36,3 +36,10 @@ export interface UnsavedPromptState {
 export interface MissingRecentPromptState {
   entry: RecentFileEntry
 }
+
+/** A shared project opened from cirku://open/<slug> (step 4.5). */
+export interface ReadOnlyShareInfo {
+  slug: string
+  title: string
+  ownerName: string
+}

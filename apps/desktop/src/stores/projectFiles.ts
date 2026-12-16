@@ -21,6 +21,7 @@ import { buildOccupancyProblems } from '@/services/wireService'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import type { ProjectDocument } from '@cirku/project-format'
 import type {
   MissingRecentPromptState,
   OpenFileError,
@@ -29,6 +30,7 @@ import type {
   SaveStatus,
   UnsavedPromptChoice,
   UnsavedPromptState,
+  ReadOnlyShareInfo,
 } from '@/types/projectFile'
 
 export const useProjectFilesStore = defineStore('projectFiles', () => {
@@ -44,8 +46,18 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   const openError = shallowRef<OpenFileError | null>(null)
   const missingRecentPrompt = shallowRef<MissingRecentPromptState | null>(null)
   const recoveryPrompt = shallowRef<RecoverySnapshot | null>(null)
+  /** Set while a shared project is open read-only (step 4.5): Save is replaced by Remix. */
+  const readOnlyShare = shallowRef<ReadOnlyShareInfo | null>(null)
 
   let lastBackedUpVersion = -1
+
+  /** Runs after every successful local save (cloud sync hooks in here, step 4.3). */
+  type AfterSaveHook = (saved: { path: string; document: ProjectDocument }) => void
+  const afterSaveHooks = new Set<AfterSaveHook>()
+  function onAfterSave(hook: AfterSaveHook): () => void {
+    afterSaveHooks.add(hook)
+    return () => afterSaveHooks.delete(hook)
+  }
 
   const currentFileName = computed(() =>
     currentFilePath.value ? extractFileName(currentFilePath.value) : null,
@@ -103,11 +115,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     isSaving.value = true
     saveError.value = null
     try {
-      await writeProjectFile(
-        platform,
-        targetPath,
-        customPartsStore.withEmbeddedParts(projectStore.project),
-      )
+      const document = customPartsStore.withEmbeddedParts(projectStore.project)
+      await writeProjectFile(platform, targetPath, document)
       currentFilePath.value = targetPath
       projectStore.markSaved()
       lastBackedUpVersion = projectStore.version
@@ -117,6 +126,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       } catch {
         // Updating the recent list should not fail an already completed save.
       }
+      for (const hook of afterSaveHooks) hook({ path: targetPath, document })
       return true
     } catch (err) {
       saveError.value = toErrorMessage(err)
@@ -186,6 +196,32 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       // Non-fatal.
     }
     return true
+  }
+
+  /** Opens a document that has no file yet (a cloud version copy, a remix): unsaved changes. */
+  async function openUnsavedDocument(platform: Platform, doc: ProjectDocument): Promise<boolean> {
+    if (!(await confirmDiscardIfDirty(platform))) return false
+    customPartsStore.registerEmbedded(doc)
+    projectStore.load(doc, { dirty: true })
+    editorStore.selectPart(null)
+    editorStore.cancelPlacing()
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
+    currentFilePath.value = null
+    saveError.value = null
+    lastBackedUpVersion = -1
+    return true
+  }
+
+  /** Writes a document to a path and opens it (Open from cloud, Use the cloud one). */
+  async function writeAndOpen(
+    platform: Platform,
+    path: string,
+    doc: ProjectDocument,
+    options: { skipUnsavedPrompt?: boolean } = {},
+  ): Promise<boolean> {
+    if (!options.skipUnsavedPrompt && !(await confirmDiscardIfDirty(platform))) return false
+    await writeProjectFile(platform, path, doc, doc.updatedAt)
+    return openProjectPath(platform, path, { skipUnsavedPrompt: true })
   }
 
   async function openProjectDialog(platform: Platform): Promise<boolean> {
@@ -318,6 +354,11 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     missingRecentPrompt,
     recoveryPrompt,
     resolveUnsavedPrompt,
+    readOnlyShare,
+    onAfterSave,
+    openUnsavedDocument,
+    writeAndOpen,
+    confirmDiscardIfDirty,
     refreshRecentFiles,
     saveProject,
     saveProjectAs,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import CloudSyncIndicator from '@/components/cloud/CloudSyncIndicator.vue'
 import { useCompilerStore } from '@/stores/compiler'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useEditorStore } from '@/stores/editor'
@@ -98,6 +99,7 @@ const simRateText = computed(() => {
       </Tooltip>
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
       <span>{{ projectStore.isDirty ? 'Not saved' : 'Saved locally' }}</span>
+      <CloudSyncIndicator />
     </div>
   </footer>
 </template>

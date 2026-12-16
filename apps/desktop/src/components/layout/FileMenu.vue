@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import {
   ChevronDown,
+  CloudDownload,
+  SlidersHorizontal,
   Clock,
   FilePlus2,
   Folder,
@@ -26,12 +28,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { pickModelFileFromDialog } from '@/services/modelImportService'
+import { useAuthStore } from '@/stores/auth'
+import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 
 const platform = usePlatform()
 const editorStore = useEditorStore()
 const filesStore = useProjectFilesStore()
+const cloud = useCloudSyncStore()
+const auth = useAuthStore()
 
 async function onImportModel() {
   const picked = await pickModelFileFromDialog(platform)
@@ -86,6 +92,15 @@ function onOpenChange(open: boolean) {
         <FolderOpen class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Open…</span>
         <DropdownMenuShortcut>{{ modKey }}+O</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        v-if="auth.status !== 'unavailable'"
+        data-testid="file-open-from-cloud"
+        @select="cloud.openFromCloudDialog(platform)"
+      >
+        <CloudDownload class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Open from cloud…</span>
       </DropdownMenuItem>
 
       <DropdownMenuSub>
@@ -165,6 +180,14 @@ function onOpenChange(open: boolean) {
       >
         <Folder class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Show in folder</span>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        v-if="auth.status !== 'unavailable'"
+        @select="cloud.projectSettingsOpen = true"
+      >
+        <SlidersHorizontal class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Project settings…</span>
       </DropdownMenuItem>
 
       <DropdownMenuItem @select="editorStore.setSettingsOpen(true)">
