@@ -104,6 +104,7 @@ export type Database = {
       }
       custom_parts: {
         Row: {
+          content_sha256: string | null
           created_at: string
           id: string
           licence: string | null
@@ -120,6 +121,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          content_sha256?: string | null
           created_at?: string
           id?: string
           licence?: string | null
@@ -135,6 +137,7 @@ export type Database = {
           visibility?: Database['public']['Enums']['project_visibility']
         }
         Update: {
+          content_sha256?: string | null
           created_at?: string
           id?: string
           licence?: string | null

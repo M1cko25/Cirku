@@ -55,12 +55,18 @@ updated: 2026-12-16
   **Private in my cloud** · **Unlisted (anyone with link)** · **Public**. Public and unlisted parts keep
   the "AI-made, unverified" badge if they had it.
 - Upload shows a progress bar on the part card; size limit message if too big.
+- **Updating an uploaded part** (approved by Mico 2026-12-16, "ok"): when a custom part that is already in the
+  cloud is edited, its card in My parts shows a small orange **"Changed"** badge next to the visibility button.
+  The visibility menu gets a new top item **"Upload new version"** (usual progress bar on the card). Projects
+  that already use the old version keep it; people who add the part afterwards get the new one. Nothing
+  uploads by itself; without an upload the badge just stays.
 
 ## E. Limits (4.7)
 - Messages, not new screens: "This model is too big to upload (max 50 MB)", "You've made many share
   links today, try again tomorrow". Numbers to be decided with Mico; above are placeholders.
 
 ## As built (2026-12-16, branch `phase-4/cloud`)
+- **Updating an uploaded part** (branch `phase-4/part-reupload`, ADR-040): `phase-4-part-reupload.png` ("Changed" badge and "Upload new version" in the menu). On the narrow card the visibility button shows only its icon while the badge is there; the label stays in its tooltip and screen-reader name. Changed = the local package's SHA-256 differs from the uploaded one.
 Checked in the running app (`npm run dev`, local Supabase stack) over CDP; screenshots in `06 Design/assets/`:
 - Sign in: `phase-4-sign-in.png`, `phase-4-sign-in-sent.png` (magic link; the link came back through the real `cirku://auth-callback` deep link).
 - Sync: `phase-4-keep-in-cloud.png`, `phase-4-synced.png` (status bar "Synced"), `phase-4-conflict.png`, `phase-4-version-history.png`, `phase-4-open-from-cloud.png`, `phase-4-account-settings.png` (storage used).

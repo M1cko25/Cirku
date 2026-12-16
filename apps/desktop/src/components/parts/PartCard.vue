@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Cloud,
+  CloudUpload,
   Copy,
   Download,
   Globe,
@@ -23,6 +24,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { PART_VISIBILITY_OPTIONS, type PartVisibility } from '@/services/cloud/cloudPartsService'
@@ -37,6 +39,8 @@ const props = defineProps<{
   /** Custom parts only (step 4.9): cloud visibility, upload progress 0..1. */
   visibility?: PartVisibility | null
   uploadProgress?: number | null
+  /** Edited since its upload (ADR-040): "Changed" badge and "Upload new version". */
+  changed?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -44,6 +48,7 @@ const emit = defineEmits<{
   quickPlace: [partId: string]
   customAction: [action: CustomPartAction, partId: string]
   setVisibility: [partId: string, visibility: PartVisibility]
+  uploadNewVersion: [partId: string]
 }>()
 
 const visibilityLabel = computed(
@@ -137,41 +142,66 @@ function onQuickPlace() {
               />
             </div>
           </div>
-          <DropdownMenu v-else>
-            <DropdownMenuTrigger as-child>
-              <button
-                type="button"
-                data-testid="part-visibility"
-                :aria-label="`Visibility of ${part.displayName}: ${visibilityLabel}`"
-                class="flex h-5.5 w-full items-center justify-center gap-1 rounded px-1 text-[10px] text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
-              >
-                <Lock v-if="visibility === 'only-me'" class="size-3 shrink-0" />
-                <Cloud v-else-if="visibility === 'private'" class="size-3 shrink-0" />
-                <Link v-else-if="visibility === 'unlisted'" class="size-3 shrink-0" />
-                <Globe v-else class="size-3 shrink-0" />
-                <span class="truncate">{{ visibilityLabel }}</span>
-                <ChevronDown class="size-2.5 shrink-0" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" class="w-56">
-              <DropdownMenuItem
-                v-for="option in PART_VISIBILITY_OPTIONS"
-                :key="option.value"
-                @select="emit('setVisibility', part.id, option.value)"
-              >
-                <Check
-                  :class="[
-                    'size-3.5 shrink-0',
-                    option.value === visibility ? 'text-brand' : 'invisible',
-                  ]"
-                />
-                <span class="flex flex-col">
-                  <span class="text-[12px]">{{ option.label }}</span>
-                  <span class="text-[10px] text-cirku-muted">{{ option.hint }}</span>
-                </span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div v-else class="flex items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <button
+                  type="button"
+                  data-testid="part-visibility"
+                  :title="visibilityLabel"
+                  :aria-label="`Visibility of ${part.displayName}: ${visibilityLabel}${changed ? ', changed since upload' : ''}`"
+                  class="flex h-5.5 min-w-0 flex-1 items-center justify-center gap-1 rounded px-1 text-[10px] text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
+                >
+                  <Lock v-if="visibility === 'only-me'" class="size-3 shrink-0" />
+                  <Cloud v-else-if="visibility === 'private'" class="size-3 shrink-0" />
+                  <Link v-else-if="visibility === 'unlisted'" class="size-3 shrink-0" />
+                  <Globe v-else class="size-3 shrink-0" />
+                  <!-- Narrow card: with the badge, the label lives in the tooltip and aria-label. -->
+                  <span v-if="!changed" class="truncate">{{ visibilityLabel }}</span>
+                  <ChevronDown class="size-2.5 shrink-0" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" class="w-56">
+                <template v-if="changed">
+                  <DropdownMenuItem
+                    data-testid="part-upload-new-version"
+                    @select="emit('uploadNewVersion', part.id)"
+                  >
+                    <CloudUpload class="size-3.5 shrink-0 text-brand" />
+                    <span class="flex flex-col">
+                      <span class="text-[12px]">Upload new version</span>
+                      <span class="text-[10px] text-cirku-muted">Replace the cloud copy</span>
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </template>
+                <DropdownMenuItem
+                  v-for="option in PART_VISIBILITY_OPTIONS"
+                  :key="option.value"
+                  @select="emit('setVisibility', part.id, option.value)"
+                >
+                  <Check
+                    :class="[
+                      'size-3.5 shrink-0',
+                      option.value === visibility ? 'text-brand' : 'invisible',
+                    ]"
+                  />
+                  <span class="flex flex-col">
+                    <span class="text-[12px]">{{ option.label }}</span>
+                    <span class="text-[10px] text-cirku-muted">{{ option.hint }}</span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span
+              v-if="changed"
+              data-testid="part-changed"
+              title="Edited since it was uploaded"
+              class="shrink-0 rounded bg-status-warn px-1 py-px text-[9px] leading-tight font-semibold text-white"
+            >
+              Changed
+            </span>
+          </div>
         </div>
       </article>
     </ContextMenuTrigger>

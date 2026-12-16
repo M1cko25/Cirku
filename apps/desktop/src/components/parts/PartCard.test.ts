@@ -28,4 +28,22 @@ describe('PartCard', () => {
     await wrapper.find('[data-testid="part-visibility"]').trigger('keydown', { key: 'Enter' })
     expect(wrapper.emitted('quickPlace')).toBeUndefined()
   })
+
+  it('shows the Changed badge only for a cloud part edited since its upload', () => {
+    const changed = mount(PartCard, { props: { part, visibility: 'public', changed: true } })
+    expect(changed.find('[data-testid="part-changed"]').text()).toBe('Changed')
+    expect(changed.find('[data-testid="part-visibility"]').attributes('aria-label')).toBe(
+      'Visibility of My motion sensor: Public, changed since upload',
+    )
+    const same = mount(PartCard, { props: { part, visibility: 'public', changed: false } })
+    expect(same.find('[data-testid="part-changed"]').exists()).toBe(false)
+  })
+
+  it('hides the badge while uploading (the progress bar shows instead)', () => {
+    const wrapper = mount(PartCard, {
+      props: { part, visibility: 'public', changed: true, uploadProgress: 0.4 },
+    })
+    expect(wrapper.find('[data-testid="part-changed"]').exists()).toBe(false)
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(true)
+  })
 })
