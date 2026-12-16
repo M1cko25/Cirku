@@ -1,19 +1,26 @@
-// Node benchmark of the simulation worker core (SimSessionCore, Uno + PIR + DHT22 sketch).
-// Bundles apps/desktop/src/sim/fixtures/simBench.ts with Vite (SSR build, minified like the
-// release worker; Vite also resolves import.meta.glob in @cirku/parts), then runs it in fresh Node processes and prints sim time / wall time per run and the
-// median. The output hash must be the same on every run and before/after an optimisation.
+// Node benchmark of the simulation worker core (SimSessionCore). Bundles
+// apps/desktop/src/sim/fixtures/simBench.ts with Vite (SSR build, minified like the release
+// worker; Vite also resolves import.meta.glob in @cirku/parts), runs it in fresh Node processes and
+// prints sim time / wall time per run and the median, plus a hash of all serial output (must not
+// change between runs or variants).
 //
 // Usage: node tools/perf/sim-bench.mjs [--runs 5] [--sim-ms 8000] [--warmup-ms 2000]
-//        [--project apps/desktop/perf/world-fifty-parts.cirku] [--core fast|old] [--ab]
-//        [--boards uno,nano,mega2560] [--no-minify] [--cpu-prof <dir>] [--json]
-// --ab alternates the old path (stock avr8js loop, re-solve every time) and the optimised path run
-// by run (same machine load for both) and prints both medians.
+//        [--project apps/desktop/perf/world-fifty-parts.cirku] [--boards uno,nano,mega2560]
+//        [--ab | --baseline <checkout>] [--core fast|old] [--no-minify] [--cpu-prof <dir>] [--json]
+//        [--digest]
+// --digest prints digests of whole-snapshot runs (see goldenDigests) per variant instead of timing.
+//
 // Without --project it runs the 3-part Uno + PIR + DHT22 fixture (phase3-pir-dht22-uno.hex).
 // With --project every board runs what the app runs for the world project: the Uno the perf sketch
 // (perf-room-monitor-uno.hex, written by make-world-perf-project.mjs, compiled by the app), the
 // Mega and the Nano the default Blink (blink-mega2560.hex, blink-nano.hex).
+//
+// Comparisons alternate run by run so both sides see the same machine load:
+//   --ab                 old path (stock avr8js loop, re-solve every time) vs optimised path, same code
+//   --baseline <dir>     another checkout (e.g. `git worktree add --detach ../base origin/main`) vs
+//                        this one; this checkout's two bench files are copied into it.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import os from 'node:os'
@@ -45,6 +52,15 @@ if (flag('child')) {
     const keep = opt('boards').split(',')
     for (const k of Object.keys(firmware)) if (!keep.includes(k)) delete firmware[k]
   }
+  if (flag('digest')) {
+    const hex = {
+      uno: fx('phase3-pir-dht22-uno.hex'),
+      nano: fx('blink-nano.hex'),
+      mega: fx('blink-mega2560.hex'),
+    }
+    process.stdout.write(JSON.stringify(mod.goldenDigests(hex)))
+    process.exit(0)
+  }
   const res = mod.runSimBench(firmware, {
     projectText: project ? readFileSync(resolve(project), 'utf8') : undefined,
     core: opt('core', 'fast') === 'old' ? { avrCore: 'avr8js', reuseSolve: false } : {},
@@ -58,31 +74,81 @@ if (flag('child')) {
 const runs = Number(opt('runs', 5))
 const outDir = join(root, 'apps/desktop/perf/.bench')
 mkdirSync(outDir, { recursive: true })
-const bundle = join(outDir, 'sim-bench.mjs')
 
-const { build } = await import('vite')
-await build({
-  configFile: false,
-  root: join(root, 'apps/desktop'),
-  logLevel: 'warn',
-  assetsInclude: ['**/*.glb'],
-  resolve: { alias: { '@': join(root, 'apps/desktop/src') } },
-  ssr: { noExternal: true },
-  build: {
-    ssr: join(root, 'apps/desktop/src/sim/fixtures/simBench.ts'),
-    outDir,
-    emptyOutDir: false,
-    minify: !flag('no-minify'),
-    copyPublicDir: false,
-    rollupOptions: { output: { format: 'esm', entryFileNames: 'sim-bench.mjs' } },
-  },
-})
+/** Resolve `@cirku/<pkg>[/sub]` through `<src>/packages/<pkg>/package.json` exports. */
+function cirkuResolver(src) {
+  return {
+    name: 'cirku-packages',
+    enforce: 'pre',
+    resolveId(id) {
+      const m = /^@cirku\/([^/]+)(\/.*)?$/.exec(id)
+      if (!m) return null
+      const dir = join(src, 'packages', m[1])
+      const exports = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).exports
+      const target = exports[m[2] ? `.${m[2]}` : '.']
+      return target ? join(dir, target) : null
+    },
+  }
+}
+
+async function bundleFrom(src, name) {
+  const fixtures = join(src, 'apps/desktop/src/sim/fixtures')
+  for (const file of ['simBench.ts', 'pirDht22.ts']) {
+    // A baseline checkout gets this checkout's bench files (refreshed every time).
+    if (src !== root || !existsSync(join(fixtures, file))) {
+      mkdirSync(fixtures, { recursive: true })
+      copyFileSync(join(root, 'apps/desktop/src/sim/fixtures', file), join(fixtures, file))
+    }
+  }
+  const { build } = await import('vite')
+  await build({
+    configFile: false,
+    root: join(src, 'apps/desktop'),
+    logLevel: 'warn',
+    assetsInclude: ['**/*.glb'],
+    plugins: [cirkuResolver(src)],
+    resolve: { alias: { '@': join(src, 'apps/desktop/src') } },
+    ssr: { noExternal: true },
+    build: {
+      ssr: join(fixtures, 'simBench.ts'),
+      outDir,
+      emptyOutDir: false,
+      minify: !flag('no-minify'),
+      copyPublicDir: false,
+      rollupOptions: { output: { format: 'esm', entryFileNames: `${name}.mjs` } },
+    },
+  })
+  return join(outDir, `${name}.mjs`)
+}
+
+/** What to compare: name, bundle and core path, run alternately. */
+const variants = []
+const baseline = opt('baseline')
+if (baseline) {
+  variants.push({ name: 'baseline', bundle: await bundleFrom(resolve(baseline), 'sim-bench-base') })
+  variants.push({ name: 'branch', bundle: await bundleFrom(root, 'sim-bench') })
+} else {
+  const bundle = await bundleFrom(root, 'sim-bench')
+  if (flag('ab')) variants.push({ name: 'old', bundle, core: 'old' }, { name: 'fast', bundle })
+  else variants.push({ name: opt('core', 'fast'), bundle, core: opt('core', 'fast') })
+}
 
 const cpuProf = opt('cpu-prof')
-// --ab: alternate the old and the optimised path run by run.
-const cores = flag('ab') ? ['old', 'fast'] : [opt('core', 'fast')]
 
-function runChild(core) {
+// --digest: print whole-snapshot digests per variant (identical outputs check) and stop.
+if (flag('digest')) {
+  for (const v of variants) {
+    const out = execFileSync(
+      process.execPath,
+      [fileURLToPath(import.meta.url), '--child', '--digest', '--bundle', v.bundle],
+      { encoding: 'utf8' },
+    )
+    console.log(`[${v.name}] ${out}`)
+  }
+  process.exit(0)
+}
+
+function runChild(v) {
   const nodeArgs = []
   if (cpuProf) nodeArgs.push('--cpu-prof', '--cpu-prof-dir', resolve(cpuProf))
   const out = execFileSync(
@@ -92,9 +158,9 @@ function runChild(core) {
       fileURLToPath(import.meta.url),
       '--child',
       '--bundle',
-      bundle,
+      v.bundle,
       '--core',
-      core,
+      v.core ?? 'fast',
       '--sim-ms',
       opt('sim-ms', '8000'),
       '--warmup-ms',
@@ -107,38 +173,44 @@ function runChild(core) {
   return JSON.parse(out)
 }
 
-const byCore = Object.fromEntries(cores.map((c) => [c, []]))
+const byName = Object.fromEntries(variants.map((v) => [v.name, []]))
 for (let i = 0; i < runs; i++) {
-  for (const core of cores) {
-    const r = runChild(core)
-    byCore[core].push(r)
+  for (const v of variants) {
+    const r = runChild(v)
+    byName[v.name].push(r)
     if (!flag('json')) {
       console.log(
-        `run ${i + 1} [${core}]: ${r.ratio.toFixed(3)}x  (warm-up ${r.warmupRatio.toFixed(3)}x, ` +
+        `run ${i + 1} [${v.name}]: ${r.ratio.toFixed(3)}x  (warm-up ${r.warmupRatio.toFixed(3)}x, ` +
           `${r.simMs} ms sim in ${r.wallMs.toFixed(0)} ms, hash ${r.outputHash}, ${r.serialBytes} B)`,
       )
     }
   }
 }
-const summary = { loadavg: os.loadavg()[0], cpus: os.cpus().length, cores: {} }
-for (const core of cores) {
-  const results = byCore[core]
+const summary = { loadavg: os.loadavg()[0], cpus: os.cpus().length, variants: {} }
+for (const v of variants) {
+  const results = byName[v.name]
   const sorted = results.map((r) => r.ratio).sort((a, b) => a - b)
   const median = sorted[Math.floor(sorted.length / 2)]
   const hashes = [...new Set(results.map((r) => r.outputHash))]
-  summary.cores[core] = { median, min: sorted[0], max: sorted[sorted.length - 1], hashes, runs: results }
+  summary.variants[v.name] = {
+    median,
+    min: sorted[0],
+    max: sorted[sorted.length - 1],
+    hashes,
+    runs: results,
+  }
   if (!flag('json')) {
     console.log(
-      `[${core}] median ${median.toFixed(3)}x (min ${sorted[0].toFixed(3)}, max ${sorted[sorted.length - 1].toFixed(3)})` +
-        `  hash ${hashes.join(',')}${hashes.length > 1 ? '  (HASH MISMATCH)' : ''}`,
+      `[${v.name}] median ${median.toFixed(3)}x (min ${sorted[0].toFixed(3)}, ` +
+        `max ${sorted[sorted.length - 1].toFixed(3)})  hash ${hashes.join(',')}`,
     )
   }
 }
-const allHashes = new Set(Object.values(summary.cores).flatMap((c) => c.hashes))
-if (allHashes.size > 1) console.log('OUTPUT HASH DIFFERS between runs or cores')
-if (flag('ab') && !flag('json')) {
-  const s = summary.cores.fast.median / summary.cores.old.median
-  console.log(`speed-up fast / old: ${s.toFixed(2)}x`)
+const allHashes = new Set(Object.values(summary.variants).flatMap((c) => c.hashes))
+if (allHashes.size > 1) console.log('OUTPUT HASH DIFFERS between runs or variants')
+if (variants.length === 2 && !flag('json')) {
+  const [a, b] = variants.map((v) => summary.variants[v.name].median)
+  console.log(`speed-up ${variants[1].name} / ${variants[0].name}: ${(b / a).toFixed(2)}x`)
 }
 if (flag('json')) console.log(JSON.stringify(summary))
 writeFileSync(join(outDir, 'last.json'), JSON.stringify(summary, null, 2))

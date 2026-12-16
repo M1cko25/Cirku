@@ -3,11 +3,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as Comlink from 'comlink'
 import { describe, expect, it } from 'vitest'
-import { partCatalog } from '@cirku/parts'
-import { SimSessionCore, SOLVE_EVERY_SLICES, type SimSessionCoreOptions } from './simSessionCore'
+import { SimSessionCore, SOLVE_EVERY_SLICES } from './simSessionCore'
 import { createSimWorkerTarget, type SimRunnerClock, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot } from './simTypes'
-import { pirDht22Config as makeConfig } from './fixtures/pirDht22'
+import {
+  pirDht22Config as makeConfig,
+  runSnapshots,
+  snapshotDigest,
+  threeBoardConfig as makeThreeBoardConfig,
+} from './fixtures/pirDht22'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 /** Real Adafruit DHT22 + PIR sketch, prebuilt for the Phase 3 exit gate. */
@@ -23,54 +27,11 @@ function pirDht22Config(seed = 1): SimSessionConfig {
 const fixture = (name: string) =>
   readFileSync(join(__dirname, '../../../../packages/emulators/src/fixtures', name), 'utf8')
 
-/** The PIR + DHT22 config plus a Nano and a Mega running the app's default Blink. */
 function threeBoardConfig(seed = 1): SimSessionConfig {
-  const base = pirDht22Config(seed)
-  const extra = [
-    { id: 'nano-1', partId: 'nano', mcu: 'atmega328p' as const, hex: fixture('blink-nano.hex') },
-    {
-      id: 'mega-1',
-      partId: 'mega2560',
-      mcu: 'atmega2560' as const,
-      hex: fixture('blink-mega2560.hex'),
-    },
-  ]
-  return {
-    ...base,
-    parts: [
-      ...base.parts,
-      ...extra.map((b, i) => ({
-        ...base.parts[0]!,
-        id: b.id,
-        partId: b.partId,
-        name: b.id,
-        transform: {
-          ...base.parts[0]!.transform,
-          position: [0.5 + i, 0, 0] as [number, number, number],
-        },
-      })),
-    ],
-    manifests: [...base.manifests, ...extra.map((b) => partCatalog.get(b.partId)!)],
-    boards: [...base.boards, ...extra],
-  }
-}
-
-/** Every snapshot of a run, stepping like the worker (uneven chunks, inputs in between). */
-function runSnapshots(config: SimSessionConfig, options: SimSessionCoreOptions): SimSnapshot[] {
-  const core = new SimSessionCore(config, options)
-  const out: SimSnapshot[] = [core.takeSnapshot()]
-  const chunks = [1, 3, 16, 7, 4, 16, 2, 9]
-  let done = 0
-  for (let i = 0; done < 1200; i++) {
-    const n = chunks[i % chunks.length]!
-    core.stepSlices(n)
-    done += n
-    if (i === 20) core.sendUart('uno-1', [65, 10])
-    if (i === 40) core.setPotRatio('nope', 0.5)
-    out.push(core.takeSnapshot({ realTimeRatio: 1 }))
-  }
-  core.dispose()
-  return out
+  return makeThreeBoardConfig(
+    { uno: PIR_DHT22_HEX, nano: fixture('blink-nano.hex'), mega: fixture('blink-mega2560.hex') },
+    seed,
+  )
 }
 
 interface SerialCapture {
@@ -177,6 +138,14 @@ describe('SimSessionCore (simulation worker core, ADR-031)', () => {
       expect(old.some((s) => s.uart.length > 0)).toBe(true)
       expect(old.some((s) => s.pinReadings !== undefined && s.seq > 1)).toBe(true)
     }
+  }, 120_000)
+
+  it('matches the pre-optimisation code exactly (golden digests of every snapshot)', () => {
+    // Computed with `node tools/perf/sim-bench.mjs --digest --baseline <checkout>` on origin/main
+    // b9b9037 plus only the ATmega2560 data-space fix (f75d6a5), i.e. before any speed work: stock
+    // avr8js loop, old bridge and solve. The optimised code must give the same snapshots.
+    expect(snapshotDigest(runSnapshots(pirDht22Config(3)))).toBe('ca130a82')
+    expect(snapshotDigest(runSnapshots(threeBoardConfig(5)))).toBe('7c13f665')
   }, 120_000)
 
   it('solves the circuit on a fixed simulated-time grid', () => {

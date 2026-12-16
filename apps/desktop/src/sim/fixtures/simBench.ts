@@ -4,7 +4,7 @@ import { computeBreadboardContacts } from '@cirku/parts/breadboard'
 import { parseProject } from '@cirku/project-format'
 import { SimSessionCore, type SimSessionCoreOptions } from '../simSessionCore'
 import type { SimSessionConfig } from '../simTypes'
-import { pirDht22Config } from './pirDht22'
+import { pirDht22Config, runSnapshots, snapshotDigest, threeBoardConfig } from './pirDht22'
 
 /** Firmware per board type for `projectSessionConfig`. */
 export type BoardFirmware = Readonly<Record<string, { mcu: SupportedMcu; hex: string }>>
@@ -131,5 +131,19 @@ export function runSimBench(
     warmupRatio: warmupMs / (t1 - t0),
     outputHash: (h >>> 0).toString(16),
     serialBytes,
+  }
+}
+
+/**
+ * Digests of whole-snapshot runs (see `runSnapshots`), for comparing this code with another
+ * checkout: `node tools/perf/sim-bench.mjs --digest --baseline <dir>`.
+ */
+export function goldenDigests(hex: { uno: string; nano: string; mega: string }): {
+  pirDht22: string
+  threeBoards: string
+} {
+  return {
+    pirDht22: snapshotDigest(runSnapshots(pirDht22Config(hex.uno, 3))),
+    threeBoards: snapshotDigest(runSnapshots(threeBoardConfig(hex, 5))),
   }
 }
