@@ -108,8 +108,13 @@ export const useSimulationStore = defineStore('simulation', () => {
   const isRunning = computed(() => status.value === 'running')
   const isPaused = computed(() => status.value === 'paused')
   const isCompiling = computed(() => status.value === 'compiling')
-  /** True whenever editing parts, wires, and code must be locked (Wiring and Running v1). */
-  const isEditingLocked = computed(() => status.value !== 'idle')
+  /** True while a simulation session exists (compiling, running or paused): live readings. */
+  const isLive = computed(() => status.value !== 'idle')
+  /**
+   * True whenever editing parts, wires, and code must be locked (Wiring and Running v1), and
+   * always for a shared project opened read-only (step 4.5).
+   */
+  const isEditingLocked = computed(() => status.value !== 'idle' || projectStore.readOnly)
   const formattedSimTime = computed(() => formatSimTime(simTimeNs.value))
 
   /** The running session: emulators, part bridges, world and solver in a Web Worker (ADR-031). */
@@ -674,6 +679,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     isPaused,
     isCompiling,
     isEditingLocked,
+    isLive,
     setPreRunValidator,
     onSerialLine,
     getPotRatio,

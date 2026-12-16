@@ -2,6 +2,12 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
+import SignInDialog from '@/components/account/SignInDialog.vue'
+import CloudPrompts from '@/components/cloud/CloudPrompts.vue'
+import ReadOnlyBanner from '@/components/cloud/ReadOnlyBanner.vue'
+import ShareDialog from '@/components/cloud/ShareDialog.vue'
+import OpenFromCloudDialog from '@/components/cloud/OpenFromCloudDialog.vue'
+import VersionHistoryDialog from '@/components/cloud/VersionHistoryDialog.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import CoreDownloadDialog from '@/components/layout/CoreDownloadDialog.vue'
@@ -11,6 +17,7 @@ import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import SettingsDialog from '@/components/layout/SettingsDialog.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
+import ToastHost from '@/components/layout/ToastHost.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
 import ModelSetupScreen from '@/components/models/ModelSetupScreen.vue'
@@ -20,13 +27,17 @@ import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
 import WorldPanel from '@/components/world/WorldPanel.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useDeepLinks } from '@/composables/useDeepLinks'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
 import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
+import { useAuthStore } from '@/stores/auth'
+import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useShareStore } from '@/stores/share'
 import { useSimulationStore } from '@/stores/simulation'
 import { buildOccupancyProblems } from '@/services/wireService'
 
@@ -36,9 +47,14 @@ const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
 const customPartsStore = useCustomPartsStore()
+const authStore = useAuthStore()
+const cloudSync = useCloudSyncStore()
+cloudSync.init(platform)
 
 useEditorShortcuts()
 useProjectFileSession()
+const shareStore = useShareStore()
+useDeepLinks((slug) => shareStore.openSharedLink(platform, slug))
 
 onMounted(() => {
   void compilerStore.initToolchain(platform)
@@ -67,6 +83,16 @@ watch(
     simStore.stop()
     compilerStore.resetAllBuilds()
   },
+)
+
+// Cloud sync icon follows the open project and the signed-in user (step 4.3).
+watch(
+  () => [projectStore.project.id, authStore.status] as const,
+  () => {
+    void cloudSync.refreshStateForOpenProject(platform)
+    if (authStore.isSignedIn) void cloudSync.refreshStorageUsed(platform)
+  },
+  { immediate: true },
 )
 
 // Clear selection and stale problems if parts or wires were removed (e.g. via undo).
@@ -160,6 +186,7 @@ watch(
   <TooltipProvider :delay-duration="250">
     <div class="flex h-full w-full flex-col overflow-hidden bg-cirku-app text-cirku-text">
       <TopBar />
+      <ReadOnlyBanner />
 
       <div class="flex min-h-0 flex-1 overflow-hidden">
         <!-- Left icon rail -->
@@ -230,6 +257,12 @@ watch(
       <PartBuilderScreen />
       <SettingsDialog />
       <CoreDownloadDialog />
+      <SignInDialog />
+      <CloudPrompts />
+      <ShareDialog />
+      <OpenFromCloudDialog />
+      <VersionHistoryDialog />
+      <ToastHost />
 
       <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->
       <div

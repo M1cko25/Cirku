@@ -113,4 +113,15 @@ export interface Platform {
   installBoardCore(coreId: BoardCoreId): Promise<InstalledCoreInfo>
   updateBoardCore(coreId: BoardCoreId): Promise<InstalledCoreInfo>
   removeBoardCore(coreId: BoardCoreId): Promise<void>
+  /** Opens a web page in the system browser (sign-in, Download Cirku). */
+  openExternalUrl(url: string): Promise<void>
+  /** OS keychain / secure store (Credential Manager, macOS Keychain, Secret Service). */
+  secureStoreGet(key: string): Promise<string | null>
+  secureStoreSet(key: string, value: string): Promise<void>
+  secureStoreDelete(key: string): Promise<void>
+  /** The PC name shown in version history and the conflict prompt. */
+  getDeviceName(): Promise<string>
+  /** cirku://auth-callback and cirku://open/<slug> links received before the UI subscribed. */
+  takePendingDeepLinks(): Promise<string[]>
+  onDeepLink(handler: (url: string) => void): Promise<() => void>
 }

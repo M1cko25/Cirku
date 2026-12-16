@@ -2841,8 +2841,31 @@ onBeforeUnmount(() => {
   shadowPlaneMaterial.dispose()
 })
 
+/**
+ * Renders one frame and returns a small PNG of the view (cloud project thumbnails, step 4.4).
+ * Reading right after render works without preserveDrawingBuffer.
+ */
+async function captureThumbnail(width = 480, height = 300): Promise<Blob | null> {
+  const cam = activeCamera.value
+  if (!cam) return null
+  renderer.render(scene.value, cam)
+  const source = renderer.domElement
+  if (!source.width || !source.height) return null
+  const out = document.createElement('canvas')
+  out.width = width
+  out.height = height
+  const ctx = out.getContext('2d')
+  if (!ctx) return null
+  const scale = Math.max(width / source.width, height / source.height)
+  const w = source.width * scale
+  const h = source.height * scale
+  ctx.drawImage(source, (width - w) / 2, (height - h) / 2, w, h)
+  return new Promise((resolve) => out.toBlob(resolve, 'image/png'))
+}
+
 defineExpose({
   resolveCenterDropPosition,
+  captureThumbnail,
 })
 </script>
 

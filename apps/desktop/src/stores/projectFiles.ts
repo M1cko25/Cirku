@@ -21,6 +21,7 @@ import { buildOccupancyProblems } from '@/services/wireService'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import type { ProjectDocument } from '@cirku/project-format'
 import type {
   MissingRecentPromptState,
   OpenFileError,
@@ -29,6 +30,7 @@ import type {
   SaveStatus,
   UnsavedPromptChoice,
   UnsavedPromptState,
+  ReadOnlyShareInfo,
 } from '@/types/projectFile'
 
 export const useProjectFilesStore = defineStore('projectFiles', () => {
@@ -44,8 +46,20 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   const openError = shallowRef<OpenFileError | null>(null)
   const missingRecentPrompt = shallowRef<MissingRecentPromptState | null>(null)
   const recoveryPrompt = shallowRef<RecoverySnapshot | null>(null)
+  /** Set while a shared project is open read-only (step 4.5): Save is replaced by Remix. */
+  const readOnlyShare = shallowRef<ReadOnlyShareInfo | null>(null)
+  /** Bumped when Save is pressed on a read-only project (the banner points at Remix). */
+  const readOnlySaveAttempts = ref(0)
 
   let lastBackedUpVersion = -1
+
+  /** Runs after every successful local save (cloud sync hooks in here, step 4.3). */
+  type AfterSaveHook = (saved: { path: string; document: ProjectDocument }) => void
+  const afterSaveHooks = new Set<AfterSaveHook>()
+  function onAfterSave(hook: AfterSaveHook): () => void {
+    afterSaveHooks.add(hook)
+    return () => afterSaveHooks.delete(hook)
+  }
 
   const currentFileName = computed(() =>
     currentFilePath.value ? extractFileName(currentFilePath.value) : null,
@@ -86,7 +100,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   }
 
   async function confirmDiscardIfDirty(platform: Platform): Promise<boolean> {
-    if (!projectStore.isDirty) return true
+    // A read-only shared project has no file; World panel experiments are simply dropped.
+    if (!projectStore.isDirty || readOnlyShare.value) return true
     const choice = await askUnsavedChanges()
     if (choice === 'cancel') return false
     if (choice === 'dont-save') return true
@@ -103,11 +118,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     isSaving.value = true
     saveError.value = null
     try {
-      await writeProjectFile(
-        platform,
-        targetPath,
-        customPartsStore.withEmbeddedParts(projectStore.project),
-      )
+      const document = customPartsStore.withEmbeddedParts(projectStore.project)
+      await writeProjectFile(platform, targetPath, document)
       currentFilePath.value = targetPath
       projectStore.markSaved()
       lastBackedUpVersion = projectStore.version
@@ -117,6 +129,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       } catch {
         // Updating the recent list should not fail an already completed save.
       }
+      for (const hook of afterSaveHooks) hook({ path: targetPath, document })
       return true
     } catch (err) {
       saveError.value = toErrorMessage(err)
@@ -126,7 +139,36 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     }
   }
 
+  function leaveReadOnly() {
+    readOnlyShare.value = null
+    projectStore.setReadOnly(false)
+  }
+
+  /** Opens a shared project read-only (step 4.5): no file, Save is replaced by Remix. */
+  async function openReadOnlyShare(
+    platform: Platform,
+    doc: ProjectDocument,
+    info: ReadOnlyShareInfo,
+  ): Promise<boolean> {
+    if (!(await confirmDiscardIfDirty(platform))) return false
+    customPartsStore.registerEmbedded(doc)
+    projectStore.load(doc)
+    projectStore.setReadOnly(true)
+    readOnlyShare.value = info
+    editorStore.selectPart(null)
+    editorStore.cancelPlacing()
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
+    currentFilePath.value = null
+    saveError.value = null
+    lastBackedUpVersion = projectStore.version
+    return true
+  }
+
   async function saveProject(platform: Platform): Promise<boolean> {
+    if (readOnlyShare.value) {
+      readOnlySaveAttempts.value++
+      return false
+    }
     if (!currentFilePath.value) {
       return saveProjectAs(platform)
     }
@@ -134,6 +176,10 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   }
 
   async function saveProjectAs(platform: Platform): Promise<boolean> {
+    if (readOnlyShare.value) {
+      readOnlySaveAttempts.value++
+      return false
+    }
     const chosen = await pickSaveProjectPath(
       platform,
       projectStore.project.name,
@@ -145,6 +191,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
 
   async function newProject(platform: Platform): Promise<boolean> {
     if (!(await confirmDiscardIfDirty(platform))) return false
+    leaveReadOnly()
     projectStore.reset()
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
@@ -169,6 +216,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       openError.value = result.error
       return false
     }
+    leaveReadOnly()
     customPartsStore.registerEmbedded(result.project)
     projectStore.load(result.project)
     editorStore.selectPart(null)
@@ -186,6 +234,33 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       // Non-fatal.
     }
     return true
+  }
+
+  /** Opens a document that has no file yet (a cloud version copy, a remix): unsaved changes. */
+  async function openUnsavedDocument(platform: Platform, doc: ProjectDocument): Promise<boolean> {
+    if (!(await confirmDiscardIfDirty(platform))) return false
+    leaveReadOnly()
+    customPartsStore.registerEmbedded(doc)
+    projectStore.load(doc, { dirty: true })
+    editorStore.selectPart(null)
+    editorStore.cancelPlacing()
+    editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
+    currentFilePath.value = null
+    saveError.value = null
+    lastBackedUpVersion = -1
+    return true
+  }
+
+  /** Writes a document to a path and opens it (Open from cloud, Use the cloud one). */
+  async function writeAndOpen(
+    platform: Platform,
+    path: string,
+    doc: ProjectDocument,
+    options: { skipUnsavedPrompt?: boolean } = {},
+  ): Promise<boolean> {
+    if (!options.skipUnsavedPrompt && !(await confirmDiscardIfDirty(platform))) return false
+    await writeProjectFile(platform, path, doc, doc.updatedAt)
+    return openProjectPath(platform, path, { skipUnsavedPrompt: true })
   }
 
   async function openProjectDialog(platform: Platform): Promise<boolean> {
@@ -248,6 +323,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     const snapshot = recoveryPrompt.value
     if (!snapshot) return
     recoveryPrompt.value = null
+    leaveReadOnly()
     customPartsStore.registerEmbedded(snapshot.project)
     projectStore.load(snapshot.project, { dirty: true })
     editorStore.selectPart(null)
@@ -274,7 +350,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   }
 
   async function writeAutosaveIfDirty(platform: Platform): Promise<boolean> {
-    if (!projectStore.isDirty || recoveryPrompt.value) return false
+    if (!projectStore.isDirty || recoveryPrompt.value || readOnlyShare.value) return false
     if (projectStore.version === lastBackedUpVersion) return false
     try {
       await saveRecoveryBackup(
@@ -318,6 +394,14 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     missingRecentPrompt,
     recoveryPrompt,
     resolveUnsavedPrompt,
+    readOnlyShare,
+    readOnlySaveAttempts,
+    openReadOnlyShare,
+    leaveReadOnly,
+    onAfterSave,
+    openUnsavedDocument,
+    writeAndOpen,
+    confirmDiscardIfDirty,
     refreshRecentFiles,
     saveProject,
     saveProjectAs,

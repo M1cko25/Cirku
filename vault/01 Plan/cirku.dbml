@@ -1,20 +1,21 @@
 // Cirku: Supabase Postgres schema (ERD)
-// Source of truth: vault/01 Plan/Architecture.md, "Supabase data model (first cut)".
+// Source of truth: supabase/migrations/ (Phase 4, branch phase-4/cloud). Section 1 is the schema AS BUILT
+// (checked against the local database 2026-12-16, ADR-033). Section 2 = suggested additions (proposals only).
 // View: paste this whole file into https://dbdiagram.io/d
-// Section 1 = base schema (auth.users + the seven tables). Updated 2026-12-15 for ADR-008 (desktop-only, local compile). Section 2 = suggested additions (proposals only).
 
 Project cirku {
   database_type: 'PostgreSQL'
   Note: '''
-  Cirku Supabase data model, first cut (Phase 4.1).
-  Every public table has row level security enabled; see each table Note for its RLS rule.
-  Storage buckets: models (private, {uid}/... prefix), thumbnails (public read), parts (opt-in custom part uploads).
-  No compile tables or builds bucket: compiling is local (ADR-008).
+  Cirku Supabase data model as built in Phase 4 (migrations 20261216120000 to 20261216170000).
+  Every public table has row level security enabled; see each table Note for its rule.
+  Storage buckets (owner folder = first path segment {uid}/ inside the bucket):
+  models (private, 50 MB), thumbnails (public read, 1 MB, images), parts (private + shared read, 20 MB).
+  Limits live in public.cirku_limits() (ADR-038). No compile tables or builds bucket (ADR-008).
   '''
 }
 
 // ============================================================
-// SECTION 1: BASE SCHEMA (matches Architecture.md exactly)
+// SECTION 1: SCHEMA AS BUILT (Phase 4)
 // ============================================================
 
 Enum plan_tier {
@@ -23,13 +24,14 @@ Enum plan_tier {
 
 Enum project_visibility {
   private [note: 'Default']
-  unlisted [note: 'Readable by link, not listed']
+  unlisted [note: 'Readable by id or link, not listed']
   public
 }
 
 Enum asset_kind {
   model
   thumbnail
+  part
 }
 
 Table auth.users [headercolor: #7F8C8D] {
@@ -38,70 +40,115 @@ Table auth.users [headercolor: #7F8C8D] {
 }
 
 Table profiles {
-  id uuid [pk, note: '= auth.users.id; row created by a sign-up trigger']
-  display_name text
-  plan plan_tier [note: 'Drives AI credits and limits; client must not update it']
-  Note: 'RLS: owner read/write (id = auth.uid()). Block client updates to plan.'
+  id uuid [pk, note: '= auth.users.id; row created by the handle_new_user trigger']
+  display_name text [note: '<= 100 chars; default from email/provider name']
+  avatar_url text [note: '<= 1000 chars']
+  plan plan_tier [not null, default: 'free', note: 'Client cannot update it (column grants)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  Note: 'RLS: owner read; owner update of display_name and avatar_url only. Deleted with the auth user (delete-account Edge Function).'
 }
 
 Table projects {
   id uuid [pk, default: `gen_random_uuid()`]
-  owner_id uuid [not null]
-  title text [not null]
-  current_version_id uuid [note: 'Nullable; circular FK added after project_versions exists, deferrable; must belong to this project']
+  owner_id uuid [not null, default: `auth.uid()`]
+  local_id uuid [not null, note: 'id inside the local .cirku file; unique per owner']
+  title text [not null, note: '1..200 chars']
+  current_version_id uuid [note: 'Deferrable FK; trigger checks it belongs to this project']
   visibility project_visibility [not null, default: 'private']
-  Note: 'RLS: owner all (owner_id = auth.uid()); public/unlisted read. Unlisted is readable by id or share link but not listed in public browse.'
+  thumbnail_path text [note: 'thumbnails/{uid}/{project id}.png']
+  remixed_from_id uuid [note: 'Set when the first sync came from a Remix of a share link']
+  size_bytes bigint [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (owner_id, local_id) [unique]
+    (owner_id, updated_at) [name: 'projects_owner_updated_idx']
+  }
+  Note: 'RLS: owner all; public read for everyone. Unlisted is read only through share functions. Rows are created and versioned by save_project_version() (ADR-034).'
 }
 
 Table project_versions {
   id uuid [pk, default: `gen_random_uuid()`]
   project_id uuid [not null]
-  document jsonb [note: 'Full project file (project-format, has schemaVersion); binaries are Storage refs, never inline']
-  created_by uuid [note: 'User or ai: nullable, null = ai (see suggested author_kind)']
-  created_at timestamptz [default: `now()`]
-  Note: 'RLS: via project (exists a projects row the caller may read); insert only by the project owner.'
+  document jsonb [not null, note: 'Cloud document: binaries replaced by cirku-asset: refs (ADR-035)']
+  created_by uuid [default: `auth.uid()`, note: 'null = ai or deleted user']
+  device_name text [note: 'Shown in conflict prompt and history; <= 100 chars']
+  size_bytes integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (project_id, created_at) [name: 'project_versions_project_created_idx']
+  }
+  Note: 'RLS: read via project; written only by save_project_version() (keeps the last 30).'
 }
 
 Table assets {
   id uuid [pk, default: `gen_random_uuid()`]
-  owner_id uuid [not null]
+  owner_id uuid [not null, default: `auth.uid()`]
+  project_id uuid [note: 'Nullable; set null when the project is deleted']
   kind asset_kind [not null]
-  storage_path text [unique, note: 'Path in models / thumbnails bucket, prefixed {uid}/']
-  meta jsonb [note: 'Model sidecar (mount points, materials, tri count), sizes']
-  Note: 'RLS: owner (owner_id = auth.uid()); storage policies mirror it with the {uid}/ prefix.'
+  storage_path text [unique, not null, note: '{bucket}/{uid}/...; models are content-addressed {sha256}.{ext}']
+  meta jsonb [not null, default: '{}']
+  size_bytes bigint [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'RLS: owner all; insert/update only for paths in the caller folder. Storage policies mirror it.'
 }
 
 Table share_links {
-  slug text [pk, note: 'Unguessable random slug made by the share Edge Function']
-  project_id uuid [not null]
-  version_id uuid [note: 'Nullable: null = current version; set = frozen snapshot']
-  expires_at timestamptz [note: 'Nullable = never expires']
-  Note: 'RLS: public read by slug. Plain RLS cannot limit reads to one slug without allowing listing, so read via the share Edge Function or a security definer get_share(slug). Insert/delete by project owner.'
+  slug text [pk, note: '12 random chars; check ^[A-Za-z0-9]{10,32}$']
+  project_id uuid [not null, note: 'One link per project; switching off sets revoked_at']
+  version_id uuid [note: 'Null = current version (only mode used so far)']
+  expires_at timestamptz
+  created_by uuid [not null, default: `auth.uid()`]
+  created_at timestamptz [not null, default: `now()`]
+  revoked_at timestamptz
+
+  indexes {
+    project_id [name: 'share_links_project_idx']
+    (created_by, created_at) [name: 'share_links_creator_created_idx', note: '20 links / 24 h']
+  }
+  Note: 'RLS: owner read and update(revoked_at) only. Created by create_share_link(); read by anyone via get_share_info / get_share_document (security definer) through the share Edge Function (ADR-037).'
 }
 
 Table custom_parts {
   id uuid [pk, default: `gen_random_uuid()`]
-  owner_id uuid [not null]
+  owner_id uuid [not null, default: `auth.uid()`]
+  part_id text [not null, note: 'Local part id, e.g. custom_motion_ab12; unique per owner']
   name text [not null]
   visibility project_visibility [not null, default: 'private']
-  version text [note: 'Part version from part.json, e.g. 1.0.0']
+  version text
   licence text
-  source text [note: 'How it was made: ai, user, import']
-  storage_path text [unique, note: '.cirkupart package in the parts bucket, prefixed {uid}/']
-  created_at timestamptz [default: `now()`]
-  Note: 'Phase 4.9 (ADR-005). Opt-in upload of a locally made custom part. RLS: owner all; public/unlisted read. No brand logos (ADR-004).'
+  source text [note: 'ai, user or import']
+  verified boolean [not null, default: false, note: 'Owner ticked "I checked this part"']
+  storage_path text [unique, note: 'parts/{uid}/{part_id}.cirkupart']
+  size_bytes bigint [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (owner_id, part_id) [unique]
+  }
+  Note: 'Step 4.9. RLS: owner all; public rows listed for everyone; unlisted only via get_shared_part(id) and the file path. Only me = no row.'
+}
+
+Table part_upload_events {
+  owner_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Counts part uploads for the 30 / day limit (count_part_upload trigger). RLS on, no policies.'
 }
 
 Table ai_usage {
   user_id uuid [not null]
   tokens integer
-  cost numeric(12,6) [note: 'numeric, not float, for money']
-  created_at timestamptz [default: `now()`]
+  cost numeric [note: 'numeric, not float, for money']
+  created_at timestamptz [not null, default: `now()`]
 
   indexes {
     (user_id, created_at) [name: 'ai_usage_user_created_idx', note: 'Plan-limit checks']
   }
-  Note: 'RLS: owner read (user_id = auth.uid()); insert by service role only (no insert policy). No PK in the first cut.'
+  Note: 'Phase 6. RLS: owner read; no client writes. No PK yet.'
 }
 
 TableGroup base_schema [color: #3498DB] {
@@ -111,21 +158,26 @@ TableGroup base_schema [color: #3498DB] {
   assets
   share_links
   custom_parts
+  part_upload_events
   ai_usage
-  Note: 'The seven tables from Architecture.md'
+  Note: 'Built in Phase 4'
 }
 
-// Base relationships
-Ref: auth.users.id - profiles.id [delete: cascade]                  // 1:1
-Ref: projects.owner_id > profiles.id                                 // many projects : 1 owner
-Ref: project_versions.project_id > projects.id [delete: cascade]     // many versions : 1 project
-Ref: projects.current_version_id - project_versions.id               // 0..1 : 0..1 current version
-Ref: project_versions.created_by > profiles.id [delete: set null]    // author, null = ai
-Ref: assets.owner_id > profiles.id
+// Relationships (all to profiles cascade on delete unless noted)
+Ref: auth.users.id - profiles.id [delete: cascade]                    // 1:1
+Ref: projects.owner_id > profiles.id [delete: cascade]
+Ref: projects.remixed_from_id > projects.id [delete: set null]
+Ref: project_versions.project_id > projects.id [delete: cascade]
+Ref: projects.current_version_id - project_versions.id [delete: set null] // deferrable
+Ref: project_versions.created_by > profiles.id [delete: set null]
+Ref: assets.owner_id > profiles.id [delete: cascade]
+Ref: assets.project_id > projects.id [delete: set null]
 Ref: share_links.project_id > projects.id [delete: cascade]
-Ref: share_links.version_id > project_versions.id [delete: cascade]  // optional pin
-Ref: custom_parts.owner_id > profiles.id
-Ref: ai_usage.user_id > profiles.id
+Ref: share_links.version_id > project_versions.id [delete: cascade]
+Ref: share_links.created_by > profiles.id [delete: cascade]
+Ref: custom_parts.owner_id > profiles.id [delete: cascade]
+Ref: part_upload_events.owner_id > profiles.id [delete: cascade]
+Ref: ai_usage.user_id > profiles.id [delete: cascade]
 
 // ============================================================
 // SECTION 2: SUGGESTED ADDITIONS (proposals, NOT in the base schema)
@@ -133,13 +185,11 @@ Ref: ai_usage.user_id > profiles.id
 
 Note suggested_column_changes [color: #F4D03F] {
   '''
-  Suggested column changes to base tables (not drawn above):
-  - created_at / updated_at on every table (lists, autosave conflict warning 4.3)
+  Suggested column changes to built tables (not drawn above). Adopted in Phase 4 and removed from this list:
+  timestamps, assets.project_id, projects.remixed_from_id, share_links created_by/created_at/revoked_at.
   - ai_usage: id uuid PK, project_id, model (dedup, Realtime, per-project cost)
   - project_versions: author_kind enum (user/ai) + message (6.6 undo history)
-  - assets: project_id FK nullable (find, remix, clean up)
-  - projects: thumbnail_asset_id, remixed_from_id, is_template (4.5 Remix, 7.1 templates)
-  - share_links: created_by, created_at, revoked_at (owners can revoke)
+  - projects: is_template (7.1 templates)
   '''
 }
 

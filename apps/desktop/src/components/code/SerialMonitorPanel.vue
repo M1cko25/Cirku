@@ -34,7 +34,7 @@ const lines = computed<readonly SerialOutputLine[]>(() => {
 })
 
 const canSend = computed(
-  () => activeBoard.value !== null && simStore.isEditingLocked && txDraft.value.length > 0,
+  () => activeBoard.value !== null && simStore.isLive && txDraft.value.length > 0,
 )
 
 const lineEndingOptions: readonly { value: SerialLineEnding; label: string }[] = [
@@ -79,7 +79,7 @@ function clearOutput() {
 
 async function submitTx() {
   const board = activeBoard.value
-  if (!board || !simStore.isEditingLocked) return
+  if (!board || !simStore.isLive) return
   const payload = txDraft.value
   if (!payload && simStore.lineEnding === 'none') return
   txDraft.value = ''
@@ -172,7 +172,7 @@ async function submitTx() {
       <input
         v-model="txDraft"
         type="text"
-        :disabled="!activeBoard || !simStore.isEditingLocked"
+        :disabled="!activeBoard || !simStore.isLive"
         placeholder="Send to board…"
         aria-label="Send to board"
         class="h-7 min-w-0 flex-1 rounded-md border border-cirku-border bg-cirku-panel px-2 font-mono text-xs text-cirku-text outline-none placeholder:font-sans placeholder:text-cirku-muted focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-cirku-subtle/70 disabled:opacity-60"

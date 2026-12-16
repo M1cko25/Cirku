@@ -2,18 +2,17 @@
 
 mod commands;
 
+use commands::account::PendingDeepLinks;
 use commands::project_files::PendingOpenFiles;
 use tauri::Manager;
+use tauri_plugin_deep_link::DeepLinkExt;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
-        .manage(PendingOpenFiles::default())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_shell::init());
+    let builder = tauri::Builder::default();
 
+    // single-instance must be the first plugin. With its `deep-link` feature, a `cirku://` link
+    // opened while Cirku runs is passed to the running app (on_open_url below).
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
         if let Some(window) = app.get_webview_window("main") {
@@ -25,12 +24,37 @@ pub fn run() {
         }
     }));
 
+    let builder = builder
+        .manage(PendingOpenFiles::default())
+        .manage(PendingDeepLinks::default())
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_shell::init());
+
     let app = builder
         .setup(|app| {
             let args: Vec<String> = std::env::args().collect();
             if let Some(path) = commands::project_files::extract_cirku_arg(&args, None) {
                 commands::project_files::enqueue_or_emit_open_file(app.handle(), path);
             }
+
+            // Installers register the cirku:// scheme; this also covers dev builds and AppImage.
+            #[cfg(any(windows, target_os = "linux"))]
+            let _ = app.deep_link().register_all();
+
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                for url in urls {
+                    commands::account::enqueue_or_emit_deep_link(app.handle(), url.to_string());
+                }
+            }
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    commands::account::enqueue_or_emit_deep_link(&handle, url.to_string());
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -44,6 +68,11 @@ pub fn run() {
             commands::compile::install_board_core,
             commands::compile::update_board_core,
             commands::compile::remove_board_core,
+            commands::account::take_pending_deep_links,
+            commands::account::secure_store_get,
+            commands::account::secure_store_set,
+            commands::account::secure_store_delete,
+            commands::account::get_device_name,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Cirku");

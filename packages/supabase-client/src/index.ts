@@ -1,4 +1,15 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import {
+  createClient,
+  type SupabaseClient,
+  type SupabaseClientOptions,
+} from '@supabase/supabase-js'
+import type { Database } from './database.types'
+
+export type { Database, Json, Tables, TablesInsert, TablesUpdate, Enums } from './database.types'
+
+export type { Session, User } from '@supabase/supabase-js'
+
+export type CirkuSupabase = SupabaseClient<Database>
 
 export interface SupabaseEnv {
   url: string
@@ -17,6 +28,9 @@ export function readSupabaseEnv(env: Record<string, string | undefined>): Supaba
   return { url, publishableKey }
 }
 
-export function createSupabase(env: SupabaseEnv): SupabaseClient {
-  return createClient(env.url, env.publishableKey)
+export function createSupabase(
+  env: SupabaseEnv,
+  options?: SupabaseClientOptions<'public'>,
+): CirkuSupabase {
+  return createClient<Database>(env.url, env.publishableKey, options)
 }

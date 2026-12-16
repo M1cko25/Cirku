@@ -1,6 +1,6 @@
 ---
 tags: [design, ui, phase-4]
-status: approved by Mico 2026-12-16 ("yup, order joshua")
+status: approved by Mico 2026-12-16 ("yup, order joshua"); built on phase-4/cloud (steps 4.2–4.9)
 updated: 2026-12-16
 ---
 # Accounts and Cloud v1 (Phase 4 screens: steps 4.2–4.9)
@@ -51,6 +51,21 @@ updated: 2026-12-16
 ## E. Limits (4.7)
 - Messages, not new screens: "This model is too big to upload (max 50 MB)", "You've made many share
   links today, try again tomorrow". Numbers to be decided with Mico; above are placeholders.
+
+## As built (2026-12-16, branch `phase-4/cloud`)
+Checked in the running app (`npm run dev`, local Supabase stack) over CDP; screenshots in `06 Design/assets/`:
+- Sign in: `phase-4-sign-in.png`, `phase-4-sign-in-sent.png` (magic link; the link came back through the real `cirku://auth-callback` deep link).
+- Sync: `phase-4-keep-in-cloud.png`, `phase-4-synced.png` (status bar "Synced"), `phase-4-conflict.png`, `phase-4-version-history.png`, `phase-4-open-from-cloud.png`, `phase-4-account-settings.png` (storage used).
+- Share: `phase-4-share-dialog.png`, `phase-4-share-read-only.png` (opened signed out through `cirku://open/<slug>`), `phase-4-remix.png`, `phase-4-share-page.png`.
+- Parts: `phase-4-my-parts.png`, `phase-4-part-visibility.png`, `phase-4-part-uploaded.png`.
+- Limits: `phase-4-limit-message.png` ("This project is too big to sync (max 10 MB without its models).").
+
+Differences from the text above:
+- There is no start screen yet, so **Open from cloud…** is in the File menu and the account menu (**My cloud projects**).
+- While the conflict prompt is open, the status bar reads **Sync error**; it stays so if the prompt is cancelled.
+- GitHub and Google buttons are in place but need Mico's OAuth apps (see [[Project State]]); only the magic link was tested.
+- Editing a custom part that is already uploaded does not re-upload it; switch its visibility off and on to update it.
+- Decisions: [[Decisions]] ADR-033 to ADR-038.
 
 ## Out of scope for Phase 4
 - Teams, comments, real-time co-editing, the web viewer (grows from the landing page later), paid plans.

@@ -7,43 +7,50 @@ updated: 2026-12-16
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 4 — Supabase backend**, starting with the two speed/correctness steps 4.0a and 4.0b on branch
-`phase-4/sim-worker` (pushed, from `origin/main` 13d0f6d). Phases 0–3 and step 3.11 (bench supply) are merged
-into `main`. See [[Implementation Phases#Phase 4 — Supabase backend]].
+**Phase 4 — Supabase backend.** Steps 4.0b and 4.1–4.9 are done; 4.0a is partial (sim speed). 4.0a/4.0b are
+merged into `main` (PR #19). Steps 4.1–4.9 (accounts and cloud) are on branch `phase-4/cloud` (pushed; `main` merged in),
+waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
-2026-12-16 — Claude (Opus 5.5), Orca worker: **4.0a (partial) and 4.0b (done)** on `phase-4/sim-worker`.
-- **4.0a** (ADR-031): the whole simulation (AVR emulators, Part SDK bridges, world, circuit solve) runs in one
-  Web Worker (`apps/desktop/src/sim/`); the main thread renders and sends input. Release build, same-day
-  before → after on the 50-part world perf project: **High while running 28–32 → 70–92 fps** (target ≥60: met);
-  **sim 0.17–0.20× → 0.31–0.37×** (target ≥0.9×: not met). Deterministic (tests through the worker core).
-  Run/Pause/Step/Stop, edit lock, serial, board LEDs, pin readings, walking person checked over CDP in the
-  release build and `npm run dev`. Results: [[Perf Check 50 Parts#Step 4.0a: simulation in a Web Worker]].
-- **4.0b** (ADR-032): buck and 7805 outputs are off when IN is unpowered, regulate when IN − OUT ≥ dropout,
-  otherwise follow IN − dropout. Bench supply → buck → LED works; unpowered buck → LED off.
+2026-12-16 — Claude (Opus 5.5), Orca worker: **4.1–4.9 accounts and cloud** on `phase-4/cloud` per [[Accounts and Cloud v1]] (paused once for Mico, then finished).
+- 8 migrations (`supabase/migrations/`), Edge Functions `share` and `delete-account`, RLS tests (`npm run test:rls`, 23 tests, local stack only).
+- App: sign in (magic link; GitHub/Google ready but need OAuth apps), session in the OS keychain, `cirku://` deep links, keep-in-cloud prompt, sync on save, conflict prompt, version history, Open from cloud, share links (read-only + Remix), share page `apps/share-page/`, custom part visibility/upload, limits as messages.
+- All flows checked in the real app against the local stack (screenshots `06 Design/assets/phase-4-*.png`). Found and fixed on the way: Open from cloud listed other users' public projects; Enter on a part's visibility button also placed the part; clients could write project versions directly and skip the size/storage limits.
+- Decisions ADR-033 to ADR-038; [[ERD]], `cirku.dbml`, [[Architecture]] now show the schema as built.
+- Nothing was pushed or deployed to the linked cloud Supabase project.
 
 ## Next step
-1. Mico: review `phase-4/sim-worker` and answer the open questions below, then open/merge the PR (workers may not open PRs).
-2. Then 4.1 (Supabase migrations) per [[Implementation Phases]]; the 4.2–4.9 UI in [[Accounts and Cloud v1]] needs Mico's approval first.
+1. Mico: review `phase-4/cloud` and open/merge the PR (workers may not open PRs).
+2. Mico: the cloud setup list below (only needed to use accounts outside the local stack).
+3. Then Phase 5 per [[Implementation Phases]], or 4.0a sim speed if Mico picks an option.
+
+## Mico's setup for the cloud project (from [[Accounts and Cloud v1]], ADR-033 to ADR-038)
+- **Supabase dashboard → Authentication → URL Configuration:** add `cirku://auth-callback` to Redirect URLs.
+- **GitHub OAuth app** (GitHub → Settings → Developer settings → OAuth Apps → New): homepage any Cirku URL; callback `https://<project-ref>.supabase.co/auth/v1/callback`. Paste client ID + secret in Supabase → Authentication → Providers → GitHub, and enable it.
+- **Google OAuth client** (Google Cloud Console → APIs & Services: OAuth consent screen, then Credentials → OAuth client ID → Web application): authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Paste client ID + secret in Supabase → Providers → Google, and enable it.
+- For local OAuth testing only: register `http://127.0.0.1:54321/auth/v1/callback` too and put the IDs/secrets in the git-ignored env as `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID/SECRET` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID/SECRET`, then set `enabled: true` in `supabase/config.jsonc`.
+- **Done 2026-12-16 (Mico: "push it to Supabase"):** all 8 migrations applied to the cloud project; Edge Functions `share` (no JWT) and `delete-account` deployed. Checked: signed-out reads of `projects` are denied; `share` answers 404 for an unknown slug.
+- Host `apps/share-page/` (`npm run build -w @cirku/share-page`, any static host) and set `VITE_SHARE_BASE_URL` (e.g. `https://<host>/p/`) in the app build env; the page needs the same Supabase URL + publishable key, and the host must serve `index.html` for `/p/*`. Download buttons point at GitHub Releases latest.
+- Confirm the placeholder limits in `cirku_limits()` (ADR-038).
 
 ## Blockers / waiting on Mico
-- **Sim speed 0.3–0.4× (target 0.9×).** The worker is ~99 % busy and ~70 % of that is avr8js itself
-  (instruction decode, `cpu.tick`, timers); the same core in Node reaches 0.63–0.73× on this laptop, which was
-  also busy with other work during the measurement. Options: (a) accept for now; (b) profile/optimise avr8js
-  (fork: cheaper `tick`, skip idle loops), (c) a WASM AVR core (e.g. simavr) behind the same `AvrEmulator`
-  API, (d) re-measure on an idle machine first. Which one?
-- Regulator choice to confirm: below dropout the output **follows IN − dropout** (realistic) instead of
-  switching off. Regulator inputs (and boards) still draw no modelled current from the bench supply.
+- Cloud setup above. Limits are placeholders.
+- **Sim speed 0.3–0.4× (target 0.9×)** (4.0a): (a) accept for now; (b) optimise avr8js; (c) WASM AVR core; (d) re-measure on an idle machine. Which one?
+- Regulator choice to confirm: below dropout the output **follows IN − dropout** instead of switching off.
 - Bench supply choices from 3.11 still open: wheel step sizes, running changes kept on Stop, amber OUTPUT light, no badge when off.
 - **UHD 620 + 8 GB target not measured** (needs a real low-end laptop).
-- **Script behaviours** in custom parts are still inert (ADR-026); they can now run inside the sim worker.
+- **Script behaviours** in custom parts are still inert (ADR-026).
 - GitHub settings: `main` protection, secret scanning + push protection (0.1).
 - macOS/Linux 50-part perf checks (1.8) and OS installer double-click `.cirku` (1.6).
-- Supabase is linked; `.env` in the repo root. Docker Desktop only for `supabase start` (0.6).
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.
+
+## Known gaps (Phase 4)
+- Edited custom parts are not re-uploaded automatically. Unused model files in storage are not cleaned up.
+- Unlisted parts can be listed by someone who knows the owner's user id (they are readable by id by design).
+- `tauri dev` registers `cirku://` to the dev build in HKCU (Windows); an installed build re-registers it.
 
 ## Branches / repos
 - https://github.com/M1cko25/Cirku (public). **SHA-256 object format**: a local `git init` must use `--object-format=sha256`.
-- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d).
-- `phase-4/sim-worker`: steps 4.0a + 4.0b, pushed; PR to `main` waiting for Mico.
+- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19).
+- `phase-4/cloud`: steps 4.1–4.9, pushed, `main` merged in; PR to `main` waiting for Mico.

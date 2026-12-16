@@ -9,11 +9,14 @@ import {
   MonitorCog,
   RefreshCw,
   Trash2,
+  UserRound,
   X,
 } from '@lucide/vue'
 import { usePlatform, type BoardCoreId } from '@cirku/ui'
+import AccountSettingsSection from '@/components/account/AccountSettingsSection.vue'
 import { GRAPHICS_SETTING_OPTIONS } from '@/services/graphicsQuality'
 import { formatDiskSize } from '@/services/toolchainService'
+import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
@@ -28,6 +31,7 @@ const graphicsStore = useGraphicsStore()
 const SECTIONS: readonly { id: SettingsSection; label: string }[] = [
   { id: 'compilers', label: 'Compilers' },
   { id: 'graphics', label: 'Graphics' },
+  { id: 'account', label: 'Account' },
 ]
 
 watch(
@@ -42,6 +46,9 @@ watch(
 const totalDiskBytes = computed(() =>
   compilerStore.installedCores.reduce((sum, c) => sum + (c.installed ? c.sizeBytes : 0), 0),
 )
+
+const cloudSync = useCloudSyncStore()
+const accountStorageText = computed(() => cloudSync.storageText)
 
 function close() {
   if (compilerStore.activeCoreActionId) return
@@ -79,6 +86,10 @@ async function onRemove(coreId: BoardCoreId) {
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-2">
               <Cpu v-if="editorStore.settingsSection === 'compilers'" class="size-4 text-brand" />
+              <UserRound
+                v-else-if="editorStore.settingsSection === 'account'"
+                class="size-4 text-brand"
+              />
               <MonitorCog v-else class="size-4 text-brand" />
               <h2 id="cirku-settings-title" class="text-sm font-semibold text-cirku-text">
                 Settings
@@ -252,7 +263,7 @@ async function onRemove(coreId: BoardCoreId) {
 
         <!-- Body: Graphics (World and Custom Parts v1 F, ADR-027) -->
         <section
-          v-else
+          v-else-if="editorStore.settingsSection === 'graphics'"
           aria-labelledby="settings-graphics-heading"
           class="flex-1 space-y-2 overflow-y-auto p-4"
         >
@@ -308,6 +319,9 @@ async function onRemove(coreId: BoardCoreId) {
             </button>
           </div>
         </section>
+
+        <!-- Body: Account (Accounts and Cloud v1 A, step 4.2) -->
+        <AccountSettingsSection v-else :storage-text="accountStorageText" />
 
         <!-- Footer -->
         <div
