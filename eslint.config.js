@@ -23,6 +23,8 @@ export default defineConfigWithVueTs(
       'packages/sim-core/**/*.ts',
       'packages/parts/src/sdk/**/*.ts',
       'packages/parts/src/behaviours/**/*.ts',
+      'packages/parts/src/spec/**/*.ts',
+      'packages/parts/src/custom/**/*.ts',
     ],
     rules: {
       // sim-core and Part SDK behaviours stay UI-free and deterministic (AGENTS.md)

@@ -151,3 +151,17 @@ export {
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'
 export { default as ModelSetupViewport } from './ModelSetupViewport.vue'
+export { default as PartBuilderViewport } from './PartBuilderViewport.vue'
+export type { PartBuilderPinMarker } from './PartBuilderViewport.vue'
+export {
+  buildPartSpecGlb,
+  buildSpecDocument,
+  hexToLinearRgb,
+  countGlbTriangles,
+  injectPinNodes,
+  readPinNodes,
+  type PartSpecBuildResult,
+  type PinPlacement,
+} from './partSpecGlb'
+export { buildPartSpecInWorker } from './partSpecBuildClient'
+export { parseGlbBytes } from './modelCache'

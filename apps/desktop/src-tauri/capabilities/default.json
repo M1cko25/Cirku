@@ -13,12 +13,30 @@
     {
       "identifier": "fs:scope",
       "allow": [
-        { "path": "$APPDATA" },
-        { "path": "$APPDATA/recent-files.json" },
-        { "path": "$APPDATA/recovery" },
-        { "path": "$APPDATA/recovery/**" },
-        { "path": "$DOCUMENT/Cirku" },
-        { "path": "$DOCUMENT/Cirku/**" }
+        {
+          "path": "$APPDATA"
+        },
+        {
+          "path": "$APPDATA/recent-files.json"
+        },
+        {
+          "path": "$APPDATA/recovery"
+        },
+        {
+          "path": "$APPDATA/recovery/**"
+        },
+        {
+          "path": "$APPDATA/custom-parts"
+        },
+        {
+          "path": "$APPDATA/custom-parts/**"
+        },
+        {
+          "path": "$DOCUMENT/Cirku"
+        },
+        {
+          "path": "$DOCUMENT/Cirku/**"
+        }
       ]
     },
     "fs:allow-read-file",
@@ -26,6 +44,8 @@
     "fs:allow-write-text-file",
     "fs:allow-exists",
     "fs:allow-mkdir",
-    "fs:allow-remove"
+    "fs:allow-remove",
+    "fs:allow-write-file",
+    "fs:allow-read-dir"
   ]
 }

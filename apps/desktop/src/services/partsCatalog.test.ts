@@ -22,7 +22,7 @@ describe('partsCatalog', () => {
     expect(resolvePartGroup({ id: 'breadboard_830', category: 'prototyping' })).toBe('other')
   })
 
-  it('exposes all 7 filter chips and loads parts with thumbnails', () => {
+  it('exposes all 8 filter chips (incl. My parts, step 3.9) and loads parts with thumbnails', () => {
     expect(PART_FILTER_CHIPS.map((c) => c.label)).toEqual([
       'All',
       'Boards',
@@ -31,6 +31,7 @@ describe('partsCatalog', () => {
       'Input',
       'Power',
       'Other',
+      'My parts',
     ])
     const all = listCatalogParts()
     expect(all.length).toBeGreaterThan(50)
@@ -75,5 +76,44 @@ describe('partsCatalog', () => {
     expect(searchLed[0]?.parts.some((p) => p.id === 'led_5mm')).toBe(true)
 
     expect(filterAndGroupParts(all, 'all', 'definitely-not-a-part')).toEqual([])
+  })
+})
+
+describe('partsCatalog custom parts (step 3.9)', () => {
+  it('merges custom parts, filters "My parts" and extends the manifest catalog', async () => {
+    const mod = await import('./partsCatalog')
+    const manifest = {
+      id: 'custom_thing_ab12',
+      name: 'My thing',
+      category: 'sensors',
+      fidelity: 'behavioural',
+      pins: [{ id: 'OUT', label: 'OUT', type: 'digital', voltage: 5 }],
+    }
+    mod.setCustomCatalog(
+      [
+        {
+          id: manifest.id,
+          name: manifest.name,
+          displayName: manifest.name,
+          category: 'sensors',
+          group: 'sensors',
+          fidelity: 'behavioural',
+          pinCount: 1,
+          pins: manifest.pins,
+          properties: {},
+          custom: { badge: 'AI-made, unverified', source: 'local' },
+        },
+      ],
+      [manifest],
+    )
+    expect(mod.getCatalogPart(manifest.id)?.custom?.badge).toBe('AI-made, unverified')
+    const mine = mod.filterAndGroupParts(mod.listCatalogParts(), 'mine', '')
+    expect(mine).toHaveLength(1)
+    expect(mine[0]!.label).toBe('My parts')
+    expect(mine[0]!.parts.map((p) => p.id)).toEqual([manifest.id])
+    expect(mod.getEffectiveManifestCatalog().get(manifest.id)?.name).toBe('My thing')
+    expect(mod.getEffectiveManifestCatalog().get('uno')).toBeDefined()
+    mod.setCustomCatalog([], [])
+    expect(mod.getCatalogPart(manifest.id)).toBeUndefined()
   })
 })

@@ -12,6 +12,7 @@ import StatusBar from '@/components/layout/StatusBar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
 import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
 import ModelSetupScreen from '@/components/models/ModelSetupScreen.vue'
+import PartBuilderScreen from '@/components/parts/PartBuilderScreen.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
 import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
@@ -20,6 +21,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
 import { useCompilerStore } from '@/stores/compiler'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
@@ -30,12 +32,14 @@ const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
+const customPartsStore = useCustomPartsStore()
 
 useEditorShortcuts()
 useProjectFileSession()
 
 onMounted(() => {
   void compilerStore.initToolchain(platform)
+  void customPartsStore.loadLocal(platform)
 })
 
 onBeforeUnmount(() => {
@@ -190,6 +194,7 @@ watch(
       <ProjectFileDialogs />
       <ModelImportDialog />
       <ModelSetupScreen />
+      <PartBuilderScreen />
 
       <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->
       <div

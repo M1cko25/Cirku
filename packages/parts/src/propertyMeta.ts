@@ -245,6 +245,21 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
     unit: 's',
     min: 0.1,
   },
+  output_level: {
+    kind: 'choice',
+    label: 'Output level',
+    options: [
+      { value: 'low', label: 'LOW' },
+      { value: 'high', label: 'HIGH' },
+    ],
+  },
+  output_voltage: {
+    kind: 'number',
+    label: 'Output voltage',
+    unit: 'V',
+    min: 0,
+    max: 5,
+  },
   threshold: {
     kind: 'number',
     label: 'Threshold',

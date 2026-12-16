@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { getPartModelUrl, getPartThumbnail, partCatalog, type PartManifest } from '@cirku/parts'
 import type { CatalogPartItem, PartFilterChip, PartGroupKey, PartGroupSection } from '@/types/parts'
 
@@ -19,6 +20,7 @@ export const PART_FILTER_CHIPS: readonly { key: PartFilterChip; label: string }[
   { key: 'input', label: 'Input' },
   { key: 'power', label: 'Power' },
   { key: 'other', label: 'Other' },
+  { key: 'mine', label: 'My parts' },
 ]
 
 const GROUP_ORDER: readonly PartGroupKey[] = [
@@ -37,6 +39,7 @@ const GROUP_LABELS: Record<PartGroupKey, string> = {
   input: 'Input',
   power: 'Power',
   other: 'Other',
+  mine: 'My parts',
 }
 
 /** Map raw `part.json` categories into the six Editor Shell v1 filter chips. */
@@ -82,12 +85,49 @@ const catalogItems: CatalogPartItem[] = Array.from(partCatalog.values())
 
 const catalogById = new Map<string, CatalogPartItem>(catalogItems.map((item) => [item.id, item]))
 
+/**
+ * Custom parts (step 3.9) merged into the catalog. Reactive so placed custom parts refresh when a
+ * part is edited in the builder; set by the customParts store only.
+ */
+const customItems = shallowRef<readonly CatalogPartItem[]>([])
+const customById = shallowRef<ReadonlyMap<string, CatalogPartItem>>(new Map())
+const customManifests = shallowRef<ReadonlyMap<string, PartManifest>>(new Map())
+let effectiveCatalogCache: {
+  key: ReadonlyMap<string, PartManifest>
+  value: ReadonlyMap<string, PartManifest>
+} | null = null
+
+export function setCustomCatalog(
+  items: readonly CatalogPartItem[],
+  manifests: readonly PartManifest[],
+) {
+  customItems.value = [...items].sort((a, b) => a.displayName.localeCompare(b.displayName))
+  customById.value = new Map(items.map((item) => [item.id, item]))
+  customManifests.value = new Map(manifests.map((m) => [m.id, m]))
+}
+
 export function listCatalogParts(): readonly CatalogPartItem[] {
+  if (customItems.value.length === 0) return catalogItems
+  return [...catalogItems, ...customItems.value]
+}
+
+export function listLibraryParts(): readonly CatalogPartItem[] {
   return catalogItems
 }
 
 export function getCatalogPart(partId: string): CatalogPartItem | undefined {
-  return catalogById.get(partId)
+  return catalogById.get(partId) ?? customById.value.get(partId)
+}
+
+/** Library `part.json` manifests plus custom part manifests (for the net solver and wiring checks). */
+export function getEffectiveManifestCatalog(): ReadonlyMap<string, PartManifest> {
+  const custom = customManifests.value
+  if (custom.size === 0) return partCatalog
+  if (effectiveCatalogCache?.key === custom) return effectiveCatalogCache.value
+  const merged = new Map<string, PartManifest>(partCatalog)
+  for (const [id, manifest] of custom) merged.set(id, manifest)
+  effectiveCatalogCache = { key: custom, value: merged }
+  return merged
 }
 
 export function filterAndGroupParts(
@@ -97,7 +137,8 @@ export function filterAndGroupParts(
 ): PartGroupSection[] {
   const normalizedQuery = query.trim().toLowerCase()
   const filtered = parts.filter((part) => {
-    if (chip !== 'all' && part.group !== chip) return false
+    if (chip === 'mine' && !part.custom) return false
+    if (chip !== 'all' && chip !== 'mine' && part.group !== chip) return false
     if (!normalizedQuery) return true
     return (
       part.name.toLowerCase().includes(normalizedQuery) ||
@@ -106,6 +147,10 @@ export function filterAndGroupParts(
       part.category.toLowerCase().includes(normalizedQuery)
     )
   })
+
+  if (chip === 'mine') {
+    return filtered.length > 0 ? [{ key: 'mine', label: GROUP_LABELS.mine, parts: filtered }] : []
+  }
 
   const buckets = new Map<PartGroupKey, CatalogPartItem[]>()
   for (const part of filtered) {

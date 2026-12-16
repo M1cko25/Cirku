@@ -209,6 +209,15 @@ export const projectFileSchema = z.object({
   content: z.string(),
 })
 
+/**
+ * A custom part (step 3.9) embedded in the project so it opens on other PCs:
+ * the whole `.cirkupart` package, base64-encoded. Only parts used in `parts` are kept.
+ */
+export const embeddedCustomPartSchema = z.object({
+  partId: z.string().min(1).max(64),
+  cirkupartBase64: z.string().min(1),
+})
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(PROJECT_SCHEMA_VERSION),
   id,
@@ -221,6 +230,7 @@ export const projectSchema = z.object({
   scene: sceneSchema,
   environment: environmentSchema,
   files: z.array(projectFileSchema),
+  customParts: z.array(embeddedCustomPartSchema).optional(),
 })
 
 export type Transform = z.infer<typeof transformSchema>
@@ -252,4 +262,5 @@ export type PersonLoopMode = z.infer<typeof personLoopModeSchema>
 export type WalkingPersonRecord = z.infer<typeof walkingPersonSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>
+export type EmbeddedCustomPart = z.infer<typeof embeddedCustomPartSchema>
 export type ProjectDocument = z.infer<typeof projectSchema>

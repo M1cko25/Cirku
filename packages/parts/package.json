@@ -10,13 +10,16 @@
     "./types": "./src/types.ts",
     "./breadboard": "./src/breadboard.ts",
     "./sdk": "./src/sdk/index.ts",
-    "./behaviours": "./src/behaviours/index.ts"
+    "./behaviours": "./src/behaviours/index.ts",
+    "./spec": "./src/spec/index.ts",
+    "./custom": "./src/custom/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

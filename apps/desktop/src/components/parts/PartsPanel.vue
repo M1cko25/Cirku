@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { PanelLeftClose, Search, X } from '@lucide/vue'
+import { PanelLeftClose, Plus, Search, X } from '@lucide/vue'
+import { usePlatform } from '@cirku/ui'
 import PartCard from '@/components/parts/PartCard.vue'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { usePartDrag } from '@/composables/usePartDrag'
 import { PART_FILTER_CHIPS, filterAndGroupParts, listCatalogParts } from '@/services/partsCatalog'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
+import { usePartBuilderStore } from '@/stores/partBuilder'
 import { useSimulationStore } from '@/stores/simulation'
 import type { PartFilterChip } from '@/types/parts'
 
+const platform = usePlatform()
 const editorStore = useEditorStore()
+const customParts = useCustomPartsStore()
+const builder = usePartBuilderStore()
 const simStore = useSimulationStore()
 const { beginPartDrag } = usePartDrag()
 
@@ -22,18 +37,48 @@ function handleQuickPlace(partId: string) {
   editorStore.requestQuickPlace(partId)
 }
 
-const allParts = listCatalogParts()
+const allParts = computed(() => listCatalogParts())
 const searchQuery = ref('')
 const activeChip = ref<PartFilterChip>('all')
 const searchInput = ref<HTMLInputElement | null>(null)
 
 const groupedSections = computed(() =>
-  filterAndGroupParts(allParts, activeChip.value, searchQuery.value),
+  filterAndGroupParts(allParts.value, activeChip.value, searchQuery.value),
 )
 
 const visibleCount = computed(() =>
   groupedSections.value.reduce((sum, section) => sum + section.parts.length, 0),
 )
+
+const actionError = ref<string | null>(null)
+
+function onNewPart() {
+  void builder.open({ kind: 'blank' })
+}
+
+async function onCustomAction(action: 'edit' | 'duplicate' | 'export' | 'delete', partId: string) {
+  actionError.value = null
+  if (action === 'edit') {
+    actionError.value = await builder.open({ kind: 'edit', partId })
+  } else if (action === 'duplicate') {
+    if (!(await customParts.duplicate(platform, partId))) actionError.value = customParts.lastError
+  } else if (action === 'export') {
+    await customParts.exportPart(platform, partId)
+    actionError.value = customParts.lastError
+  } else {
+    pendingDelete.value = { id: partId, name: customParts.get(partId)?.pkg.manifest.name ?? partId }
+  }
+}
+
+const pendingDelete = ref<{ id: string; name: string } | null>(null)
+
+async function confirmDelete() {
+  const target = pendingDelete.value
+  pendingDelete.value = null
+  if (target && !(await customParts.remove(platform, target.id))) {
+    actionError.value = customParts.lastError
+  }
+}
 
 watch(
   () => editorStore.partsSearchFocusTick,
@@ -117,8 +162,17 @@ watch(
 
     <!-- Parts grid grouped by category -->
     <div class="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <p
+        v-if="actionError"
+        class="mb-2 rounded-md bg-status-error/10 px-2 py-1.5 text-xs text-status-error"
+      >
+        {{ actionError }}
+      </p>
       <div v-if="groupedSections.length === 0" class="py-10 text-center text-xs text-cirku-muted">
-        No parts match "{{ searchQuery.trim() }}".
+        <template v-if="activeChip === 'mine' && !searchQuery.trim()"
+          >No custom parts yet.</template
+        >
+        <template v-else>No parts match "{{ searchQuery.trim() }}".</template>
       </div>
 
       <div v-else class="space-y-4">
@@ -135,10 +189,38 @@ watch(
               :disabled="simStore.isEditingLocked"
               @drag-start="handleDragStart"
               @quick-place="handleQuickPlace"
+              @custom-action="onCustomAction"
             />
           </div>
         </section>
       </div>
+
+      <button
+        type="button"
+        class="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-cirku-border-strong px-3 py-2 text-xs font-medium text-cirku-muted transition-colors hover:border-brand hover:text-brand"
+        @click="onNewPart"
+      >
+        <Plus class="size-3.5" />
+        New part
+      </button>
     </div>
+
+    <Dialog :open="pendingDelete !== null" @update:open="(open) => !open && (pendingDelete = null)">
+      <DialogContent class="sm:max-w-md border-cirku-border bg-cirku-panel">
+        <DialogHeader>
+          <DialogTitle class="text-[15px] font-semibold text-cirku-text"
+            >Delete custom part?</DialogTitle
+          >
+          <DialogDescription class="text-[13px] text-cirku-text">
+            "{{ pendingDelete?.name }}" will be removed from this PC. Projects that use it keep
+            their own copy.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="gap-2 sm:justify-end">
+          <Button variant="outline" size="sm" @click="pendingDelete = null">Cancel</Button>
+          <Button size="sm" @click="void confirmDelete()">Delete</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </aside>
 </template>

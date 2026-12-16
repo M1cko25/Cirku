@@ -199,3 +199,11 @@ export function instantiateGhostModel(cached: CachedPartModel): {
 export function clearModelCache(): void {
   modelCache.clear()
 }
+
+/** Parse GLB bytes without caching (Part Builder live preview; supports Meshopt). */
+export async function parseGlbBytes(bytes: Uint8Array): Promise<Group> {
+  await ensureMeshoptDecoder()
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  const gltf = await loader.parseAsync(buffer as ArrayBuffer, '')
+  return gltf.scene
+}

@@ -145,6 +145,13 @@ export {
   type WorldObstacleHit,
 } from './sdk'
 export {
+  BEHAVIOUR_TEMPLATE_LABELS,
+  BEHAVIOUR_TEMPLATE_PROPERTIES,
+  BEHAVIOUR_TEMPLATES,
+  createAliasBehaviour,
+  createTemplateBehaviour,
+  findTemplateOutputPin,
+  type BehaviourTemplateId,
   buildDhtResponsePulses,
   BUILTIN_ACTUATOR_BEHAVIOURS,
   BUILTIN_PART_BEHAVIOURS,

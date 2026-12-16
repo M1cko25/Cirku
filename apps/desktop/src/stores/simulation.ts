@@ -8,7 +8,8 @@ import {
   createAvrWorkerSimDevice,
   type AvrWorkerHandle,
 } from '@cirku/emulators'
-import { createDefaultBehaviourRegistry, partCatalog, type PartVisualState } from '@cirku/parts'
+import { createDefaultBehaviourRegistry, type PartVisualState } from '@cirku/parts'
+import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import type { PartInstance } from '@cirku/project-format'
 import type { ViewportBoardLedState } from '@cirku/scene'
 import {
@@ -32,6 +33,7 @@ import {
   type SerialOutputLine,
 } from '@/services/serialBuffer'
 import { getProjectBreadboardContacts } from '@/services/wireService'
+import { getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   appendSparklineSample,
   buildWorldSimulationFromProject,
@@ -45,6 +47,7 @@ import {
   type ZoneSparklineSample,
 } from '@/services/worldService'
 import { useCompilerStore } from '@/stores/compiler'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
@@ -244,7 +247,7 @@ export const useSimulationStore = defineStore('simulation', () => {
         parts,
         wires,
         contacts,
-        catalog: partCatalog,
+        catalog: getEffectiveManifestCatalog(),
         pinDrivers,
       })
       for (const led of solved.leds) {
@@ -397,6 +400,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     })
 
     const registry = createDefaultBehaviourRegistry()
+    registerCustomPartBehaviours(registry, useCustomPartsStore().packages)
     const hasInteractiveParts = projectStore.project.parts.some((p) => registry.has(p.partId))
     const canUseWorker = typeof Worker !== 'undefined' && !hasInteractiveParts
     const world = buildWorldSimulationFromProject(projectStore.project, 1)
@@ -441,7 +445,7 @@ export const useSimulationStore = defineStore('simulation', () => {
             boardPartInstanceId: board.id,
             parts: projectStore.project.parts,
             wires: projectStore.project.wires,
-            catalog: partCatalog,
+            catalog: getEffectiveManifestCatalog(),
             world,
             registry,
             seed: 1,

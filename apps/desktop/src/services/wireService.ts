@@ -1,4 +1,4 @@
-import { partCatalog, type PartManifest } from '@cirku/parts'
+import type { PartManifest } from '@cirku/parts'
 import {
   findOccupancyViolations,
   getOccupiedPinKeys,
@@ -7,6 +7,7 @@ import {
   WIRE_OCCUPIED_TOOLTIP,
 } from '@cirku/project-api'
 import type { PartInstance, PinRef, ProjectDocument, Wire } from '@cirku/project-format'
+import { getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   computeBreadboardContacts,
   isBreadboardPartId,
@@ -72,7 +73,7 @@ export function pickAutoWireColor(options: {
   existingSignalWireCount: number
   catalog?: ReadonlyMap<string, PartManifest>
 }): string {
-  const catalog = options.catalog ?? partCatalog
+  const catalog = options.catalog ?? getEffectiveManifestCatalog()
   const fromPart = options.parts.find((p) => p.id === options.from.partInstanceId)
   const toPart = options.to
     ? options.parts.find((p) => p.id === options.to!.partInstanceId)
@@ -118,7 +119,7 @@ export function formatPinEndpointLabel(part: PartInstance | undefined, pinId: st
 export function formatPinHoverTooltip(
   part: PartInstance | undefined,
   pinId: string,
-  catalog: ReadonlyMap<string, PartManifest> = partCatalog,
+  catalog: ReadonlyMap<string, PartManifest> = getEffectiveManifestCatalog(),
 ): { title: string; detail: string } {
   if (!part) return { title: pinId, detail: '' }
 
@@ -174,7 +175,7 @@ export interface WirePinInteractionState {
 export function getWirePinInteractionState(
   project: Pick<ProjectDocument, 'parts' | 'wires'>,
   pin: PinRef,
-  catalog: ReadonlyMap<string, PartManifest> = partCatalog,
+  catalog: ReadonlyMap<string, PartManifest> = getEffectiveManifestCatalog(),
 ): WirePinInteractionState {
   const part = project.parts.find((p) => p.id === pin.partInstanceId)
   const baseTooltip = formatPinHoverTooltip(part, pin.pinId, catalog)
@@ -242,7 +243,7 @@ export interface ProjectNetSummary {
  */
 export function buildProjectNetsSummary(
   project: Pick<ProjectDocument, 'parts' | 'wires'>,
-  catalog: ReadonlyMap<string, PartManifest> = partCatalog,
+  catalog: ReadonlyMap<string, PartManifest> = getEffectiveManifestCatalog(),
 ): ProjectNetSummary[] {
   if (project.wires.length === 0) return []
 

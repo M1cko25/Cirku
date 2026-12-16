@@ -18,6 +18,7 @@ import {
   writeProjectFile,
 } from '@/services/projectFileService'
 import { buildOccupancyProblems } from '@/services/wireService'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import type {
@@ -33,6 +34,7 @@ import type {
 export const useProjectFilesStore = defineStore('projectFiles', () => {
   const projectStore = useProjectStore()
   const editorStore = useEditorStore()
+  const customPartsStore = useCustomPartsStore()
 
   const currentFilePath = ref<string | null>(null)
   const isSaving = ref(false)
@@ -101,7 +103,11 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     isSaving.value = true
     saveError.value = null
     try {
-      await writeProjectFile(platform, targetPath, projectStore.project)
+      await writeProjectFile(
+        platform,
+        targetPath,
+        customPartsStore.withEmbeddedParts(projectStore.project),
+      )
       currentFilePath.value = targetPath
       projectStore.markSaved()
       lastBackedUpVersion = projectStore.version
@@ -163,6 +169,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       openError.value = result.error
       return false
     }
+    customPartsStore.registerEmbedded(result.project)
     projectStore.load(result.project)
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
@@ -241,6 +248,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     const snapshot = recoveryPrompt.value
     if (!snapshot) return
     recoveryPrompt.value = null
+    customPartsStore.registerEmbedded(snapshot.project)
     projectStore.load(snapshot.project, { dirty: true })
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
@@ -250,7 +258,11 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     saveError.value = null
     lastBackedUpVersion = projectStore.version
     try {
-      await saveRecoveryBackup(platform, projectStore.project, null)
+      await saveRecoveryBackup(
+        platform,
+        customPartsStore.withEmbeddedParts(projectStore.project),
+        null,
+      )
     } catch {
       // Non-fatal: the previous backup remains on disk.
     }
@@ -265,7 +277,11 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     if (!projectStore.isDirty || recoveryPrompt.value) return false
     if (projectStore.version === lastBackedUpVersion) return false
     try {
-      await saveRecoveryBackup(platform, projectStore.project, currentFilePath.value)
+      await saveRecoveryBackup(
+        platform,
+        customPartsStore.withEmbeddedParts(projectStore.project),
+        currentFilePath.value,
+      )
       lastBackedUpVersion = projectStore.version
       return true
     } catch {

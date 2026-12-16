@@ -142,7 +142,7 @@ export function base64ToUint8Array(base64: string): Uint8Array {
   return out
 }
 
-function createConfiguredWebIO(): WebIO {
+export function createConfiguredWebIO(): WebIO {
   return new WebIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
     'meshopt.decoder': MeshoptDecoder,
     'meshopt.encoder': MeshoptEncoder,

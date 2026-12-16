@@ -46,12 +46,28 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
   },
 }
 
+/**
+ * Custom boards "based on" a library board (step 3.9, e.g. gizDuino based on Uno) compile and run
+ * as that board. Set by the customParts store.
+ */
+let customBoardAliases: ReadonlyMap<string, string> = new Map()
+
+export function setCustomBoardAliases(aliases: ReadonlyMap<string, string>) {
+  customBoardAliases = aliases
+}
+
+function resolveBoardPartId(partId: string): string {
+  return Object.hasOwn(ARDUINO_BOARD_SPECS, partId)
+    ? partId
+    : (customBoardAliases.get(partId) ?? partId)
+}
+
 export function getArduinoBoardSpec(partId: string): ArduinoBoardSpec | null {
-  return ARDUINO_BOARD_SPECS[partId] ?? null
+  return ARDUINO_BOARD_SPECS[resolveBoardPartId(partId)] ?? null
 }
 
 export function isArduinoBoardPartId(partId: string): boolean {
-  return Object.hasOwn(ARDUINO_BOARD_SPECS, partId)
+  return Object.hasOwn(ARDUINO_BOARD_SPECS, resolveBoardPartId(partId))
 }
 
 /** Default Blink sketch placed into every new Arduino board (Wiring and Running v1). */
