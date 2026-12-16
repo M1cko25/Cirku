@@ -14,6 +14,8 @@ export default defineConfigWithVueTs(
       'tools/**',
       'vault/**',
       'supabase/**',
+      // Local benchmark output (tools/perf/sim-bench.mjs), git-ignored
+      'apps/desktop/perf/.bench/**',
     ],
   },
   pluginVue.configs['flat/recommended'],
