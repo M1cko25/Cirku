@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMockPlatform } from '@cirku/ui'
 import type { CirkuSupabase, User } from '@cirku/supabase-client'
 import { resetSupabaseForTests, setSupabaseForTests } from '@/services/cloud/supabaseService'
+import { resetStorageCleanupForTests } from '@/services/cloud/storageCleanupService'
 import { CLOUD_SYNC_APP_DATA_PATH } from '@/services/cloud/cloudProjectsService'
 import { useAuthStore } from '@/stores/auth'
 import { useCloudSyncStore } from '@/stores/cloudSync'
@@ -18,11 +19,13 @@ function fakeClient(rpcResults: RpcResult[], cloudDocument?: unknown) {
       : { data: 0, error: null },
   )
   const single = vi.fn(async () => ({ data: { document: cloudDocument }, error: null }))
+  const invoke = vi.fn(async () => ({ data: { removed: 0 }, error: null }))
   const client = {
     rpc,
     from: () => ({ select: () => ({ eq: () => ({ single }) }) }),
+    functions: { invoke },
   } as unknown as CirkuSupabase
-  return { client, rpc }
+  return { client, rpc, invoke }
 }
 
 function saves(rpc: { mock: { calls: unknown[][] } }) {
@@ -41,7 +44,30 @@ describe('cloud sync store', () => {
     auth.user = { id: 'user-1', email: 'me@example.com' } as User
   })
 
-  afterEach(() => resetSupabaseForTests())
+  afterEach(() => {
+    resetSupabaseForTests()
+    resetStorageCleanupForTests()
+  })
+
+  it('uploads models again and retries once when storage cleanup removed one', async () => {
+    const { client, rpc, invoke } = fakeClient([
+      { data: null, error: { message: 'asset_missing:user-1/abc.glb' } },
+      { data: { status: 'ok', project_id: 'p1', version_id: 'v1', created_at: 'x' }, error: null },
+    ])
+    setSupabaseForTests(client)
+    const platform = createMockPlatform({ saveFileDialog: async () => '/Docs/Room.cirku' })
+    const cloud = useCloudSyncStore()
+    cloud.init(platform)
+    useProjectStore().run('rename_project', { name: 'Room' })
+    await useProjectFilesStore().saveProject(platform)
+    await flush()
+    cloud.resolveKeepPrompt(true)
+    await vi.waitFor(() => expect(cloud.syncState).toBe('synced'))
+    expect(saves(rpc)).toHaveLength(2)
+    expect(cloud.syncError).toBeNull()
+    // A sync may prune versions: ask the server to remove freed files (throttled).
+    expect(invoke).toHaveBeenCalledWith('storage-cleanup', { method: 'POST' })
+  })
 
   it('counts edits not yet in the cloud for the sign-out confirmation', async () => {
     const { client } = fakeClient([

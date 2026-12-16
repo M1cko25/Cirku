@@ -90,6 +90,7 @@ async function ensureUploaded(
   ownerId: string,
   projectId: string | null,
   item: InlineBinary,
+  forceUpload: boolean,
 ): Promise<string> {
   // Check the size before decoding so a huge model fails fast with a clear message.
   assertUploadSize(
@@ -99,11 +100,15 @@ async function ensureUploaded(
   )
   const bytes = base64ToBytes(item.base64)
   const path = `${ownerId}/${await sha256Hex(bytes)}.${item.ext}`
-  const { data: existing } = await client
-    .from('assets')
-    .select('id')
-    .eq('storage_path', `${MODELS_BUCKET}/${path}`)
-    .maybeSingle()
+  // The asset row means "already uploaded". After a storage cleanup said the file is gone
+  // (AssetMissingError), upload again regardless (ADR-039).
+  const { data: existing } = forceUpload
+    ? { data: null }
+    : await client
+        .from('assets')
+        .select('id')
+        .eq('storage_path', `${MODELS_BUCKET}/${path}`)
+        .maybeSingle()
   if (!existing) {
     const { error: uploadError } = await client.storage
       .from(MODELS_BUCKET)
@@ -134,10 +139,11 @@ export async function toCloudDocument(
   doc: ProjectDocument,
   ownerId: string,
   projectId: string | null,
+  options: { forceUpload?: boolean } = {},
 ): Promise<ProjectDocument> {
   const copy = structuredClone(doc) as ProjectDocument
   for (const item of collectBinaries(copy)) {
-    item.set(await ensureUploaded(client, ownerId, projectId, item))
+    item.set(await ensureUploaded(client, ownerId, projectId, item, options.forceUpload ?? false))
   }
   return copy
 }

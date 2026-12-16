@@ -4,6 +4,7 @@ import type { Platform } from '@cirku/ui'
 import type { ProjectDocument } from '@cirku/project-format'
 import {
   asLocalCopy,
+  AssetMissingError,
   deleteCloudProject,
   fetchStorageUsed,
   fetchVersionDocument,
@@ -22,6 +23,7 @@ import {
   type CloudVersionRow,
 } from '@/services/cloud/cloudProjectsService'
 import { uploadProjectThumbnail } from '@/services/cloud/cloudAssetsService'
+import { requestStorageCleanup } from '@/services/cloud/storageCleanupService'
 import { assertDocumentSize, CLOUD_LIMITS, isLimitError } from '@/services/cloud/cloudLimits'
 import { fromCloudDocument, toCloudDocument } from '@/services/cloud/cloudDocument'
 import { captureViewportThumbnail } from '@/services/viewportCapture'
@@ -295,23 +297,35 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     syncError.value = null
     try {
       const entry = await entryFor(platform, document.id)
-      const cloudDoc = await toCloudDocument(
-        platform,
-        client,
-        document,
-        userId,
-        entry.projectId ?? null,
-      )
-      assertDocumentSize(JSON.stringify(cloudDoc))
-      const result = await saveProjectVersion(client, {
-        localId: document.id,
-        title: document.name,
-        document: cloudDoc,
-        deviceName: await getDeviceName(platform),
-        baseVersionId: entry.baseVersionId ?? null,
-        force,
-        remixedFromSlug: entry.projectId ? undefined : entry.remixedFromSlug,
-      })
+      const save = async (forceUpload: boolean) => {
+        const cloudDoc = await toCloudDocument(
+          platform,
+          client,
+          document,
+          userId,
+          entry.projectId ?? null,
+          { forceUpload },
+        )
+        assertDocumentSize(JSON.stringify(cloudDoc))
+        return saveProjectVersion(client, {
+          localId: document.id,
+          title: document.name,
+          document: cloudDoc,
+          deviceName: await getDeviceName(platform),
+          baseVersionId: entry.baseVersionId ?? null,
+          force,
+          remixedFromSlug: entry.projectId ? undefined : entry.remixedFromSlug,
+        })
+      }
+      let result: Awaited<ReturnType<typeof save>>
+      try {
+        result = await save(false)
+      } catch (err) {
+        // Storage cleanup removed (or is removing) a model this save skipped uploading: upload it
+        // again and retry once (ADR-039).
+        if (!(err instanceof AssetMissingError)) throw err
+        result = await save(true)
+      }
       pending = null
       clearRetry()
       if (result.status === 'conflict') {
@@ -334,6 +348,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
         }
       }
       void afterSynced(platform, result.projectId)
+      void requestStorageCleanup(client) // pruned versions may have freed files (throttled)
       return true
     } catch (err) {
       if (isOfflineError(err)) {
@@ -535,6 +550,8 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     if (!client) return
     try {
       await deleteCloudProject(client, row.id)
+      // Its files are queued for removal and no longer count; remove them now (ADR-039).
+      void requestStorageCleanup(client, { force: true })
       const map = await getMap(platform)
       for (const [key, entry] of Object.entries(map)) {
         if (entry.projectId === row.id) {
@@ -604,6 +621,12 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     }
   }
 
+  /** Signed in: lets the server remove files nothing uses any more (throttled, ADR-039). */
+  function cleanUpStorage(platform: Platform) {
+    const client = getSupabase(platform)
+    if (client && auth.isSignedIn) void requestStorageCleanup(client)
+  }
+
   async function refreshStorageUsed(platform: Platform) {
     const client = getSupabase(platform)
     if (!client || !auth.isSignedIn) {
@@ -656,6 +679,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     closeHistory,
     openVersionAsCopy,
     refreshStorageUsed,
+    cleanUpStorage,
     rememberRemix,
     entryFor,
     updateEntry,

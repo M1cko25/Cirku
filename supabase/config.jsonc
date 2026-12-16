@@ -467,7 +467,10 @@
   // calls it with the publishable key), POST checks the caller itself.
   "functions": {
     "share": { "verify_jwt": false },
-    "delete-account": { "verify_jwt": true }
+    "delete-account": { "verify_jwt": true },
+    // ADR-039: checks the caller itself (signed-in user, or the service role / secret key for a
+    // scheduled run); off at the gateway so a non-JWT secret key also works.
+    "storage-cleanup": { "verify_jwt": false }
   },
 
   "edge_runtime": {

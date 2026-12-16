@@ -7,9 +7,7 @@ updated: 2026-12-16
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 4 — Supabase backend.** Steps 4.0a, 4.0b and 4.1–4.9 are done (4.0a sim speed finished on branch `phase-4/sim-speed`, waiting for review). 4.0a/4.0b are
-merged into `main` (PR #19). Steps 4.1–4.9 (accounts and cloud) are on branch `phase-4/cloud` (pushed; `main` merged in),
-waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
+**Phase 4 — Supabase backend.** Steps 4.0a, 4.0b and 4.1–4.9 are done. 4.0a (web worker) and 4.0b are in `main` (PR #19); 4.1–4.9 accounts and cloud (PR #20), sign-out confirmation (PR #21) and storage cleanup (PR #22) are in `main`. The 4.0a sim-speed follow-up is on `phase-4/sim-speed` (pushed, `main` merged in), waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
@@ -19,9 +17,16 @@ Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[D
 - **Bug fixed on the way:** every ATmega2560 (Mega) sketch was boot-looping (data space 0x100 bytes too small). Mega Blink now blinks.
 - New: `tools/perf/sim-bench.mjs` (repeatable Node benchmark, `--baseline <checkout>` / `--ab` / `--digest`), fixtures with the app's compiled perf sketch and Blink hexes.
 
+Earlier, 2026-12-16 — Claude (Opus 5.5), Orca worker: **storage cleanup** (no UI) on `phase-4/storage-cleanup`, ADR-039.
+- Deleted projects', versions', models' and parts' files are queued by triggers and removed by the new `storage-cleanup` Edge Function (Storage API), only when nothing of the owner still refers to them; queued files stop counting in Settings → Account at once.
+- `share` now signs only the owner's files. 31 RLS/integration tests pass on the local stack; nothing deployed.
+- **To deploy (Mico):** `npx supabase db push` (migration `20261216190000_storage_cleanup.sql`), `npx supabase functions deploy storage-cleanup --no-verify-jwt`, `npx supabase functions deploy share --no-verify-jwt`, then a new app build. Optional: a schedule POSTing to `/functions/v1/storage-cleanup` with the secret key.
+
 ## Next step
 1. Mico: review `phase-4/sim-speed` and open/merge the PR (workers may not open PRs).
-2. Then Phase 5 per [[Implementation Phases]].
+2. Mico: deploy storage cleanup if not done yet: `npx supabase db push` (migration `20261216190000_storage_cleanup.sql`), `npx supabase functions deploy storage-cleanup --no-verify-jwt`, `npx supabase functions deploy share --no-verify-jwt`, then a new app build.
+3. Mico: the cloud setup list below (only needed to use accounts outside the local stack).
+4. Then Phase 5 per [[Implementation Phases]].
 
 ## Mico's setup for the cloud project (from [[Accounts and Cloud v1]], ADR-033 to ADR-038)
 - **Supabase dashboard → Authentication → URL Configuration:** add `cirku://auth-callback` to Redirect URLs.
@@ -51,6 +56,6 @@ Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[D
 
 ## Branches / repos
 - https://github.com/M1cko25/Cirku (public). **SHA-256 object format**: a local `git init` must use `--object-format=sha256`.
-- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19), accounts and cloud 4.1–4.9 (PR #20), sign-out confirmation (PR #21).
-- `phase-4/sim-speed`: 4.0a sim speed (ADR-040), from `main` b9b9037, pushed; PR to `main` waiting for Mico.
+- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19), accounts and cloud 4.1–4.9 (PR #20), sign-out confirmation (PR #21), storage cleanup (PR #22).
+- `phase-4/sim-speed`: 4.0a sim speed (ADR-040), from `main` b9b9037 (`main` 1c6468c merged in), pushed; PR to `main` waiting for Mico.
 - `phase-4/sim-remeasure` (idle re-measure note, not merged) is superseded by `phase-4/sim-speed`'s numbers.

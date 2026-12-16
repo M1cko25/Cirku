@@ -31,7 +31,7 @@ Cirku/
     cirku-mcp/                local MCP server binary (stdio), shipped as a Tauri sidecar
   supabase/
     migrations/               SQL migrations (tables, RLS, buckets)
-    functions/                Edge Functions: share, delete-account (ai-proxy in Phase 6)
+    functions/                Edge Functions: share, delete-account, storage-cleanup (ai-proxy in Phase 6)
     tests/                    RLS tests against the local stack (npm run test:rls)
   tools/blender/              part model pipeline (see [[3D Asset Plan]])
   assets-src/                 .blend sources (Git LFS)
@@ -117,7 +117,7 @@ Full schema: [[ERD]] / `cirku.dbml` (ADR-033). Summary:
 | `ai_usage` | user_id, tokens, cost, created_at | owner read; no client writes |
 
 Buckets (path `{uid}/...` inside each): `models` (private, 50 MB), `thumbnails` (public read, 1 MB), `parts` (owner + shared read, 20 MB).
-Edge Functions: `share` (create link as the user; public read of a shared project, ADR-037) and `delete-account`.
+Edge Functions: `share` (create link as the user; public read of a shared project, ADR-037), `delete-account`, and `storage-cleanup` (removes the files of deleted projects, versions, models and parts, ADR-039).
 Limits: `cirku_limits()` (ADR-038). Sync model: ADR-034; cloud documents and asset refs: ADR-035; session and deep links: ADR-036.
 `compile_jobs`, `compile_artifacts` and the `builds` bucket were removed from [[ERD]] by ADR-008.
 

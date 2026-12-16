@@ -9,6 +9,7 @@ import {
   type PartVisibility,
 } from '@/services/cloud/cloudPartsService'
 import { cloudErrorMessage, getSupabase, getSupabaseEnv } from '@/services/cloud/supabaseService'
+import { requestStorageCleanup } from '@/services/cloud/storageCleanupService'
 import { useAuthStore } from '@/stores/auth'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useToastsStore } from '@/stores/toasts'
@@ -61,6 +62,7 @@ export const useCloudPartsStore = defineStore('cloudParts', () => {
     try {
       if (next === 'only-me') {
         await removeCloudPart(client, userId, partId)
+        void requestStorageCleanup(client, { force: true })
       } else if (current === 'only-me') {
         progress.value = { ...progress.value, [partId]: 0 }
         await uploadCustomPart(client, env, userId, record.pkg, next, (f) => {

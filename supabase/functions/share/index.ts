@@ -30,6 +30,9 @@ async function openShare(slug: string): Promise<Response> {
     return errorJson(404, 'not_found', 'This share link was switched off or does not exist.')
   }
   const share = data as Record<string, unknown>
+  // Sign only files in the owner's own folder: a document cannot borrow someone else's file (ADR-039).
+  const { data: owner } = await admin.rpc('share_owner', { p_slug: slug })
+  const ownerPrefix = typeof owner === 'string' ? `${owner}/` : null
   const signed: Record<string, string> = {}
   const byBucket = new Map<string, Map<string, string>>()
   for (const ref of collectRefs(share.document as Record<string, unknown>)) {
@@ -37,7 +40,8 @@ async function openShare(slug: string): Promise<Response> {
     const slash = rest.indexOf('/')
     if (slash <= 0) continue
     const bucket = rest.slice(0, slash)
-    if (bucket !== 'models') continue
+    if (bucket !== 'models' || !ownerPrefix) continue
+    if (!rest.slice(slash + 1).startsWith(ownerPrefix)) continue
     if (!byBucket.has(bucket)) byBucket.set(bucket, new Map())
     byBucket.get(bucket)!.set(rest.slice(slash + 1), ref)
   }
