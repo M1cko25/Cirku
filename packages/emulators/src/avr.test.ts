@@ -309,6 +309,30 @@ describe('AvrEmulator (ATmega2560)', () => {
   })
 })
 
+describe('AvrEmulator (ATmega2560)', () => {
+  it('runs the Arduino Blink sketch compiled for the Mega without resetting (stack at RAMEND 0x21FF)', () => {
+    // The default Blink as the app compiles it for a Mega 2560 (arduino:avr:mega). Before the
+    // data space covered 0x2100-0x21FF, every RET read the stack outside the array and the MCU
+    // reset about every 330 cycles, so D13 never toggled.
+    const hex = readFileSync(new URL('./fixtures/blink-mega2560.hex', import.meta.url), 'utf8')
+    const emu = new AvrEmulator({ mcu: 'atmega2560', deviceId: 'mega-1' })
+    expect(emu.cpu.data.length).toBe(0x2200)
+    emu.loadHex(hex)
+    const d13: { timeNs: bigint; level: boolean | null }[] = []
+    for (let i = 0; i < 2600; i++) {
+      for (const ev of emu.runSlice(1_000_000n)) {
+        if (ev.type === 'pin:change' && ev.pinId === 'D13') d13.push(ev)
+      }
+    }
+    // pinMode(OUTPUT) gives output_low, then HIGH/LOW every 500 ms.
+    const levels = d13.filter((e) => e.level !== null)
+    expect(levels.length).toBeGreaterThanOrEqual(5)
+    const highs = levels.filter((e) => e.level === true).map((e) => Number(e.timeNs) / 1e6)
+    expect(highs[1]! - highs[0]!).toBeGreaterThan(990)
+    expect(highs[1]! - highs[0]!).toBeLessThan(1010)
+  })
+})
+
 describe('Comlink worker RPC layer', () => {
   it('runs the Serial "hello" fixture over Comlink MessageChannel + SimScheduler', async () => {
     const channel = new MessageChannel()

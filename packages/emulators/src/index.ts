@@ -13,6 +13,7 @@ export {
 } from './avr/profiles'
 export {
   AvrEmulator,
+  type AvrCoreLoop,
   type AvrEmulatorOptions,
   type AvrI2cSlaveHandler,
   type AvrPinCycleListener,

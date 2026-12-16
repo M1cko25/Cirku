@@ -3,12 +3,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as Comlink from 'comlink'
 import { describe, expect, it } from 'vitest'
-import { partCatalog } from '@cirku/parts'
-import { computeBreadboardContacts } from '@cirku/parts/breadboard'
-import { IDENTITY_TRANSFORM, type PartInstance, type Wire } from '@cirku/project-format'
 import { SimSessionCore, SOLVE_EVERY_SLICES } from './simSessionCore'
 import { createSimWorkerTarget, type SimRunnerClock, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot } from './simTypes'
+import {
+  pirDht22Config as makeConfig,
+  runSnapshots,
+  snapshotDigest,
+  threeBoardConfig as makeThreeBoardConfig,
+} from './fixtures/pirDht22'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 /** Real Adafruit DHT22 + PIR sketch, prebuilt for the Phase 3 exit gate. */
@@ -17,101 +20,18 @@ const PIR_DHT22_HEX = readFileSync(
   'utf8',
 )
 
-function makePart(
-  id: string,
-  partId: string,
-  properties: Record<string, unknown> = {},
-  position: [number, number, number] = [0, 0, 0],
-): PartInstance {
-  return {
-    id,
-    partId,
-    name: id,
-    transform: { ...IDENTITY_TRANSFORM, position },
-    properties,
-    pinLabels: {},
-  } as PartInstance
-}
-
-function wire(id: string, a: string, ap: string, b: string, bp: string): Wire {
-  return {
-    id,
-    from: { partInstanceId: a, pinId: ap },
-    to: { partInstanceId: b, pinId: bp },
-    color: '#e5484d',
-    bends: [],
-  }
-}
-
-/** Uno + DHT22 (D2) + PIR (D3) with a walking person and a fast day/night cycle (4 s = 24 h). */
 function pirDht22Config(seed = 1): SimSessionConfig {
-  const parts = [
-    makePart('uno-1', 'uno'),
-    makePart('dht-1', 'dht22', { model: 'DHT22' }, [0, 0.5, 0]),
-    makePart(
-      'pir-1',
-      'pir_hcsr501',
-      { delay_s: 0.35, retrigger: false, range_m: 3.0, fov_deg: 60 },
-      [0, 0.8, 0],
-    ),
-  ]
-  const wires = [
-    wire('w1', 'uno-1', '5V', 'dht-1', 'VCC'),
-    wire('w2', 'uno-1', 'GND_1', 'dht-1', 'GND'),
-    wire('w3', 'uno-1', 'D2', 'dht-1', 'DATA'),
-    wire('w4', 'uno-1', 'IOREF', 'pir-1', 'VCC'),
-    wire('w5', 'uno-1', 'GND_2', 'pir-1', 'GND'),
-    wire('w6', 'pir-1', 'OUT', 'uno-1', 'D3'),
-  ]
-  const manifests = ['uno', 'dht22', 'pir_hcsr501'].map((id) => partCatalog.get(id)!)
-  return {
+  return makeConfig(PIR_DHT22_HEX, seed)
+}
+
+const fixture = (name: string) =>
+  readFileSync(join(__dirname, '../../../../packages/emulators/src/fixtures', name), 'utf8')
+
+function threeBoardConfig(seed = 1): SimSessionConfig {
+  return makeThreeBoardConfig(
+    { uno: PIR_DHT22_HEX, nano: fixture('blink-nano.hex'), mega: fixture('blink-mega2560.hex') },
     seed,
-    parts,
-    wires,
-    contacts: computeBreadboardContacts(
-      parts.map((p) => ({
-        id: p.id,
-        partId: p.partId,
-        position: p.transform.position,
-        rotation: p.transform.rotation,
-      })),
-    ),
-    manifests,
-    boards: [{ id: 'uno-1', partId: 'uno', mcu: 'atmega328p', hex: PIR_DHT22_HEX }],
-    customBehaviours: [],
-    world: {
-      environment: {
-        temperatureC: 22,
-        humidityPct: 58,
-        lightLux: 200,
-        dayNight: {
-          enabled: true,
-          startHour: 3,
-          dayLengthPreset: 'custom',
-          dayLengthSimSeconds: 4,
-        },
-        people: [
-          {
-            id: '00000000-0000-4000-8000-000000000001',
-            name: 'Person',
-            waypoints: [
-              [-2, 0, 1],
-              [2, 0, 1],
-            ],
-            speedPreset: 'run',
-            speedMps: 2,
-            loopMode: 'once',
-            paused: false,
-            visible: true,
-          },
-        ],
-      },
-      scene: { models: [] },
-    },
-    pressedButtons: [],
-    potRatios: {},
-    benchSupplies: {},
-  }
+  )
 }
 
 interface SerialCapture {
@@ -204,6 +124,29 @@ describe('SimSessionCore (simulation worker core, ADR-031)', () => {
       target.dispose()
     }
   }, 60_000)
+
+  it('optimised path (table-decoded AVR loop, reused solves) gives identical snapshots to the old path', () => {
+    // Old path = avr8js's stock instruction loop + re-solving the circuit every time (before the
+    // sim-speed work). Same seed and inputs -> every snapshot identical: serial bytes and their
+    // sim times, LEDs, visuals, pin readings, board LEDs, badges.
+    for (const config of [pirDht22Config(3), threeBoardConfig(5)]) {
+      const old = runSnapshots(config, { avrCore: 'avr8js', reuseSolve: false })
+      const optimised = runSnapshots(config, {})
+      expect(optimised.length).toBe(old.length)
+      expect(optimised).toEqual(old)
+      // The run did something worth comparing.
+      expect(old.some((s) => s.uart.length > 0)).toBe(true)
+      expect(old.some((s) => s.pinReadings !== undefined && s.seq > 1)).toBe(true)
+    }
+  }, 120_000)
+
+  it('matches the pre-optimisation code exactly (golden digests of every snapshot)', () => {
+    // Computed with `node tools/perf/sim-bench.mjs --digest --baseline <checkout>` on origin/main
+    // b9b9037 plus only the ATmega2560 data-space fix (f75d6a5), i.e. before any speed work: stock
+    // avr8js loop, old bridge and solve. The optimised code must give the same snapshots.
+    expect(snapshotDigest(runSnapshots(pirDht22Config(3)))).toBe('ca130a82')
+    expect(snapshotDigest(runSnapshots(threeBoardConfig(5)))).toBe('7c13f665')
+  }, 120_000)
 
   it('solves the circuit on a fixed simulated-time grid', () => {
     expect(SOLVE_EVERY_SLICES).toBeGreaterThan(0)
