@@ -81,7 +81,13 @@ async function onDelete() {
       </div>
 
       <div class="flex items-center gap-2">
-        <Button variant="outline" size="sm" @click="void auth.signOut(platform)">Sign out</Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="account-sign-out"
+          @click="auth.requestSignOut()"
+          >Sign out</Button
+        >
         <Button
           v-if="!confirmingDelete"
           variant="outline"

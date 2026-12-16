@@ -43,6 +43,35 @@ describe('cloud sync store', () => {
 
   afterEach(() => resetSupabaseForTests())
 
+  it('counts edits not yet in the cloud for the sign-out confirmation', async () => {
+    const { client } = fakeClient([
+      { data: { status: 'ok', project_id: 'p1', version_id: 'v1', created_at: 'x' }, error: null },
+      { data: null, error: { message: 'Failed to fetch' } },
+    ])
+    setSupabaseForTests(client)
+    const platform = createMockPlatform({ saveFileDialog: async () => '/Docs/Room.cirku' })
+    const cloud = useCloudSyncStore()
+    cloud.init(platform)
+    const files = useProjectFilesStore()
+    const project = useProjectStore()
+
+    project.run('rename_project', { name: 'Room' })
+    expect(cloud.unsyncedChanges).toBe(0) // not kept in the cloud yet
+    await files.saveProject(platform)
+    await flush()
+    cloud.resolveKeepPrompt(true)
+    await vi.waitFor(() => expect(cloud.syncState).toBe('synced'))
+    expect(cloud.unsyncedChanges).toBe(0)
+
+    project.run('rename_project', { name: 'Room 2' })
+    project.run('rename_project', { name: 'Room 3' })
+    expect(cloud.unsyncedChanges).toBe(2) // unsaved edits
+
+    await files.saveProject(platform) // saved, but the cloud is unreachable
+    await vi.waitFor(() => expect(cloud.syncState).toBe('offline'))
+    expect(cloud.unsyncedChanges).toBe(2)
+  })
+
   it('lists only my own projects in Open from cloud', async () => {
     const eq = vi.fn(() => ({ order: async () => ({ data: [], error: null }) }))
     const client = {

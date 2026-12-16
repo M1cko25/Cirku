@@ -48,3 +48,21 @@ it('a read-only shared project only accepts World panel changes', () => {
   store.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno' })
   expect(store.project.parts).toHaveLength(1)
 })
+
+it('counts edits, not camera moves, saves or no-op code edits', () => {
+  const store = useProjectStore()
+  store.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno' })
+  store.setCamera({ preset: 'top', position: [0, 0.5, 0.001], target: [0, 0, 0] })
+  store.markSaved()
+  expect(store.editCount).toBe(1)
+  store.undo()
+  store.redo()
+  expect(store.editCount).toBe(3)
+  store.setFileContent('sketch.ino', 'void setup() {}')
+  store.setFileContent('sketch.ino', 'void setup() {}')
+  expect(store.editCount).toBe(4)
+  expect(store.undo()).toBe(true)
+  store.undo()
+  expect(store.undo()).toBe(false) // nothing left: not an edit
+  expect(store.editCount).toBe(5)
+})

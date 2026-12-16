@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { Loader2, PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import SignInDialog from '@/components/account/SignInDialog.vue'
+import SignOutDialog from '@/components/account/SignOutDialog.vue'
 import CloudPrompts from '@/components/cloud/CloudPrompts.vue'
 import ReadOnlyBanner from '@/components/cloud/ReadOnlyBanner.vue'
 import ShareDialog from '@/components/cloud/ShareDialog.vue'
@@ -258,6 +259,7 @@ watch(
       <SettingsDialog />
       <CoreDownloadDialog />
       <SignInDialog />
+      <SignOutDialog />
       <CloudPrompts />
       <ShareDialog />
       <OpenFromCloudDialog />
