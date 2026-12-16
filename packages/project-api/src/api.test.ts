@@ -20,6 +20,26 @@ function populated() {
     from: { partInstanceId: 'uno-1', pinId: 'D13' },
     to: { partInstanceId: 'led-1', pinId: 'anode' },
   })
+  api.run('add_zone', {
+    id: 'z1',
+    name: 'Room',
+    shape: { kind: 'box', min: [-1, 0, -1], max: [1, 2, 1] },
+    fields: { temperatureC: 23, humidityPct: 50, lightLux: 400, soilMoisturePct: 40 },
+    enabled: true,
+  })
+  api.run('add_person', {
+    id: 'person-1',
+    name: 'Person 1',
+    waypoints: [
+      [-1, 0, 1],
+      [1, 0, 1],
+    ],
+    speedPreset: 'walk',
+    speedMps: 1.2,
+    loopMode: 'ping-pong',
+    paused: false,
+    visible: true,
+  })
   const withDevice = {
     ...api.project,
     devices: [
@@ -90,6 +110,69 @@ const cases: [string, Invocation][] = [
     },
   ],
   ['unregister_device', { name: 'unregister_device', input: { partInstanceId: 'uno-1' } }],
+  [
+    'update_environment',
+    {
+      name: 'update_environment',
+      input: {
+        temperatureC: 28,
+        dayNight: {
+          enabled: true,
+          startHour: 8,
+          dayLengthPreset: '1m',
+          dayLengthSimSeconds: 60,
+        },
+      },
+    },
+  ],
+  [
+    'add_zone',
+    {
+      name: 'add_zone',
+      input: {
+        id: 'z2',
+        name: 'Plant pot',
+        shape: { kind: 'box', min: [0, 0, 0], max: [0.4, 0.4, 0.4] },
+        fields: { soilMoisturePct: 75 },
+        enabled: true,
+      },
+    },
+  ],
+  [
+    'update_zone',
+    {
+      name: 'update_zone',
+      input: { id: 'z1', name: 'Kitchen', fields: { temperatureC: 27 } },
+    },
+  ],
+  ['remove_zone', { name: 'remove_zone', input: { id: 'z1' } }],
+  [
+    'add_person',
+    {
+      name: 'add_person',
+      input: {
+        id: 'person-2',
+        name: 'Person 2',
+        waypoints: [
+          [0, 0, 0],
+          [0, 0, 2],
+        ],
+        speedPreset: 'run',
+        speedMps: 2.6,
+        loopMode: 'loop',
+        paused: false,
+        visible: true,
+      },
+    },
+  ],
+  [
+    'update_person',
+    {
+      name: 'update_person',
+      input: { id: 'person-1', paused: true, speedPreset: 'slow', speedMps: 0.7 },
+    },
+  ],
+  ['remove_person', { name: 'remove_person', input: { id: 'person-1' } }],
 ]
 
 describe('commands: execute, undo, redo', () => {

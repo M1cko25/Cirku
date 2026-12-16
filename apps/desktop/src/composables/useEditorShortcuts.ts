@@ -67,8 +67,24 @@ export function useEditorShortcuts() {
       }
     }
 
-    // Esc cancels placement or draft wire first, then exits fullscreen, then deselects.
+    // Enter finishes drawing a walking-person path (World and Custom Parts v1 B).
+    if (
+      event.key === 'Enter' &&
+      editorStore.drawingPathPersonId &&
+      !isEditableTarget(event.target)
+    ) {
+      event.preventDefault()
+      editorStore.stopDrawingPersonPath()
+      return
+    }
+
+    // Esc cancels placement, path drawing, or draft wire first, then exits fullscreen, then deselects.
     if (event.key === 'Escape') {
+      if (editorStore.drawingPathPersonId) {
+        event.preventDefault()
+        editorStore.stopDrawingPersonPath()
+        return
+      }
       if (editorStore.placing) {
         event.preventDefault()
         editorStore.cancelPlacing()

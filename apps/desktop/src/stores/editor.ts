@@ -34,6 +34,9 @@ export const useEditorStore = defineStore('editor', () => {
 
   const selectedPartId = ref<string | null>(null)
   const selectedWireId = ref<string | null>(null)
+  const selectedZoneId = ref<string | null>(null)
+  const selectedPersonId = ref<string | null>(null)
+  const drawingPathPersonId = ref<string | null>(null)
   const highlightedNetId = ref<string | null>(null)
   const draftWire = shallowRef<DraftWireState | null>(null)
   const hoveredWirePin = shallowRef<HoveredWirePin | null>(null)
@@ -155,6 +158,28 @@ export const useEditorStore = defineStore('editor', () => {
       selectedPartId.value = null
       highlightedNetId.value = null
     }
+  }
+
+  function selectZone(id: string | null) {
+    selectedZoneId.value = id
+  }
+
+  function selectPerson(id: string | null) {
+    selectedPersonId.value = id
+    if (drawingPathPersonId.value && drawingPathPersonId.value !== id) {
+      drawingPathPersonId.value = null
+    }
+  }
+
+  function startDrawingPersonPath(personId: string) {
+    selectedPersonId.value = personId
+    drawingPathPersonId.value = personId
+    draftWire.value = null
+    placing.value = null
+  }
+
+  function stopDrawingPersonPath() {
+    drawingPathPersonId.value = null
   }
 
   function toggleHighlightNet(netId: string | null) {
@@ -411,6 +436,9 @@ export const useEditorStore = defineStore('editor', () => {
     activeBottomTab,
     selectedPartId,
     selectedWireId,
+    selectedZoneId,
+    selectedPersonId,
+    drawingPathPersonId,
     highlightedNetId,
     draftWire,
     hoveredWirePin,
@@ -440,6 +468,10 @@ export const useEditorStore = defineStore('editor', () => {
     setBottomHeight,
     selectPart,
     selectWire,
+    selectZone,
+    selectPerson,
+    startDrawingPersonPath,
+    stopDrawingPersonPath,
     toggleHighlightNet,
     startDraftWire,
     addDraftWireBend,

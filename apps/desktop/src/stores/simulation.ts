@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   AvrEmulator,
   AvrPartRuntimeBridge,
@@ -9,16 +9,17 @@ import {
   type AvrWorkerHandle,
 } from '@cirku/emulators'
 import { createDefaultBehaviourRegistry, partCatalog, type PartVisualState } from '@cirku/parts'
+import type { PartInstance } from '@cirku/project-format'
 import type { ViewportBoardLedState } from '@cirku/scene'
 import {
   DEFAULT_SLICE_NS,
-  EnvironmentModel,
   makePinKey,
   SimScheduler,
   solveCircuit,
   WorldSimulation,
   type PinDriveInput,
   type PinDriverMode,
+  type WalkingPersonState,
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
 import { BuzzerAudioController } from '@/services/buzzerAudio'
@@ -31,6 +32,18 @@ import {
   type SerialOutputLine,
 } from '@/services/serialBuffer'
 import { getProjectBreadboardContacts } from '@/services/wireService'
+import {
+  appendSparklineSample,
+  buildWorldSimulationFromProject,
+  DEFAULT_SOIL_MOISTURE_PCT,
+  evaluateCurrentHour,
+  evaluatePeopleForProject,
+  evaluateSensorInspectorTelemetry,
+  getDayNightSettings,
+  syncWorldSimulationFromProject,
+  type SensorInspectorTelemetry,
+  type ZoneSparklineSample,
+} from '@/services/worldService'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -69,6 +82,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const baudRate = ref<number>(9600)
   const lineEnding = ref<SerialLineEnding>('\n')
   const lastError = ref<string | null>(null)
+  const sparklineByZoneId = ref<Record<string, ZoneSparklineSample[]>>({})
+  const worldEvalTick = ref(0)
 
   const isRunning = computed(() => status.value === 'running')
   const isPaused = computed(() => status.value === 'paused')
@@ -78,6 +93,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const formattedSimTime = computed(() => formatSimTime(simTimeNs.value))
 
   let scheduler: SimScheduler | null = null
+  let activeWorld: WorldSimulation | null = null
+  let lastSparklineRecordSec = -1
   let boardHandles: RunningBoardHandle[] = []
   let partBridges: AvrPartRuntimeBridge[] = []
   const buzzerAudio = new BuzzerAudioController()
@@ -123,7 +140,80 @@ export const useSimulationStore = defineStore('simulation', () => {
     lineEnding.value = next
   }
 
+  function recordSparklineSamples(nowNs: bigint) {
+    if (!activeWorld) return
+    const nowSec = Number(nowNs) / 1_000_000_000
+    if (lastSparklineRecordSec >= 0 && nowSec - lastSparklineRecordSec < 0.45) return
+    lastSparklineRecordSec = nowSec
+
+    const nextHistory: Record<string, ZoneSparklineSample[]> = { ...sparklineByZoneId.value }
+    const globalSample = activeWorld.sampleEnvironment([1e6, 1e6, 1e6], nowNs)
+    nextHistory.global = appendSparklineSample(nextHistory.global ?? [], {
+      timeSec: nowSec,
+      temperatureC: globalSample.temperatureC,
+      humidityPct: globalSample.humidityPct,
+      lightLux: globalSample.lightLux,
+      soilMoisturePct: globalSample.soilMoisturePct,
+    })
+
+    for (const zone of projectStore.project.environment.zones ?? []) {
+      const env = projectStore.project.environment
+      nextHistory[zone.id] = appendSparklineSample(nextHistory[zone.id] ?? [], {
+        timeSec: nowSec,
+        temperatureC: zone.fields.temperatureC ?? globalSample.temperatureC,
+        humidityPct: zone.fields.humidityPct ?? env.humidityPct,
+        lightLux: zone.fields.lightLux ?? globalSample.lightLux,
+        soilMoisturePct:
+          zone.fields.soilMoisturePct ?? env.soilMoisturePct ?? DEFAULT_SOIL_MOISTURE_PCT,
+      })
+    }
+
+    sparklineByZoneId.value = nextHistory
+  }
+
+  // Sync live environment/zone/day-night/person edits into the running WorldSimulation immediately.
+  watch(
+    () => projectStore.project.environment,
+    () => {
+      if (activeWorld) {
+        syncWorldSimulationFromProject(activeWorld, projectStore.project, simTimeNs.value)
+        lastSparklineRecordSec = -1
+        recordSparklineSamples(simTimeNs.value)
+      }
+      worldEvalTick.value++
+    },
+    { deep: true },
+  )
+
+  const currentHourOfDay = computed(() => {
+    void worldEvalTick.value
+    return evaluateCurrentHour(projectStore.project, simTimeNs.value)
+  })
+
+  const isDayNightVisualActive = computed(() => {
+    const dn = getDayNightSettings(projectStore.project.environment)
+    return dn.enabled || Math.abs(dn.startHour - 12) > 0.01
+  })
+
+  const evaluatedPeople = computed<WalkingPersonState[]>(() => {
+    void worldEvalTick.value
+    return evaluatePeopleForProject(projectStore.project, simTimeNs.value, activeWorld)
+  })
+
+  function getSensorTelemetry(part: PartInstance): SensorInspectorTelemetry | null {
+    void worldEvalTick.value
+    if (!activeWorld || status.value === 'idle') return null
+    return evaluateSensorInspectorTelemetry(
+      part,
+      activeWorld,
+      projectStore.project,
+      simTimeNs.value,
+    )
+  }
+
   function recomputeVisualOutputs(nowNs: bigint) {
+    recordSparklineSamples(nowNs)
+    worldEvalTick.value++
     const parts = projectStore.project.parts
     const wires = projectStore.project.wires
     const contacts = getProjectBreadboardContacts(parts)
@@ -221,6 +311,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
     boardHandles = []
     scheduler = null
+    activeWorld = null
+    lastSparklineRecordSec = -1
     pinStates = new Map()
     txPulseUntilNs = new Map()
     rxPulseUntilNs = new Map()
@@ -307,17 +399,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     const registry = createDefaultBehaviourRegistry()
     const hasInteractiveParts = projectStore.project.parts.some((p) => registry.has(p.partId))
     const canUseWorker = typeof Worker !== 'undefined' && !hasInteractiveParts
-    const projectEnv = projectStore.project.environment
-    const world = new WorldSimulation({
-      environment: new EnvironmentModel({
-        seed: 1,
-        global: {
-          temperatureC: projectEnv.temperatureC,
-          humidityPct: projectEnv.humidityPct,
-          lightLux: projectEnv.lightLux,
-        },
-      }),
-    })
+    const world = buildWorldSimulationFromProject(projectStore.project, 1)
+    activeWorld = world
+    sparklineByZoneId.value = {}
+    lastSparklineRecordSec = -1
 
     for (const board of boards) {
       const spec = getArduinoBoardSpec(board.partId)
@@ -540,6 +625,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
     partVisualByPartId.value = {}
+    sparklineByZoneId.value = {}
+    worldEvalTick.value++
   }
 
   async function sendSerial(boardPartId: string, text: string): Promise<boolean> {
@@ -566,6 +653,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     baudRate,
     lineEnding,
     lastError,
+    currentHourOfDay,
+    isDayNightVisualActive,
+    evaluatedPeople,
+    sparklineByZoneId,
+    getSensorTelemetry,
     isRunning,
     isPaused,
     isCompiling,

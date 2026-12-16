@@ -5,11 +5,14 @@ import {
   type PartTransform,
   type SceneCameraPose,
   type Vec3,
+  type ViewportDayNightState,
   type ViewportPartItem,
+  type ViewportPersonItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
   type ViewportWireItem,
+  type ViewportZoneItem,
 } from '@cirku/scene'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
@@ -88,6 +91,91 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
     bends3d: wire.bends3d ?? [],
   })),
 )
+
+const viewportDayNight = computed<ViewportDayNightState>(() => ({
+  hourOfDay: simStore.currentHourOfDay,
+  active: simStore.isDayNightVisualActive,
+}))
+
+const viewportZones = computed<ViewportZoneItem[]>(() => {
+  const result: ViewportZoneItem[] = []
+  for (const z of projectStore.project.environment.zones ?? []) {
+    if (z.shape.kind !== 'box') continue
+    result.push({
+      id: z.id,
+      name: z.name,
+      min: z.shape.min,
+      max: z.shape.max,
+      selected: editorStore.selectedZoneId === z.id,
+      enabled: z.enabled !== false,
+    })
+  }
+  return result
+})
+
+const viewportPeople = computed<ViewportPersonItem[]>(() => {
+  const evaluatedById = new Map(simStore.evaluatedPeople.map((p) => [p.id, p]))
+  return (projectStore.project.environment.people ?? []).map((p) => {
+    const state = evaluatedById.get(p.id)
+    const fallbackPos = p.waypoints[0] ?? ([0, 0, 1] as Vec3)
+    return {
+      id: p.id,
+      name: p.name,
+      position: state ? [...state.position] : [...fallbackPos],
+      yawRad: state ? state.yawRad : 0,
+      waypoints: p.waypoints,
+      loopMode: p.loopMode,
+      visible: p.visible,
+      selected: editorStore.selectedPersonId === p.id,
+      isDrawingPath: editorStore.drawingPathPersonId === p.id,
+    }
+  })
+})
+
+function onZoneResizeCommit(zoneId: string, min: Vec3, max: Vec3) {
+  projectStore.run('update_zone', {
+    id: zoneId,
+    shape: { kind: 'box', min, max },
+  })
+}
+
+function onPersonSelect(personId: string) {
+  editorStore.selectPerson(personId)
+  if (editorStore.activeLeftTab !== 'world') {
+    editorStore.selectLeftTab('world')
+  }
+}
+
+function onPersonWaypointAdd(personId: string, point: Vec3) {
+  const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
+  if (!person) return
+  projectStore.run('update_person', {
+    id: personId,
+    waypoints: [...person.waypoints, point],
+  })
+}
+
+function onPersonWaypointMove(personId: string, index: number, point: Vec3) {
+  const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
+  if (!person || index < 0 || index >= person.waypoints.length) return
+  const next = person.waypoints.map((w, idx) => (idx === index ? point : w))
+  projectStore.run('update_person', {
+    id: personId,
+    waypoints: next,
+  })
+}
+
+function onPersonWaypointDelete(personId: string, index: number) {
+  const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
+  if (!person || person.waypoints.length <= 1 || index < 0 || index >= person.waypoints.length) {
+    return
+  }
+  const next = person.waypoints.filter((_, idx) => idx !== index)
+  projectStore.run('update_person', {
+    id: personId,
+    waypoints: next,
+  })
+}
 
 const projectNets = computed(() => buildProjectNetsSummary(projectStore.project))
 
@@ -292,6 +380,10 @@ watch(
       :camera-request="editorStore.cameraRequest"
       :parts="viewportParts"
       :wires="viewportWires"
+      :zones="viewportZones"
+      :people="viewportPeople"
+      :day-night="viewportDayNight"
+      :drawing-path-person-id="editorStore.drawingPathPersonId"
       :selected-part-id="editorStore.selectedPartId"
       :selected-wire-id="editorStore.selectedWireId"
       :highlighted-pin="editorStore.hoveredPin"
@@ -316,8 +408,21 @@ watch(
       @part-transform-end="onPartTransformEnd"
       @placing-pose-change="onPlacingPoseChange"
       @model-error="onModelError"
+      @zone-resize-commit="onZoneResizeCommit"
+      @person-select="onPersonSelect"
+      @person-waypoint-add="onPersonWaypointAdd"
+      @person-waypoint-move="onPersonWaypointMove"
+      @person-waypoint-delete="onPersonWaypointDelete"
       @fps="editorStore.setFps"
     />
+
+    <!-- Walking-person path drawing hint badge -->
+    <div
+      v-if="editorStore.drawingPathPersonId"
+      class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
+    >
+      Click on the floor to add path points · Enter to finish · Right-click a dot to delete
+    </div>
 
     <!-- Dark pin/hole hover tooltip (Wire tool; red when pin/hole is occupied) -->
     <div

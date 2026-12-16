@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { TresCanvas } from '@tresjs/core'
-import { SCENE_DEFAULTS } from './defaults'
 import SceneRig from './SceneRig.vue'
 import type {
   SceneCameraPose,
@@ -16,13 +15,23 @@ import type {
   ViewportWireItem,
 } from './camera'
 import type { PartTransform } from './placementMath'
+import {
+  computeDayNightLighting,
+  type ViewportDayNightState,
+  type ViewportPersonItem,
+  type ViewportZoneItem,
+} from './worldVisuals'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     camera: SceneCameraPose
     cameraRequest?: ViewportCameraRequest | null
     parts?: readonly ViewportPartItem[]
     wires?: readonly ViewportWireItem[]
+    zones?: readonly ViewportZoneItem[]
+    people?: readonly ViewportPersonItem[]
+    dayNight?: ViewportDayNightState
+    drawingPathPersonId?: string | null
     selectedPartId?: string | null
     selectedWireId?: string | null
     highlightedPin?: ViewportPinHighlight | null
@@ -39,6 +48,10 @@ withDefaults(
     cameraRequest: null,
     parts: () => [],
     wires: () => [],
+    zones: () => [],
+    people: () => [],
+    dayNight: () => ({ hourOfDay: 12, active: false }),
+    drawingPathPersonId: null,
     selectedPartId: null,
     selectedWireId: null,
     highlightedPin: null,
@@ -70,8 +83,17 @@ const emit = defineEmits<{
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
   ]
   hoverChange: [id: string | null]
+  zoneResizeCommit: [zoneId: string, min: Vec3, max: Vec3]
+  personSelect: [personId: string]
+  personWaypointAdd: [personId: string, point: Vec3]
+  personWaypointMove: [personId: string, index: number, point: Vec3]
+  personWaypointDelete: [personId: string, index: number]
   fps: [fps: number]
 }>()
+
+const lighting = computed(() =>
+  computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active),
+)
 
 const rigRef = ref<InstanceType<typeof SceneRig> | null>(null)
 
@@ -91,12 +113,12 @@ defineExpose({
       width: '100%',
       height: '100%',
       overflow: 'hidden',
-      backgroundColor: SCENE_DEFAULTS.background,
+      backgroundColor: lighting.backgroundColor,
     }"
     @contextmenu.prevent
   >
     <TresCanvas
-      :clear-color="SCENE_DEFAULTS.background"
+      :clear-color="lighting.backgroundColor"
       shadows
       style="display: block; width: 100%; height: 100%"
     >
@@ -106,6 +128,10 @@ defineExpose({
         :camera-request="cameraRequest"
         :parts="parts"
         :wires="wires"
+        :zones="zones"
+        :people="people"
+        :day-night="dayNight"
+        :drawing-path-person-id="drawingPathPersonId"
         :selected-part-id="selectedPartId"
         :selected-wire-id="selectedWireId"
         :highlighted-pin="highlightedPin"
@@ -131,6 +157,13 @@ defineExpose({
         @placing-pose-change="emit('placingPoseChange', $event)"
         @model-error="emit('modelError', $event)"
         @hover-change="emit('hoverChange', $event)"
+        @zone-resize-commit="(zoneId, min, max) => emit('zoneResizeCommit', zoneId, min, max)"
+        @person-select="emit('personSelect', $event)"
+        @person-waypoint-add="(personId, point) => emit('personWaypointAdd', personId, point)"
+        @person-waypoint-move="
+          (personId, index, point) => emit('personWaypointMove', personId, index, point)
+        "
+        @person-waypoint-delete="(personId, index) => emit('personWaypointDelete', personId, index)"
         @fps="emit('fps', $event)"
       />
     </TresCanvas>

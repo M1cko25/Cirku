@@ -28,7 +28,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function isLeftTab(value: unknown): value is LeftTab {
-  return value === 'parts' || value === 'scene'
+  return value === 'parts' || value === 'scene' || value === 'world'
 }
 
 function isBottomTab(value: unknown): value is BottomTab {

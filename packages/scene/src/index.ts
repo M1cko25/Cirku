@@ -102,5 +102,17 @@ export {
   WIRE_RADIUS_M,
   WIRE_SELECTED_RADIUS_M,
 } from './wireGeometry'
+export {
+  applyZoneHandleDrag,
+  computeDayNightLighting,
+  createPersonFigureGroup,
+  createPersonPathGroup,
+  createZoneVisualGroup,
+  type ComputedSceneLighting,
+  type ViewportDayNightState,
+  type ViewportPersonItem,
+  type ViewportZoneItem,
+  type ZoneHandleDescriptor,
+} from './worldVisuals'
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'

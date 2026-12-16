@@ -13,6 +13,7 @@ import TopBar from '@/components/layout/TopBar.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
 import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
+import WorldPanel from '@/components/world/WorldPanel.vue'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
@@ -70,6 +71,29 @@ watch(
   },
 )
 
+watch(
+  () => projectStore.project.environment.zones,
+  (zones) => {
+    const activeIds = new Set((zones ?? []).map((z) => z.id))
+    if (editorStore.selectedZoneId && !activeIds.has(editorStore.selectedZoneId)) {
+      editorStore.selectZone(null)
+    }
+  },
+)
+
+watch(
+  () => projectStore.project.environment.people,
+  (people) => {
+    const activeIds = new Set((people ?? []).map((p) => p.id))
+    if (editorStore.selectedPersonId && !activeIds.has(editorStore.selectedPersonId)) {
+      editorStore.selectPerson(null)
+    }
+    if (editorStore.drawingPathPersonId && !activeIds.has(editorStore.drawingPathPersonId)) {
+      editorStore.stopDrawingPersonPath()
+    }
+  },
+)
+
 // Keep Problems warnings in sync for legacy projects with doubled pins or breadboard holes (step 3.0).
 watch(
   () => [projectStore.project.parts, projectStore.project.wires] as const,
@@ -96,7 +120,8 @@ watch(
             :style="{ width: `${editorStore.leftWidth}px` }"
           >
             <PartsPanel v-if="editorStore.activeLeftTab === 'parts'" />
-            <ScenePanel v-else />
+            <ScenePanel v-else-if="editorStore.activeLeftTab === 'scene'" />
+            <WorldPanel v-else />
           </div>
           <ResizeHandle
             axis="horizontal"

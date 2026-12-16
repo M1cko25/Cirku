@@ -24,6 +24,8 @@ const simStore = useSimulationStore()
 
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 
+const liveSensorTelemetry = computed(() => simStore.getSensorTelemetry(props.part))
+
 const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id
     ? editorStore.liveTransform.transform
@@ -242,6 +244,69 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
     </div>
 
     <Separator class="bg-cirku-border" />
+
+    <!-- Live Sensor Readings & "Environment here" while running/paused (World and Custom Parts v1 A) -->
+    <template v-if="liveSensorTelemetry">
+      <section class="space-y-2.5" aria-label="Live sensor readings">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
+            Live readings
+          </h3>
+          <span class="text-[10px] font-medium text-status-run">
+            {{ simStore.isRunning ? 'Running' : 'Paused' }}
+          </span>
+        </div>
+
+        <div
+          :class="[
+            'grid gap-2',
+            liveSensorTelemetry.tiles.length > 1 ? 'grid-cols-2' : 'grid-cols-1',
+          ]"
+        >
+          <div
+            v-for="tile in liveSensorTelemetry.tiles"
+            :key="tile.label"
+            :class="[
+              'rounded-lg border px-2.5 py-2',
+              tile.accent === 'active'
+                ? 'border-brand/40 bg-brand-subtle'
+                : 'border-cirku-border bg-cirku-subtle/60',
+            ]"
+          >
+            <div class="text-[10px] font-medium text-cirku-muted">{{ tile.label }}</div>
+            <div
+              class="mt-0.5 flex items-baseline gap-1 font-mono text-base font-semibold text-cirku-text"
+            >
+              <span>{{ tile.value }}</span>
+              <span v-if="tile.unit" class="text-xs font-normal text-cirku-muted">
+                {{ tile.unit }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 rounded-lg border border-cirku-border bg-cirku-subtle/40 p-2.5">
+          <div class="flex items-center justify-between text-[10.5px]">
+            <span class="font-semibold uppercase tracking-wider text-cirku-muted">
+              Environment here
+            </span>
+            <span class="font-medium text-brand">
+              {{ liveSensorTelemetry.environmentHere.zoneName }}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-[11px] text-cirku-text">
+            <span>{{ liveSensorTelemetry.environmentHere.temperatureC.toFixed(1) }} °C</span>
+            <span>{{ Math.round(liveSensorTelemetry.environmentHere.humidityPct) }} % RH</span>
+            <span>{{ Math.round(liveSensorTelemetry.environmentHere.lightLux) }} lux</span>
+            <span
+              >{{ Math.round(liveSensorTelemetry.environmentHere.soilMoisturePct) }} % soil</span
+            >
+          </div>
+        </div>
+      </section>
+
+      <Separator class="bg-cirku-border" />
+    </template>
 
     <!-- 2. Position (X / Y / Z in cm) & Rotation (vertical axis in degrees) -->
     <section class="space-y-2.5">

@@ -1,7 +1,7 @@
 import type { CameraPreset, PinRef, Transform } from '@cirku/project-format'
 import type { Vec3, ViewportPinPick } from '@cirku/scene'
 
-export type LeftTab = 'parts' | 'scene'
+export type LeftTab = 'parts' | 'scene' | 'world'
 export type BottomTab = 'code' | 'serial' | 'problems'
 export type ViewportTool = 'select' | 'move' | 'rotate' | 'wire'
 export type CameraPresetId = CameraPreset

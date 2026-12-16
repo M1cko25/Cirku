@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useLoop, useTres } from '@tresjs/core'
 import {
   type DirectionalLight,
@@ -91,6 +91,17 @@ import {
   setPinHighlightOccupied,
 } from './partVisuals'
 import { createDraftWireVisual, createWireCableGroup } from './wireGeometry'
+import {
+  applyZoneHandleDrag,
+  computeDayNightLighting,
+  createPersonFigureGroup,
+  createPersonPathGroup,
+  createZoneVisualGroup,
+  type ViewportDayNightState,
+  type ViewportPersonItem,
+  type ViewportZoneItem,
+  type ZoneHandleDescriptor,
+} from './worldVisuals'
 
 const props = withDefaults(
   defineProps<{
@@ -98,6 +109,10 @@ const props = withDefaults(
     cameraRequest: ViewportCameraRequest | null
     parts: readonly ViewportPartItem[]
     wires?: readonly ViewportWireItem[]
+    zones?: readonly ViewportZoneItem[]
+    people?: readonly ViewportPersonItem[]
+    dayNight?: ViewportDayNightState
+    drawingPathPersonId?: string | null
     selectedPartId: string | null
     selectedWireId?: string | null
     highlightedPin?: ViewportPinHighlight | null
@@ -112,6 +127,10 @@ const props = withDefaults(
   }>(),
   {
     wires: () => [],
+    zones: () => [],
+    people: () => [],
+    dayNight: () => ({ hourOfDay: 12, active: false }),
+    drawingPathPersonId: null,
     selectedWireId: null,
     highlightedPin: null,
     highlightedWireIds: () => [],
@@ -142,8 +161,17 @@ const emit = defineEmits<{
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
   ]
   hoverChange: [id: string | null]
+  zoneResizeCommit: [zoneId: string, min: Vec3, max: Vec3]
+  personSelect: [personId: string]
+  personWaypointAdd: [personId: string, point: Vec3]
+  personWaypointMove: [personId: string, index: number, point: Vec3]
+  personWaypointDelete: [personId: string, index: number]
   fps: [fps: number]
 }>()
+
+const sceneLighting = computed(() =>
+  computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active),
+)
 
 const { camera: activeCamera, renderer, scene } = useTres()
 const { onBeforeRender } = useLoop()
@@ -169,6 +197,15 @@ netPinsRoot.name = 'cirku-net-pins-root'
 const ghostRoot = new Group()
 ghostRoot.name = 'cirku-placing-ghost'
 ghostRoot.visible = false
+
+const zonesRoot = new Group()
+zonesRoot.name = 'cirku-zones-root'
+
+const peopleRoot = new Group()
+peopleRoot.name = 'cirku-people-root'
+
+const personPathsRoot = new Group()
+personPathsRoot.name = 'cirku-person-paths-root'
 
 const pinHighlightMarker = createPinHighlightMarker()
 
@@ -246,8 +283,33 @@ interface PointerClickState {
   clientY: number
   hitPartId: string | null
   hitWireId: string | null
+  hitPersonId?: string | null
 }
 let pointerClick: PointerClickState | null = null
+
+interface ActiveZoneDrag {
+  zoneId: string
+  axis: 0 | 1 | 2
+  sign: -1 | 1
+  initialMin: Vec3
+  initialMax: Vec3
+  currentMin: Vec3
+  currentMax: Vec3
+  dragPlane: Plane
+}
+let activeZoneDrag: ActiveZoneDrag | null = null
+
+interface ActiveWaypointDrag {
+  personId: string
+  index: number
+  currentPoint: Vec3
+}
+let activeWaypointDrag: ActiveWaypointDrag | null = null
+let pathPreviewCursor: Vec3 | null = null
+
+const zoneGroups = new Map<string, Group>()
+const personFigureGroups = new Map<string, Group>()
+const personPathGroups = new Map<string, Group>()
 
 // Ghost visual resources for cleanup
 let ghostContent: Group | null = null
@@ -314,6 +376,10 @@ function readGroupTransform(group: Object3D): PartTransform {
 function updateCursor() {
   const el = renderer.domElement
   if (props.placing) {
+    el.style.cursor = 'grabbing'
+  } else if (props.drawingPathPersonId) {
+    el.style.cursor = 'crosshair'
+  } else if (activeZoneDrag || activeWaypointDrag) {
     el.style.cursor = 'grabbing'
   } else if (props.activeTool === 'wire' && !props.locked) {
     if (hoveredWirePin) {
@@ -496,6 +562,208 @@ function clearNetPinHighlights() {
     const child = netPinsRoot.children[0]!
     netPinsRoot.remove(child)
     if (child instanceof Group) disposeOwnedVisual(child)
+  }
+}
+
+function clearZonesVisuals() {
+  for (const grp of zoneGroups.values()) {
+    zonesRoot.remove(grp)
+    disposeOwnedVisual(grp)
+  }
+  zoneGroups.clear()
+}
+
+function syncZones() {
+  clearZonesVisuals()
+  for (const zone of props.zones) {
+    if (!zone.selected) continue
+    const effectiveZone =
+      activeZoneDrag && activeZoneDrag.zoneId === zone.id
+        ? { ...zone, min: activeZoneDrag.currentMin, max: activeZoneDrag.currentMax }
+        : zone
+    const grp = createZoneVisualGroup(effectiveZone)
+    zonesRoot.add(grp)
+    zoneGroups.set(zone.id, grp)
+  }
+}
+
+function clearPeopleVisuals() {
+  for (const grp of personFigureGroups.values()) {
+    peopleRoot.remove(grp)
+    disposeOwnedVisual(grp)
+  }
+  personFigureGroups.clear()
+}
+
+function syncPeople() {
+  const seen = new Set<string>()
+  for (const person of props.people) {
+    if (!person.visible) continue
+    seen.add(person.id)
+    let fig = personFigureGroups.get(person.id)
+    const prevSelected = fig?.userData.selected === true
+    if (!fig || prevSelected !== person.selected) {
+      if (fig) {
+        peopleRoot.remove(fig)
+        disposeOwnedVisual(fig)
+      }
+      fig = createPersonFigureGroup(person.id, person.selected)
+      fig.userData.selected = person.selected
+      peopleRoot.add(fig)
+      personFigureGroups.set(person.id, fig)
+    }
+    fig.position.set(person.position[0], person.position[1], person.position[2])
+    fig.rotation.set(0, person.yawRad, 0)
+  }
+  for (const [id, fig] of personFigureGroups.entries()) {
+    if (!seen.has(id)) {
+      peopleRoot.remove(fig)
+      disposeOwnedVisual(fig)
+      personFigureGroups.delete(id)
+    }
+  }
+}
+
+function clearPersonPathVisuals() {
+  for (const grp of personPathGroups.values()) {
+    personPathsRoot.remove(grp)
+    disposeOwnedVisual(grp)
+  }
+  personPathGroups.clear()
+}
+
+function syncPersonPaths() {
+  clearPersonPathVisuals()
+  for (const person of props.people) {
+    if (!person.visible && !person.selected && !person.isDrawingPath) continue
+    const effectivePerson =
+      activeWaypointDrag && activeWaypointDrag.personId === person.id
+        ? {
+            ...person,
+            waypoints: person.waypoints.map((w, idx) =>
+              idx === activeWaypointDrag!.index ? activeWaypointDrag!.currentPoint : w,
+            ),
+          }
+        : person
+    const preview = person.isDrawingPath ? pathPreviewCursor : null
+    const grp = createPersonPathGroup(effectivePerson, preview)
+    personPathsRoot.add(grp)
+    personPathGroups.set(person.id, grp)
+  }
+}
+
+function raycastFloorPoint(ndcX: number, ndcY: number): Vec3 | null {
+  const cam = activeCamera.value
+  if (!cam) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const hit = new Vector3()
+  if (!raycaster.ray.intersectPlane(floorPlane, hit)) return null
+  const clampedX = Math.max(-15, Math.min(15, hit.x))
+  const clampedZ = Math.max(-15, Math.min(15, hit.z))
+  return [Math.round(clampedX * 100) / 100, 0, Math.round(clampedZ * 100) / 100]
+}
+
+function raycastZoneHandle(ndcX: number, ndcY: number): ZoneHandleDescriptor | null {
+  const cam = activeCamera.value
+  if (!cam || zoneGroups.size === 0) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const hits = raycaster.intersectObjects([...zoneGroups.values()], true)
+  for (const hit of hits) {
+    const desc = hit.object.userData.zoneHandle as ZoneHandleDescriptor | undefined
+    if (desc) return desc
+  }
+  return null
+}
+
+function raycastPersonWaypoint(
+  ndcX: number,
+  ndcY: number,
+): { personId: string; index: number } | null {
+  const cam = activeCamera.value
+  if (!cam || personPathGroups.size === 0) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const hits = raycaster.intersectObjects([...personPathGroups.values()], true)
+  for (const hit of hits) {
+    const wp = hit.object.userData.personWaypoint as { personId: string; index: number } | undefined
+    if (wp) return wp
+  }
+  return null
+}
+
+function raycastPersonFigure(ndcX: number, ndcY: number): string | null {
+  const cam = activeCamera.value
+  if (!cam || personFigureGroups.size === 0) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const hits = raycaster.intersectObjects([...personFigureGroups.values()], true)
+  for (const hit of hits) {
+    if (typeof hit.object.userData.personId === 'string') {
+      return hit.object.userData.personId
+    }
+  }
+  return null
+}
+
+function onWindowWorldDragMove(event: PointerEvent) {
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  const cam = activeCamera.value
+  if (!ndc || !cam) return
+
+  if (activeZoneDrag) {
+    tempNdc.set(ndc.x, ndc.y)
+    raycaster.setFromCamera(tempNdc, cam)
+    const pt = new Vector3()
+    if (raycaster.ray.intersectPlane(activeZoneDrag.dragPlane, pt)) {
+      const coord = activeZoneDrag.axis === 0 ? pt.x : activeZoneDrag.axis === 1 ? pt.y : pt.z
+      const resized = applyZoneHandleDrag(
+        activeZoneDrag.initialMin,
+        activeZoneDrag.initialMax,
+        activeZoneDrag.axis,
+        activeZoneDrag.sign,
+        coord,
+      )
+      activeZoneDrag.currentMin = resized.min
+      activeZoneDrag.currentMax = resized.max
+      syncZones()
+    }
+    return
+  }
+
+  if (activeWaypointDrag) {
+    const floorPt = raycastFloorPoint(ndc.x, ndc.y)
+    if (floorPt) {
+      activeWaypointDrag.currentPoint = floorPt
+      syncPersonPaths()
+    }
+  }
+}
+
+function onWindowWorldDragUp() {
+  window.removeEventListener('pointermove', onWindowWorldDragMove)
+  window.removeEventListener('pointerup', onWindowWorldDragUp)
+  window.removeEventListener('pointercancel', onWindowWorldDragUp)
+
+  if (controls && !isGizmoDragging) controls.enabled = true
+  if (transformControls) transformControls.enabled = true
+
+  if (activeZoneDrag) {
+    const drag = activeZoneDrag
+    activeZoneDrag = null
+    updateCursor()
+    emit('zoneResizeCommit', drag.zoneId, drag.currentMin, drag.currentMax)
+    syncZones()
+    return
+  }
+
+  if (activeWaypointDrag) {
+    const drag = activeWaypointDrag
+    activeWaypointDrag = null
+    updateCursor()
+    emit('personWaypointMove', drag.personId, drag.index, drag.currentPoint)
+    syncPersonPaths()
   }
 }
 
@@ -1201,7 +1469,7 @@ function setupControls() {
   nextControls.dampingFactor = 0.08
   nextControls.screenSpacePanning = true
   nextControls.minDistance = 0.05
-  nextControls.maxDistance = 4.0
+  nextControls.maxDistance = 20.0
   nextControls.maxPolarAngle = Math.PI * 0.495
   nextControls.mouseButtons = {
     LEFT: MOUSE.ROTATE,
@@ -1313,11 +1581,106 @@ function setupControls() {
 }
 
 function onCanvasPointerDown(event: PointerEvent) {
-  if (event.button !== 0 || props.placing) return
+  if (props.placing) return
   if (transformControls?.axis || isGizmoDragging) return
 
   const ndc = clientToNdc(event.clientX, event.clientY)
   if (!ndc) return
+
+  // Right-click on a walking-person waypoint dot deletes that waypoint (World and Custom Parts v1 B)
+  if (event.button === 2) {
+    const wpHit = raycastPersonWaypoint(ndc.x, ndc.y)
+    if (wpHit) {
+      event.preventDefault()
+      event.stopPropagation()
+      emit('personWaypointDelete', wpHit.personId, wpHit.index)
+    }
+    return
+  }
+
+  if (event.button !== 0) return
+
+  // 1. Zone resize handle drag (works even while simulation is running)
+  const zoneHandle = raycastZoneHandle(ndc.x, ndc.y)
+  if (zoneHandle) {
+    const zone = props.zones.find((z) => z.id === zoneHandle.zoneId)
+    const cam = activeCamera.value
+    if (zone && cam) {
+      const cx = (zone.min[0] + zone.max[0]) / 2
+      const cy = (zone.min[1] + zone.max[1]) / 2
+      const cz = (zone.min[2] + zone.max[2]) / 2
+      const handlePos = new Vector3(
+        zoneHandle.axis === 0 ? (zoneHandle.sign < 0 ? zone.min[0] : zone.max[0]) : cx,
+        zoneHandle.axis === 1 ? (zoneHandle.sign < 0 ? zone.min[1] : zone.max[1]) : cy,
+        zoneHandle.axis === 2 ? (zoneHandle.sign < 0 ? zone.min[2] : zone.max[2]) : cz,
+      )
+      const axisVec = new Vector3(
+        zoneHandle.axis === 0 ? 1 : 0,
+        zoneHandle.axis === 1 ? 1 : 0,
+        zoneHandle.axis === 2 ? 1 : 0,
+      )
+      const camDir = new Vector3()
+      cam.getWorldDirection(camDir)
+      const side = new Vector3().crossVectors(axisVec, camDir)
+      const planeNormal = new Vector3().crossVectors(side, axisVec).normalize()
+      if (planeNormal.lengthSq() < 1e-4) {
+        planeNormal.set(0, 1, 0)
+      }
+      const dragPlane = new Plane().setFromNormalAndCoplanarPoint(planeNormal, handlePos)
+      activeZoneDrag = {
+        zoneId: zone.id,
+        axis: zoneHandle.axis,
+        sign: zoneHandle.sign,
+        initialMin: [...zone.min],
+        initialMax: [...zone.max],
+        currentMin: [...zone.min],
+        currentMax: [...zone.max],
+        dragPlane,
+      }
+      if (controls) controls.enabled = false
+      if (transformControls) transformControls.enabled = false
+      updateCursor()
+      window.addEventListener('pointermove', onWindowWorldDragMove)
+      window.addEventListener('pointerup', onWindowWorldDragUp)
+      window.addEventListener('pointercancel', onWindowWorldDragUp)
+      return
+    }
+  }
+
+  // 2. Dragging an existing walking-person waypoint dot
+  if (!props.drawingPathPersonId) {
+    const wpHit = raycastPersonWaypoint(ndc.x, ndc.y)
+    if (wpHit) {
+      const person = props.people.find((p) => p.id === wpHit.personId)
+      const initialPt = person?.waypoints[wpHit.index]
+      if (initialPt) {
+        activeWaypointDrag = {
+          personId: wpHit.personId,
+          index: wpHit.index,
+          currentPoint: [...initialPt],
+        }
+        if (controls) controls.enabled = false
+        if (transformControls) transformControls.enabled = false
+        updateCursor()
+        window.addEventListener('pointermove', onWindowWorldDragMove)
+        window.addEventListener('pointerup', onWindowWorldDragUp)
+        window.addEventListener('pointercancel', onWindowWorldDragUp)
+        return
+      }
+    }
+  }
+
+  // 3. Draw path mode: wait for clean click on pointer up to append a floor waypoint
+  if (props.drawingPathPersonId) {
+    pointerClick = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      hitPartId: null,
+      hitWireId: null,
+      hitPersonId: null,
+    }
+    return
+  }
 
   if (props.activeTool === 'wire' && !props.locked) {
     pointerClick = {
@@ -1325,12 +1688,14 @@ function onCanvasPointerDown(event: PointerEvent) {
       clientY: event.clientY,
       hitPartId: null,
       hitWireId: null,
+      hitPersonId: null,
     }
     return
   }
 
   const hitWireId = raycastWires(ndc.x, ndc.y)
   const hitId = hitWireId ? null : raycastParts(ndc.x, ndc.y)
+  const hitPersonId = hitWireId || hitId ? null : raycastPersonFigure(ndc.x, ndc.y)
 
   if (!props.locked && props.activeTool === 'move' && hitId) {
     const entry = partEntries.get(hitId)
@@ -1360,6 +1725,7 @@ function onCanvasPointerDown(event: PointerEvent) {
     clientY: event.clientY,
     hitPartId: hitId,
     hitWireId,
+    hitPersonId,
   }
 }
 
@@ -1413,6 +1779,9 @@ function onWindowSlideUp() {
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)
+  window.removeEventListener('pointermove', onWindowWorldDragMove)
+  window.removeEventListener('pointerup', onWindowWorldDragUp)
+  window.removeEventListener('pointercancel', onWindowWorldDragUp)
 
   if (controls && !isGizmoDragging) {
     controls.enabled = true
@@ -1442,13 +1811,21 @@ function onWindowSlideUp() {
 }
 
 function onCanvasPointerMove(event: PointerEvent) {
-  if (props.placing || isGizmoDragging || surfaceSlide) return
+  if (props.placing || isGizmoDragging || surfaceSlide || activeZoneDrag || activeWaypointDrag) {
+    return
+  }
   if (transformControls?.axis) {
     setHoveredPart(null)
     return
   }
   const ndc = clientToNdc(event.clientX, event.clientY)
   if (!ndc) return
+
+  if (props.drawingPathPersonId) {
+    pathPreviewCursor = raycastFloorPoint(ndc.x, ndc.y)
+    syncPersonPaths()
+    return
+  }
 
   if (props.activeTool === 'wire' && !props.locked) {
     setHoveredPart(null)
@@ -1476,6 +1853,17 @@ function onCanvasPointerUp(event: PointerEvent) {
 
   const dist = Math.hypot(event.clientX - click.clientX, event.clientY - click.clientY)
   if (dist >= CLICK_DRAG_THRESHOLD_PX) return
+
+  if (props.drawingPathPersonId) {
+    const ndc = clientToNdc(event.clientX, event.clientY)
+    if (ndc) {
+      const floorPt = raycastFloorPoint(ndc.x, ndc.y)
+      if (floorPt) {
+        emit('personWaypointAdd', props.drawingPathPersonId, floorPt)
+      }
+    }
+    return
+  }
 
   if (props.activeTool === 'wire' && !props.locked) {
     const pinPick = pickPinAtPointer(event.clientX, event.clientY)
@@ -1507,6 +1895,8 @@ function onCanvasPointerUp(event: PointerEvent) {
     emit('selectWire', click.hitWireId)
   } else if (click.hitPartId) {
     emit('selectPart', click.hitPartId)
+  } else if (click.hitPersonId) {
+    emit('personSelect', click.hitPersonId)
   } else if (props.selectedPartId !== null || props.selectedWireId !== null) {
     emit('selectPart', null)
     emit('selectWire', null)
@@ -1548,11 +1938,17 @@ onMounted(() => {
   scene.value.add(draftWireRoot)
   scene.value.add(netPinsRoot)
   scene.value.add(ghostRoot)
+  scene.value.add(zonesRoot)
+  scene.value.add(peopleRoot)
+  scene.value.add(personPathsRoot)
   scene.value.add(pinHighlightMarker)
   setupControls()
   syncPlacedParts(props.parts)
   syncWires()
   syncNetPinHighlights()
+  syncZones()
+  syncPeople()
+  syncPersonPaths()
   syncGhostModel(props.placing)
   updateGhostPose()
   syncPinHighlight()
@@ -1657,6 +2053,30 @@ watch(
 )
 
 watch(
+  () => props.zones,
+  () => syncZones(),
+  { deep: true },
+)
+
+watch(
+  () => props.people,
+  () => {
+    syncPeople()
+    syncPersonPaths()
+  },
+  { deep: true },
+)
+
+watch(
+  () => props.drawingPathPersonId,
+  (id) => {
+    if (!id) pathPreviewCursor = null
+    syncPersonPaths()
+    updateCursor()
+  },
+)
+
+watch(
   () => props.gridSnapM,
   () => {
     updateTransformSnap()
@@ -1757,6 +2177,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)
+  window.removeEventListener('pointermove', onWindowWorldDragMove)
+  window.removeEventListener('pointerup', onWindowWorldDragUp)
+  window.removeEventListener('pointercancel', onWindowWorldDragUp)
   window.removeEventListener('keydown', onWindowKeyChange)
   window.removeEventListener('keyup', onWindowKeyChange)
   window.removeEventListener('blur', onWindowBlur)
@@ -1785,6 +2208,15 @@ onBeforeUnmount(() => {
   clearGhostVisuals()
   scene.value.remove(ghostRoot)
 
+  clearZonesVisuals()
+  scene.value.remove(zonesRoot)
+
+  clearPeopleVisuals()
+  scene.value.remove(peopleRoot)
+
+  clearPersonPathVisuals()
+  scene.value.remove(personPathsRoot)
+
   scene.value.remove(pinHighlightMarker)
   disposeOwnedVisual(pinHighlightMarker)
 
@@ -1810,22 +2242,25 @@ defineExpose({
 </script>
 
 <template>
-  <TresPerspectiveCamera :position="camera.position" :fov="45" :near="0.005" :far="30" />
+  <TresPerspectiveCamera :position="camera.position" :fov="45" :near="0.005" :far="80" />
 
-  <!-- Soft ambient + sky/ground fill + directional key light with shadows -->
-  <TresAmbientLight :intensity="0.7" />
-  <TresHemisphereLight :args="['#ffffff', '#d9dde6', 0.45]" />
+  <!-- Soft ambient + sky/ground fill + directional key light driven by Day/Night cycle -->
+  <TresAmbientLight :intensity="sceneLighting.ambientIntensity" />
+  <TresHemisphereLight
+    :args="[sceneLighting.hemiSkyColor, sceneLighting.hemiGroundColor, sceneLighting.hemiIntensity]"
+  />
   <TresDirectionalLight
     ref="keyLight"
-    :position="[0.8, 1.6, 0.9]"
-    :intensity="1.25"
+    :position="sceneLighting.sunPosition"
+    :color="sceneLighting.sunColor"
+    :intensity="sceneLighting.sunIntensity"
     cast-shadow
     :shadow-camera-near="0.1"
-    :shadow-camera-far="5"
-    :shadow-camera-left="-0.6"
-    :shadow-camera-right="0.6"
-    :shadow-camera-top="0.6"
-    :shadow-camera-bottom="-0.6"
+    :shadow-camera-far="12"
+    :shadow-camera-left="-2.5"
+    :shadow-camera-right="2.5"
+    :shadow-camera-top="2.5"
+    :shadow-camera-bottom="-2.5"
     :shadow-bias="-0.0005"
   />
 
