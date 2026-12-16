@@ -1,10 +1,13 @@
 import type {
+  BoardCoreId,
   CompileDiagnostic,
   CompileSketchRequest,
   CompileSketchResult,
+  InstalledCoreInfo,
   Platform,
   PlatformOs,
   RecentFileCheck,
+  ToolchainProgress,
   ToolchainStatus,
 } from './types'
 
@@ -28,6 +31,42 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
   const { initialFiles, initialAppData, ...overrides } = options
   const files = new Map<string, string>(Object.entries(initialFiles ?? {}))
   const appData = new Map<string, string>(Object.entries(initialAppData ?? {}))
+  const progressHandlers = new Set<(progress: ToolchainProgress) => void>()
+  const mockCores: InstalledCoreInfo[] = [
+    {
+      id: 'arduino:avr',
+      name: 'Arduino AVR Boards',
+      version: '1.8.6',
+      installed: true,
+      sizeBytes: 148 * 1024 * 1024,
+      bundled: true,
+      approxDownloadMb: 145,
+    },
+    {
+      id: 'esp32:esp32',
+      name: 'ESP32 Boards',
+      version: null,
+      installed: false,
+      sizeBytes: 0,
+      bundled: false,
+      approxDownloadMb: 300,
+    },
+    {
+      id: 'rp2040:rp2040',
+      name: 'Raspberry Pi Pico / RP2040',
+      version: null,
+      installed: false,
+      sizeBytes: 0,
+      bundled: false,
+      approxDownloadMb: 220,
+    },
+  ]
+
+  const emitProgress = (progress: ToolchainProgress) => {
+    for (const h of progressHandlers) {
+      h(progress)
+    }
+  }
 
   return {
     kind: 'mock',
@@ -136,8 +175,67 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       }
     },
 
-    async onToolchainProgress() {
-      return () => {}
+    async onToolchainProgress(handler) {
+      progressHandlers.add(handler)
+      return () => {
+        progressHandlers.delete(handler)
+      }
+    },
+
+    async listInstalledCores(): Promise<InstalledCoreInfo[]> {
+      return mockCores.map((c) => ({ ...c }))
+    },
+
+    async installBoardCore(coreId: BoardCoreId): Promise<InstalledCoreInfo> {
+      const target = mockCores.find((c) => c.id === coreId)
+      if (!target) throw new Error(`Unknown core: ${coreId}`)
+      emitProgress({
+        stage: 'downloading',
+        percent: 25,
+        message: `Downloading ${target.name}… 25 %`,
+      })
+      emitProgress({
+        stage: 'downloading',
+        percent: 80,
+        message: `Installing ${target.name}… 80 %`,
+      })
+      target.installed = true
+      target.version =
+        coreId === 'esp32:esp32' ? '3.1.1' : coreId === 'rp2040:rp2040' ? '4.4.0' : '1.8.6'
+      target.sizeBytes = target.approxDownloadMb * 1024 * 1024
+      emitProgress({
+        stage: 'ready',
+        percent: 100,
+        message: `${target.name} ready`,
+      })
+      return { ...target }
+    },
+
+    async updateBoardCore(coreId: BoardCoreId): Promise<InstalledCoreInfo> {
+      const target = mockCores.find((c) => c.id === coreId)
+      if (!target) throw new Error(`Unknown core: ${coreId}`)
+      if (!target.installed) {
+        return this.installBoardCore(coreId)
+      }
+      emitProgress({
+        stage: 'downloading',
+        percent: 60,
+        message: `Checking updates for ${target.name}…`,
+      })
+      emitProgress({
+        stage: 'ready',
+        percent: 100,
+        message: `${target.name} is up to date`,
+      })
+      return { ...target }
+    },
+
+    async removeBoardCore(coreId: BoardCoreId): Promise<void> {
+      const target = mockCores.find((c) => c.id === coreId)
+      if (!target) throw new Error(`Unknown core: ${coreId}`)
+      target.installed = false
+      target.version = null
+      target.sizeBytes = 0
     },
 
     async compileSketch(request: CompileSketchRequest): Promise<CompileSketchResult> {

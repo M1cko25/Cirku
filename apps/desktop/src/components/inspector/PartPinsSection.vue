@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { PartPin } from '@cirku/parts'
 import type { PartInstance } from '@cirku/project-format'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useSimulationStore, type LivePinReading } from '@/stores/simulation'
 
 const props = defineProps<{
   part: PartInstance
@@ -12,8 +13,14 @@ const props = defineProps<{
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
+const simStore = useSimulationStore()
 
 const labelDrafts = ref<Record<string, string>>({})
+
+const isLive = computed(() => simStore.isEditingLocked)
+const liveReadings = computed<Record<string, LivePinReading>>(
+  () => simStore.livePinReadingsByPartId[props.part.id] ?? {},
+)
 
 function syncDrafts() {
   const next: Record<string, string> = {}
@@ -49,11 +56,29 @@ function pinDotClass(pin: PartPin): string {
   }
 }
 
+function liveToneClass(tone: LivePinReading['tone'] | undefined): string {
+  switch (tone) {
+    case 'high':
+      return 'text-status-run font-semibold'
+    case 'pwm':
+      return 'text-status-info font-semibold'
+    case 'analog':
+      return 'text-emerald-600 font-semibold'
+    case 'conflict':
+      return 'text-status-error font-semibold'
+    case 'low':
+      return 'text-cirku-text'
+    default:
+      return 'text-cirku-muted'
+  }
+}
+
 function onInput(pinId: string, value: string) {
   labelDrafts.value = { ...labelDrafts.value, [pinId]: value }
 }
 
 function commitPinLabel(pinId: string) {
+  if (isLive.value) return
   const trimmed = (labelDrafts.value[pinId] ?? '').trim()
   labelDrafts.value = { ...labelDrafts.value, [pinId]: trimmed }
   const current = props.part.pinLabels[pinId] ?? ''
@@ -90,7 +115,9 @@ function onPinHoverEnd(pinId: string) {
 <template>
   <section aria-label="Pins" class="space-y-2">
     <div class="flex items-center justify-between">
-      <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Pins</h3>
+      <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
+        {{ isLive ? 'Pins (Live)' : 'Pins' }}
+      </h3>
       <span class="font-mono text-[10px] text-cirku-muted">{{ pins.length }}</span>
     </div>
 
@@ -100,13 +127,16 @@ function onPinHoverEnd(pinId: string) {
       <li
         v-for="pin in pins"
         :key="pin.id"
-        class="flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-cirku-subtle/75"
+        class="flex items-center justify-between gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-cirku-subtle/75"
         @mouseenter="onPinHoverStart(pin.id)"
         @mouseleave="onPinHoverEnd(pin.id)"
         @focusin="onPinHoverStart(pin.id)"
         @focusout="onPinHoverEnd(pin.id)"
       >
-        <span class="flex w-[64px] shrink-0 items-center gap-1.5">
+        <span
+          class="flex min-w-0 items-center gap-1.5"
+          :class="isLive ? 'flex-1' : 'w-[64px] shrink-0'"
+        >
           <span
             :class="['size-2 shrink-0 rounded-full', pinDotClass(pin)]"
             :title="pin.type"
@@ -118,9 +148,23 @@ function onPinHoverEnd(pinId: string) {
           >
             {{ pin.label || pin.id }}
           </span>
+          <span
+            v-if="isLive && part.pinLabels[pin.id]"
+            class="truncate text-[11px] text-cirku-muted"
+          >
+            · {{ part.pinLabels[pin.id] }}
+          </span>
+        </span>
+
+        <span
+          v-if="isLive"
+          :class="['shrink-0 font-mono text-[11px]', liveToneClass(liveReadings[pin.id]?.tone)]"
+        >
+          {{ liveReadings[pin.id]?.label ?? 'LOW' }}
         </span>
 
         <input
+          v-else
           type="text"
           maxlength="40"
           :value="labelDrafts[pin.id] ?? ''"

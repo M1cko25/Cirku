@@ -2,10 +2,12 @@ import { inject, type App, type InjectionKey } from 'vue'
 import type { Platform } from './types'
 
 export type {
+  BoardCoreId,
   CompileDiagnostic,
   CompileSketchRequest,
   CompileSketchResult,
   FileDialogFilter,
+  InstalledCoreInfo,
   OpenFileDialogOptions,
   Platform,
   PlatformOs,

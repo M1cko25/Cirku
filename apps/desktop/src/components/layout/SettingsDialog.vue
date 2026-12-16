@@ -1,0 +1,224 @@
+<script setup lang="ts">
+import { computed, watch } from 'vue'
+import { CheckCircle2, Cpu, Download, Loader2, RefreshCw, Trash2, X } from '@lucide/vue'
+import { usePlatform, type BoardCoreId } from '@cirku/ui'
+import { formatDiskSize } from '@/services/toolchainService'
+import { useCompilerStore } from '@/stores/compiler'
+import { useEditorStore } from '@/stores/editor'
+
+const platform = usePlatform()
+const editorStore = useEditorStore()
+const compilerStore = useCompilerStore()
+
+watch(
+  () => editorStore.settingsOpen,
+  (open) => {
+    if (open) {
+      void compilerStore.refreshInstalledCores(platform)
+    }
+  },
+)
+
+const totalDiskBytes = computed(() =>
+  compilerStore.installedCores.reduce((sum, c) => sum + (c.installed ? c.sizeBytes : 0), 0),
+)
+
+function close() {
+  if (compilerStore.activeCoreActionId) return
+  editorStore.setSettingsOpen(false)
+}
+
+async function onInstall(coreId: BoardCoreId) {
+  await compilerStore.installCore(platform, coreId)
+}
+
+async function onUpdate(coreId: BoardCoreId) {
+  await compilerStore.updateCore(platform, coreId)
+}
+
+async function onRemove(coreId: BoardCoreId) {
+  await compilerStore.removeCore(platform, coreId)
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="editorStore.settingsOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cirku-settings-title"
+      @pointerdown.self="close"
+    >
+      <div
+        class="flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-cirku-border bg-cirku-panel shadow-xl"
+      >
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-cirku-border px-4 py-3">
+          <div class="flex items-center gap-2">
+            <Cpu class="size-4 text-brand" />
+            <h2 id="cirku-settings-title" class="text-sm font-semibold text-cirku-text">
+              Settings · Compilers
+            </h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close settings"
+            :disabled="Boolean(compilerStore.activeCoreActionId)"
+            class="inline-flex size-7 items-center justify-center rounded-md text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text disabled:opacity-40"
+            @click="close"
+          >
+            <X class="size-4" />
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="flex-1 space-y-3 overflow-y-auto p-4">
+          <div
+            class="flex items-center justify-between rounded-lg border border-cirku-border bg-cirku-subtle/40 px-3 py-2 text-xs"
+          >
+            <div class="flex items-center gap-2 text-cirku-text">
+              <CheckCircle2
+                v-if="compilerStore.toolchainStatus?.ready"
+                class="size-3.5 text-emerald-600"
+              />
+              <span class="font-medium">
+                {{
+                  compilerStore.toolchainStatus?.ready
+                    ? 'Local compiler ready · offline'
+                    : 'Local compiler initializing'
+                }}
+              </span>
+              <span
+                v-if="compilerStore.toolchainStatus?.cliVersion"
+                class="font-mono text-[11px] text-cirku-muted"
+              >
+                arduino-cli {{ compilerStore.toolchainStatus.cliVersion }}
+              </span>
+            </div>
+            <span class="font-mono text-[11px] text-cirku-muted">
+              Disk use: {{ formatDiskSize(totalDiskBytes) }}
+            </span>
+          </div>
+
+          <div
+            v-if="compilerStore.coreActionError"
+            role="alert"
+            class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-status-error"
+          >
+            {{ compilerStore.coreActionError }}
+          </div>
+
+          <div
+            v-if="compilerStore.activeCoreActionId && compilerStore.toolchainProgress"
+            class="rounded-md border border-cirku-border bg-cirku-subtle/50 p-3"
+          >
+            <div class="flex items-center justify-between text-xs text-cirku-text">
+              <span class="flex items-center gap-1.5 font-medium">
+                <Loader2 class="size-3.5 animate-spin text-brand" />
+                {{ compilerStore.toolchainProgress.message }}
+              </span>
+              <span class="font-mono text-[11px] text-cirku-muted">
+                {{ compilerStore.toolchainProgress.percent }} %
+              </span>
+            </div>
+            <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-cirku-border">
+              <div
+                class="h-full rounded-full bg-brand transition-all duration-150"
+                :style="{ width: `${compilerStore.toolchainProgress.percent}%` }"
+              />
+            </div>
+          </div>
+
+          <div class="divide-y divide-cirku-border rounded-lg border border-cirku-border">
+            <div
+              v-for="core in compilerStore.installedCores"
+              :key="core.id"
+              class="flex items-center justify-between gap-3 px-3.5 py-3"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold text-cirku-text">{{ core.name }}</span>
+                  <span
+                    v-if="core.bundled"
+                    class="rounded bg-cirku-subtle px-1.5 py-0.5 text-[10px] font-medium text-cirku-muted"
+                  >
+                    Bundled
+                  </span>
+                  <span
+                    v-if="core.installed && core.version"
+                    class="font-mono text-[11px] text-cirku-muted"
+                  >
+                    v{{ core.version }}
+                  </span>
+                  <span v-else class="text-[11px] text-cirku-muted">Not installed</span>
+                </div>
+                <div class="mt-0.5 flex items-center gap-3 font-mono text-[11px] text-cirku-muted">
+                  <span>{{ core.id }}</span>
+                  <span v-if="core.installed">Disk: {{ formatDiskSize(core.sizeBytes) }}</span>
+                  <span v-else>~{{ core.approxDownloadMb }} MB download</span>
+                </div>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-1.5">
+                <template v-if="core.installed">
+                  <button
+                    type="button"
+                    :disabled="Boolean(compilerStore.activeCoreActionId)"
+                    class="inline-flex h-7 items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-[11px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="void onUpdate(core.id)"
+                  >
+                    <Loader2
+                      v-if="compilerStore.activeCoreActionId === core.id"
+                      class="size-3 animate-spin"
+                    />
+                    <RefreshCw v-else class="size-3 text-cirku-muted" />
+                    <span>Update</span>
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="Boolean(compilerStore.activeCoreActionId)"
+                    class="inline-flex h-7 items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-[11px] font-medium text-status-error transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="void onRemove(core.id)"
+                  >
+                    <Trash2 class="size-3" />
+                    <span>Remove</span>
+                  </button>
+                </template>
+                <button
+                  v-else
+                  type="button"
+                  :disabled="Boolean(compilerStore.activeCoreActionId)"
+                  class="inline-flex h-7 items-center gap-1 rounded-md bg-brand px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  @click="void onInstall(core.id)"
+                >
+                  <Loader2
+                    v-if="compilerStore.activeCoreActionId === core.id"
+                    class="size-3 animate-spin"
+                  />
+                  <Download v-else class="size-3" />
+                  <span>Install</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div
+          class="flex items-center justify-end border-t border-cirku-border bg-cirku-subtle/30 px-4 py-2.5"
+        >
+          <button
+            type="button"
+            :disabled="Boolean(compilerStore.activeCoreActionId)"
+            class="inline-flex h-7.5 items-center rounded-md border border-cirku-border bg-cirku-panel px-3 text-xs font-medium text-cirku-text transition-colors hover:bg-cirku-subtle disabled:opacity-50"
+            @click="close"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

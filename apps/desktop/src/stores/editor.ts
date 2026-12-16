@@ -17,6 +17,7 @@ import type {
   PlacingLandingPose,
   PlacingState,
   QuickPlaceRequest,
+  ViewMode,
   ViewportTool,
 } from '@/types/layout'
 
@@ -47,6 +48,8 @@ export const useEditorStore = defineStore('editor', () => {
   const hiddenPartIds = ref<Set<string>>(new Set())
   const fullscreen = ref(false)
   const activeTool = ref<ViewportTool>('select')
+  const viewMode = ref<ViewMode>('3d')
+  const settingsOpen = ref(false)
   const cameraHintDismissed = ref(false)
   const fps = ref(60)
   const diagnosticsOpen = ref(false)
@@ -222,6 +225,17 @@ export const useEditorStore = defineStore('editor', () => {
     ]
   }
 
+  function setErcProblems(ercProblems: readonly EditorProblem[]) {
+    const kept = problems.value.filter((p) => p.source !== 'erc')
+    problems.value = [
+      ...kept,
+      ...ercProblems.map((p) => ({
+        ...p,
+        source: 'erc' as const,
+      })),
+    ]
+  }
+
   function setHoveredPin(partInstanceId: string, pinId: string) {
     hoveredPin.value = { partInstanceId, pinId }
   }
@@ -236,6 +250,14 @@ export const useEditorStore = defineStore('editor', () => {
       hoveredWirePin.value = null
     }
     activeTool.value = tool
+  }
+
+  function setViewMode(mode: ViewMode) {
+    viewMode.value = mode
+  }
+
+  function setSettingsOpen(open: boolean) {
+    settingsOpen.value = open
   }
 
   function togglePartVisibility(id: string) {
@@ -407,6 +429,8 @@ export const useEditorStore = defineStore('editor', () => {
     hiddenPartIds,
     fullscreen,
     activeTool,
+    viewMode,
+    settingsOpen,
     cameraHintDismissed,
     fps,
     diagnosticsOpen,
@@ -438,7 +462,10 @@ export const useEditorStore = defineStore('editor', () => {
     openBottomTab,
     requestCodeReveal,
     setCompilerProblems,
+    setErcProblems,
     setActiveTool,
+    setViewMode,
+    setSettingsOpen,
     togglePartVisibility,
     isPartHidden,
     toggleFullscreen,

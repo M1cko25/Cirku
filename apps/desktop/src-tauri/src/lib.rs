@@ -40,6 +40,10 @@ pub fn run() {
             commands::compile::get_toolchain_status,
             commands::compile::ensure_avr_toolchain,
             commands::compile::compile_arduino_sketch,
+            commands::compile::list_installed_cores,
+            commands::compile::install_board_core,
+            commands::compile::update_board_core,
+            commands::compile::remove_board_core,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Cirku");
