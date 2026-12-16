@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-16 — Claude (Opus 5.5), Orca worker — 4.0a follow-up: idle re-measure of sim speed (not run)
+- **Steps:** 4.0a follow-up (Mico chose option d, re-measure on an idle machine). Branch `phase-4/sim-remeasure` from `origin/main` d5defc8. No code changed.
+- **Done:** release build (`npm run build -- --no-bundle`; a fresh worktree needs `node scripts/prefetch-toolchains.mjs` in `apps/desktop` first, run from PowerShell because Git Bash's `tar` cannot read `C:\` paths), world perf project regenerated. Sampled total CPU (30 s averages) every 2 min for 45 min: 27–83 %, never under the 15 % limit, so no measurement was taken. Documented in [[Perf Check 50 Parts]] (new section); [[Project State]] sim-speed line updated; regulator question removed (Mico kept IN − dropout).
+- **Found:** a steady ~25–30 % background load that does not show up under readable processes (likely the Docker/WSL VM), plus other agents' node/webview processes. The avr8js-only ceiling (0.63–0.73×, from 4.0a) suggests 0.9× is out of reach even when idle.
+- **Next:** Mico: either re-try with Docker Desktop and other agents quit (about 5 min with the build done: steps 1–4 in the 4.0a section), or pick (a) accept / (b) optimise avr8js / (c) WASM AVR core.
+
+---
 ## 2026-12-16 — Claude (Opus 5.5), Orca worker — Accounts and cloud (4.1–4.9)
 - **Steps:** 4.1–4.9 done on `phase-4/cloud` (one commit per step: a9a4fc8 4.1, 55e4dfd 4.2, 0912d3f 4.3, 56e09b6 4.4, e32905b 4.5, 02e2e41 4.6, 5998c53 4.7, 31b4db6 4.8, 77152b5 4.9), then fixes after checking in the real app, docs, and `main` merged in. Paused once for Mico (2759b0b) and resumed when he said so.
 - **Changed:** `supabase/migrations/` (8), `supabase/functions/{share,delete-account}`, `supabase/tests/` (RLS, `npm run test:rls`), `packages/supabase-client`, platform layer (keychain, deep links, opener), Tauri (`deep-link`, `single-instance`, `keyring`), cloud services/stores/components in `apps/desktop`, `apps/share-page/`. Vault: ADR-033 to ADR-038, [[ERD]] + `cirku.dbml` + [[Architecture]] as built, [[Accounts and Cloud v1]] "As built" section, 4.1–4.9 ticked, 17 screenshots `06 Design/assets/phase-4-*.png`.

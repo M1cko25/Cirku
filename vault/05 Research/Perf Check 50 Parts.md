@@ -171,3 +171,31 @@ Checked in the release build and in `npm run dev` over CDP: Run, Pause (sim time
 Resume, Stop (editing unlocked); board L13 LED, live pin readings for all 50 parts, Serial lines
 ("Temp 27.8 C Humidity 55 %"), walking person moving. Screenshot (release build, running, Low level):
 `06 Design/assets/phase-4-sim-worker.png`.
+
+## Re-measure on an idle machine (2026-12-16, not run: the machine never got idle)
+
+Mico chose "re-measure on an idle machine first" before picking an avr8js optimisation or a WASM core. Plan: same
+release build (`origin/main` d5defc8, `npm run build -- --no-bundle`), same world project, same
+`tools/perf/measure-sim-fps.mjs` over CDP, but only when **background CPU (excluding Cirku) is under about 15 %**,
+taken as a 30 s average of `\Processor(_Total)\% Processor Time` right before each run. No other processes were
+stopped (only this worker's own build had finished).
+
+Load sampled every 2 minutes for 45 minutes (19:35–20:20 local time, 23 samples, 30 s each, Cirku not running):
+
+| | 30 s average total CPU |
+|---|---|
+| Lowest | **27 %** (20:08, 20:20) |
+| Typical | 28–44 % |
+| Highest | 83 % (19:58, another agent's node build + webviews) |
+
+Not one sample got under 15 %. What used the CPU: Docker Desktop (2–8 %), other agents' node and WebView2
+processes (up to 10 % and 6 %), Brave, Firefox, VS Code, Orca, Claude sessions, and someone else's Cirku instance
+around 20:00. Most of the steady ~25–30 % did not show up under any process this account can read (likely the
+Docker/WSL VM `vmmemWSL` and system processes), so it does not go away when the desktop apps are idle.
+
+**Result: no new numbers.** The 4.0a numbers above (0.31–0.37× real time while running, High 70–92 fps) stay the
+latest, measured at 53–71 % load. The Node-only benchmark from 4.0a (avr8js alone, 0.63–0.73× steady state on this
+laptop) is still the best guess at the ceiling on an idle machine, which is **below 0.9×**. So an idle machine alone
+is unlikely to reach the target, and the emulator (option b, optimise avr8js, or c, WASM AVR core) would still be the
+limit. To get a clean measurement: quit Docker Desktop (and its WSL VM) and other agents first, then run steps 1–4
+of 4.0a; it takes about 5 minutes with the build already done.

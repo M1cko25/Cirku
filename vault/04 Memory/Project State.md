@@ -13,7 +13,9 @@ waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supaba
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
-2026-12-16 — Claude (Opus 5.5), Orca worker: **4.1–4.9 accounts and cloud** on `phase-4/cloud` per [[Accounts and Cloud v1]] (paused once for Mico, then finished).
+2026-12-16 — Claude (Opus 5.5), Orca worker: **4.0a idle re-measure** on `phase-4/sim-remeasure`: not measured, the machine never got idle (background CPU 27–83 % over 45 min, needed < 15 %). Results and the reason are in [[Perf Check 50 Parts]]. Mico confirmed the regulator behaviour (follows IN − dropout, ADR-032); no change.
+
+Before that, 2026-12-16 — Claude (Opus 5.5), Orca worker: **4.1–4.9 accounts and cloud** on `phase-4/cloud` per [[Accounts and Cloud v1]] (paused once for Mico, then finished).
 - 8 migrations (`supabase/migrations/`), Edge Functions `share` and `delete-account`, RLS tests (`npm run test:rls`, 23 tests, local stack only).
 - App: sign in (magic link; GitHub/Google ready but need OAuth apps), session in the OS keychain, `cirku://` deep links, keep-in-cloud prompt, sync on save, conflict prompt, version history, Open from cloud, share links (read-only + Remix), share page `apps/share-page/`, custom part visibility/upload, limits as messages.
 - All flows checked in the real app against the local stack (screenshots `06 Design/assets/phase-4-*.png`). Found and fixed on the way: Open from cloud listed other users' public projects; Enter on a part's visibility button also placed the part; clients could write project versions directly and skip the size/storage limits.
@@ -36,8 +38,7 @@ Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[D
 
 ## Blockers / waiting on Mico
 - Cloud setup above. Limits are placeholders.
-- **Sim speed 0.3–0.4× (target 0.9×)** (4.0a): (a) accept for now; (b) optimise avr8js; (c) WASM AVR core; (d) re-measure on an idle machine. Which one?
-- Regulator choice to confirm: below dropout the output **follows IN − dropout** instead of switching off.
+- **Sim speed 0.3–0.4× (target 0.9×)** (4.0a): the idle re-measure (option d, chosen by Mico) could not run on 2026-12-16: background CPU never went under 15 % in 45 min (lowest 27 %, mostly Docker/WSL and other agents). The avr8js-only ceiling on this laptop is 0.63–0.73×, so idle alone likely won't reach 0.9×. Options: re-try with Docker and other agents quit; (a) accept; (b) optimise avr8js; (c) WASM AVR core. See [[Perf Check 50 Parts#Re-measure on an idle machine (2026-12-16, not run: the machine never got idle)]].
 - Bench supply choices from 3.11 still open: wheel step sizes, running changes kept on Stop, amber OUTPUT light, no badge when off.
 - **UHD 620 + 8 GB target not measured** (needs a real low-end laptop).
 - **Script behaviours** in custom parts are still inert (ADR-026).
