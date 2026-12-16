@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudDownload, LogOut, Settings } from '@lucide/vue'
+import { CloudDownload, LogOut, Puzzle, Settings } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import {
   DropdownMenu,
@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuthStore } from '@/stores/auth'
+import { useCloudPartsStore } from '@/stores/cloudParts'
 import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useEditorStore } from '@/stores/editor'
 
@@ -17,6 +18,14 @@ const platform = usePlatform()
 const auth = useAuthStore()
 const editorStore = useEditorStore()
 const cloud = useCloudSyncStore()
+const cloudParts = useCloudPartsStore()
+
+function showMyParts() {
+  if (editorStore.activeLeftTab !== 'parts' || editorStore.leftCollapsed) {
+    editorStore.selectLeftTab('parts')
+  }
+  cloudParts.focusMyParts()
+}
 </script>
 
 <template>
@@ -59,7 +68,10 @@ const cloud = useCloudSyncStore()
         <CloudDownload class="size-3.5 shrink-0 text-cirku-muted" />
         <span>My cloud projects</span>
       </DropdownMenuItem>
-      <slot name="cloud-items" />
+      <DropdownMenuItem @select="showMyParts">
+        <Puzzle class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>My parts (cloud)</span>
+      </DropdownMenuItem>
       <DropdownMenuItem @select="editorStore.setSettingsOpen(true, 'account')">
         <Settings class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Settings → Account</span>

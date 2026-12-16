@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/dialog'
 import { usePartDrag } from '@/composables/usePartDrag'
 import { PART_FILTER_CHIPS, filterAndGroupParts, listCatalogParts } from '@/services/partsCatalog'
+import { useAuthStore } from '@/stores/auth'
+import { useCloudPartsStore } from '@/stores/cloudParts'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { usePartBuilderStore } from '@/stores/partBuilder'
@@ -23,6 +25,28 @@ import type { PartFilterChip } from '@/types/parts'
 const platform = usePlatform()
 const editorStore = useEditorStore()
 const customParts = useCustomPartsStore()
+const auth = useAuthStore()
+const cloudParts = useCloudPartsStore()
+
+// Cloud visibility of my custom parts follows the signed-in user (step 4.9).
+watch(
+  () => auth.status,
+  () => void cloudParts.refresh(platform),
+  { immediate: true },
+)
+// Avatar menu "My parts (cloud)" shows the My parts filter.
+watch(
+  () => cloudParts.focusMyPartsSignal,
+  () => {
+    activeChip.value = 'mine'
+    searchQuery.value = ''
+  },
+)
+
+function partVisibility(partId: string, isCustom: boolean) {
+  if (!isCustom || (auth.status !== 'signed-in' && auth.status !== 'signed-out')) return null
+  return cloudParts.visibilityOf(partId)
+}
 const builder = usePartBuilderStore()
 const simStore = useSimulationStore()
 const { beginPartDrag } = usePartDrag()
@@ -163,6 +187,13 @@ watch(
     <!-- Parts grid grouped by category -->
     <div class="min-h-0 flex-1 overflow-y-auto px-3 py-3">
       <p
+        v-if="cloudParts.error"
+        role="alert"
+        class="mb-2 rounded-md bg-status-error/10 px-2 py-1.5 text-xs text-status-error"
+      >
+        {{ cloudParts.error }}
+      </p>
+      <p
         v-if="actionError"
         class="mb-2 rounded-md bg-status-error/10 px-2 py-1.5 text-xs text-status-error"
       >
@@ -187,9 +218,12 @@ watch(
               :part="part"
               :dragging="editorStore.placing?.partId === part.id"
               :disabled="simStore.isEditingLocked"
+              :visibility="partVisibility(part.id, Boolean(part.custom))"
+              :upload-progress="cloudParts.progress[part.id] ?? null"
               @drag-start="handleDragStart"
               @quick-place="handleQuickPlace"
               @custom-action="onCustomAction"
+              @set-visibility="(id, v) => void cloudParts.setVisibility(platform, id, v)"
             />
           </div>
         </section>

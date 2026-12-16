@@ -114,6 +114,7 @@ export type Database = {
           source: string | null
           storage_path: string | null
           updated_at: string
+          verified: boolean
           version: string | null
           visibility: Database['public']['Enums']['project_visibility']
         }
@@ -129,6 +130,7 @@ export type Database = {
           source?: string | null
           storage_path?: string | null
           updated_at?: string
+          verified?: boolean
           version?: string | null
           visibility?: Database['public']['Enums']['project_visibility']
         }
@@ -143,12 +145,37 @@ export type Database = {
           source?: string | null
           storage_path?: string | null
           updated_at?: string
+          verified?: boolean
           version?: string | null
           visibility?: Database['public']['Enums']['project_visibility']
         }
         Relationships: [
           {
             foreignKeyName: 'custom_parts_owner_id_fkey'
+            columns: ['owner_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      part_upload_events: {
+        Row: {
+          created_at: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          owner_id: string
+        }
+        Update: {
+          created_at?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'part_upload_events_owner_id_fkey'
             columns: ['owner_id']
             isOneToOne: false
             referencedRelation: 'profiles'
@@ -357,6 +384,8 @@ export type Database = {
       create_share_link: { Args: { p_project_id: string }; Returns: Json }
       get_share_document: { Args: { p_slug: string }; Returns: Json }
       get_share_info: { Args: { p_slug: string }; Returns: Json }
+      get_shared_part: { Args: { p_id: string }; Returns: Json }
+      part_object_is_shared: { Args: { p_name: string }; Returns: boolean }
       random_slug: { Args: { p_length?: number }; Returns: string }
       save_project_version: {
         Args: {

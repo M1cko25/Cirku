@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { Copy, Download, Pencil, Trash2 } from '@lucide/vue'
+import { computed } from 'vue'
+import {
+  Check,
+  ChevronDown,
+  Cloud,
+  Copy,
+  Download,
+  Globe,
+  Link,
+  Lock,
+  Pencil,
+  Trash2,
+} from '@lucide/vue'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -7,6 +19,13 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { PART_VISIBILITY_OPTIONS, type PartVisibility } from '@/services/cloud/cloudPartsService'
 import type { CatalogPartItem } from '@/types/parts'
 
 export type CustomPartAction = 'edit' | 'duplicate' | 'export' | 'delete'
@@ -15,13 +34,21 @@ const props = defineProps<{
   part: CatalogPartItem
   dragging?: boolean
   disabled?: boolean
+  /** Custom parts only (step 4.9): cloud visibility, upload progress 0..1. */
+  visibility?: PartVisibility | null
+  uploadProgress?: number | null
 }>()
 
 const emit = defineEmits<{
   dragStart: [partId: string, event: PointerEvent]
   quickPlace: [partId: string]
   customAction: [action: CustomPartAction, partId: string]
+  setVisibility: [partId: string, visibility: PartVisibility]
 }>()
+
+const visibilityLabel = computed(
+  () => PART_VISIBILITY_OPTIONS.find((o) => o.value === props.visibility)?.label ?? 'Only me',
+)
 
 function onPointerDown(event: PointerEvent) {
   if (props.disabled || event.button !== 0) return
@@ -84,6 +111,61 @@ function onQuickPlace() {
           class="mt-1.5 line-clamp-2 min-h-[2.2em] px-0.5 text-center text-[11.5px] leading-snug font-medium text-cirku-text"
         >
           {{ part.displayName }}
+        </div>
+
+        <!-- Cloud visibility (Accounts and Cloud v1, section D) -->
+        <div v-if="part.custom && visibility" class="mt-1" @pointerdown.stop @dblclick.stop>
+          <div
+            v-if="uploadProgress !== null && uploadProgress !== undefined"
+            class="h-5.5 px-0.5 pt-1"
+            role="progressbar"
+            :aria-valuenow="Math.round(uploadProgress * 100)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="`Uploading ${part.displayName}`"
+          >
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-cirku-subtle">
+              <div
+                class="h-full rounded-full bg-brand transition-all duration-150"
+                :style="{ width: `${Math.max(4, uploadProgress * 100)}%` }"
+              />
+            </div>
+          </div>
+          <DropdownMenu v-else>
+            <DropdownMenuTrigger as-child>
+              <button
+                type="button"
+                data-testid="part-visibility"
+                :aria-label="`Visibility of ${part.displayName}: ${visibilityLabel}`"
+                class="flex h-5.5 w-full items-center justify-center gap-1 rounded px-1 text-[10px] text-cirku-muted transition-colors hover:bg-cirku-subtle hover:text-cirku-text"
+              >
+                <Lock v-if="visibility === 'only-me'" class="size-3 shrink-0" />
+                <Cloud v-else-if="visibility === 'private'" class="size-3 shrink-0" />
+                <Link v-else-if="visibility === 'unlisted'" class="size-3 shrink-0" />
+                <Globe v-else class="size-3 shrink-0" />
+                <span class="truncate">{{ visibilityLabel }}</span>
+                <ChevronDown class="size-2.5 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" class="w-56">
+              <DropdownMenuItem
+                v-for="option in PART_VISIBILITY_OPTIONS"
+                :key="option.value"
+                @select="emit('setVisibility', part.id, option.value)"
+              >
+                <Check
+                  :class="[
+                    'size-3.5 shrink-0',
+                    option.value === visibility ? 'text-brand' : 'invisible',
+                  ]"
+                />
+                <span class="flex flex-col">
+                  <span class="text-[12px]">{{ option.label }}</span>
+                  <span class="text-[10px] text-cirku-muted">{{ option.hint }}</span>
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </article>
     </ContextMenuTrigger>
