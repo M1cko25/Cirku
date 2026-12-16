@@ -3,6 +3,7 @@ import { ref, shallowRef } from 'vue'
 import type { PinRef, Transform } from '@cirku/project-format'
 import { rotateYawStep, type Vec3 } from '@cirku/scene'
 import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
+import type { PickedModelFile } from '@/services/modelImportService'
 import type {
   BottomTab,
   CameraPresetId,
@@ -34,9 +35,12 @@ export const useEditorStore = defineStore('editor', () => {
 
   const selectedPartId = ref<string | null>(null)
   const selectedWireId = ref<string | null>(null)
+  const selectedModelId = ref<string | null>(null)
   const selectedZoneId = ref<string | null>(null)
   const selectedPersonId = ref<string | null>(null)
   const drawingPathPersonId = ref<string | null>(null)
+  const pendingModelImport = shallowRef<PickedModelFile | null>(null)
+  const modelSetupId = ref<string | null>(null)
   const highlightedNetId = ref<string | null>(null)
   const draftWire = shallowRef<DraftWireState | null>(null)
   const hoveredWirePin = shallowRef<HoveredWirePin | null>(null)
@@ -142,6 +146,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedPartId.value = id
     if (id !== null) {
       selectedWireId.value = null
+      selectedModelId.value = null
       highlightedNetId.value = null
     }
     if (liveTransform.value && liveTransform.value.partId !== id) {
@@ -156,8 +161,34 @@ export const useEditorStore = defineStore('editor', () => {
     selectedWireId.value = id
     if (id !== null) {
       selectedPartId.value = null
+      selectedModelId.value = null
       highlightedNetId.value = null
     }
+  }
+
+  function selectModel(id: string | null) {
+    selectedModelId.value = id
+    if (id !== null) {
+      selectedPartId.value = null
+      selectedWireId.value = null
+      highlightedNetId.value = null
+    }
+  }
+
+  function openModelImport(file: PickedModelFile) {
+    pendingModelImport.value = file
+  }
+
+  function closeModelImport() {
+    pendingModelImport.value = null
+  }
+
+  function openModelSetup(modelId: string) {
+    modelSetupId.value = modelId
+  }
+
+  function closeModelSetup() {
+    modelSetupId.value = null
   }
 
   function selectZone(id: string | null) {
@@ -436,9 +467,12 @@ export const useEditorStore = defineStore('editor', () => {
     activeBottomTab,
     selectedPartId,
     selectedWireId,
+    selectedModelId,
     selectedZoneId,
     selectedPersonId,
     drawingPathPersonId,
+    pendingModelImport,
+    modelSetupId,
     highlightedNetId,
     draftWire,
     hoveredWirePin,
@@ -468,6 +502,11 @@ export const useEditorStore = defineStore('editor', () => {
     setBottomHeight,
     selectPart,
     selectWire,
+    selectModel,
+    openModelImport,
+    closeModelImport,
+    openModelSetup,
+    closeModelSetup,
     selectZone,
     selectPerson,
     startDrawingPersonPath,

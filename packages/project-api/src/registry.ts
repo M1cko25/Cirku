@@ -11,6 +11,7 @@ import {
   setPartProperty,
   setPinLabel,
 } from './commands/parts'
+import { addModel, removeModel, updateModel } from './commands/models'
 import { addWire, removeWire, updateWire } from './commands/wires'
 import {
   addPerson,
@@ -46,6 +47,9 @@ export const commands: readonly CommandDef[] = [
   addPerson,
   updatePerson,
   removePerson,
+  addModel,
+  updateModel,
+  removeModel,
 ] as CommandDef[]
 
 export const registry: ReadonlyMap<string, CommandDef> = new Map(commands.map((c) => [c.name, c]))

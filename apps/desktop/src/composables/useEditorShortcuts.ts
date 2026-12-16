@@ -26,7 +26,9 @@ export function useEditorShortcuts() {
       filesStore.recoveryPrompt ||
       filesStore.openError ||
       filesStore.missingRecentPrompt ||
-      editorStore.diagnosticsOpen,
+      editorStore.diagnosticsOpen ||
+      editorStore.pendingModelImport ||
+      editorStore.modelSetupId,
     )
   }
 
@@ -231,6 +233,17 @@ export function useEditorShortcuts() {
         const id = editorStore.selectedPartId
         projectStore.run('remove_part', { id })
         editorStore.selectPart(null)
+        return
+      }
+      if (editorStore.selectedModelId) {
+        const model = (projectStore.project.scene.models ?? []).find(
+          (m) => m.id === editorStore.selectedModelId,
+        )
+        if (model && !model.locked) {
+          event.preventDefault()
+          projectStore.run('remove_model', { id: model.id })
+          editorStore.selectModel(null)
+        }
       }
     }
   }

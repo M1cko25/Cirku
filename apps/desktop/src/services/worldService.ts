@@ -17,6 +17,7 @@ import {
   type EnvironmentZone,
   type WalkingPersonState,
 } from '@cirku/sim-core'
+import { computeWorldObstaclesForModels } from './modelImportService'
 
 export const DAY_LENGTH_PRESET_SECONDS: Record<Exclude<DayLengthPreset, 'custom'>, number> = {
   '24h': 86_400,
@@ -129,10 +130,13 @@ export function buildWorldSimulationFromProject(
       })
     : null
 
+  const obstacles = computeWorldObstaclesForModels(project.scene.models ?? [])
+
   return new WorldSimulation({
     environment: envModel,
     dayNight,
     people,
+    obstacles,
   })
 }
 
@@ -212,6 +216,21 @@ export function syncWorldSimulationFromProject(
         existing.setPaused(p.paused, simTimeNs)
       }
     }
+  }
+
+  // Reconcile imported room/obstacle colliders
+  const desiredObstacles = computeWorldObstaclesForModels(project.scene.models ?? [])
+  const desiredObsIds = new Set(desiredObstacles.map((o) => o.id))
+  for (const existing of world.listObstacles()) {
+    if (!desiredObsIds.has(existing.id)) {
+      world.removeObstacle(existing.id)
+    }
+  }
+  for (const obs of desiredObstacles) {
+    if (world.listObstacles().some((o) => o.id === obs.id)) {
+      world.removeObstacle(obs.id)
+    }
+    world.addObstacle(obs)
   }
 }
 

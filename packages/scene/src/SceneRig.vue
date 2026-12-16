@@ -48,9 +48,16 @@ import { createMetricGridMaterial } from './gridMaterial'
 import {
   instantiateGhostModel,
   instantiatePartModel,
+  instantiateSceneModel,
+  loadGlbFromBase64,
   loadPartModel,
   type ModelBounds,
 } from './modelCache'
+import {
+  applyModelMovingParts,
+  createMountPointMarker,
+  type ViewportSceneModelItem,
+} from './modelSetupVisuals'
 import {
   breadboardHoleToWorld,
   findNearestHoleLocal,
@@ -109,12 +116,14 @@ const props = withDefaults(
     cameraRequest: ViewportCameraRequest | null
     parts: readonly ViewportPartItem[]
     wires?: readonly ViewportWireItem[]
+    models?: readonly ViewportSceneModelItem[]
     zones?: readonly ViewportZoneItem[]
     people?: readonly ViewportPersonItem[]
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId: string | null
     selectedWireId?: string | null
+    selectedModelId?: string | null
     highlightedPin?: ViewportPinHighlight | null
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
@@ -127,11 +136,13 @@ const props = withDefaults(
   }>(),
   {
     wires: () => [],
+    models: () => [],
     zones: () => [],
     people: () => [],
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedWireId: null,
+    selectedModelId: null,
     highlightedPin: null,
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
@@ -149,6 +160,8 @@ const emit = defineEmits<{
   cameraMoveStart: []
   selectPart: [id: string | null]
   selectWire: [id: string | null]
+  selectModel: [id: string | null]
+  modelTransformCommit: [id: string, transform: PartTransform]
   pinHover: [pick: ViewportPinPick | null]
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
@@ -206,6 +219,9 @@ peopleRoot.name = 'cirku-people-root'
 
 const personPathsRoot = new Group()
 personPathsRoot.name = 'cirku-person-paths-root'
+
+const modelsRoot = new Group()
+modelsRoot.name = 'cirku-scene-models-root'
 
 const pinHighlightMarker = createPinHighlightMarker()
 
@@ -284,6 +300,7 @@ interface PointerClickState {
   hitPartId: string | null
   hitWireId: string | null
   hitPersonId?: string | null
+  hitModelId?: string | null
 }
 let pointerClick: PointerClickState | null = null
 
@@ -310,6 +327,20 @@ let pathPreviewCursor: Vec3 | null = null
 const zoneGroups = new Map<string, Group>()
 const personFigureGroups = new Map<string, Group>()
 const personPathGroups = new Map<string, Group>()
+
+interface PlacedSceneModelEntry {
+  id: string
+  glbKey: string
+  locked: boolean
+  group: Group
+  content: Group | null
+  outline: LineSegments | null
+  mountsGroup: Group
+  bounds: ModelBounds
+  loadToken: number
+}
+const sceneModelEntries = new Map<string, PlacedSceneModelEntry>()
+let gizmoTargetKind: 'part' | 'model' | null = null
 
 // Ghost visual resources for cleanup
 let ghostContent: Group | null = null
@@ -630,6 +661,149 @@ function clearPersonPathVisuals() {
     disposeOwnedVisual(grp)
   }
   personPathGroups.clear()
+}
+
+function clearSceneModelOutline(entry: PlacedSceneModelEntry) {
+  if (entry.outline) {
+    entry.group.remove(entry.outline)
+    disposeOwnedVisual(entry.outline)
+    entry.outline = null
+  }
+}
+
+function refreshSceneModelOutline(entry: PlacedSceneModelEntry) {
+  clearSceneModelOutline(entry)
+  if (entry.id === props.selectedModelId) {
+    const outline = createOutlineBox(entry.bounds, '#e0501f', 0.9, 0.004)
+    entry.outline = outline
+    entry.group.add(outline)
+  }
+}
+
+function syncSceneModelMounts(entry: PlacedSceneModelEntry, model: ViewportSceneModelItem) {
+  while (entry.mountsGroup.children.length > 0) {
+    const child = entry.mountsGroup.children[0]!
+    entry.mountsGroup.remove(child)
+    if (child instanceof Group) disposeOwnedVisual(child)
+  }
+  const showMounts = Boolean(props.placing) || props.selectedModelId === model.id
+  if (!showMounts || !model.mountPoints?.length) return
+  for (const mp of model.mountPoints) {
+    entry.mountsGroup.add(createMountPointMarker(mp))
+  }
+}
+
+function syncSceneModels(models: readonly ViewportSceneModelItem[]) {
+  const seen = new Set<string>()
+  for (const model of models) {
+    seen.add(model.id)
+    const glbKey = `${model.glbBase64.length}:${model.glbBase64.slice(0, 24)}`
+    let entry = sceneModelEntries.get(model.id)
+    if (!entry) {
+      const group = new Group()
+      group.name = `scene-model-${model.id}`
+      group.userData.sceneModelId = model.id
+      const mountsGroup = new Group()
+      mountsGroup.name = `scene-model-mounts-${model.id}`
+      group.add(mountsGroup)
+      entry = {
+        id: model.id,
+        glbKey,
+        locked: model.locked,
+        group,
+        content: null,
+        outline: null,
+        mountsGroup,
+        bounds: boundsFromStandInSize([1, 1, 1]),
+        loadToken: 0,
+      }
+      sceneModelEntries.set(model.id, entry)
+      modelsRoot.add(group)
+    }
+
+    entry.locked = model.locked
+    entry.group.visible = model.visible
+    if (!(isGizmoDragging && gizmoTargetKind === 'model' && gizmoTargetId === model.id)) {
+      entry.group.position.set(
+        model.position[0],
+        clampAboveFloor(model.position[1]),
+        model.position[2],
+      )
+      entry.group.quaternion.set(
+        model.rotation[0],
+        model.rotation[1],
+        model.rotation[2],
+        model.rotation[3],
+      )
+      entry.group.scale.set(model.scale, model.scale, model.scale)
+    }
+
+    if (!entry.content || entry.glbKey !== glbKey) {
+      entry.glbKey = glbKey
+      const token = ++entry.loadToken
+      const targetEntry = entry
+      const movingPartsSnapshot = model.movingParts ?? []
+      void loadGlbFromBase64(model.id, model.glbBase64)
+        .then((cached) => {
+          if (targetEntry.loadToken !== token || !sceneModelEntries.has(targetEntry.id)) return
+          if (targetEntry.content) {
+            targetEntry.group.remove(targetEntry.content)
+          }
+          const clone = instantiateSceneModel(cached, targetEntry.id)
+          applyModelMovingParts(clone, movingPartsSnapshot)
+          targetEntry.content = clone
+          targetEntry.bounds = cached.bounds
+          targetEntry.group.add(clone)
+          refreshSceneModelOutline(targetEntry)
+        })
+        .catch(() => {
+          // Ignore invalid model decode errors.
+        })
+    } else if (entry.content) {
+      applyModelMovingParts(entry.content, model.movingParts ?? [])
+    }
+
+    refreshSceneModelOutline(entry)
+    syncSceneModelMounts(entry, model)
+  }
+
+  for (const [id, entry] of sceneModelEntries) {
+    if (seen.has(id)) continue
+    entry.loadToken++
+    if (transformControls?.object === entry.group) {
+      transformControls.detach()
+    }
+    clearSceneModelOutline(entry)
+    while (entry.mountsGroup.children.length > 0) {
+      const child = entry.mountsGroup.children[0]!
+      entry.mountsGroup.remove(child)
+      if (child instanceof Group) disposeOwnedVisual(child)
+    }
+    modelsRoot.remove(entry.group)
+    sceneModelEntries.delete(id)
+  }
+
+  syncTransformControls()
+}
+
+function raycastUnlockedModels(ndcX: number, ndcY: number): string | null {
+  const cam = activeCamera.value
+  if (!cam || sceneModelEntries.size === 0) return null
+  const targets: Object3D[] = []
+  for (const entry of sceneModelEntries.values()) {
+    if (!entry.group.visible || entry.locked || !entry.content) continue
+    targets.push(entry.content)
+  }
+  if (targets.length === 0) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const hits = raycaster.intersectObjects(targets, true)
+  for (const hit of hits) {
+    if (typeof hit.object.userData.sceneModelId === 'string') {
+      return hit.object.userData.sceneModelId
+    }
+  }
+  return null
 }
 
 function syncPersonPaths() {
@@ -1275,12 +1449,16 @@ function raycastSurface(ndcX: number, ndcY: number, excludePartId?: string): Vec
     if (!entry.group.visible || entry.id === excludePartId) continue
     if (entry.content) targets.push(entry.content)
   }
+  for (const modelEntry of sceneModelEntries.values()) {
+    if (!modelEntry.group.visible || !modelEntry.content) continue
+    targets.push(modelEntry.content)
+  }
 
   if (targets.length > 0) {
     const hits = raycaster.intersectObjects(targets, true)
     const candidates: SurfaceHitCandidate[] = []
     for (const hit of hits) {
-      if (!hit.object.userData.isPartMesh) continue
+      if (!hit.object.userData.isPartMesh && !hit.object.userData.isSceneModelMesh) continue
       let normalY = 1
       if (hit.face) {
         tempNormalMatrix.getNormalMatrix(hit.object.matrixWorld)
@@ -1379,21 +1557,31 @@ function syncTransformControls() {
     props.locked ||
     props.placing ||
     props.activeTool === 'select' ||
-    props.activeTool === 'wire' ||
-    !props.selectedPartId
+    props.activeTool === 'wire'
   ) {
     transformControls.detach()
     return
   }
-  const entry = partEntries.get(props.selectedPartId)
-  if (!entry || !entry.group.visible) {
+
+  let targetGroup: Group | null = null
+  if (props.selectedPartId) {
+    const entry = partEntries.get(props.selectedPartId)
+    if (entry && entry.group.visible) targetGroup = entry.group
+  } else if (props.selectedModelId) {
+    const modelEntry = sceneModelEntries.get(props.selectedModelId)
+    if (modelEntry && modelEntry.group.visible && !modelEntry.locked) {
+      targetGroup = modelEntry.group
+    }
+  }
+
+  if (!targetGroup) {
     transformControls.detach()
     return
   }
   transformControls.setMode(props.activeTool === 'rotate' ? 'rotate' : 'translate')
   updateTransformSnap()
-  if (transformControls.object !== entry.group) {
-    transformControls.attach(entry.group)
+  if (transformControls.object !== targetGroup) {
+    transformControls.attach(targetGroup)
   }
 }
 
@@ -1545,24 +1733,40 @@ function setupControls() {
       typeof attached?.userData.partInstanceId === 'string'
         ? attached.userData.partInstanceId
         : null
+    const modelId =
+      typeof attached?.userData.sceneModelId === 'string' ? attached.userData.sceneModelId : null
 
-    if (dragging && attached && partId) {
-      gizmoTargetId = partId
+    if (dragging && attached && (partId || modelId)) {
+      gizmoTargetKind = partId ? 'part' : 'model'
+      gizmoTargetId = partId ?? modelId
       gizmoStartTransform = readGroupTransform(attached)
     } else if (!dragging && gizmoTargetId) {
-      const entry = partEntries.get(gizmoTargetId)
       const start = gizmoStartTransform
       const finishedId = gizmoTargetId
+      const finishedKind = gizmoTargetKind
       gizmoTargetId = null
+      gizmoTargetKind = null
       gizmoStartTransform = null
-      if (entry && start) {
-        entry.group.position.y = clampAboveFloor(entry.group.position.y)
-        const finalTransform = readGroupTransform(entry.group)
-        if (!transformsEqual(start, finalTransform)) {
-          emit('partTransformCommit', finishedId, finalTransform)
+      if (finishedKind === 'part') {
+        const entry = partEntries.get(finishedId)
+        if (entry && start) {
+          entry.group.position.y = clampAboveFloor(entry.group.position.y)
+          const finalTransform = readGroupTransform(entry.group)
+          if (!transformsEqual(start, finalTransform)) {
+            emit('partTransformCommit', finishedId, finalTransform)
+          }
+        }
+        emit('partTransformEnd')
+      } else if (finishedKind === 'model') {
+        const modelEntry = sceneModelEntries.get(finishedId)
+        if (modelEntry && start) {
+          modelEntry.group.position.y = clampAboveFloor(modelEntry.group.position.y)
+          const finalTransform = readGroupTransform(modelEntry.group)
+          if (!transformsEqual(start, finalTransform)) {
+            emit('modelTransformCommit', finishedId, finalTransform)
+          }
         }
       }
-      emit('partTransformEnd')
     }
   })
 
@@ -1571,7 +1775,9 @@ function setupControls() {
     const attached = tc.object
     if (!attached) return
     attached.position.y = clampAboveFloor(attached.position.y)
-    emit('partTransformPreview', gizmoTargetId, readGroupTransform(attached))
+    if (gizmoTargetKind === 'part') {
+      emit('partTransformPreview', gizmoTargetId, readGroupTransform(attached))
+    }
   })
 
   transformControls = tc
@@ -1696,6 +1902,7 @@ function onCanvasPointerDown(event: PointerEvent) {
   const hitWireId = raycastWires(ndc.x, ndc.y)
   const hitId = hitWireId ? null : raycastParts(ndc.x, ndc.y)
   const hitPersonId = hitWireId || hitId ? null : raycastPersonFigure(ndc.x, ndc.y)
+  const hitModelId = hitWireId || hitId || hitPersonId ? null : raycastUnlockedModels(ndc.x, ndc.y)
 
   if (!props.locked && props.activeTool === 'move' && hitId) {
     const entry = partEntries.get(hitId)
@@ -1726,6 +1933,7 @@ function onCanvasPointerDown(event: PointerEvent) {
     hitPartId: hitId,
     hitWireId,
     hitPersonId,
+    hitModelId,
   }
 }
 
@@ -1897,9 +2105,16 @@ function onCanvasPointerUp(event: PointerEvent) {
     emit('selectPart', click.hitPartId)
   } else if (click.hitPersonId) {
     emit('personSelect', click.hitPersonId)
-  } else if (props.selectedPartId !== null || props.selectedWireId !== null) {
+  } else if (click.hitModelId) {
+    emit('selectModel', click.hitModelId)
+  } else if (
+    props.selectedPartId !== null ||
+    props.selectedWireId !== null ||
+    props.selectedModelId !== null
+  ) {
     emit('selectPart', null)
     emit('selectWire', null)
+    emit('selectModel', null)
   }
 }
 
@@ -1941,6 +2156,7 @@ onMounted(() => {
   scene.value.add(zonesRoot)
   scene.value.add(peopleRoot)
   scene.value.add(personPathsRoot)
+  scene.value.add(modelsRoot)
   scene.value.add(pinHighlightMarker)
   setupControls()
   syncPlacedParts(props.parts)
@@ -1949,6 +2165,7 @@ onMounted(() => {
   syncZones()
   syncPeople()
   syncPersonPaths()
+  syncSceneModels(props.models)
   syncGhostModel(props.placing)
   updateGhostPose()
   syncPinHighlight()
@@ -1990,6 +2207,23 @@ watch(
   (nextId, prevId) => {
     if (prevId) refreshEntryOutline(partEntries.get(prevId))
     if (nextId) refreshEntryOutline(partEntries.get(nextId))
+    syncTransformControls()
+  },
+)
+
+watch(
+  () => props.models,
+  (models) => syncSceneModels(models),
+  { deep: true },
+)
+
+watch(
+  () => props.selectedModelId,
+  () => {
+    for (const entry of sceneModelEntries.values()) {
+      refreshSceneModelOutline(entry)
+    }
+    syncSceneModels(props.models)
     syncTransformControls()
   },
 )
@@ -2216,6 +2450,17 @@ onBeforeUnmount(() => {
 
   clearPersonPathVisuals()
   scene.value.remove(personPathsRoot)
+
+  for (const entry of sceneModelEntries.values()) {
+    clearSceneModelOutline(entry)
+    while (entry.mountsGroup.children.length > 0) {
+      const child = entry.mountsGroup.children[0]!
+      entry.mountsGroup.remove(child)
+      if (child instanceof Group) disposeOwnedVisual(child)
+    }
+  }
+  sceneModelEntries.clear()
+  scene.value.remove(modelsRoot)
 
   scene.value.remove(pinHighlightMarker)
   disposeOwnedVisual(pinHighlightMarker)

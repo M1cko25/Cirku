@@ -15,6 +15,7 @@ import type {
   ViewportWireItem,
 } from './camera'
 import type { PartTransform } from './placementMath'
+import type { ViewportSceneModelItem } from './modelSetupVisuals'
 import {
   computeDayNightLighting,
   type ViewportDayNightState,
@@ -28,12 +29,14 @@ const props = withDefaults(
     cameraRequest?: ViewportCameraRequest | null
     parts?: readonly ViewportPartItem[]
     wires?: readonly ViewportWireItem[]
+    models?: readonly ViewportSceneModelItem[]
     zones?: readonly ViewportZoneItem[]
     people?: readonly ViewportPersonItem[]
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId?: string | null
     selectedWireId?: string | null
+    selectedModelId?: string | null
     highlightedPin?: ViewportPinHighlight | null
     highlightedWireIds?: readonly string[]
     highlightedNetPins?: readonly ViewportPinHighlight[]
@@ -48,12 +51,14 @@ const props = withDefaults(
     cameraRequest: null,
     parts: () => [],
     wires: () => [],
+    models: () => [],
     zones: () => [],
     people: () => [],
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedPartId: null,
     selectedWireId: null,
+    selectedModelId: null,
     highlightedPin: null,
     highlightedWireIds: () => [],
     highlightedNetPins: () => [],
@@ -71,6 +76,8 @@ const emit = defineEmits<{
   cameraMoveStart: []
   selectPart: [id: string | null]
   selectWire: [id: string | null]
+  selectModel: [id: string | null]
+  modelTransformCommit: [id: string, transform: PartTransform]
   pinHover: [pick: ViewportPinPick | null]
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
@@ -128,12 +135,14 @@ defineExpose({
         :camera-request="cameraRequest"
         :parts="parts"
         :wires="wires"
+        :models="models"
         :zones="zones"
         :people="people"
         :day-night="dayNight"
         :drawing-path-person-id="drawingPathPersonId"
         :selected-part-id="selectedPartId"
         :selected-wire-id="selectedWireId"
+        :selected-model-id="selectedModelId"
         :highlighted-pin="highlightedPin"
         :highlighted-wire-ids="highlightedWireIds"
         :highlighted-net-pins="highlightedNetPins"
@@ -147,6 +156,8 @@ defineExpose({
         @camera-move-start="emit('cameraMoveStart')"
         @select-part="emit('selectPart', $event)"
         @select-wire="emit('selectWire', $event)"
+        @select-model="emit('selectModel', $event)"
+        @model-transform-commit="(id, transform) => emit('modelTransformCommit', id, transform)"
         @pin-hover="emit('pinHover', $event)"
         @wire-start="emit('wireStart', $event)"
         @wire-add-bend="emit('wireAddBend', $event)"

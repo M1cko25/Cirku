@@ -68,10 +68,44 @@ export {
 } from './partVisuals'
 export {
   clearModelCache,
+  instantiateSceneModel,
+  loadGlbFromBase64,
   loadPartModel,
   type CachedPartModel,
   type ModelBounds,
 } from './modelCache'
+export {
+  base64ToUint8Array,
+  computePreviewSizeM,
+  convertModelToGlb,
+  detectModelFormat,
+  formatDimensionsMetres,
+  formatNeedsUnitsPrompt,
+  formatTriangleCountWarning,
+  MODEL_TRIANGLE_BUDGET_WARNING,
+  uint8ArrayToBase64,
+  UNIT_TO_METRES,
+  type ImportedColliderBox,
+  type ImportModelRole,
+  type ImportSourceFormat,
+  type ImportUnitScale,
+  type ModelImportOptions,
+  type ModelImportResult,
+  type ModelImportStage,
+  type ModelImportWarning,
+} from './modelImport'
+export { runModelImportInWorker } from './modelImportClient'
+export {
+  applyModelMovingParts,
+  applySurfacePreviewTints,
+  createMountPointMarker,
+  SURFACE_MATERIAL_COLORS,
+  type ViewportModelMountPoint,
+  type ViewportModelMovingPart,
+  type ViewportModelSurface,
+  type ViewportSceneModelItem,
+  type ViewportSurfaceMaterial,
+} from './modelSetupVisuals'
 export {
   BREADBOARD_GRIDS,
   BREADBOARD_HOLE_TOP_Y,
@@ -116,3 +150,4 @@ export {
 } from './worldVisuals'
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'
+export { default as ModelSetupViewport } from './ModelSetupViewport.vue'

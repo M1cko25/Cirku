@@ -10,6 +10,8 @@ import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import TopBar from '@/components/layout/TopBar.vue'
+import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
+import ModelSetupScreen from '@/components/models/ModelSetupScreen.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
 import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
@@ -94,6 +96,19 @@ watch(
   },
 )
 
+watch(
+  () => projectStore.project.scene.models,
+  (models) => {
+    const activeIds = new Set((models ?? []).map((m) => m.id))
+    if (editorStore.selectedModelId && !activeIds.has(editorStore.selectedModelId)) {
+      editorStore.selectModel(null)
+    }
+    if (editorStore.modelSetupId && !activeIds.has(editorStore.modelSetupId)) {
+      editorStore.closeModelSetup()
+    }
+  },
+)
+
 // Keep Problems warnings in sync for legacy projects with doubled pins or breadboard holes (step 3.0).
 watch(
   () => [projectStore.project.parts, projectStore.project.wires] as const,
@@ -173,6 +188,8 @@ watch(
       <StatusBar />
       <DiagnosticsDialog />
       <ProjectFileDialogs />
+      <ModelImportDialog />
+      <ModelSetupScreen />
 
       <!-- First-launch AVR toolchain copy progress card (2.10, Wiring and Running v1) -->
       <div

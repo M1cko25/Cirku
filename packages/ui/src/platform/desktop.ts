@@ -8,6 +8,7 @@ import {
   BaseDirectory,
   exists,
   mkdir,
+  readFile,
   readTextFile,
   remove,
   writeTextFile,
@@ -68,6 +69,7 @@ export function createDesktopPlatform(): Platform {
     },
 
     readTextFile: (path) => readTextFile(path),
+    readBinaryFile: (path) => readFile(path),
     writeTextFile: (path, contents) => writeTextFile(path, contents),
 
     async getDefaultProjectsDir() {

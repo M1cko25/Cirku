@@ -40,6 +40,21 @@ function populated() {
     paused: false,
     visible: true,
   })
+  api.run('add_model', {
+    id: 'model-1',
+    name: 'Living Room',
+    sourceFileName: 'room.glb',
+    sourceFormat: 'glb',
+    unitScale: 'm',
+    glbBase64: 'Z2xURg==',
+    transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+    orientationDeg: [0, 0, 0],
+    locked: true,
+    visible: true,
+    role: 'room',
+    sizeM: [4, 2.6, 3.5],
+    triangleCount: 1200,
+  })
   const withDevice = {
     ...api.project,
     devices: [
@@ -173,6 +188,57 @@ const cases: [string, Invocation][] = [
     },
   ],
   ['remove_person', { name: 'remove_person', input: { id: 'person-1' } }],
+  [
+    'add_model',
+    {
+      name: 'add_model',
+      input: {
+        id: 'model-2',
+        name: 'Table',
+        sourceFileName: 'table.stl',
+        sourceFormat: 'stl',
+        unitScale: 'mm',
+        glbBase64: 'Z2xURg==',
+        transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+        orientationDeg: [0, 0, 0],
+        locked: false,
+        visible: true,
+        role: 'obstacle',
+        sizeM: [1.2, 0.75, 0.6],
+        triangleCount: 480,
+      },
+    },
+  ],
+  [
+    'update_model',
+    {
+      name: 'update_model',
+      input: {
+        id: 'model-1',
+        locked: false,
+        setup: {
+          surfaces: [{ meshName: 'Wall_North', material: 'concrete' }],
+          mountPoints: [
+            { id: 'mp-1', name: 'Wall above door', position: [0, 2.1, -1.7], normal: [0, 0, 1] },
+          ],
+          movingParts: [
+            {
+              id: 'mv-1',
+              name: 'Front door',
+              meshName: 'Door',
+              kind: 'hinge',
+              axis: 'y',
+              min: 0,
+              max: 90,
+              value: 0,
+            },
+          ],
+          colliders: [{ id: 'col-1', min: [-2, 0, -1.75], max: [2, 2.6, 1.75], kind: 'room' }],
+        },
+      },
+    },
+  ],
+  ['remove_model', { name: 'remove_model', input: { id: 'model-1' } }],
 ]
 
 describe('commands: execute, undo, redo', () => {

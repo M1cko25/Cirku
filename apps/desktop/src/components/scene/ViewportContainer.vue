@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import {
   CirkuViewport,
+  detectModelFormat,
   type PartTransform,
   type SceneCameraPose,
   type Vec3,
@@ -11,6 +12,7 @@ import {
   type ViewportPinHighlight,
   type ViewportPinPick,
   type ViewportPlacingSpec,
+  type ViewportSceneModelItem,
   type ViewportWireItem,
   type ViewportZoneItem,
 } from '@cirku/scene'
@@ -37,6 +39,7 @@ const simStore = useSimulationStore()
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
+const isFileDragOver = ref(false)
 
 const viewportParts = computed<ViewportPartItem[]>(() =>
   projectStore.project.parts.map((part) => {
@@ -91,6 +94,53 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
     bends3d: wire.bends3d ?? [],
   })),
 )
+
+const viewportModels = computed<ViewportSceneModelItem[]>(() =>
+  (projectStore.project.scene.models ?? []).map((model) => ({
+    id: model.id,
+    name: model.name,
+    glbBase64: model.glbBase64,
+    position: model.transform.position,
+    rotation: model.transform.rotation,
+    scale: model.transform.scale,
+    visible: model.visible,
+    locked: model.locked,
+    role: model.role,
+    surfaces: model.setup?.surfaces,
+    mountPoints: model.setup?.mountPoints,
+    movingParts: model.setup?.movingParts,
+  })),
+)
+
+function onModelTransformCommit(id: string, transform: PartTransform) {
+  projectStore.run('update_model', { id, transform })
+}
+
+function onViewportDragOver(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  isFileDragOver.value = true
+}
+
+function onViewportDragLeave(event: DragEvent) {
+  if (event.currentTarget === event.target) {
+    isFileDragOver.value = false
+  }
+}
+
+async function onViewportDrop(event: DragEvent) {
+  isFileDragOver.value = false
+  const files = event.dataTransfer?.files
+  if (!files || files.length === 0) return
+  const modelFile = Array.from(files).find((f) => detectModelFormat(f.name) !== null)
+  if (!modelFile) return
+  event.preventDefault()
+  const buf = await modelFile.arrayBuffer()
+  editorStore.openModelImport({
+    fileName: modelFile.name,
+    bytes: new Uint8Array(buf),
+  })
+}
 
 const viewportDayNight = computed<ViewportDayNightState>(() => ({
   hourOfDay: simStore.currentHourOfDay,
@@ -373,19 +423,27 @@ watch(
 </script>
 
 <template>
-  <div ref="containerRef" class="relative min-h-0 flex-1 overflow-hidden bg-cirku-viewport">
+  <div
+    ref="containerRef"
+    class="relative min-h-0 flex-1 overflow-hidden bg-cirku-viewport"
+    @dragover="onViewportDragOver"
+    @dragleave="onViewportDragLeave"
+    @drop="void onViewportDrop($event)"
+  >
     <CirkuViewport
       ref="viewportRef"
       :camera="projectStore.project.scene.camera"
       :camera-request="editorStore.cameraRequest"
       :parts="viewportParts"
       :wires="viewportWires"
+      :models="viewportModels"
       :zones="viewportZones"
       :people="viewportPeople"
       :day-night="viewportDayNight"
       :drawing-path-person-id="editorStore.drawingPathPersonId"
       :selected-part-id="editorStore.selectedPartId"
       :selected-wire-id="editorStore.selectedWireId"
+      :selected-model-id="editorStore.selectedModelId"
       :highlighted-pin="editorStore.hoveredPin"
       :highlighted-wire-ids="highlightedWireIds"
       :highlighted-net-pins="highlightedNetPins"
@@ -399,6 +457,8 @@ watch(
       @camera-move-start="editorStore.dismissCameraHint()"
       @select-part="editorStore.selectPart"
       @select-wire="editorStore.selectWire"
+      @select-model="editorStore.selectModel"
+      @model-transform-commit="onModelTransformCommit"
       @pin-hover="onPinHover"
       @wire-start="onWireStart"
       @wire-add-bend="onWireAddBend"
@@ -415,6 +475,16 @@ watch(
       @person-waypoint-delete="onPersonWaypointDelete"
       @fps="editorStore.setFps"
     />
+
+    <!-- Drag-and-drop 3D model overlay (World and Custom Parts v1 C) -->
+    <div
+      v-if="isFileDragOver"
+      class="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-brand bg-brand/10 backdrop-blur-[1px]"
+    >
+      <div class="rounded-lg bg-cirku-panel px-4 py-2.5 text-xs font-semibold text-brand shadow-md">
+        Drop 3D model to import (.glb, .gltf, .obj, .stl)
+      </div>
+    </div>
 
     <!-- Walking-person path drawing hint badge -->
     <div

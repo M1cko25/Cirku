@@ -171,9 +171,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     sparklineByZoneId.value = nextHistory
   }
 
-  // Sync live environment/zone/day-night/person edits into the running WorldSimulation immediately.
+  // Sync live environment/zone/day-night/person/model edits into the running WorldSimulation immediately.
   watch(
-    () => projectStore.project.environment,
+    () => [projectStore.project.environment, projectStore.project.scene.models] as const,
     () => {
       if (activeWorld) {
         syncWorldSimulationFromProject(activeWorld, projectStore.project, simTimeNs.value)

@@ -69,6 +69,7 @@ export interface Platform {
   openFileDialog(options?: OpenFileDialogOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileDialogOptions): Promise<string | null>
   readTextFile(path: string): Promise<string>
+  readBinaryFile(path: string): Promise<Uint8Array>
   writeTextFile(path: string, contents: string): Promise<void>
   getDefaultProjectsDir(): Promise<string | null>
   readAppDataTextFile(relativePath: string): Promise<string | null>

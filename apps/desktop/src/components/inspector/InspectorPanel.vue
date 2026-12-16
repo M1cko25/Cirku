@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { PanelRightClose } from '@lucide/vue'
+import ModelInspector from '@/components/inspector/ModelInspector.vue'
 import PartInspector from '@/components/inspector/PartInspector.vue'
 import PlacingInspector from '@/components/inspector/PlacingInspector.vue'
 import ProjectSummary from '@/components/inspector/ProjectSummary.vue'
@@ -26,9 +27,16 @@ const selectedWire = computed(
   () => projectStore.project.wires.find((w) => w.id === editorStore.selectedWireId) ?? null,
 )
 
+const selectedModel = computed(
+  () =>
+    (projectStore.project.scene.models ?? []).find((m) => m.id === editorStore.selectedModelId) ??
+    null,
+)
+
 const panelTitle = computed(() => {
   if (placingPart.value) return 'Placing Part'
   if (selectedWire.value) return 'Wire Inspector'
+  if (selectedModel.value) return 'Model Inspector'
   if (selectedPart.value) return 'Part Inspector'
   return 'Inspector'
 })
@@ -59,6 +67,7 @@ const panelTitle = computed(() => {
         :wire="selectedWire"
         :locked="simStore.isEditingLocked"
       />
+      <ModelInspector v-else-if="selectedModel" :model="selectedModel" />
       <PartInspector v-else-if="selectedPart" :part="selectedPart" />
       <ProjectSummary v-else />
     </div>
