@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { TresCanvas } from '@tresjs/core'
+import { PCFShadowMap, PCFSoftShadowMap } from 'three'
+import {
+  GRAPHICS_PROFILES,
+  resolveFrameLimit,
+  resolvePixelRatio,
+  simplifyLighting,
+  type GraphicsProfile,
+} from './graphics'
 import SceneRig from './SceneRig.vue'
 import type {
   SceneCameraPose,
@@ -46,8 +54,11 @@ const props = withDefaults(
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
     locked?: boolean
+    /** Graphics quality (step 3.10). Rendering only; never affects the simulation. */
+    graphics?: GraphicsProfile
   }>(),
   {
+    graphics: () => GRAPHICS_PROFILES.high,
     cameraRequest: null,
     parts: () => [],
     wires: () => [],
@@ -98,8 +109,14 @@ const emit = defineEmits<{
   fps: [fps: number]
 }>()
 
-const lighting = computed(() =>
-  computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active),
+const lighting = computed(() => {
+  const l = computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active)
+  return props.graphics.simpleLighting ? simplifyLighting(l) : l
+})
+
+const frameLimit = computed(() => resolveFrameLimit(props.graphics))
+const pixelRatio = computed(() =>
+  resolvePixelRatio(props.graphics, typeof window === 'undefined' ? 1 : window.devicePixelRatio),
 )
 
 const rigRef = ref<InstanceType<typeof SceneRig> | null>(null)
@@ -126,7 +143,10 @@ defineExpose({
   >
     <TresCanvas
       :clear-color="lighting.backgroundColor"
-      shadows
+      :shadows="graphics.shadows"
+      :shadow-map-type="graphics.softShadows ? PCFSoftShadowMap : PCFShadowMap"
+      :dpr="pixelRatio"
+      :fps-limit="frameLimit"
       style="display: block; width: 100%; height: 100%"
     >
       <SceneRig
@@ -152,6 +172,7 @@ defineExpose({
         :grid-snap-m="gridSnapM"
         :placing="placing"
         :locked="locked"
+        :graphics="graphics"
         @camera-change="emit('cameraChange', $event)"
         @camera-move-start="emit('cameraMoveStart')"
         @select-part="emit('selectPart', $event)"

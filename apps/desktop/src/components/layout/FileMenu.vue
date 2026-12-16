@@ -10,6 +10,7 @@ import {
   LogOut,
   Save,
   SaveAll,
+  Settings,
   Trash2,
 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
@@ -165,6 +166,14 @@ function onOpenChange(open: boolean) {
         <Folder class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Show in folder</span>
       </DropdownMenuItem>
+
+      <DropdownMenuItem @select="editorStore.setSettingsOpen(true)">
+        <Settings class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Settings…</span>
+        <DropdownMenuShortcut>{{ modKey }}+,</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuSeparator />
 
       <DropdownMenuItem @select="void filesStore.quitApp(platform)">
         <LogOut class="size-3.5 shrink-0 text-cirku-muted" />

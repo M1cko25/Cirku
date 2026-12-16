@@ -227,9 +227,23 @@ fn find_bundled_arduino_data(app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
+/// Drop the Windows extended-length prefix (`\\?\C:\...`, `\\?\UNC\server\...`). Tauri's
+/// `resource_dir()` returns it in release builds; arduino-cli accepts it but passes it on to gcc
+/// as `-I\\?\...`, which gcc cannot read, so bundled libraries (`DHT.h`) were "not found".
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    path
+}
+
 fn find_bundled_arduino_libraries(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(res_dir) = app.path().resource_dir() {
-        let candidate = res_dir.join("arduino-libraries");
+        let candidate = strip_verbatim_prefix(res_dir.join("arduino-libraries"));
         if candidate.is_dir() {
             return Some(candidate);
         }
@@ -651,6 +665,24 @@ pub async fn compile_arduino_sketch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strips_windows_verbatim_prefix() {
+        assert_eq!(
+            strip_verbatim_prefix(PathBuf::from(
+                r"\\?\C:\Program Files\Cirku\arduino-libraries"
+            )),
+            PathBuf::from(r"C:\Program Files\Cirku\arduino-libraries")
+        );
+        assert_eq!(
+            strip_verbatim_prefix(PathBuf::from(r"\\?\UNC\server\share\libs")),
+            PathBuf::from(r"\\server\share\libs")
+        );
+        assert_eq!(
+            strip_verbatim_prefix(PathBuf::from("/opt/cirku/libs")),
+            PathBuf::from("/opt/cirku/libs")
+        );
+    }
 
     #[test]
     fn validates_fqbn_strictly() {

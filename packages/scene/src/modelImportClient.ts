@@ -1,7 +1,17 @@
-import { convertModelToGlb, type ModelImportOptions, type ModelImportResult } from './modelImport'
+import type { ModelImportOptions, ModelImportResult } from './modelImportShared'
 import type { ModelImportWorkerRequest, ModelImportWorkerResponse } from './modelImport.worker'
 
 let nextRequestId = 1
+
+/**
+ * Direct (same-thread) conversion for Node/tests. Loaded lazily so the main app chunk never contains
+ * `modelImport.ts`: its `@gltf-transform/functions` → `ndarray-ops` dependency calls `Function(...)`
+ * at load time, which the app CSP blocks (no `unsafe-eval`) and which would stop the app starting.
+ */
+async function convertDirect(options: ModelImportOptions): Promise<ModelImportResult> {
+  const { convertModelToGlb } = await import('./modelImport')
+  return convertModelToGlb(options)
+}
 
 /**
  * Run 3D model conversion (GLB/glTF/OBJ/STL -> centered, meshopt-compressed GLB)
@@ -11,7 +21,7 @@ export async function runModelImportInWorker(
   options: ModelImportOptions,
 ): Promise<ModelImportResult> {
   if (typeof Worker === 'undefined') {
-    return convertModelToGlb(options)
+    return convertDirect(options)
   }
 
   let worker: Worker
@@ -21,7 +31,7 @@ export async function runModelImportInWorker(
     })
   } catch {
     // Fallback if worker bundling is unavailable in a test/preview environment
-    return convertModelToGlb(options)
+    return convertDirect(options)
   }
 
   const requestId = nextRequestId++

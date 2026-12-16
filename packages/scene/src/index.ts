@@ -77,7 +77,6 @@ export {
 export {
   base64ToUint8Array,
   computePreviewSizeM,
-  convertModelToGlb,
   detectModelFormat,
   formatDimensionsMetres,
   formatNeedsUnitsPrompt,
@@ -93,7 +92,7 @@ export {
   type ModelImportResult,
   type ModelImportStage,
   type ModelImportWarning,
-} from './modelImport'
+} from './modelImportShared'
 export { runModelImportInWorker } from './modelImportClient'
 export {
   applyModelMovingParts,
@@ -165,3 +164,14 @@ export {
 } from './partSpecGlb'
 export { buildPartSpecInWorker } from './partSpecBuildClient'
 export { parseGlbBytes } from './modelCache'
+export {
+  FAR_DETAIL_DISTANCE_M,
+  GRAPHICS_PROFILES,
+  FPS_LIMIT_HEADROOM,
+  resolveFrameLimit,
+  resolvePixelRatio,
+  simplifyLighting,
+  SMALL_DETAIL_RADIUS_M,
+  type GraphicsLevel,
+  type GraphicsProfile,
+} from './graphics'

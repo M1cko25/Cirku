@@ -99,6 +99,13 @@ import {
 } from './partVisuals'
 import { createDraftWireVisual, createWireCableGroup } from './wireGeometry'
 import {
+  FAR_DETAIL_DISTANCE_M,
+  GRAPHICS_PROFILES,
+  simplifyLighting,
+  SMALL_DETAIL_RADIUS_M,
+  type GraphicsProfile,
+} from './graphics'
+import {
   applyZoneHandleDrag,
   computeDayNightLighting,
   createPersonFigureGroup,
@@ -133,8 +140,10 @@ const props = withDefaults(
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
     locked?: boolean
+    graphics?: GraphicsProfile
   }>(),
   {
+    graphics: () => GRAPHICS_PROFILES.high,
     wires: () => [],
     models: () => [],
     zones: () => [],
@@ -182,9 +191,10 @@ const emit = defineEmits<{
   fps: [fps: number]
 }>()
 
-const sceneLighting = computed(() =>
-  computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active),
-)
+const sceneLighting = computed(() => {
+  const lighting = computeDayNightLighting(props.dayNight.hourOfDay, props.dayNight.active)
+  return props.graphics.simpleLighting ? simplifyLighting(lighting) : lighting
+})
 
 const { camera: activeCamera, renderer, scene } = useTres()
 const { onBeforeRender } = useLoop()
@@ -2170,9 +2180,7 @@ onMounted(() => {
   updateGhostPose()
   syncPinHighlight()
 
-  if (keyLight.value) {
-    keyLight.value.shadow.mapSize.set(1024, 1024)
-  }
+  applyShadowMapSize()
   const parent = renderer.domElement.parentElement
   if (parent && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => syncViewportSize())
@@ -2292,11 +2300,27 @@ watch(
   { deep: true },
 )
 
+/**
+ * Path lines and waypoint dots only depend on these fields. The person's position changes every
+ * simulation frame; rebuilding the path then created new materials (and new shader programs) per
+ * frame, which cost about 15% of the frame time with the simulation running.
+ */
+function personPathSignature(people: readonly ViewportPersonItem[]): string {
+  return JSON.stringify(
+    people.map((p) => [p.id, p.waypoints, p.loopMode, p.visible, p.selected, p.isDrawingPath]),
+  )
+}
+let lastPersonPathSignature = ''
+
 watch(
   () => props.people,
-  () => {
+  (people) => {
     syncPeople()
-    syncPersonPaths()
+    const signature = personPathSignature(people)
+    if (signature !== lastPersonPathSignature) {
+      lastPersonPathSignature = signature
+      syncPersonPaths()
+    }
   },
   { deep: true },
 )
@@ -2363,6 +2387,87 @@ watch(
   },
 )
 
+// --- Graphics quality (step 3.10): shadow map size, grid detail, far-part detail culling ---
+function applyShadowMapSize() {
+  const light = keyLight.value
+  if (!light) return
+  const size = props.graphics.shadowMapSize
+  if (light.shadow.mapSize.x === size) return
+  light.shadow.mapSize.set(size, size)
+  light.shadow.map?.dispose()
+  light.shadow.map = null
+}
+
+function applyGridDetail() {
+  const uniform = gridMaterial.uniforms.uMinorStrength
+  if (uniform) uniform.value = props.graphics.reducedGrid ? 0 : 1
+}
+
+const culledDetailMeshes = new Set<Object3D>()
+let lastCullCheckMs = 0
+const cullCamPos = new Vector3()
+const cullPartPos = new Vector3()
+
+function isSmallDetailMesh(obj: Object3D): boolean {
+  const cached = obj.userData.cirkuSmallDetail as boolean | undefined
+  if (cached !== undefined) return cached
+  const geometry = (
+    obj as {
+      geometry?: { boundingSphere: { radius: number } | null; computeBoundingSphere(): void }
+    }
+  ).geometry
+  let small = false
+  if (geometry) {
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    const scale = obj.getWorldScale(cullPartPos).x
+    small = (geometry.boundingSphere?.radius ?? 1) * scale < SMALL_DETAIL_RADIUS_M
+  }
+  obj.userData.cirkuSmallDetail = small
+  return small
+}
+
+function restoreCulledDetail() {
+  for (const obj of culledDetailMeshes) obj.visible = true
+  culledDetailMeshes.clear()
+}
+
+function updateFarDetailCulling(nowMs: number) {
+  if (!props.graphics.farDetailCulling) {
+    if (culledDetailMeshes.size > 0) restoreCulledDetail()
+    return
+  }
+  if (nowMs - lastCullCheckMs < 250) return
+  lastCullCheckMs = nowMs
+  const cam = activeCamera.value
+  if (!cam) return
+  cam.getWorldPosition(cullCamPos)
+  for (const entry of partEntries.values()) {
+    if (!entry.content || entry.contentOwned) continue
+    entry.group.getWorldPosition(cullPartPos)
+    const far = cullPartPos.distanceTo(cullCamPos) > FAR_DETAIL_DISTANCE_M
+    entry.content.traverse((obj) => {
+      if (!(obj as { isMesh?: boolean }).isMesh || !isSmallDetailMesh(obj)) return
+      if (far && obj.visible) {
+        obj.visible = false
+        culledDetailMeshes.add(obj)
+      } else if (!far && culledDetailMeshes.has(obj)) {
+        obj.visible = true
+        culledDetailMeshes.delete(obj)
+      }
+    })
+  }
+}
+
+watch(
+  () => props.graphics,
+  () => {
+    applyShadowMapSize()
+    applyGridDetail()
+    if (!props.graphics.farDetailCulling) restoreCulledDetail()
+  },
+)
+applyGridDetail()
+
 // Smooth FPS reporting (every 500 ms) + camera tween & OrbitControls damping update.
 let frameCount = 0
 let fpsWindowStart = performance.now()
@@ -2370,6 +2475,7 @@ let fpsWindowStart = performance.now()
 const { off } = onBeforeRender(() => {
   const now = performance.now()
   frameCount++
+  updateFarDetailCulling(now)
   const elapsedMs = now - fpsWindowStart
   if (elapsedMs >= 500) {
     emit('fps', (frameCount * 1000) / elapsedMs)
@@ -2499,7 +2605,7 @@ defineExpose({
     :position="sceneLighting.sunPosition"
     :color="sceneLighting.sunColor"
     :intensity="sceneLighting.sunIntensity"
-    cast-shadow
+    :cast-shadow="graphics.shadows"
     :shadow-camera-near="0.1"
     :shadow-camera-far="12"
     :shadow-camera-left="-2.5"

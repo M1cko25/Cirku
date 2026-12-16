@@ -2,7 +2,7 @@ import { Box3, Group, Material, Mesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'meshoptimizer'
 import type { Vec3 } from './camera'
-import { base64ToUint8Array } from './modelImport'
+import { base64ToUint8Array } from './modelImportShared'
 
 export interface ModelBounds {
   min: Vec3

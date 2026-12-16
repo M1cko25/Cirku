@@ -18,6 +18,8 @@ export function createMetricGridMaterial(): ShaderMaterial {
       uAxisColor: { value: new Color('#bec4d0') },
       uFadeStart: { value: 0.45 },
       uFadeEnd: { value: 1.85 },
+      /** 0 hides the 1 cm minor lines (Low graphics). */
+      uMinorStrength: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -35,6 +37,7 @@ export function createMetricGridMaterial(): ShaderMaterial {
       uniform vec3 uAxisColor;
       uniform float uFadeStart;
       uniform float uFadeEnd;
+      uniform float uMinorStrength;
 
       varying vec3 vWorldPos;
 
@@ -60,7 +63,7 @@ export function createMetricGridMaterial(): ShaderMaterial {
         // Hide minor 1 cm grid gently when zoomed far out to prevent moire
         float minorFade = 1.0 - smoothstep(0.35, 1.15, dist);
 
-        float alphaMinor = minor * 0.55 * minorFade;
+        float alphaMinor = minor * 0.55 * minorFade * uMinorStrength;
         float alphaMajor = major * 0.82;
         float alphaAxis = axis * 0.9;
 

@@ -27,6 +27,7 @@ export function useEditorShortcuts() {
       filesStore.openError ||
       filesStore.missingRecentPrompt ||
       editorStore.diagnosticsOpen ||
+      editorStore.settingsOpen ||
       editorStore.pendingModelImport ||
       editorStore.modelSetupId,
     )
@@ -60,6 +61,11 @@ export function useEditorShortcuts() {
         }
         if (event.shiftKey) void filesStore.saveProjectAs(platform)
         else void filesStore.saveProject(platform)
+        return
+      }
+      if (event.key === ',' && !event.shiftKey) {
+        event.preventDefault()
+        editorStore.setSettingsOpen(true)
         return
       }
       if (key === 'q' && !event.shiftKey) {

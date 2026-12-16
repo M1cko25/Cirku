@@ -7,7 +7,7 @@ import {
   type SpecGeometry,
   type SpecPrimitive,
 } from '@cirku/parts/spec'
-import { createConfiguredWebIO } from './modelImport'
+import { createConfiguredWebIO } from './gltfIO'
 
 /**
  * Custom Part Builder (step 3.9): `spec.json` -> GLB with the standard node names

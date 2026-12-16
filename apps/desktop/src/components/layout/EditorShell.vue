@@ -5,6 +5,7 @@ import { usePlatform } from '@cirku/ui'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import DiagnosticsDialog from '@/components/layout/DiagnosticsDialog.vue'
+import SettingsDialog from '@/components/settings/SettingsDialog.vue'
 import LeftRail from '@/components/layout/LeftRail.vue'
 import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
@@ -191,6 +192,7 @@ watch(
 
       <StatusBar />
       <DiagnosticsDialog />
+      <SettingsDialog />
       <ProjectFileDialogs />
       <ModelImportDialog />
       <ModelSetupScreen />

@@ -57,6 +57,8 @@ export const useEditorStore = defineStore('editor', () => {
   const cameraHintDismissed = ref(false)
   const fps = ref(60)
   const diagnosticsOpen = ref(false)
+  /** Settings dialog (File → Settings…, Ctrl+,). Only the Graphics section exists so far. */
+  const settingsOpen = ref(false)
 
   const placing = shallowRef<PlacingState | null>(null)
   const placingLandingPose = shallowRef<PlacingLandingPose | null>(null)
@@ -358,6 +360,10 @@ export const useEditorStore = defineStore('editor', () => {
     diagnosticsOpen.value = open
   }
 
+  function setSettingsOpen(open: boolean) {
+    settingsOpen.value = open
+  }
+
   function startPlacing(partId: string, clientX: number, clientY: number, freeSnap = false) {
     placingLandingPose.value = null
     placing.value = {
@@ -483,6 +489,7 @@ export const useEditorStore = defineStore('editor', () => {
     cameraHintDismissed,
     fps,
     diagnosticsOpen,
+    settingsOpen,
     placing,
     placingLandingPose,
     quickPlaceRequest,
@@ -533,6 +540,7 @@ export const useEditorStore = defineStore('editor', () => {
     requestCameraFocus,
     requestCameraHome,
     setDiagnosticsOpen,
+    setSettingsOpen,
     startPlacing,
     updatePlacingPointer,
     setPlacingFreeSnap,

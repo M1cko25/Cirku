@@ -30,12 +30,20 @@ import {
   pickAutoWireColor,
 } from '@/services/wireService'
 import { useEditorStore } from '@/stores/editor'
+import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const simStore = useSimulationStore()
+const graphicsStore = useGraphicsStore()
+
+function onFps(fps: number) {
+  editorStore.setFps(fps)
+  // Auto graphics only reacts while the window is visible (hidden tabs report throttled fps).
+  graphicsStore.reportFps(fps, performance.now(), !document.hidden)
+}
 
 const containerRef = ref<HTMLElement | null>(null)
 const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
@@ -432,6 +440,7 @@ watch(
   >
     <CirkuViewport
       ref="viewportRef"
+      :graphics="graphicsStore.profile"
       :camera="projectStore.project.scene.camera"
       :camera-request="editorStore.cameraRequest"
       :parts="viewportParts"
@@ -473,7 +482,7 @@ watch(
       @person-waypoint-add="onPersonWaypointAdd"
       @person-waypoint-move="onPersonWaypointMove"
       @person-waypoint-delete="onPersonWaypointDelete"
-      @fps="editorStore.setFps"
+      @fps="onFps"
     />
 
     <!-- Drag-and-drop 3D model overlay (World and Custom Parts v1 C) -->

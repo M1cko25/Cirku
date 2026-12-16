@@ -36,7 +36,7 @@ Root entry point for agents: `../AGENTS.md`.
 ## 05 Research
 - [[Competitors]] — Wokwi, Tinkercad, Packet Tracer, Proteus
 - [[Market Analysis]] — market size, 13 competitors, users, pricing, recommendations (by Ken bot; figures unverified)
-- [[Perf Check 50 Parts]] — step 1.8 frame-rate check: Windows passes (144 fps with 50 parts); macOS and Linux still to run
+- [[Perf Check 50 Parts]] — step 1.8 frame-rate check: Windows passes (144 fps with 50 parts); macOS and Linux still to run. Step 3.10 world check: High 104/67 fps idle, but 23–35 fps while the simulation runs (CPU-bound main thread); UHD 620 not tested
 
 ## 06 Design
 - [[Editor Shell v1]] — written UI description of the Phase 1 editor (layout, top bar, parts panel, 3D viewport, inspector); approved by Mico 2026-12-15, implemented in steps 1.2–1.3 (`06 Design/assets/phase-1-editor-shell.png`)
