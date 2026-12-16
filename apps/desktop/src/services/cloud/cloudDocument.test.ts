@@ -99,6 +99,11 @@ describe('cloud documents', () => {
     // Same content again: no second upload.
     await toCloudDocument(createMockPlatform(), client, local, 'user-1', null)
     expect(uploads()).toBe(2)
+    // After storage cleanup removed a file (AssetMissingError), forceUpload sends it again.
+    await toCloudDocument(createMockPlatform(), client, local, 'user-1', null, {
+      forceUpload: true,
+    })
+    expect(uploads()).toBe(4)
 
     const restored = (await fromCloudDocument(client, cloud)) as ProjectDocument
     expect(restored.scene.models![0]!.glbBase64).toBe(bytesToBase64(glb))
