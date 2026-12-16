@@ -9,11 +9,18 @@ updated: 2026-12-16
 ## Current phase
 **Phase 4 — Supabase backend.** Steps 4.0b and 4.1–4.9 are done; 4.0a is partial (sim speed). 4.0a/4.0b are
 merged into `main` (PR #19). Steps 4.1–4.9 (accounts and cloud) are merged into `main` (PR #20, sign-out confirmation PR #21);
-storage cleanup is on `phase-4/storage-cleanup`, waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
+storage cleanup is on `phase-4/storage-cleanup` and part re-upload on `phase-4/part-reupload` (built on top of storage cleanup),
+both waiting for Mico's review and PR. See [[Implementation Phases#Phase 4 — Supabase backend]].
 Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
 
 ## Last session
-2026-12-16 — Claude (Opus 5.5), Orca worker: **storage cleanup** (no UI) on `phase-4/storage-cleanup`, ADR-039.
+2026-12-16 — Claude (Opus 5.5), Orca worker: **updating an uploaded part** on `phase-4/part-reupload`, ADR-040.
+- An edited cloud part shows an orange **Changed** badge; its visibility menu has **Upload new version** on top (approved design, [[Accounts and Cloud v1]] section D). Changed = the local package's SHA-256 differs from the uploaded one.
+- Each version is its own file `parts/<uid>/<part_id>/<sha256>.cirkupart`; the old one is removed by storage cleanup once no row refers to it. Projects and share links keep their embedded copy.
+- 36 RLS/integration tests pass on the local stack (5 new); checked in the app (frontend in headless Edge against the local stack), screenshot `06 Design/assets/phase-4-part-reupload.png`. Nothing deployed.
+- **To deploy (Mico), after storage cleanup's list below:** `npx supabase db push` (adds migration `20261216200000_part_reupload.sql`), then a new app build. No Edge Function changes.
+
+Earlier, 2026-12-16 — Claude (Opus 5.5), Orca worker: **storage cleanup** (no UI) on `phase-4/storage-cleanup`, ADR-039.
 - Deleted projects', versions', models' and parts' files are queued by triggers and removed by the new `storage-cleanup` Edge Function (Storage API), only when nothing of the owner still refers to them; queued files stop counting in Settings → Account at once.
 - `share` now signs only the owner's files. 31 RLS/integration tests pass on the local stack; nothing deployed.
 - **To deploy (Mico):** `npx supabase db push` (migration `20261216190000_storage_cleanup.sql`), `npx supabase functions deploy storage-cleanup --no-verify-jwt`, `npx supabase functions deploy share --no-verify-jwt`, then a new app build. Optional: a schedule POSTing to `/functions/v1/storage-cleanup` with the secret key.
@@ -26,7 +33,7 @@ Earlier, 2026-12-16 — Claude (Opus 5.5), Orca worker: **4.1–4.9 accounts and
 - Nothing was pushed or deployed to the linked cloud Supabase project.
 
 ## Next step
-1. Mico: review `phase-4/storage-cleanup`, open/merge the PR (workers may not open PRs), then deploy it (Last session above).
+1. Mico: review `phase-4/storage-cleanup`, then `phase-4/part-reupload` (it contains storage cleanup), open/merge the PRs (workers may not open PRs), then deploy (Last session above).
 2. Mico: the cloud setup list below (only needed to use accounts outside the local stack).
 3. Then Phase 5 per [[Implementation Phases]], or 4.0a sim speed if Mico picks an option.
 

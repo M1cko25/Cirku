@@ -122,7 +122,8 @@ Table custom_parts {
   licence text
   source text [note: 'ai, user or import']
   verified boolean [not null, default: false, note: 'Owner ticked "I checked this part"']
-  storage_path text [unique, note: 'parts/{uid}/{part_id}.cirkupart']
+  storage_path text [unique, note: 'parts/{uid}/{part_id}/{sha256}.cirkupart (uploads before ADR-040: parts/{uid}/{part_id}.cirkupart)']
+  content_sha256 text [note: 'SHA-256 of the uploaded package; compared with the local one for "Changed" (ADR-040)']
   size_bytes bigint [not null, default: 0]
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]

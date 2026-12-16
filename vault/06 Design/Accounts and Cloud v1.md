@@ -66,6 +66,7 @@ updated: 2026-12-16
   links today, try again tomorrow". Numbers to be decided with Mico; above are placeholders.
 
 ## As built (2026-12-16, branch `phase-4/cloud`)
+- **Updating an uploaded part** (branch `phase-4/part-reupload`, ADR-040): `phase-4-part-reupload.png` ("Changed" badge and "Upload new version" in the menu). On the narrow card the visibility button shows only its icon while the badge is there; the label stays in its tooltip and screen-reader name. Changed = the local package's SHA-256 differs from the uploaded one.
 Checked in the running app (`npm run dev`, local Supabase stack) over CDP; screenshots in `06 Design/assets/`:
 - Sign in: `phase-4-sign-in.png`, `phase-4-sign-in-sent.png` (magic link; the link came back through the real `cirku://auth-callback` deep link).
 - Sync: `phase-4-keep-in-cloud.png`, `phase-4-synced.png` (status bar "Synced"), `phase-4-conflict.png`, `phase-4-version-history.png`, `phase-4-open-from-cloud.png`, `phase-4-account-settings.png` (storage used).
