@@ -99,11 +99,12 @@ total stays about the same (29–36 weeks for one developer).
 - [ ] 3.3 Actuators/displays: relay, servo, buzzer, SSD1306 OLED (I2C), NeoPixel strip.
 - [ ] 3.4 Environment model in sim-core: zones with temperature, light, humidity, soil fields; sensors sample at their 3D position.
 - [ ] 3.5 Agents and time: walking-person agent on a path (trips PIR, blocks ultrasonic), day/night cycle driving light and temperature.
-  - UI description for 3.5–3.9: [[World and Custom Parts v1]], waiting for Mico's approval (ADR-015). 3.0–3.5 engine and parts given to Joshua on `phase-3/parts-world`.
+  - UI description for 3.5–3.9: [[World and Custom Parts v1]], approved by Mico 2026-12-16. 3.0–3.5 engine and parts given to Joshua on `phase-3/parts-world`.
 - [ ] 3.6 Environment panel: edit zone values live, sliders and graphs.
 - [ ] 3.7 Model import pipeline in a worker: GLB/glTF, OBJ, STL from disk → GLB; units prompt for STL; center; meshopt compression; triangle budget warning.
 - [ ] 3.8 Model setup screen: mount points, surface materials (wood/glass/concrete/metal), zones, moving parts; sidecar JSON.
 - [ ] 3.9 Custom parts: `spec.json` geometry DSL + in-app part builder (worker → GLB), `.cirkupart` package, stored in the app data folder `custom-parts/`, pin-placement for user GLBs. See [[3D Asset Plan#7. Custom components made by the user's AI]].
+- [ ] 3.10 Graphics quality Low/Medium/High/Auto (Mico 2026-12-16, for low-end laptops) and a speed check of the World panel: room model + walking person + day/night + 50 parts. Targets: ≥30 fps on Low with Intel UHD 620-class graphics and 8 GB RAM; ≥60 fps on High on the dev laptop. Record results next to [[Perf Check 50 Parts]].
 
 **Exit gate:** a room model is imported, a PIR and DHT22 on an Uno react to a walking person and to day/night.
 

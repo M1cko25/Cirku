@@ -1,11 +1,11 @@
 ---
 tags: [design, ui, phase-3]
-status: waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-16 ("for phase 3 screen is good to me but put also low graphics option")
 updated: 2026-12-16
 ---
 # World and Custom Parts v1 (Phase 3 screens: steps 3.5–3.9)
 
-Written UI description for Mico to approve before any UI code ([[Decisions]] ADR-015). Builds on the
+Written UI description, **approved by Mico on 2026-12-16** with section F added at Mico's request ([[Decisions]] ADR-015). Builds on the
 Phase 1–2 screens. Visual reference: `ui-proposal/04-running-serial.png` (environment sliders in the
 inspector). No Figma calls. The engine parts (3.0–3.5 behaviour, sensors, actuators, environment model)
 have no new screens.
@@ -71,6 +71,17 @@ have no new screens.
   badge on their card until you tick "I checked this part" in the builder.
 - Right-click a custom part card: Edit, Duplicate, Export .cirkupart, Delete.
 - Projects using a custom part keep a copy inside the file, so they open on other PCs.
+
+## F. Graphics quality (added at Mico's request, so low-end laptops can run Cirku)
+- **Settings → Graphics** (the Settings dialog from Phase 2): **Quality: Low · Medium · High · Auto** (default Auto).
+  - **Low:** no shadows, simple lighting (no day/night light colour, only brightness), lower render resolution on
+    high-DPI screens, fewer grid lines, model detail reduced for far-away parts, frame rate capped at 30 fps.
+  - **Medium:** soft shadows only from the sun, normal resolution, 60 fps cap.
+  - **High:** everything on, no cap.
+  - **Auto:** starts at High; if the frame rate stays under 30 fps for 5 seconds it steps down one level and
+    shows a small note in the status bar ("Switched to Medium graphics for speed · Undo").
+- The status bar fps readout gets a tooltip with the current quality level; clicking it opens Settings → Graphics.
+- The simulation itself is not affected by the graphics level (same results on every level).
 
 ## Not in this phase
 Uploading/sharing custom parts (Phase 4), the AI assistant building parts for you (Phase 6), sound
