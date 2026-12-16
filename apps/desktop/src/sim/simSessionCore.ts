@@ -1,0 +1,437 @@
+import { AvrEmulator, AvrPartRuntimeBridge, createAvrSimDevice } from '@cirku/emulators'
+import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
+import { registerCustomPartBehaviours } from '@cirku/parts/custom'
+import type { PartVisualState } from '@cirku/parts/sdk'
+import type { PartManifest } from '@cirku/parts/types'
+import {
+  DEFAULT_SLICE_NS,
+  makePinKey,
+  SimScheduler,
+  solveCircuit,
+  type BenchSupplyEvaluation,
+  type BenchSupplySettings,
+  type NetSolverResult,
+  type PinDriveInput,
+  type PinDriverMode,
+  type WorldSimulation,
+} from '@cirku/sim-core'
+import {
+  buildWorldSimulationFromProject,
+  syncWorldSimulationFromProject,
+} from '@/services/worldService'
+import type {
+  LivePinReading,
+  SimBadgeEvent,
+  SimBoardLedState,
+  SimSessionConfig,
+  SimSnapshot,
+  SimUartChunk,
+  SimWorldInput,
+} from './simTypes'
+
+/**
+ * The circuit (LEDs, supplies, pin readings, button/pot inputs to the MCUs) is solved every
+ * `SOLVE_EVERY_SLICES` slices of simulated time, and right after every user input. Solving on a
+ * fixed simulated-time grid (not per rendered frame, as before ADR-031) keeps a run deterministic
+ * however the worker's wall-clock ticks fall.
+ */
+export const SOLVE_EVERY_SLICES = 4
+
+/** Board TX/RX LEDs stay lit this long after a byte (simulated time). */
+const UART_LED_PULSE_NS = 60_000_000n
+
+/** At most this many pin badges per snapshot (the store shows the last 4). */
+const MAX_BADGES_PER_SNAPSHOT = 8
+
+interface PinStateRecord {
+  partInstanceId: string
+  pinId: string
+  mode: PinDriverMode
+  pwmDuty?: number
+}
+
+interface BoardRuntime {
+  readonly id: string
+  readonly partId: string
+  readonly emulator: AvrEmulator
+}
+
+/** Stable text for change detection; typed arrays (OLED frame buffers) become a short hash. */
+function stableKey(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) => {
+    if (ArrayBuffer.isView(v)) {
+      const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
+      let h = 0x811c9dc5
+      for (let i = 0; i < bytes.length; i++) {
+        h ^= bytes[i]!
+        h = Math.imul(h, 0x01000193)
+      }
+      return `#${bytes.length}:${(h >>> 0).toString(16)}`
+    }
+    if (typeof v === 'bigint') return v.toString()
+    return v
+  })
+}
+
+/**
+ * Pure, synchronous simulation session: AVR emulators, Part SDK bridges, the world model and
+ * the net solver, stepped in deterministic 1 ms slices. Runs inside the simulation Web Worker
+ * (ADR-031) and directly in tests. No Vue, DOM or Tauri imports.
+ */
+export class SimSessionCore {
+  readonly scheduler: SimScheduler
+  readonly world: WorldSimulation
+
+  readonly #config: SimSessionConfig
+  readonly #catalog: ReadonlyMap<string, PartManifest>
+  readonly #boards: BoardRuntime[] = []
+  readonly #bridges: AvrPartRuntimeBridge[] = []
+  readonly #pinStates = new Map<string, PinStateRecord>()
+  readonly #lastExternalPinSent = new Map<string, boolean>()
+  readonly #lastAdcSent = new Map<string, number>()
+  readonly #txPulseUntilNs = new Map<string, bigint>()
+  readonly #rxPulseUntilNs = new Map<string, bigint>()
+  readonly #pendingBadges = new Map<string, SimBadgeEvent>()
+  readonly #pendingUart = new Map<string, { bytes: number[]; timesNs: bigint[] }>()
+  readonly #lastSectionKeys = new Map<string, string>()
+
+  #pressedButtons: Set<string>
+  #potRatios: Record<string, number>
+  #benchSupplies: Record<string, Partial<BenchSupplySettings>>
+  #solved: NetSolverResult
+  #sliceCount = 0
+  #seq = 0
+
+  constructor(config: SimSessionConfig) {
+    this.#config = config
+    this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
+    this.#pressedButtons = new Set(config.pressedButtons)
+    this.#potRatios = { ...config.potRatios }
+    this.#benchSupplies = { ...config.benchSupplies }
+
+    // The event log is not needed and would grow without bound in a long run.
+    this.scheduler = new SimScheduler({
+      seed: config.seed,
+      sliceNs: DEFAULT_SLICE_NS,
+      busOptions: { recordLog: false },
+    })
+    this.world = buildWorldSimulationFromProject(config.world, config.seed)
+    this.#subscribeBus()
+
+    const registry = createDefaultBehaviourRegistry()
+    registerCustomPartBehaviours(registry, config.customBehaviours)
+    const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
+
+    for (const board of config.boards) {
+      const emulator = new AvrEmulator({ mcu: board.mcu, deviceId: board.id })
+      emulator.loadHex(board.hex)
+      this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
+      this.#boards.push({ id: board.id, partId: board.partId, emulator })
+      if (!hasInteractiveParts) continue
+      // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
+      const bridge = new AvrPartRuntimeBridge({
+        emulator,
+        boardPartInstanceId: board.id,
+        parts: config.parts,
+        wires: config.wires,
+        catalog: this.#catalog,
+        contacts: config.contacts,
+        world: this.world,
+        registry,
+        seed: config.seed,
+      })
+      this.#bridges.push(bridge)
+      this.scheduler.registerAfterSliceHook({
+        id: `part-bridge-${board.id}`,
+        onAfterSlice(ctx) {
+          bridge.afterSlice(ctx.endNs, ctx.durationNs)
+        },
+      })
+    }
+
+    this.#solved = this.#solve()
+    this.#syncExternalInputsToBoards(this.#solved)
+  }
+
+  get nowNs(): bigint {
+    return this.scheduler.nowNs
+  }
+
+  /** Advance `count` 1 ms slices, solving the circuit on the fixed grid. */
+  stepSlices(count: number): void {
+    for (let i = 0; i < count; i++) {
+      this.scheduler.stepSliceSync(DEFAULT_SLICE_NS)
+      this.#sliceCount++
+      if (this.#sliceCount % SOLVE_EVERY_SLICES === 0) this.recompute()
+    }
+  }
+
+  /** Solve the circuit now and feed external levels (buttons, pots, dividers) to the MCU inputs. */
+  recompute(): void {
+    this.#solved = this.#solve()
+    this.#syncExternalInputsToBoards(this.#solved)
+  }
+
+  setButtonPressed(partInstanceId: string, pressed: boolean): void {
+    if (pressed) this.#pressedButtons.add(partInstanceId)
+    else this.#pressedButtons.delete(partInstanceId)
+    this.recompute()
+  }
+
+  setPotRatio(partInstanceId: string, ratio: number): void {
+    this.#potRatios = { ...this.#potRatios, [partInstanceId]: ratio }
+    this.recompute()
+  }
+
+  setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): void {
+    this.#benchSupplies = { ...this.#benchSupplies, [partInstanceId]: settings }
+    this.recompute()
+  }
+
+  sendUart(boardId: string, bytes: readonly number[]): boolean {
+    const board = this.#boards.find((b) => b.id === boardId)
+    if (!board) return false
+    for (const byte of bytes) board.emulator.sendUart(byte & 0xff)
+    this.#rxPulseUntilNs.set(boardId, this.nowNs + UART_LED_PULSE_NS)
+    this.recompute()
+    return true
+  }
+
+  /** Live environment / zone / day-night / person / room edits while running. */
+  syncWorld(input: SimWorldInput): void {
+    syncWorldSimulationFromProject(this.world, input, this.nowNs)
+  }
+
+  /**
+   * Build the next snapshot from the last solve. Unchanged sections are left out; new badges and
+   * serial bytes are drained.
+   */
+  takeSnapshot(extra: { realTimeRatio?: number; error?: string } = {}): SimSnapshot {
+    const nowNs = this.nowNs
+    const solved = this.#solved
+
+    const leds: Record<string, number> = {}
+    for (const led of solved.leds) leds[led.partInstanceId] = led.lit ? led.brightness : 0
+
+    const visuals: Record<string, PartVisualState> = {}
+    for (const bridge of this.#bridges) Object.assign(visuals, bridge.getAllVisualStates())
+
+    const supplies: Record<string, BenchSupplyEvaluation> = {}
+    for (const supply of solved.supplies) supplies[supply.partInstanceId] = supply
+
+    const boardLeds: Record<string, SimBoardLedState> = {}
+    for (const board of this.#boards) {
+      const d13 = this.#pinStates.get(makePinKey(board.id, 'D13'))
+      let l13 = 0
+      if (d13) {
+        if (typeof d13.pwmDuty === 'number') l13 = d13.pwmDuty
+        else if (d13.mode === 'output_high') l13 = 1
+      }
+      boardLeds[board.id] = {
+        power: true,
+        l13,
+        tx: nowNs < (this.#txPulseUntilNs.get(board.id) ?? 0n),
+        rx: nowNs < (this.#rxPulseUntilNs.get(board.id) ?? 0n),
+      }
+    }
+
+    const uart: SimUartChunk[] = []
+    for (const [boardId, chunk] of this.#pendingUart) {
+      uart.push({ boardId, bytes: chunk.bytes, timesNs: chunk.timesNs })
+    }
+    this.#pendingUart.clear()
+    const badges = [...this.#pendingBadges.values()].slice(-MAX_BADGES_PER_SNAPSHOT)
+    this.#pendingBadges.clear()
+
+    return {
+      seq: ++this.#seq,
+      simTimeNs: nowNs,
+      realTimeRatio: extra.realTimeRatio,
+      leds: this.#ifChanged('leds', leds),
+      visuals: this.#ifChanged('visuals', visuals),
+      supplies: this.#ifChanged('supplies', supplies),
+      boardLeds: this.#ifChanged('boardLeds', boardLeds),
+      pinReadings: this.#ifChanged('pinReadings', this.#buildLivePinReadings(solved)),
+      badges,
+      uart,
+      error: extra.error,
+    }
+  }
+
+  dispose(): void {
+    for (const bridge of this.#bridges) bridge.dispose()
+    this.#bridges.length = 0
+  }
+
+  #ifChanged<T>(section: string, value: T): T | undefined {
+    const key = stableKey(value)
+    if (this.#lastSectionKeys.get(section) === key) return undefined
+    this.#lastSectionKeys.set(section, key)
+    return value
+  }
+
+  #pushBadge(badge: SimBadgeEvent) {
+    const id = `${badge.partInstanceId}:${badge.pinId}`
+    this.#pendingBadges.delete(id)
+    this.#pendingBadges.set(id, badge)
+  }
+
+  #subscribeBus() {
+    const bus = this.scheduler.bus
+    bus.on('pin:change', (ev) => {
+      const key = makePinKey(ev.deviceId, ev.pinId)
+      const prev = this.#pinStates.get(key)
+      this.#pinStates.set(key, {
+        partInstanceId: ev.deviceId,
+        pinId: ev.pinId,
+        mode: ev.mode,
+        pwmDuty: prev?.pwmDuty,
+      })
+      if ((ev.mode === 'output_high' || ev.mode === 'output_low') && prev?.mode !== ev.mode) {
+        const high = ev.mode === 'output_high'
+        this.#pushBadge({
+          partInstanceId: ev.deviceId,
+          pinId: ev.pinId,
+          text: `${ev.pinId} ${high ? 'HIGH' : 'LOW'}`,
+          tone: high ? 'high' : 'low',
+        })
+      }
+    })
+    bus.on('pwm:change', (ev) => {
+      const key = makePinKey(ev.deviceId, ev.pinId)
+      const prev = this.#pinStates.get(key)
+      this.#pinStates.set(key, {
+        partInstanceId: ev.deviceId,
+        pinId: ev.pinId,
+        mode: prev?.mode ?? (ev.duty > 0 ? 'output_high' : 'output_low'),
+        pwmDuty: ev.duty,
+      })
+      if (ev.duty > 0 && ev.duty < 1) {
+        this.#pushBadge({
+          partInstanceId: ev.deviceId,
+          pinId: ev.pinId,
+          text: `${ev.pinId} PWM ${Math.round(ev.duty * 100)} %`,
+          tone: 'info',
+        })
+      }
+    })
+    bus.on('uart:tx', (ev) => {
+      let chunk = this.#pendingUart.get(ev.deviceId)
+      if (!chunk) {
+        chunk = { bytes: [], timesNs: [] }
+        this.#pendingUart.set(ev.deviceId, chunk)
+      }
+      chunk.bytes.push(ev.byte & 0xff)
+      chunk.timesNs.push(ev.timeNs)
+      this.#txPulseUntilNs.set(ev.deviceId, ev.timeNs + UART_LED_PULSE_NS)
+    })
+  }
+
+  #solve(): NetSolverResult {
+    const pinDrivers: PinDriveInput[] = []
+    for (const rec of this.#pinStates.values()) {
+      pinDrivers.push({
+        partInstanceId: rec.partInstanceId,
+        pinId: rec.pinId,
+        mode: rec.mode,
+        pwmDuty: rec.pwmDuty,
+      })
+    }
+    return solveCircuit({
+      parts: this.#config.parts,
+      wires: this.#config.wires,
+      contacts: this.#config.contacts,
+      catalog: this.#catalog,
+      pinDrivers,
+      pressedButtons: this.#pressedButtons,
+      potRatios: this.#potRatios,
+      benchSupplies: this.#benchSupplies,
+    })
+  }
+
+  #syncExternalInputsToBoards(solved: NetSolverResult): void {
+    for (const board of this.#boards) {
+      const manifest = this.#catalog.get(board.partId)
+      if (!manifest) continue
+      for (const pin of manifest.pins) {
+        if (pin.type !== 'digital' && pin.type !== 'analog') continue
+        const key = makePinKey(board.id, pin.id)
+        const netId = solved.pinToNetId.get(key)
+        const net = netId ? solved.netById.get(netId) : undefined
+
+        // 1. Analog channel voltage (A0..A15) from a potentiometer / divider or a driven net
+        const analogMatch = /^A(\d+)$/.exec(pin.id)
+        if (analogMatch && netId) {
+          const channel = Number.parseInt(analogMatch[1]!, 10)
+          const analogV = solved.analogNetVoltages.get(netId) ?? net?.voltage ?? null
+          if (analogV !== null) {
+            const adcKey = `${board.id}:A${channel}`
+            const prevV = this.#lastAdcSent.get(adcKey)
+            if (prevV === undefined || Math.abs(prevV - analogV) > 0.005) {
+              this.#lastAdcSent.set(adcKey, analogV)
+              board.emulator.setAdc(channel, analogV)
+            }
+          }
+        }
+
+        // 2. External digital level for MCU pins configured as input / input_pullup
+        const mcuState = this.#pinStates.get(key)
+        const isOutput = mcuState?.mode === 'output_high' || mcuState?.mode === 'output_low'
+        if (!isOutput && net && net.digitalValue !== null) {
+          if (this.#lastExternalPinSent.get(key) !== net.digitalValue) {
+            this.#lastExternalPinSent.set(key, net.digitalValue)
+            board.emulator.setPin(pin.id, net.digitalValue)
+          }
+        }
+      }
+    }
+  }
+
+  #buildLivePinReadings(solved: NetSolverResult): Record<string, Record<string, LivePinReading>> {
+    const readings: Record<string, Record<string, LivePinReading>> = {}
+    for (const part of this.#config.parts) {
+      const manifest = this.#catalog.get(part.partId)
+      if (!manifest) continue
+      const partMap: Record<string, LivePinReading> = {}
+
+      for (const pin of manifest.pins) {
+        const key = makePinKey(part.id, pin.id)
+        const mcuState = this.#pinStates.get(key)
+        const netId = solved.pinToNetId.get(key)
+        const net = netId ? solved.netById.get(netId) : undefined
+        const analogV = netId ? solved.analogNetVoltages.get(netId) : undefined
+
+        if (typeof mcuState?.pwmDuty === 'number' && mcuState.pwmDuty > 0 && mcuState.pwmDuty < 1) {
+          partMap[pin.id] = { label: `PWM ${Math.round(mcuState.pwmDuty * 100)} %`, tone: 'pwm' }
+        } else if (pin.type === 'analog' && typeof analogV === 'number') {
+          const adcVal = Math.round(Math.min(1, Math.max(0, analogV / 5)) * 1023)
+          partMap[pin.id] = { label: `ADC ${adcVal}`, tone: 'analog' }
+        } else if (typeof analogV === 'number') {
+          partMap[pin.id] = { label: `${analogV.toFixed(2)} V`, tone: 'analog' }
+        } else if (net) {
+          if (net.level === 'conflict') {
+            partMap[pin.id] = { label: 'CONFLICT', tone: 'conflict' }
+          } else if (net.level === 'high' || net.level === 'pullup_high') {
+            partMap[pin.id] = { label: 'HIGH', tone: 'high' }
+          } else if (net.level === 'low') {
+            partMap[pin.id] = { label: 'LOW', tone: 'low' }
+          } else {
+            partMap[pin.id] = { label: 'FLOAT', tone: 'floating' }
+          }
+        } else if (pin.type === 'power') {
+          partMap[pin.id] = { label: `${pin.voltage ?? 5} V`, tone: 'high' }
+        } else if (pin.type === 'gnd') {
+          partMap[pin.id] = { label: 'LOW', tone: 'low' }
+        } else if (mcuState?.mode === 'output_high' || mcuState?.mode === 'input_pullup') {
+          partMap[pin.id] = { label: 'HIGH', tone: 'high' }
+        } else if (mcuState?.mode === 'output_low') {
+          partMap[pin.id] = { label: 'LOW', tone: 'low' }
+        } else {
+          partMap[pin.id] = { label: 'LOW', tone: 'floating' }
+        }
+      }
+      readings[part.id] = partMap
+    }
+    return readings
+  }
+}

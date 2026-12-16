@@ -83,6 +83,8 @@ export class AvrPartRuntimeBridge {
   readonly #unsubscribers: Array<() => void> = []
 
   #lastSolved!: NetSolverResult
+  /** Inputs of the last solve; the solver is pure, so equal inputs skip the solve (most slices). */
+  #lastSolveKey: string | null = null
   #boardPinModes = new Map<string, PinDriverMode>()
   #boardPinToPartPins = new Map<string, Array<{ partInstanceId: string; pinId: string }>>()
   #partPinToBoardPins = new Map<string, string[]>()
@@ -378,6 +380,17 @@ export class AvrPartRuntimeBridge {
       for (const b of entry.lastBridges) contacts.push(b)
       for (const d of entry.lastPinDrives) pinDrivers.push(d)
     }
+
+    let key = ''
+    for (const d of pinDrivers)
+      key += `${d.partInstanceId}|${d.pinId}|${d.mode}|${d.voltage ?? ''};`
+    key += '#'
+    for (let i = this.#baseContacts.length; i < contacts.length; i++) {
+      const c = contacts[i]!
+      key += `${c.from.partInstanceId}|${c.from.pinId}|${c.to.partInstanceId}|${c.to.pinId};`
+    }
+    if (key === this.#lastSolveKey) return
+    this.#lastSolveKey = key
 
     this.#lastSolved = solveCircuit({
       parts: this.#parts,

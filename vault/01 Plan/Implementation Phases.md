@@ -125,7 +125,8 @@ total stays about the same (29–36 weeks for one developer).
 **Exit gate:** a room model is imported, a PIR and DHT22 on an Uno react to a walking person and to day/night.
 
 ## Phase 4 — Supabase backend
-- [ ] 4.0a Simulation speed: move the emulator and circuit solve loop off the render thread into a Web Worker (comlink), so a running sim no longer drops the World view to 23–35 fps (3.10 result, [[Perf Check 50 Parts]]). Target: High ≥60 fps while running on the dev laptop; sim speed ≥0.9× real time with Uno + PIR + DHT22. Results stay deterministic.
+- [x] 4.0a Simulation speed: move the emulator and circuit solve loop off the render thread into a Web Worker (comlink), so a running sim no longer drops the World view to 23–35 fps (3.10 result, [[Perf Check 50 Parts]]). Target: High ≥60 fps while running on the dev laptop; sim speed ≥0.9× real time with Uno + PIR + DHT22. Results stay deterministic.
+  - done 2026-12-16 on `phase-4/sim-worker` (ADR-031): whole simulation in one Web Worker (`apps/desktop/src/sim/`). **fps target met** (High 70–92 fps while running, was 28–32 the same day). **Sim-speed target not met**: 0.31–0.37× (was 0.17–0.20×); avr8js itself is ~70 % of the worker time. Open question for Mico in [[Project State]]. Results: [[Perf Check 50 Parts#Step 4.0a: simulation in a Web Worker]].
 - [ ] 4.0b Regulators follow their input: buck LM2596 and 7805 outputs are live only when their input is powered and above dropout (follow-up of ADR-030; Mico 2026-12-16).
 - UI for 4.2–4.9 is described in [[Accounts and Cloud v1]] (needs Mico’s approval before coding).
 - [ ] 4.1 Migrations: `profiles`, `projects`, `project_versions`, `assets`, `share_links`, `ai_usage` with RLS on every table; generate TS types into `supabase-client`. (No compile tables or `builds` bucket; see [[ERD]].)

@@ -7,6 +7,7 @@ import type {
   PartInstance,
   PersonSpeedPreset,
   ProjectDocument,
+  SceneModel,
   WalkingPersonRecord,
 } from '@cirku/project-format'
 import {
@@ -101,9 +102,15 @@ function projectPersonToSimAgent(person: WalkingPersonRecord): WalkingPersonAgen
   })
 }
 
+/** The parts of a project the world simulation reads (a `ProjectDocument` fits). */
+export interface WorldProjectInput {
+  readonly environment: Environment
+  readonly scene: { readonly models?: readonly SceneModel[] }
+}
+
 /** Build a fresh deterministic `WorldSimulation` hydrated from a `ProjectDocument`. */
 export function buildWorldSimulationFromProject(
-  project: ProjectDocument,
+  project: WorldProjectInput,
   seed = 1,
 ): WorldSimulation {
   const env = project.environment
@@ -146,7 +153,7 @@ export function buildWorldSimulationFromProject(
  */
 export function syncWorldSimulationFromProject(
   world: WorldSimulation,
-  project: ProjectDocument,
+  project: WorldProjectInput,
   simTimeNs: bigint,
 ): void {
   const env = project.environment
