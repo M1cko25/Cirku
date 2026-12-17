@@ -2,12 +2,14 @@
   "name": "@cirku/emulators",
   "version": "0.0.0",
   "private": true,
-  "description": "MCU emulators (avr8js and others) running in Web Workers.",
+  "description": "MCU emulators (avr8js, rp2040js) and guest boards (ESP32 HAL, Raspberry Pi on Pyodide) for the sim worker.",
   "license": "GPL-3.0-only",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./avr-worker": "./src/worker/avr.worker.ts"
+    "./avr-worker": "./src/worker/avr.worker.ts",
+    "./guest-worker": "./src/guest/guest.worker.ts",
+    "./node-guest-launcher": "./src/guest/nodeLauncher.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -19,9 +21,11 @@
     "@cirku/sim-core": "*",
     "avr8js": "^0.21.1",
     "comlink": "^4.4.2",
+    "pyodide": "314.0.8",
     "rp2040js": "^1.4.4"
   },
   "devDependencies": {
+    "jiti": "^2.7.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

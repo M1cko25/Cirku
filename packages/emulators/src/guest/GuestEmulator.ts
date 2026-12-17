@@ -1,0 +1,565 @@
+import type { I2cTransaction } from '@cirku/parts/sdk'
+import type { NetworkModel, PinDriverMode, SimEvent } from '@cirku/sim-core'
+import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
+import { createGuestChannelBuffer, GuestChannelHost, type GuestMessage } from './channel'
+import { GuestNetStack, type GuestOpResult } from './guestNet'
+
+/**
+ * A board whose firmware is not emulated instruction by instruction but runs as a guest program
+ * against Cirku's HAL: an ESP32 sketch compiled to WebAssembly, or a Raspberry Pi Python script
+ * on Pyodide (ADR-045). The guest runs in its own worker in lockstep with the simulation: every
+ * HAL call is a system call the host answers at a definite simulated time.
+ *
+ * Time: the guest has its own clock. A HAL call costs `syscallCostNs`, `sleep` moves the clock,
+ * and pure computation is free (behavioural fidelity). A guest never runs ahead of the slice
+ * being simulated, and never sees an event before the simulated time it happens.
+ */
+
+/** Starts a guest runtime in a worker; `terminate` stops it. */
+export interface GuestProcess {
+  terminate(): void
+}
+
+export interface GuestInit {
+  readonly kind: 'pi' | 'esp32-hal'
+  readonly sab: SharedArrayBuffer
+  readonly deviceId: string
+  readonly seed: number
+  /** Python source (Pi) or a WASM module (ESP32 HAL). */
+  readonly program: string | Uint8Array
+  /** Extra files for the guest (Pi: `{ '/home/pi/config.json': '...' }`). */
+  readonly files?: Readonly<Record<string, string>>
+}
+
+export type GuestLauncher = (init: GuestInit) => GuestProcess
+
+export interface GuestBoardProfile {
+  /** Canonical pin ids (`GPIO17`, `D2`, ...). */
+  readonly pins: readonly string[]
+  /** Alias → canonical pin id (`LED_BUILTIN` → `D2`, `SDA` → `GPIO2`). */
+  readonly aliases?: Readonly<Record<string, string>>
+  readonly logicVoltage: number
+  /** Canonical pin → ADC channel. */
+  readonly adcPins?: Readonly<Record<string, number>>
+  readonly i2cBusPins: readonly string[]
+  /** Simulated cost of one HAL call (keeps polling loops advancing time). */
+  readonly syscallCostNs: bigint
+  /** Simulated time before the program starts (OS boot). */
+  readonly bootNs?: bigint
+}
+
+export interface GuestNetworkBinding {
+  readonly net: NetworkModel
+  /** Station id in the network model (added by the caller). */
+  readonly stationId: string
+  /**
+   * Join this Wi-Fi network when the guest boots (a Pi's OS does; an ESP32 sketch calls
+   * `WiFi.begin` itself).
+   */
+  readonly autoConnect?: { readonly ssid: string; readonly password?: string }
+}
+
+export interface GuestEmulatorOptions {
+  readonly deviceId: string
+  readonly kind: GuestInit['kind']
+  readonly profile: GuestBoardProfile
+  readonly program: string | Uint8Array
+  readonly launcher: GuestLauncher
+  readonly seed?: number
+  readonly files?: Readonly<Record<string, string>>
+  readonly network?: GuestNetworkBinding
+  /** Wall-clock ms to wait for the guest to boot (Pyodide takes seconds). */
+  readonly bootTimeoutMs?: number
+  /** Wall-clock ms one HAL call may take before the guest counts as hung. */
+  readonly callTimeoutMs?: number
+}
+
+type Pull = 'none' | 'up' | 'down'
+
+interface PinRecord {
+  mode: PinDriverMode
+  pull: Pull
+  /** Level driven from outside (circuit), `null` = nothing drives it. */
+  external: boolean | null
+}
+
+interface Pending {
+  poll(limitNs: bigint): { atNs: bigint; reply: GuestMessage } | null
+}
+
+const DEFAULT_BOOT_TIMEOUT_MS = 120_000
+const DEFAULT_CALL_TIMEOUT_MS = 30_000
+const NS_PER_CYCLE_NOMINAL = 4n // nominal 250 MHz "cycle" for cycle-stamped listeners
+
+function num(v: unknown, fallback = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+}
+
+export class GuestEmulator implements McuEmulator {
+  readonly deviceId: string
+  readonly logicVoltage: number
+  readonly i2cBusPins: readonly string[]
+  readonly #opts: GuestEmulatorOptions
+  readonly #profile: GuestBoardProfile
+  readonly #pinSet: ReadonlySet<string>
+  #pins = new Map<string, PinRecord>()
+  #channel: GuestChannelHost | null = null
+  #process: GuestProcess | null = null
+  #net: GuestNetStack | null = null
+  #booted = false
+  #exited: { code: number; error?: string } | null = null
+  #pending: Pending | null = null
+  #timeNs = 0n
+  #guestNs = 0n
+  #events: SimEvent[] = []
+  #pinStateVersion = 0
+  readonly #pinListeners = new Set<McuPinCycleListener>()
+  readonly #i2cSlaves = new Map<number, McuI2cSlaveHandler>()
+  #i2cTransactions: I2cTransaction[] = []
+  #adc: number[] = []
+  #uartRx: number[][] = [[], [], []]
+  /** External edges `(pin, time)` that can wake a sleeping guest early. */
+  #edges: { pin: string; atNs: bigint }[] = []
+  #scheduled: { pin: string; atNs: bigint; high: boolean }[] = []
+  /** Lines the guest printed to stdout or stderr (tests, Pi terminal). */
+  readonly stdout: string[] = []
+
+  constructor(options: GuestEmulatorOptions) {
+    this.#opts = options
+    this.#profile = options.profile
+    this.deviceId = options.deviceId
+    this.logicVoltage = options.profile.logicVoltage
+    this.i2cBusPins = options.profile.i2cBusPins
+    this.#pinSet = new Set(options.profile.pins)
+    this.#resetState()
+  }
+
+  get timeNs(): bigint {
+    return this.#timeNs
+  }
+
+  /** The guest's own clock (it lags `timeNs` while the guest waits for a reply). */
+  get guestTimeNs(): bigint {
+    return this.#guestNs
+  }
+
+  get pinStateVersion(): number {
+    return this.#pinStateVersion
+  }
+
+  get exited(): { code: number; error?: string } | null {
+    return this.#exited
+  }
+
+  resolvePinAlias(pinId: string): string {
+    return this.#profile.aliases?.[pinId] ?? pinId
+  }
+
+  runSlice(durationNs: bigint): SimEvent[] {
+    const endNs = this.#timeNs + durationNs
+    this.#events = []
+    this.#start()
+    while (this.#exited === null && this.#channel) {
+      if (this.#pending) {
+        const done = this.#pending.poll(endNs)
+        if (!done || done.atNs >= endNs) break
+        this.#pending = null
+        if (done.atNs > this.#guestNs) this.#guestNs = done.atNs
+        this.#applyScheduled(this.#guestNs)
+        this.#channel.reply({ ...done.reply, now: Number(this.#guestNs) })
+      }
+      const timeout = this.#booted
+        ? (this.#opts.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS)
+        : (this.#opts.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS)
+      const request = this.#channel.waitRequest(timeout)
+      if (!request) {
+        this.#exit(1, this.#booted ? 'The program stopped responding.' : 'The guest did not start.')
+        break
+      }
+      this.#dispatch(request)
+    }
+    this.#timeNs = endNs
+    const out = this.#events
+    this.#events = []
+    return out
+  }
+
+  reset(): void {
+    this.dispose()
+    this.#resetState()
+  }
+
+  /** Stops the guest worker and closes its network connections. */
+  dispose(): void {
+    this.#process?.terminate()
+    this.#process = null
+    this.#channel = null
+    this.#net?.dispose()
+    this.#net = null
+  }
+
+  setPin(pinId: string, high: boolean): void {
+    const pin = this.#pin(pinId)
+    if (pin.external === high) return
+    pin.external = high
+    this.#edges.push({ pin: this.resolvePinAlias(pinId), atNs: this.#timeNs })
+  }
+
+  schedulePinChange(pinId: string, atNs: bigint, high: boolean): void {
+    this.#scheduled.push({ pin: this.resolvePinAlias(pinId), atNs, high })
+    this.#scheduled.sort((a, b) => (a.atNs < b.atNs ? -1 : a.atNs > b.atNs ? 1 : 0))
+  }
+
+  addPinCycleListener(listener: McuPinCycleListener): () => void {
+    this.#pinListeners.add(listener)
+    return () => this.#pinListeners.delete(listener)
+  }
+
+  registerI2cDevice(address: number, handler: McuI2cSlaveHandler): () => void {
+    const addr = address & 0x7f
+    this.#i2cSlaves.set(addr, handler)
+    return () => {
+      if (this.#i2cSlaves.get(addr) === handler) this.#i2cSlaves.delete(addr)
+    }
+  }
+
+  drainI2cTransactions(): I2cTransaction[] {
+    if (this.#i2cTransactions.length === 0) return []
+    const out = this.#i2cTransactions
+    this.#i2cTransactions = []
+    return out
+  }
+
+  getAdcChannelForPin(pinId: string): number | null {
+    return this.#profile.adcPins?.[this.resolvePinAlias(pinId)] ?? null
+  }
+
+  setAdc(channel: number, voltage: number): void {
+    this.#adc[channel] = Math.min(Math.max(voltage, 0), this.logicVoltage)
+  }
+
+  sendUart(byte: number, port = 0): void {
+    const q = this.#uartRx[port]
+    if (!q) throw new RangeError(`UART port ${port} does not exist on ${this.deviceId}`)
+    q.push(byte & 0xff)
+  }
+
+  getPinState(pinId: string): PinDriverMode {
+    return this.#pins.get(this.resolvePinAlias(pinId))?.mode ?? 'input'
+  }
+
+  getAllPinStates(): Record<string, PinDriverMode> {
+    const out: Record<string, PinDriverMode> = {}
+    for (const [id, p] of this.#pins) out[id] = p.mode
+    return out
+  }
+
+  // ------------------------------------------------------------------ internals
+
+  #resetState(): void {
+    this.#pins = new Map(
+      this.#profile.pins.map((id) => [
+        id,
+        { mode: 'input' as PinDriverMode, pull: 'none' as Pull, external: null },
+      ]),
+    )
+    this.#booted = false
+    this.#exited = null
+    this.#pending = null
+    this.#timeNs = 0n
+    this.#guestNs = 0n
+    this.#events = []
+    this.#pinStateVersion++
+    this.#i2cTransactions = []
+    this.#adc = []
+    this.#uartRx = [[], [], []]
+    this.#edges = []
+    this.#scheduled = []
+    this.stdout.length = 0
+  }
+
+  #start(): void {
+    if (this.#channel || this.#exited) return
+    const sab = createGuestChannelBuffer()
+    this.#channel = new GuestChannelHost(sab)
+    if (this.#opts.network) {
+      const { net, stationId, autoConnect } = this.#opts.network
+      this.#net = new GuestNetStack(net, stationId)
+      if (autoConnect) net.wifiBegin(stationId, autoConnect.ssid, autoConnect.password ?? '')
+    }
+    this.#process = this.#opts.launcher({
+      kind: this.#opts.kind,
+      sab,
+      deviceId: this.deviceId,
+      seed: this.#opts.seed ?? 1,
+      program: this.#opts.program,
+      files: this.#opts.files,
+    })
+  }
+
+  #exit(code: number, error?: string): void {
+    this.#exited = { code, error }
+    if (error) this.#print(`\n${error}\n`)
+    this.#pending = null
+    this.dispose()
+  }
+
+  #dispatch(request: GuestMessage): void {
+    const op = typeof request.op === 'string' ? request.op : ''
+    let result: GuestOpResult
+    try {
+      result = this.#handle(op, request)
+    } catch (err) {
+      result = { kind: 'reply', reply: { error: err instanceof Error ? err.message : String(err) } }
+    }
+    if (result.kind === 'exit') {
+      this.#exit(result.code, result.error)
+      return
+    }
+    if (result.kind === 'block') {
+      this.#pending = { poll: result.poll }
+      return
+    }
+    const atNs = this.#guestNs + (result.costNs ?? this.#profile.syscallCostNs)
+    const reply = result.reply
+    this.#pending = { poll: () => ({ atNs, reply }) }
+  }
+
+  #handle(op: string, req: GuestMessage): GuestOpResult {
+    const cost = this.#profile.syscallCostNs
+    switch (op) {
+      case 'ready':
+        this.#booted = true
+        this.#guestNs = this.#profile.bootNs ?? 0n
+        return { kind: 'reply', reply: { seed: this.#opts.seed ?? 1 }, costNs: 0n }
+      case 'exit':
+        return {
+          kind: 'exit',
+          code: num(req.code),
+          error: typeof req.error === 'string' ? req.error : undefined,
+        }
+      case 'now':
+        return { kind: 'reply', reply: { ns: Number(this.#guestNs) } }
+      case 'sleep':
+        return this.#sleep(req)
+      case 'print':
+        this.#print(typeof req.text === 'string' ? req.text : '')
+        return { kind: 'reply', reply: {}, costNs: 0n }
+      case 'gpio_mode':
+        this.#gpioMode(String(req.pin), String(req.mode), String(req.pull ?? 'none'))
+        return { kind: 'reply', reply: {} }
+      case 'gpio_write':
+        this.#drive(String(req.pin), req.value === true || req.value === 1)
+        return { kind: 'reply', reply: {} }
+      case 'gpio_read':
+        return { kind: 'reply', reply: { value: this.#read(String(req.pin)) ? 1 : 0 } }
+      case 'adc_read': {
+        const ch = this.getAdcChannelForPin(String(req.pin))
+        const v = ch === null ? 0 : (this.#adc[ch] ?? 0)
+        return { kind: 'reply', reply: { value: v / this.logicVoltage, volts: v } }
+      }
+      case 'uart_write': {
+        const data = Array.isArray(req.data) ? req.data : []
+        this.#uartTx(
+          num(req.port),
+          data.map((b) => num(b) & 0xff),
+        )
+        return { kind: 'reply', reply: {} }
+      }
+      case 'uart_read': {
+        const q = this.#uartRx[num(req.port)] ?? []
+        const data = q.splice(0, Math.max(0, num(req.max, q.length)))
+        return { kind: 'reply', reply: { data } }
+      }
+      case 'uart_available':
+        return { kind: 'reply', reply: { n: this.#uartRx[num(req.port)]?.length ?? 0 } }
+      case 'i2c':
+        return { kind: 'reply', reply: this.#i2c(req), costNs: cost * 4n }
+      case 'spi': {
+        const data = Array.isArray(req.data) ? req.data : []
+        // No SPI devices on the part bridge yet: MISO reads high.
+        return { kind: 'reply', reply: { data: data.map(() => 0xff) } }
+      }
+      default: {
+        const net = this.#net?.handle(op, req, this.#guestNs)
+        if (net) return net
+        if (
+          op.startsWith('wifi_') ||
+          op.startsWith('mqtt_') ||
+          op.startsWith('tcp_') ||
+          op === 'http'
+        ) {
+          return { kind: 'reply', reply: { error: 'no_network' } }
+        }
+        return { kind: 'reply', reply: { error: `unknown system call "${op}"` } }
+      }
+    }
+  }
+
+  #sleep(req: GuestMessage): GuestOpResult {
+    const startNs = this.#guestNs
+    const wakeNs = startNs + BigInt(Math.max(0, Math.round(num(req.ns))))
+    const watch = Array.isArray(req.watch)
+      ? new Set(req.watch.map((p) => this.resolvePinAlias(String(p))))
+      : null
+    const mqtt = Array.isArray(req.mqtt) ? req.mqtt.map((h) => num(h)) : []
+    return {
+      kind: 'block',
+      poll: (limitNs) => {
+        const until = wakeNs < limitNs ? wakeNs : limitNs
+        let wake: { atNs: bigint; reply: GuestMessage } | null = null
+        if (watch && watch.size > 0) {
+          const edge = this.#firstEdge(watch, startNs, until)
+          if (edge) wake = { atNs: edge.atNs, reply: { woke: 'pin', pin: edge.pin } }
+        }
+        if (mqtt.length > 0 && this.#net) {
+          const at = this.#net.nextMqttEvent(mqtt, startNs)
+          if (at !== null && at <= until && (!wake || at < wake.atNs)) {
+            wake = { atNs: at, reply: { woke: 'mqtt' } }
+          }
+        }
+        if (wake) return wake
+        return wakeNs < limitNs ? { atNs: wakeNs, reply: { woke: 'time' } } : null
+      },
+    }
+  }
+
+  #firstEdge(
+    watch: ReadonlySet<string>,
+    afterNs: bigint,
+    untilNs: bigint,
+  ): { pin: string; atNs: bigint } | null {
+    let best: { pin: string; atNs: bigint } | null = null
+    for (const e of this.#edges) {
+      if (!watch.has(e.pin) || e.atNs < afterNs || e.atNs > untilNs) continue
+      if (!best || e.atNs < best.atNs) best = e
+    }
+    for (const s of this.#scheduled) {
+      if (!watch.has(s.pin) || s.atNs < afterNs || s.atNs > untilNs) continue
+      if (!best || s.atNs < best.atNs) best = { pin: s.pin, atNs: s.atNs }
+    }
+    if (best && best.atNs < afterNs) best = { pin: best.pin, atNs: afterNs }
+    // Edges the guest has now seen are dropped so the log stays short.
+    this.#edges = this.#edges.filter((e) => e.atNs >= afterNs)
+    return best
+  }
+
+  #applyScheduled(nowNs: bigint): void {
+    while (this.#scheduled.length > 0 && this.#scheduled[0]!.atNs <= nowNs) {
+      const s = this.#scheduled.shift()!
+      const pin = this.#pins.get(s.pin)
+      if (!pin) continue
+      if (pin.external !== s.high) this.#edges.push({ pin: s.pin, atNs: s.atNs })
+      pin.external = s.high
+    }
+  }
+
+  #pin(pinId: string): PinRecord {
+    const id = this.resolvePinAlias(pinId)
+    const pin = this.#pins.get(id)
+    if (!pin || !this.#pinSet.has(id)) throw new Error(`Unknown pin "${pinId}" on ${this.deviceId}`)
+    return pin
+  }
+
+  #gpioMode(pinId: string, mode: string, pull: string): void {
+    const pin = this.#pin(pinId)
+    pin.pull = pull === 'up' ? 'up' : pull === 'down' ? 'down' : 'none'
+    if (mode === 'output') {
+      const high = pin.mode === 'output_high'
+      this.#setMode(pinId, high ? 'output_high' : 'output_low')
+    } else {
+      this.#setMode(pinId, pin.pull === 'up' ? 'input_pullup' : 'input')
+    }
+  }
+
+  #drive(pinId: string, high: boolean): void {
+    const pin = this.#pin(pinId)
+    if (pin.mode !== 'output_high' && pin.mode !== 'output_low') {
+      // Arduino: digitalWrite on an input toggles the pull-up; RPi.GPIO refuses. Both shims set
+      // the mode first, so this only happens for sloppy guest code: treat it as an output.
+    }
+    this.#setMode(pinId, high ? 'output_high' : 'output_low')
+  }
+
+  #setMode(pinId: string, mode: PinDriverMode): void {
+    const id = this.resolvePinAlias(pinId)
+    const pin = this.#pin(id)
+    if (pin.mode === mode) return
+    pin.mode = mode
+    this.#pinStateVersion++
+    const level = mode === 'output_high' ? true : mode === 'output_low' ? false : null
+    const timeNs = this.#guestNs
+    this.#events.push({
+      type: 'pin:change',
+      timeNs,
+      deviceId: this.deviceId,
+      pinId: id,
+      mode,
+      level,
+    })
+    if (this.#pinListeners.size > 0) {
+      const event = {
+        pinId: id,
+        cycles: Number(timeNs / NS_PER_CYCLE_NOMINAL),
+        timeNs,
+        mode,
+        level,
+      }
+      for (const l of this.#pinListeners) l(event)
+    }
+  }
+
+  #read(pinId: string): boolean {
+    this.#applyScheduled(this.#guestNs)
+    const pin = this.#pin(pinId)
+    if (pin.mode === 'output_high') return true
+    if (pin.mode === 'output_low') return false
+    if (pin.external !== null) return pin.external
+    return pin.pull === 'up'
+  }
+
+  #i2c(req: GuestMessage): GuestMessage {
+    const address = num(req.addr) & 0x7f
+    const write = Array.isArray(req.write) ? req.write.map((b) => num(b) & 0xff) : []
+    const readLen = Math.max(0, num(req.read))
+    const slave = this.#i2cSlaves.get(address)
+    const timeNs = this.#guestNs
+    if (!slave) return { ack: false, data: [] }
+    if (write.length > 0) {
+      const data = Uint8Array.from(write)
+      slave.onWrite?.(data, timeNs)
+      this.#i2cTransactions.push({ address, direction: 'write', data, timeNs })
+    }
+    const data: number[] = []
+    for (let i = 0; i < readLen; i++) data.push((slave.onRead?.(timeNs) ?? 0xff) & 0xff)
+    if (readLen > 0) {
+      this.#i2cTransactions.push({
+        address,
+        direction: 'read',
+        data: Uint8Array.from(data),
+        timeNs,
+      })
+    }
+    return { ack: true, data }
+  }
+
+  #uartTx(port: number, bytes: readonly number[]): void {
+    for (const byte of bytes) {
+      this.#events.push({
+        type: 'uart:tx',
+        timeNs: this.#guestNs,
+        deviceId: this.deviceId,
+        port,
+        byte,
+      })
+    }
+  }
+
+  #print(text: string): void {
+    if (!text) return
+    const last = this.stdout.length > 0 ? this.stdout.pop()! : ''
+    const lines = (last + text).split('\n')
+    this.stdout.push(...lines)
+    this.#uartTx(0, Array.from(new TextEncoder().encode(text)))
+  }
+}

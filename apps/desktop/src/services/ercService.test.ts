@@ -91,4 +91,21 @@ describe('ercService', () => {
     expect(erc.blockingErrors[0]!.message).toBe('5 V wired into a 3.3 V pin (ESP32 D4)')
     expect(erc.blockingErrors[0]!.partInstanceId).toBe('esp-1')
   })
+
+  it.each(['pi4b', 'pi5'])(
+    'flags the %s 5 V header pin wired to a GPIO as a blocking error (step 5.11)',
+    (partId) => {
+      const parts = [makePart('pi-1', partId, 'Pi')]
+      const wires = [makeWire('w1', 'pi-1', '5V_1', 'pi-1', 'GPIO17')]
+      const erc = evaluateCircuitErc(parts, wires)
+      expect(erc.blockingErrors).toHaveLength(1)
+      expect(erc.blockingErrors[0]!.message).toBe('5 V wired into a 3.3 V pin (Pi GPIO17)')
+    },
+  )
+
+  it('accepts the Pi 3V3 pin wired to a GPIO input', () => {
+    const parts = [makePart('pi-1', 'pi4b', 'Pi')]
+    const wires = [makeWire('w1', 'pi-1', '3V3_1', 'pi-1', 'GPIO27')]
+    expect(evaluateCircuitErc(parts, wires).blockingErrors).toHaveLength(0)
+  })
 })

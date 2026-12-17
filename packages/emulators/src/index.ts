@@ -37,3 +37,15 @@ export type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from './mcu
 export { Rp2040Emulator, type Rp2040EmulatorOptions } from './rp2040/Rp2040Emulator'
 export { CIRKU_RP2040_BOOTROM } from './rp2040/bootrom.generated'
 export { Uf2Error, loadUf2Into, type Uf2Image } from './rp2040/uf2'
+export {
+  GuestEmulator,
+  type GuestBoardProfile,
+  type GuestEmulatorOptions,
+  type GuestInit,
+  type GuestLauncher,
+  type GuestNetworkBinding,
+  type GuestProcess,
+} from './guest/GuestEmulator'
+export { runGuest, type GuestRuntimeDeps } from './guest/runGuest'
+export { PI_GPIO_PINS, PI_TIER1_PROFILE } from './pi/piProfile'
+export { CIRKU_PY_LIB, CIRKU_PYTHON_MODULES } from './pi/python'
