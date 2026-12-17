@@ -8,6 +8,7 @@ import { CHIP_LABELS } from '@/services/ai/contextBuilder'
 import { useAiSettingsStore } from '@/stores/aiSettings'
 import { useAssistantStore } from '@/stores/assistant'
 import { useEditorStore } from '@/stores/editor'
+import { useMcpStore } from '@/stores/mcp'
 import type { ContextChipId } from '@/types/assistant'
 
 /** The Assistant panel (steps 6.3, 6.4, 6.6): replaces the Inspector on the right while open. */
@@ -15,6 +16,7 @@ const platform = usePlatform()
 const assistant = useAssistantStore()
 const ai = useAiSettingsStore()
 const editorStore = useEditorStore()
+const mcp = useMcpStore()
 
 const input = ref('')
 const log = ref<HTMLElement | null>(null)
@@ -119,8 +121,13 @@ function openAiSettings() {
         Add your API key in Settings → AI, or connect your own Claude app.
       </p>
       <Button size="sm" @click="openAiSettings">Open Settings → AI</Button>
-      <Button size="sm" variant="outline" disabled>
-        Connect your own Claude app <span class="ml-1 text-[10px]">Coming soon</span>
+      <Button
+        size="sm"
+        variant="outline"
+        data-testid="assistant-connect-app"
+        @click="mcp.openDialog()"
+      >
+        Connect your own Claude app
       </Button>
     </div>
 

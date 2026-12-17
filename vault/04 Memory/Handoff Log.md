@@ -6,6 +6,15 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.5 local MCP server
+- **Steps:** 6.5 and the Connect an AI app dialog (section D). Branch `phase-6/mcp`.
+- **Changed:** new crate `src-tauri/mcp-link` (bridge, loopback server, token file; `cirku-mcp` dev bin), `commands/mcp.rs` + `main.rs` (`cirku mcp`) + `lib.rs`, Cargo workspace; `packages/project-api/src/mcp.ts` (protocol, tools, rate limits) + tests + `testing/stubHost.ts`; `packages/ui` Platform `mcp*`; desktop `stores/mcp.ts`, `services/mcpConfig.ts`, `components/assistant/ConnectAiDialog.vue`, Settings → AI and assistant no-key buttons (replace Coming soon), version label `AI (<client>)` in `project.ts`/`cloudSync.ts`/`VersionHistoryDialog.vue`. ADR-060.
+- **Checked:** `cargo test -p cirku-mcp-link` (7 pass), `cargo check` (app, with arduino-data and sidecar copied as plain files, git-ignored), eslint, prettier, vue-tsc, `packages/project-api` + `packages/ui` tests (71, incl. the end-to-end through the real bridge binary), the touched desktop tests (35). Not run: full suite, builds, the app, a real Claude client.
+- **Not done:** not tried with real Claude Desktop / Claude Code or in the running app; installed Windows build (GUI subsystem) stdio untested; no `listChanged` push when the app opens after the client; tool list not filtered by access; macOS/Linux untested.
+- **For Andrei:** `cargo build -p cirku-mcp-link` first so the e2e test runs (it skips otherwise), then `npm test`, `cargo test --workspace`.
+- **Verify in the app:** Settings → AI → Connect your own AI app; copy the Claude Code command, run it, then in Claude Code `/mcp` shows cirku connected; ask it to describe the project (read only), switch to Read and write and ask it to add an LED; Ctrl+Z undoes it; File → Versions shows AI (Claude Code) after sync.
+
+---
 ## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.2, 6.3, 6.4, 6.6 assistant
 - **Steps:** 6.2, 6.3, 6.4, 6.6 (UI sections A and B of [[AI Assistant and MCP v1]]). Branch `phase-6/assistant`.
 - **Changed:** Rust `commands/ai.rs` (KeyStore trait + keychain, model list, SSE stream relay, cancel; tests with a memory double) registered in `lib.rs`; `packages/ui` Platform `ai*` methods (desktop + mock); desktop `services/ai/*` (tools, steps, context, stream accumulator, turn loop, apply, message format, Tauri provider), `stores/aiSettings.ts`, `stores/assistant.ts`, `components/assistant/*`, Settings → AI tab, Assistant item in the left rail (replaces Inspector), `types/assistant.ts`; `stores/project.ts` + `cloudSync.ts` + `VersionHistoryDialog.vue` (AI edit marker). ADR-058, ADR-059.

@@ -4,6 +4,8 @@ import type { Platform } from './types'
 export type {
   AiModelInfo,
   AiStreamMessage,
+  McpEvent,
+  McpInfo,
   BoardCoreId,
   CompileDiagnostic,
   CompileSketchRequest,

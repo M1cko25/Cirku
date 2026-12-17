@@ -13,6 +13,16 @@ import {
 /** Added to a cloud version's device name when it includes changes made by the assistant (6.6). */
 export const AI_VERSION_SUFFIX = ' · AI edit'
 
+/** Marks any version with AI changes (the built-in assistant or an MCP client). */
+export function isAiVersion(deviceName: string | null | undefined): boolean {
+  return !!deviceName && deviceName.includes(' · AI')
+}
+
+/** Version label suffix: ' · AI (Claude Code)' for an MCP client, ' · AI edit' for the assistant. */
+export function aiVersionSuffix(editor: string | null): string {
+  return editor ? ` · AI (${editor})` : AI_VERSION_SUFFIX
+}
+
 function newProject(name?: string): ProjectDocument {
   return createEmptyProject({ id: crypto.randomUUID(), name, now: new Date().toISOString() })
 }
@@ -50,6 +60,8 @@ export const useProjectStore = defineStore('project', () => {
   const readOnly = shallowRef(false)
   /** True once the assistant changed this project; the next cloud version is marked and clears it. */
   const aiEditedSinceSync = shallowRef(false)
+  /** Name of the MCP client that made the last AI change, for the version label (ADR-060). */
+  const aiEditedBy = shallowRef<string | null>(null)
 
   function run<O = unknown>(name: string, input: unknown): O | undefined {
     if (readOnly.value && !READ_ONLY_COMMANDS.has(name)) return undefined
@@ -100,6 +112,7 @@ export const useProjectStore = defineStore('project', () => {
     isDirty,
     readOnly,
     aiEditedSinceSync,
+    aiEditedBy,
     setReadOnly: (value: boolean) => (readOnly.value = value),
     run,
     undo: () => {
@@ -128,10 +141,12 @@ export const useProjectStore = defineStore('project', () => {
     ) => api.ensureDeviceSketch(partInstanceId, language, mainFile, defaultContent),
     load: (doc: ProjectDocument, options?: LoadProjectOptions) => {
       aiEditedSinceSync.value = false
+      aiEditedBy.value = null
       return api.load(doc, options)
     },
     reset: (name?: string) => {
       aiEditedSinceSync.value = false
+      aiEditedBy.value = null
       return api.load(newProject(name))
     },
   }

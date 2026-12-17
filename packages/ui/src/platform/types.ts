@@ -94,6 +94,24 @@ export type AiStreamMessage =
   | { requestId: string; kind: 'error'; data: string }
   | { requestId: string; kind: 'done'; data: null }
 
+/** Facts about this Cirku install for the Connect an AI dialog (ADR-060). */
+export interface McpInfo {
+  /** This executable; AI apps launch it with the argument `mcp`. */
+  exePath: string
+  /** A dev build: the path changes when it is rebuilt. */
+  isDev: boolean
+  claudeDesktopConfig: string | null
+  /** False if the local server could not start. */
+  running: boolean
+}
+
+/** A line from a connected AI app (`message`, JSON-RPC text) or a connection opening or closing. */
+export interface McpEvent {
+  kind: 'open' | 'message' | 'close'
+  conn: number
+  line: string | null
+}
+
 export interface Platform {
   readonly kind: 'desktop' | 'mock'
   readonly os: PlatformOs
@@ -152,6 +170,12 @@ export interface Platform {
   aiStreamMessage(requestId: string, body: Record<string, unknown>): Promise<void>
   aiCancel(requestId: string): Promise<void>
   onAiStream(handler: (message: AiStreamMessage) => void): Promise<() => void>
+  /** Local MCP server (ADR-060): the app answers AI apps launched as `cirku mcp`. */
+  mcpAttach(): Promise<McpInfo>
+  mcpRespond(conn: number, line: string): Promise<void>
+  mcpDisconnect(conn: number): Promise<void>
+  mcpRevealClaudeConfig(): Promise<void>
+  onMcpEvent(handler: (event: McpEvent) => void): Promise<() => void>
   /** The PC name shown in version history and the conflict prompt. */
   getDeviceName(): Promise<string>
   /** cirku://auth-callback and cirku://open/<slug> links received before the UI subscribed. */

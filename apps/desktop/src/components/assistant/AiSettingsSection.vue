@@ -5,11 +5,13 @@ import { usePlatform } from '@cirku/ui'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAiSettingsStore } from '@/stores/aiSettings'
+import { useMcpStore } from '@/stores/mcp'
 import { useEditorStore } from '@/stores/editor'
 
 /** Settings → AI (step 6.2, AI Assistant and MCP v1 section A). Bring your own key (ADR-055). */
 const platform = usePlatform()
 const ai = useAiSettingsStore()
+const mcp = useMcpStore()
 const editorStore = useEditorStore()
 
 const GET_KEY_URL = 'https://console.anthropic.com/settings/keys'
@@ -63,10 +65,15 @@ async function onSave() {
           Get a key
         </button>
         <span class="text-cirku-muted">
-          Or connect your own Claude app instead
-          <span class="ml-1 rounded bg-cirku-subtle px-1.5 py-0.5 text-[10px] font-medium">
-            Coming soon
-          </span>
+          Or
+          <button
+            type="button"
+            class="font-medium text-brand hover:underline"
+            data-testid="ai-connect-app"
+            @click="mcp.openDialog()"
+          >
+            connect your own Claude app instead
+          </button>
         </span>
       </div>
     </div>
@@ -162,6 +169,22 @@ async function onSave() {
         <option v-for="m in modelOptions" :key="m.id" :value="m.id">{{ m.displayName }}</option>
       </select>
       <p class="text-[11px] text-cirku-muted">Usage is billed to your own Anthropic account.</p>
+    </div>
+
+    <div class="space-y-1.5 border-t border-cirku-border pt-3">
+      <h3 class="text-[13px] font-medium text-cirku-text">Your own AI app</h3>
+      <p class="text-[11px] text-cirku-muted">
+        Use Claude Desktop, Claude Code or another MCP app on this project, with your own
+        subscription.
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        data-testid="ai-connect-app-button"
+        @click="mcp.openDialog()"
+      >
+        Connect your own AI app
+      </Button>
     </div>
   </section>
 </template>

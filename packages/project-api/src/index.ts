@@ -31,6 +31,21 @@ export {
 } from './runner'
 export { listCommandSchemas, type CommandJsonSchema } from './jsonSchema'
 export {
+  createMcpHandler,
+  createRateLimiter,
+  displayClientName,
+  listMcpTools,
+  DEFAULT_RATE_LIMITS,
+  MCP_VERSIONS,
+  type JsonRpcResponse,
+  type McpActivity,
+  type McpActivityStatus,
+  type McpHandler,
+  type McpHandlerOptions,
+  type McpTool,
+  type RateLimit,
+} from './mcp'
+export {
   assertionSchema,
   evaluateAssertion,
   type Assertion,

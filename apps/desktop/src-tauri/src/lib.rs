@@ -7,6 +7,11 @@ use commands::project_files::PendingOpenFiles;
 use tauri::Manager;
 use tauri_plugin_deep_link::DeepLinkExt;
 
+/// `cirku mcp`: the stdio bridge that Claude Desktop / Claude Code launch (ADR-060). No window.
+pub fn run_mcp_bridge() -> i32 {
+    cirku_mcp_link::bridge::run_stdio()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -28,6 +33,7 @@ pub fn run() {
         .manage(PendingOpenFiles::default())
         .manage(PendingDeepLinks::default())
         .manage(commands::ai::AiState::keychain())
+        .manage(commands::mcp::McpState::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -50,6 +56,9 @@ pub fn run() {
                     commands::account::enqueue_or_emit_deep_link(app.handle(), url.to_string());
                 }
             }
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            commands::mcp::start(app.handle());
+
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 for url in event.urls() {
@@ -80,11 +89,19 @@ pub fn run() {
             commands::ai::ai_list_models,
             commands::ai::ai_stream_message,
             commands::ai::ai_cancel,
+            commands::mcp::mcp_attach,
+            commands::mcp::mcp_respond,
+            commands::mcp::mcp_disconnect,
+            commands::mcp::mcp_reveal_claude_config,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Cirku");
 
     app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            commands::mcp::stop(app_handle);
+            return;
+        }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = event {
             for url in urls {
