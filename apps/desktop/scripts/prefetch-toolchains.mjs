@@ -7,7 +7,7 @@
  *   into `build/` and copies a trimmed copy into `src-tauri/resources/zig/` for the ignored Rust
  *   fixture test. The app does NOT bundle Zig: it downloads it on first ESP32 compile
  *   (`src-tauri/src/commands/zig_toolchain.rs`, ADR-052).
- * - Copies the ESP32 HAL (`packages/esp32-hal/include`, `src`) into `src-tauri/resources/esp32-hal/`.
+ * - The ESP32 HAL is bundled straight from `packages/esp32-hal` by tauri.conf.json (no copy step).
  * All outputs are git-ignored. NEVER installs anything system-wide.
  *
  *   node scripts/prefetch-toolchains.mjs [--only=arduino|zig|hal]
@@ -42,7 +42,6 @@ const REPO_DIR = resolve(DESKTOP_DIR, '..', '..')
 const ZIG_RESOURCE_DIR = join(DESKTOP_DIR, 'src-tauri', 'resources', 'zig')
 const ZIG_META_PATH = join(ZIG_RESOURCE_DIR, 'cirku-zig.json')
 const HAL_SOURCE_DIR = join(REPO_DIR, 'packages', 'esp32-hal')
-const HAL_RESOURCE_DIR = join(DESKTOP_DIR, 'src-tauri', 'resources', 'esp32-hal')
 const HAL_FIXTURE_INO = join(
   REPO_DIR,
   'packages',
@@ -284,17 +283,6 @@ function readJson(path) {
   }
 }
 
-/** Copy the HAL headers and runtime the desktop app compiles ESP32 sketches against. */
-function prefetchHal() {
-  rmSync(HAL_RESOURCE_DIR, { recursive: true, force: true })
-  for (const sub of ['include', 'src']) {
-    cpSync(join(HAL_SOURCE_DIR, sub), join(HAL_RESOURCE_DIR, sub), { recursive: true })
-  }
-  console.log(
-    `[prefetch-toolchains] Copied ESP32 HAL -> ${HAL_RESOURCE_DIR} (${mb(dirSizeBytes(HAL_RESOURCE_DIR))}).`,
-  )
-}
-
 /** Build the hal-mqtt fixture with a zig executable and a fresh cache; returns the wasm bytes. */
 async function buildHalFixture(zigExe, cacheDir, outName) {
   const { buildSketch } = await import(pathToFileURL(join(HAL_SOURCE_DIR, 'build.mjs')).href)
@@ -302,7 +290,7 @@ async function buildHalFixture(zigExe, cacheDir, outName) {
   rmSync(outPath, { force: true })
   const started = Date.now()
   buildSketch(HAL_FIXTURE_INO, outPath, undefined, {
-    halDir: HAL_RESOURCE_DIR,
+    halDir: HAL_SOURCE_DIR,
     env: {
       ...process.env,
       CIRKU_WASM_CXX: '',
@@ -404,7 +392,6 @@ async function main() {
   const triple = detectTargetTriple()
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length)
   if (!only || only === 'arduino') await prefetchArduino(config, triple)
-  if (!only || only === 'hal' || only === 'zig') prefetchHal()
   if (only === 'zig') await prefetchZig(config, triple)
 }
 
