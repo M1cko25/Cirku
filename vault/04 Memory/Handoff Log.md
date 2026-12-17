@@ -6,6 +6,15 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.0 Uno speed
+- **Steps:** 6.0. Branch `phase-6/uno-speed`.
+- **Changed:** `packages/emulators/src/esp32/halGuest.ts` (UART count cache), `pi/python/cirkuCore.ts` + `net.ts` (pin and MQTT poll caches, `_horizon_ns`); new `apps/desktop/src/sim/boardSpeed.perf.test.ts` and `tools/perf/board-speed.mjs`; ADR-057, plan 6.0 ticked.
+- **Numbers (4 s sim, headless, run alone):** before uno 2.1–2.5×, esp32 2.2×, pico 21–24×, pi 3.4–4.0×, demo 0.67–0.73×. After uno 2.9–3.4× (noise, code unchanged), esp32 24.8–26.1×, pico 26–30×, pi 6.2–6.8×, demo 1.20–1.31×.
+- **Checked:** eslint, prettier, typecheck (emulators), `packages/emulators` tests, desktop esp8266/gate/network sim tests, the benchmark. Not run: full suite, builds (Andrei).
+- **Not done:** avr8js lazy timers / idle skipping (reasons in ADR-057); not measured in the running app.
+- **Verify:** `node tools/perf/board-speed.mjs --runs 3`; demo ≥ 1×.
+
+---
 ## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.1 Project API commands
 - **Steps:** 6.1 (engine only). Branch `phase-6/project-api`.
 - **Changed:** `packages/project-api/src`: `command.ts` (output, readOnly, host commands, Author), `host.ts` (ProjectHost), `runner.ts`, `changes.ts`, `jsonSchema.ts`, `outputs.ts`, `registry.ts`, `api.ts` (author, history, changes), `commands/{inspect,assist,batch,host}.ts`, tests. Desktop: `services/projectHost.ts` (+test), `stores/project.ts` (`createRunner`). ADR-056, plan 6.1 ticked.

@@ -188,7 +188,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
 ## Phase 6 — AI
 Started 2026-12-17 (Mico: "now next phase"). UI for 6.2–6.8 is described in [[AI Assistant and MCP v1]] (approved by Mico 2026-12-17).
 From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent Guide#Orca bot roles (from Phase 6)]]).
-- [ ] 6.0 **Start item: Uno speed.** Scenes with Unos and a busy ESP32 loop run below real time (Phase 5 demo 0.3–0.9×). Make avr8js cheaper (lazy timers / idle-cycle skipping, ADR-040) and cut the per-slice host round trip for busy-polling ESP32 `loop()`s; target: the Phase 5 demo at ≥ 1×.
+- [x] 6.0 **Start item: Uno speed.** Scenes with Unos and a busy ESP32 loop run below real time (Phase 5 demo 0.3–0.9×). Make avr8js cheaper (lazy timers / idle-cycle skipping, ADR-040) and cut the per-slice host round trip for busy-polling ESP32 `loop()`s; target: the Phase 5 demo at ≥ 1×. *Done 2026-12-17 (ADR-057): headless demo 0.67–0.73× → 1.2–1.3×; ESP32 and Pi round trips cut, avr8js unchanged.*
 - [x] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too. (Engine only, ADR-056; branch `phase-6/project-api`.)
 - [ ] 6.2 **AI settings, bring your own key** (ADR-055, no `ai-proxy`): Anthropic key in the OS keychain, model list, Test key; the app calls the provider directly with streaming. No metering or plan limits (Cirku pays nothing).
 - [ ] 6.3 Assistant panel: Explain mode (context = selection, wiring, serial, terminal, compile errors) and Suggest mode (proposed command list shown as a diff to accept).

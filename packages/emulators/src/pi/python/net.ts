@@ -163,6 +163,7 @@ class Client:
         self._port = 1883
         self._keepalive = 60
         self._pending = []
+        self._poll_until = 0
         self._topic_callbacks = []
         self._looping = False
         self._ping_task = None
@@ -247,6 +248,7 @@ class Client:
         if self._will is not None:
             req.update(willTopic=self._will[0], willPayload=list(self._will[1]), willQos=self._will[2],
                        willRetain=self._will[3])
+        self._poll_until = 0
         r = cirku.call('mqtt_connect', **req)
         rc = r.get('rc', -1)
         reason = r.get('reason', '')
@@ -266,6 +268,7 @@ class Client:
     def disconnect(self, reasoncode=None, properties=None):
         if self._handle is None or not self._connected:
             return MQTT_ERR_NO_CONN
+        self._poll_until = 0
         cirku.call('mqtt_disconnect', h=self._handle)
         self._connected = False
         self._closed_by_user = True
@@ -282,6 +285,7 @@ class Client:
             raise ValueError('Invalid QoS level.')
         if not self._connected:
             return MQTTMessageInfo(0, MQTT_ERR_NO_CONN)
+        self._poll_until = 0
         r = cirku.call('mqtt_publish', h=self._handle, topic=topic, payload=list(_bytes(payload)),
                        qos=min(qos, 1), retain=bool(retain))
         if not r.get('ok'):
@@ -302,6 +306,7 @@ class Client:
         mid = None
         granted = []
         for t, q in topics:
+            self._poll_until = 0
             r = cirku.call('mqtt_subscribe', h=self._handle, filter=t, qos=min(int(q), 1))
             if not r.get('ok'):
                 return (MQTT_ERR_NO_CONN, None)
@@ -323,7 +328,14 @@ class Client:
     def _poll(self):
         if self._handle is None:
             return
+        # Nothing can arrive before the host's nextAt (or the end of the slice): poll once until then.
+        if cirku._now_ns < self._poll_until:
+            return
         r = cirku.call('mqtt_poll', h=self._handle)
+        until = cirku._horizon_ns
+        if r.get('nextAt') is not None and r['nextAt'] < until:
+            until = r['nextAt']
+        self._poll_until = until
         for m in r.get('messages', []):
             msg = MQTTMessage(0, m['topic'].encode())
             msg.payload = bytes(m['payload'])
