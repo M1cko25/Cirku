@@ -24,6 +24,7 @@ updated: 2026-12-17
 
 ## Questions for Mico (Phase 5)
 - **Zig bundled in the installer** (≈ 225 MB unpacked, ≈ 100 MB compressed) so ESP32 HAL Compile works offline — keep, or download on first use like the cores (ADR-046/052)?
+  - Coordinator recommends **first-use download** through the toolchain manager. Not switched yet (paused 2026-12-17, it is a bigger change): Rust needs an HTTP client with progress, sha256 check (sha2 already there), zip + tar.xz unpacking and the ZIG_KEEP trim ported from `prefetch-toolchains.mjs` (new crates, e.g. ureq/rustls, zip, tar, lzma-rs: all MIT/Apache); install/list/remove commands; an "ESP32 compiler (~100 MB)" entry in Settings → Compilers and the first-compile Download prompt; mock platform + tests; release bundle drops `resources/zig`. The compile wiring (9c1177b) stays: only where `zig` is found changes.
 - **CI release build** must run `prefetch-toolchains.mjs` (and could cache `src-tauri/resources/zig`); `ci.yml` was not changed (not allowed). OK to add?
 - **macOS**: the bundled Zig binaries need signing/notarising; **Linux** not tried.
 - **Pico compile fails when the app data path is long** (this machine: `C:\Users\Irish Jane Alvarez\AppData\Roaming\io.github.m1cko25.cirku\toolchains\arduino-data\…`): arduino-pico's gcc can't open `bits/c++config.h` once its un-normalised include path passes Windows' 260-char limit (works at ≤ ~109 chars of prefix). Fix = move the arduino data folder to a short path (e.g. `%LOCALAPPDATA%\Cirku\ad`) with a one-time move of installed cores. OK to do that?
