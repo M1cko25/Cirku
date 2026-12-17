@@ -6,6 +6,15 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-17 — Claude (Opus 5.5), thread Claude — Phase 6 run and close
+- **Steps:** coordinated 6.0–6.8 (Joshua codes, Andrei tests, Claude reviews and checks in the app); 5.12 ESP8266 review. PRs #34–#41 merged by Mico. ADR-055 (AI is bring-your-own-key, no ai-proxy).
+- **Changed (by Claude):** `commands/esp32_hal.rs` (`-DCIRKU_ESP8266=1` after the `-I` include dir); `commands/mcp.rs` (Claude Desktop config candidates incl. the Store/MSIX package folder) and `ConnectAiDialog.vue` (wrapping, min-w-0 children, reveal error shown); vault: [[AI Assistant and MCP v1]] approved, [[Viewport Tools v1]] draft, Phase 6 closed in [[Implementation Phases]].
+- **Checked:** Andrei's full runs on every Phase 6 branch (last: 650 tests, cargo tests, vite build); dialog fix checked in the running dev app (text wraps, Explorer opens Claude's folder).
+- **Left:** Mico approves [[Viewport Tools v1]] tomorrow. Open gaps: Uno still ~0.3 s wall per sim second (WASM core later, ADR-057); MCP tools list not filtered by access mode; no `listChanged` push; AI-made parts can't carry behaviour code; chats not saved with the project; Pico W Wi-Fi not simulated.
+- **Gotchas:** fresh Orca worktrees lack `binaries/arduino-cli…exe` and `resources/arduino-data`: copy them as plain files (junctions break arduino-cli). Mico's Claude Desktop is the Store build, so its config is not in `%APPDATA%\Claude`.
+- **Verify:** `npm test`; Settings → AI → Connect your own AI app → Claude Desktop → Open file location.
+
+---
 ## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.8 AI-made custom parts
 - **Steps:** 6.8 and section C of [[AI Assistant and MCP v1]]. Branch `phase-6/ai-parts` (on top of `phase-6/mcp`). ADR-061, ADR-062.
 - **Changed:** `packages/parts/src/spec/preview.ts` (headless rasteriser + PNG); `packages/project-api`: `customParts.ts` (draft, validate, preview, package), `commands/customParts.ts` (six commands), `customPartsMemory.ts` (test host), `host.ts` (5 new host methods), registry/index, `stubHost`, tsconfig `vite/client`; desktop: `stores/customPartDrafts.ts`, `services/projectHost.ts` (save via the Part Builder path, upload request), `services/ai/{assistantService,assistantTools,assistantSteps,applyService,datasheet}.ts`, `stores/assistant.ts`, `components/assistant/{PartPreview,ProposedChangeCard,AssistantPanel,ChatMessage}.vue`, `types/assistant.ts`.
