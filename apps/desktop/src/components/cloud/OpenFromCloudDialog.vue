@@ -149,7 +149,13 @@ function onOpenChange(open: boolean) {
             <div
               class="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-cirku-border bg-cirku-viewport"
             >
-              <img v-if="thumb(row)" :src="thumb(row)!" alt="" class="size-full object-cover" />
+              <img
+                v-if="thumb(row)"
+                :src="thumb(row)!"
+                crossorigin="anonymous"
+                alt=""
+                class="size-full object-cover"
+              />
               <Box v-else class="size-4 text-cirku-muted" />
             </div>
             <div class="min-w-0 flex-1">

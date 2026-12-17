@@ -77,7 +77,9 @@ async function onDisconnectChange(cut: boolean) {
         :model-value="station?.linkCut ?? false"
         :disabled="!simStore.isLive"
         aria-label="Disconnect"
-        :title="simStore.isLive ? 'Cut this device\'s Wi-Fi link' : 'Run the simulation to use this'"
+        :title="
+          simStore.isLive ? 'Cut this device\'s Wi-Fi link' : 'Run the simulation to use this'
+        "
         @update:model-value="onDisconnectChange(Boolean($event))"
       />
     </div>

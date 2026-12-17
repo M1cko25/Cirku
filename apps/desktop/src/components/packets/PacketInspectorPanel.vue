@@ -128,7 +128,10 @@ const emptyMessage = computed(() => {
       <div class="flex min-w-0 items-center gap-2 text-xs">
         <span class="shrink-0 font-medium text-cirku-text">Network</span>
         <span class="shrink-0 font-mono text-[11px] text-cirku-muted" data-testid="packet-count">
-          {{ rows.length }}{{ rows.length !== networkStore.packets.length ? ` / ${networkStore.packets.length}` : '' }}
+          {{ rows.length
+          }}{{
+            rows.length !== networkStore.packets.length ? ` / ${networkStore.packets.length}` : ''
+          }}
         </span>
         <label class="relative flex min-w-0 items-center">
           <Search class="pointer-events-none absolute left-1.5 size-3 text-cirku-muted" />
@@ -338,16 +341,14 @@ const emptyMessage = computed(() => {
               <pre
                 data-testid="payload-text"
                 class="rounded bg-cirku-subtle/70 p-2 font-mono break-all whitespace-pre-wrap"
-                >{{ payloadText(selectedPayload) || '(empty)' }}</pre
-              >
+                >{{ payloadText(selectedPayload) || '(empty)' }}</pre>
             </section>
             <section>
               <h4 class="mb-1 font-medium text-cirku-muted">Message (hex)</h4>
               <pre
                 data-testid="payload-hex"
                 class="overflow-x-auto rounded bg-cirku-subtle/70 p-2 font-mono text-[10px] leading-4"
-                >{{ payloadHex(selectedPayload) }}</pre
-              >
+                >{{ payloadHex(selectedPayload) }}</pre>
             </section>
           </template>
         </div>

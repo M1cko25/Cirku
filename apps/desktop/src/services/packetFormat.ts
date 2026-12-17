@@ -54,7 +54,7 @@ export function payloadText(bytes: readonly number[]): string {
   } catch {
     text = String.fromCharCode(...bytes.map((b) => b & 0xff))
   }
-  // eslint-disable-next-line no-control-regex
+
   return text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '·')
 }
 

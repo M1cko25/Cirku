@@ -22,7 +22,12 @@ const canPublish = computed(
 
 async function publish() {
   if (!canPublish.value) return
-  const ok = await simStore.mqttPublish(topic.value.trim(), message.value, qos.value, retained.value)
+  const ok = await simStore.mqttPublish(
+    topic.value.trim(),
+    message.value,
+    qos.value,
+    retained.value,
+  )
   result.value = ok ? 'sent' : 'failed'
 }
 

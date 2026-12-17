@@ -17,7 +17,9 @@ const { payload } = useTopicValue(() => props.widget.topic)
 const min = computed(() => props.widget.min ?? 0)
 const max = computed(() => props.widget.max ?? 100)
 const value = computed(() => parsePayloadNumber(payload.value, props.widget.field))
-const ratio = computed(() => (value.value === null ? 0 : gaugeRatio(value.value, min.value, max.value)))
+const ratio = computed(() =>
+  value.value === null ? 0 : gaugeRatio(value.value, min.value, max.value),
+)
 
 const CX = 50
 const CY = 50

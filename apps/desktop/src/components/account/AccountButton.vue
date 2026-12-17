@@ -54,6 +54,7 @@ function showMyParts() {
           alt=""
           class="size-full object-cover"
           referrerpolicy="no-referrer"
+          crossorigin="anonymous"
         />
         <span v-else>{{ auth.initials }}</span>
       </button>

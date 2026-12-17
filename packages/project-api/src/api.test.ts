@@ -329,9 +329,7 @@ describe('commands: execute, undo, redo', () => {
     expect(() => api.run('rename_file', { from: 'uno-1/app.ino', to: 'other.ino' })).toThrow(
       CommandError,
     )
-    expect(() => api.run('rename_file', { from: 'missing.ino', to: 'x.ino' })).toThrow(
-      CommandError,
-    )
+    expect(() => api.run('rename_file', { from: 'missing.ino', to: 'x.ino' })).toThrow(CommandError)
   })
 
   it('every mutating command is covered by a test case', () => {

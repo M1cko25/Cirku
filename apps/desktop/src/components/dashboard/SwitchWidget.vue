@@ -28,7 +28,12 @@ async function toggle() {
   if (!live.value || !publishTopic.value) return
   const next = !isOn.value
   localState.value = next
-  await simStore.mqttPublish(publishTopic.value, next ? onPayload.value : offPayload.value, 0, false)
+  await simStore.mqttPublish(
+    publishTopic.value,
+    next ? onPayload.value : offPayload.value,
+    0,
+    false,
+  )
 }
 </script>
 

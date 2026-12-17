@@ -59,6 +59,11 @@ function pyodideAssets(): Plugin {
 // Tauri expects a fixed port and must not clear its Rust output.
 const host = process.env.TAURI_DEV_HOST
 
+const CROSS_ORIGIN_ISOLATION = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+}
+
 export default defineConfig({
   plugins: [vue({ ...templateCompilerOptions }), tailwindcss(), pyodideAssets()],
   // Module workers: the sim worker starts guest-board workers, which load code on demand.
@@ -76,7 +81,11 @@ export default defineConfig({
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
     watch: { ignored: ['**/src-tauri/**'] },
+    // Guest boards (ESP32 HAL, Pi) need SharedArrayBuffer, so the page must be cross-origin
+    // isolated (ADR-045); the Tauri app sends the same headers (tauri.conf.json).
+    headers: CROSS_ORIGIN_ISOLATION,
   },
+  preview: { headers: CROSS_ORIGIN_ISOLATION },
   // .env files live in the repo root (see .env.example)
   envDir: '../..',
   envPrefix: ['VITE_', 'TAURI_ENV_'],

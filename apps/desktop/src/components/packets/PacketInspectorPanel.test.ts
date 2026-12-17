@@ -70,9 +70,9 @@ describe('packetFormat', () => {
     expect(filterPackets(sample, { query: 'light', types: new Set() }).map((r) => r.seq)).toEqual([
       3,
     ])
-    expect(filterPackets(sample, { query: '', types: new Set(['HTTP']) }).map((r) => r.seq)).toEqual(
-      [2],
-    )
+    expect(
+      filterPackets(sample, { query: '', types: new Set(['HTTP']) }).map((r) => r.seq),
+    ).toEqual([2])
   })
 })
 

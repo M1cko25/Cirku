@@ -2,15 +2,21 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type * as MonacoApi from 'monaco-editor/editor.js'
 import type { CompileDiagnostic } from '@cirku/ui'
+import { loadMonaco } from './monacoLoader'
+
+export type CodeLanguage = 'cpp' | 'python'
 
 const props = withDefaults(
   defineProps<{
     modelValue: string
+    /** Editor language: Arduino C++ or Raspberry Pi Python. */
+    language?: CodeLanguage
     diagnostics?: readonly CompileDiagnostic[]
     readOnly?: boolean
     revealLocation?: { line: number; column: number; seq: number } | null
   }>(),
   {
+    language: 'cpp',
     diagnostics: () => [],
     readOnly: false,
     revealLocation: null,
@@ -80,32 +86,8 @@ onMounted(async () => {
   }
 
   try {
-    // Load only Monaco core + C++ (Arduino) & Python grammars (trimmed per owner decision).
-    const [{ default: EditorWorker }, monaco] = await Promise.all([
-      import('monaco-editor/editor/editor.worker.js?worker'),
-      import('monaco-editor/editor.js'),
-      import('monaco-editor/languages/definitions/cpp/register.js'),
-      import('monaco-editor/languages/definitions/python/register.js'),
-      import('monaco-editor/editor/browser/coreCommands.js'),
-      import('monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js'),
-      import('monaco-editor/editor/contrib/comment/browser/comment.js'),
-      import('monaco-editor/editor/contrib/find/browser/findController.js'),
-      import('monaco-editor/editor/contrib/folding/browser/folding.js'),
-      import('monaco-editor/editor/contrib/hover/browser/hoverContribution.js'),
-      import('monaco-editor/editor/contrib/indentation/browser/indentation.js'),
-      import('monaco-editor/editor/contrib/linesOperations/browser/linesOperations.js'),
-      import('monaco-editor/editor/contrib/wordOperations/browser/wordOperations.js'),
-    ])
+    const monaco = await loadMonaco()
     if (disposed || !containerRef.value) return
-
-    const globalScope = self as unknown as {
-      MonacoEnvironment?: { getWorker: () => Worker }
-    }
-    if (!globalScope.MonacoEnvironment) {
-      globalScope.MonacoEnvironment = {
-        getWorker: () => new EditorWorker(),
-      }
-    }
 
     if (!monacoThemeRegistered) {
       monaco.editor.defineTheme('cirku-light', {
@@ -135,7 +117,7 @@ onMounted(async () => {
     monacoModule = monaco
     const editor = monaco.editor.create(containerRef.value, {
       value: props.modelValue,
-      language: 'cpp',
+      language: props.language,
       theme: 'cirku-light',
       readOnly: props.readOnly,
       automaticLayout: true,
@@ -145,7 +127,7 @@ onMounted(async () => {
       fontSize: 12,
       lineHeight: 20,
       fontFamily: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace",
-      tabSize: 2,
+      tabSize: props.language === 'python' ? 4 : 2,
       insertSpaces: true,
       padding: { top: 8, bottom: 8 },
       overviewRulerBorder: false,
@@ -177,6 +159,16 @@ watch(
     isSyncingFromProp = true
     editorInstance.setValue(next)
     isSyncingFromProp = false
+  },
+)
+
+watch(
+  () => props.language,
+  (language) => {
+    const model = editorInstance?.getModel()
+    if (!monacoModule || !model) return
+    monacoModule.editor.setModelLanguage(model, language)
+    model.updateOptions({ tabSize: language === 'python' ? 4 : 2 })
   },
 )
 
@@ -220,7 +212,7 @@ onBeforeUnmount(() => {
       :value="modelValue"
       :readonly="readOnly"
       spellcheck="false"
-      aria-label="Arduino sketch code editor"
+      :aria-label="language === 'python' ? 'Python code editor' : 'Arduino sketch code editor'"
       class="h-full w-full resize-none border-0 bg-cirku-panel p-3 font-mono text-xs leading-5 text-cirku-text outline-none"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />

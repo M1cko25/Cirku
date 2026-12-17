@@ -46,7 +46,13 @@ const fakeState: SimNetworkState = {
     },
   ],
   topics: [
-    { topic: 'home/kitchen/temp', payload: '21.5', retained: true, atNs: 12n * S + 4n * (S / 10n), count: 2 },
+    {
+      topic: 'home/kitchen/temp',
+      payload: '21.5',
+      retained: true,
+      atNs: 12n * S + 4n * (S / 10n),
+      count: 2,
+    },
     { topic: 'home/door', payload: 'open', retained: false, atNs: 3n * S, count: 1 },
   ],
   clients: ['esp-1'],
