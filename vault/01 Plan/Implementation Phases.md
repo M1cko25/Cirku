@@ -153,7 +153,7 @@ total stays about the same (29–36 weeks for one developer).
 **Exit gate:** sign in on two PCs, save on one and open on the other; a share link opens read-only in Cirku on a third machine, or offers the download when Cirku isn't installed.
 
 ## Phase 5 — Networked IoT and Linux boards
-Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Network and Dashboard v1]] (needs Mico’s approval before coding).
+Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Network and Dashboard v1]] (approved by Mico 2026-12-17).
 - [ ] 5.1 Pico support: rp2040js worker, .uf2 loading, same GPIO/UART/I2C interfaces; RP2040 core in the toolchain manager.
 - [ ] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
 - [ ] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).

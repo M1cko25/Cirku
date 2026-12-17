@@ -1,6 +1,6 @@
 ---
 tags: [design, ui, phase-5]
-status: draft, waiting for Mico's approval
+status: approved by Mico 2026-12-17 ("yup good")
 updated: 2026-12-17
 ---
 # Network and Dashboard v1 (Phase 5 screens: steps 5.1–5.11)
