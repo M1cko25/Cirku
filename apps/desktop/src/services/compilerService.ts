@@ -59,6 +59,16 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
     label: 'Pico',
     languageLabel: 'Arduino C++ · Pico',
   },
+  // The Pico W runs the same RP2040 emulator. It builds with the plain Pico variant: the Pico W
+  // variant starts the CYW43 Wi-Fi chip at boot, which is not emulated and would stall the board.
+  // So GPIO, ADC, UART and I2C work; Wi-Fi and the Wi-Fi chip's LED (WL_GPIO0) do not yet.
+  pico_w: {
+    partId: 'pico_w',
+    fqbn: 'rp2040:rp2040:rpipico',
+    mcu: 'rp2040',
+    label: 'Pico W',
+    languageLabel: 'Arduino C++ · Pico W (no Wi-Fi yet)',
+  },
   // Step 5.2: the sketch is built against the Cirku HAL into WebAssembly by the bundled compiler
   // (ADR-046); "behavioural" fidelity. The FQBN is Cirku's own, not an arduino-cli core.
   esp32_devkit_v1: {
