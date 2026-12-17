@@ -186,8 +186,8 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
 - [ ] 7.3 Performance pass: LODs, instancing, worker count budget shown in UI, idle-cycle skipping.
 - [ ] 7.4 App e2e with WebdriverIO + `tauri-driver` (Windows, Linux) for the main flows; headless sim tests for each template in CI; manual macOS checklist.
 - [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics with opt-out, feedback button.
-- [ ] 7.6 Release pipeline: production Supabase project, backups, rate limits; **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
-- [ ] 7.7 Landing page with downloads per OS, docs site, pricing/limits (depends on [[Open Questions]] 2).
+- [ ] 7.6 Release pipeline: (no hosted public Supabase, ADR-048; Mico’s project stays for development); **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
+- [ ] 7.7 Landing page with downloads per OS and a docs site (including the Phase 10 "use my own Supabase" guide); no pricing, there is no hosted cloud (ADR-048).
 - [ ] 7.8 Install budget: measure installer size per OS with the bundled AVR core (ADR-009); switch to a single archive if install time is slow; sign the bundled toolchain binaries for macOS notarization.
   - Linux AppImage is off in CI since Phase 2 (2026-12-16): linuxdeploy segfaults scanning the AVR ELF files in `usr/lib/Cirku/arduino-data` (reproduced in WSL; removing that folder makes it pass). Fix: ship arduino-data as a single archive resource and extract it on first launch (the 2.11 first-launch copy already shows progress), then re-enable AppImage (`--bundles` in `.github/workflows/ci.yml`).
 
@@ -216,3 +216,15 @@ Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ES
 - [ ] 9.9 **Using them:** gates drive LEDs and Arduino inputs and can be driven by Arduino outputs, buttons and switches; the inspector shows each gate's live input/output levels (UI: describe for Mico's approval first, ADR-015). Later in the same family if Mico wants: 74HC74 flip-flop, 74HC595 shift register, 4000-series CMOS (CD4011, CD4081).
 
 **Exit gate:** an ESP32-CAM sketch streams the 3D room to a browser view, and a Pi Python script with OpenCV detects the walking person. A half adder built from a 74HC86 and a 74HC08 on the breadboard, driven by two buttons, lights the right LEDs.
+
+## Phase 10 — Use my own Supabase
+Added by Mico 2026-12-17 ("stick to adding the 'use my own Supabase' option. Make it in Phase 10 or the last phase"). There is **no hosted public Cirku cloud** ([[Decisions]] ADR-048): everything works offline with no account, and the cloud features of Phase 4 (sign in, sync, share links, part upload) work against a Supabase project the user owns. Mico's own Supabase project stays for development and testing only.
+- [ ] 10.1 **Settings → Cloud server:** "Use my own Supabase" with fields for the project URL and the publishable key (never a secret key; the app refuses `sb_secret_` keys, as `supabase-client` already does). Test connection; show which server is in use. UI: describe for Mico's approval first (ADR-015).
+- [ ] 10.2 **Set up my database:** the app checks the project's schema version and guides the user through applying Cirku's migrations and Edge Functions to their project (a bundled, versioned SQL bundle + functions; a step-by-step guide with copy buttons, or a one-time run with a personal access token the user pastes and the app does not keep). Safe to re-run; refuses projects that have unrelated tables with the same names.
+- [ ] 10.3 **Auth setup help:** the redirect URL (`cirku://auth-callback`) and the GitHub/Google OAuth steps shown with the user's own project URL filled in; email magic link works with no OAuth setup.
+- [ ] 10.4 **Upgrades:** when a new Cirku version needs a newer schema, the app says so and offers the same setup flow; old app versions keep working read-only on a newer schema where possible.
+- [ ] 10.5 **No server picked:** every cloud button (Sign in, Share, Open from cloud, part upload) explains "Cirku has no public cloud. Connect your own Supabase in Settings → Cloud server" with a link to the guide; nothing else changes offline.
+- [ ] 10.6 **Shared links stay on one server:** a share link names its server; opening a link from another server asks before connecting to it (read-only, no sign-in needed). Docs page for schools running one shared server for a class.
+- [ ] 10.7 Tests: setup on a fresh local Supabase stack from the bundle; RLS tests (4.8) run against it; a second "foreign" stack proves links from another server open read-only.
+
+**Exit gate:** a user with a new free Supabase account connects Cirku to it, sets up the database from the app in under 10 minutes, signs in, syncs a project and opens a share link on a second PC.
