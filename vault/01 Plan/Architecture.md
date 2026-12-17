@@ -145,4 +145,4 @@ the MCP server exposes the same commands.
 - Electrical rule checks run on every AI change (5 V into 3.3 V, missing pull-up, LED without resistor, pin over-current).
 - Every AI action is a project version entry with author `ai`; all undoable.
 - **MCP is local:** `cirku-mcp` (stdio) for Claude Desktop, Claude Code and other MCP clients; the app shows a copy-paste config. Scoped to the open project, read-only vs read-write, rate limits on compile/run. A remote MCP for cloud projects is a possible later add-on.
-- The built-in assistant calls the `ai-proxy` Edge Function (Claude by default, metered via `ai_usage`); bring-your-own-key calls the provider straight from the app.
+- The built-in assistant calls the provider straight from the app with the user's own key (Claude by default); there is no `ai-proxy` (ADR-055).
