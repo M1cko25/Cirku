@@ -107,6 +107,7 @@ export async function runHalGuest(init: GuestInit): Promise<void> {
   const pinCache = new Map<number, { value: number; until: number }>()
   const adcCache = new Map<number, { value: number; until: number }>()
   const mqttCache = new Map<number, { connected: boolean; until: number }>()
+  const uartCache = new Map<number, { n: number; horizon: number }>()
 
   const mqttInbox = new Map<number, { topic: string; payload: number[] }[]>()
   const mqttLost = new Set<number>()
@@ -190,10 +191,30 @@ export async function runHalGuest(init: GuestInit): Promise<void> {
       call({ op: 'uart_write', port, data: bytes(ptr, len) })
     },
     serial_available(port: number): number {
-      return Number(call({ op: 'uart_available', port }).n ?? 0)
+      // Received bytes only arrive between slices, so the count holds until the end of this one
+      // (the guest's own reads are subtracted below): a busy loop polling Serial2.available()
+      // costs one call per slice.
+      const cached = uartCache.get(port)
+      if (cached && cached.horizon === horizonNs && now() < horizonNs) {
+        spend(CLOCK_READ_NS)
+        return cached.n
+      }
+      const n = Number(call({ op: 'uart_available', port }).n ?? 0)
+      uartCache.set(port, { n, horizon: horizonNs })
+      return n
     },
     serial_read(port: number): number {
+      const cached = uartCache.get(port)
+      if (cached && cached.n === 0 && cached.horizon === horizonNs && now() < horizonNs) {
+        spend(CLOCK_READ_NS)
+        return -1
+      }
       const data = call({ op: 'uart_read', port, max: 1 }).data as number[] | undefined
+      const c = uartCache.get(port)
+      if (c) {
+        if (data && data.length > 0 && c.n > 0) c.n--
+        else if (!data || data.length === 0) c.n = 0
+      }
       return data && data.length > 0 ? data[0]! : -1
     },
     i2c(addr: number, wptr: number, wlen: number, rptr: number, rlen: number): number {

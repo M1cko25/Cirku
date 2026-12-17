@@ -13,6 +13,8 @@ import _cirku
 EPOCH_S = 1767225600
 
 _now_ns = 0
+_horizon_ns = 0    # end of the current slice (the host sends it with every reply)
+_pin_cache = {}    # pin -> (level, valid until ns): reads the host said cannot change before then
 _tasks = []        # [due_ns, seq, generator]
 _task_seq = 0
 _watch = {}        # pin -> {'level', 'edges': [(edge, callback, bounce_ns, channel)], 'last_ns', 'detected'}
@@ -26,12 +28,29 @@ class SimError(OSError):
 
 
 def call(op, **kw):
-    global _now_ns
+    global _now_ns, _horizon_ns
     kw['op'] = op
+    if op == 'gpio_write' or op == 'gpio_mode':
+        _pin_cache.clear()
     reply = _json.loads(_cirku.call(_json.dumps(kw)))
     if 'now' in reply:
         _now_ns = reply['now']
+    if 'horizon' in reply:
+        _horizon_ns = reply['horizon']
     return reply
+
+
+def read_pin_cached(pin):
+    """gpio_read, reused until the host's until-hint (next scheduled edge) or the end of the slice."""
+    hit = _pin_cache.get(pin)
+    if hit is not None and _now_ns < hit[1]:
+        return hit[0]
+    r = call('gpio_read', pin=pin)
+    until = _horizon_ns
+    if r.get('until') is not None and r['until'] < until:
+        until = r['until']
+    _pin_cache[pin] = (r['value'], until)
+    return r['value']
 
 
 def now_ns():
@@ -83,7 +102,7 @@ def detected(pin):
 def check_edges():
     """Reads watched pins and runs callbacks for edges since the last check."""
     for pin, w in list(_watch.items()):
-        level = call('gpio_read', pin=pin)['value']
+        level = read_pin_cached(pin)
         if level == w['level']:
             continue
         w['level'] = level

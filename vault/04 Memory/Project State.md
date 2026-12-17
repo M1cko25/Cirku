@@ -10,6 +10,9 @@ updated: 2026-12-17
 **Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
+2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 step 6.0 Uno speed done**, ADR-057, branch `phase-6/uno-speed`. Headless Phase 5 demo 0.67–0.73× → 1.2–1.3× (ESP32 alone 2.2× → ~25×, Pi 3.5× → ~6.5×; Uno ~2–3.4× unchanged, noisy). New benchmark `node tools/perf/board-speed.mjs`. Not re-measured in the running app. Waiting for Andrei's full run.
+
+Before that:
 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 step 6.1 done (engine, no UI)**, ADR-056, branch `phase-6/project-api`. `packages/project-api`: output schemas for every command, new Inspect/Code/Run/Observe/World/Test host commands, `createCommandRunner`, change summaries, `author` in the undo history, JSON Schema export (`listCommandSchemas`), adapter `apps/desktop/src/services/projectHost.ts`, `projectStore.createRunner`. Waiting for Andrei's full run. Next in Phase 6: 6.2 (`ai-proxy`) and 6.5 (MCP) use this; assistant panel and AI settings screens wait for Mico's approval. Details in [[Handoff Log]].
 
 Before that:
@@ -25,7 +28,7 @@ Before that:
 
 ## Next step
 1. Mico: review `phase-5/screens` (open a PR to `main`). In Settings → Compilers, Mico can remove the old "ESP32 Boards" core (7.47 GB on this PC).
-2. Phase 6, starting with 6.0 Uno speed, per [[Implementation Phases]].
+2. Phase 6 per [[Implementation Phases]]: 6.0 done (`phase-6/uno-speed`); 6.1 on `phase-6/project-api`.
 
 ## Settled for Phase 5 (coordinator, 2026-12-17)
 - Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
@@ -53,7 +56,7 @@ Before that:
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.
 
 ## Known gaps (Phase 5)
-- AVR boards cost ~0.9 s wall per simulated second each (avr8js); busy-polling ESP32 `loop()`s cost a host round trip per 1 ms slice. The demo (ESP32 + Uno + Pico + Pi) runs at 0.3–0.9×.
+- Phase 5 demo runs at 1.2–1.3× headless (ADR-057, was 0.3–0.9×); not re-measured in the app. An Uno still costs ~0.4 s wall per simulated second, so more Unos or busier sketches can drop below real time (next lever: WASM core or patched lazy timers).
 - `%LOCALAPPDATA%\Cirku` (Windows toolchains) is not removed by the uninstaller yet (7.6).
 - First ESP32 compile needs internet once (≈ 100 MB) and ≈ 45 s for Zig's cache.
 - Changing a router's Transmit power while running moves the rings but not the running radio (next Run).
