@@ -1,6 +1,6 @@
 ---
 tags: [design, ui, phase-6]
-status: draft, waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-17 ("goods, start phase 6 now")
 updated: 2026-12-17
 ---
 # AI Assistant and MCP v1 (Phase 6 screens: steps 6.2–6.8)
@@ -8,8 +8,8 @@ updated: 2026-12-17
 Written UI description per [[Decisions]] ADR-015. No Figma calls. Builds on the Phase 1–5 screens.
 Engine-only work (6.0 Uno speed, 6.1 `project-api` commands) has no screens of its own.
 
-**Who pays for the AI (decision needed, see the end):** there is no hosted Cirku cloud (ADR-048), so this draft assumes Cirku runs no AI proxy. The assistant uses the user's own key, or the user's own Claude app over MCP.
-
+**Who pays for the AI:** decided 2026-12-17 (ADR-055): Cirku runs no AI proxy and pays nothing.
+The assistant uses the user's own key, or the user's own Claude app over MCP.
 ## A. AI settings (Settings → AI) (6.2)
 - New **AI** section in Settings, between Compilers and Cloud server.
 - **Provider**: Anthropic (Claude), default. Field **API key** (masked, "Paste your key", eye button to show). The key is stored in the OS keychain through Tauri, never in the project file or in Supabase; a **Remove key** button clears it.
@@ -44,5 +44,5 @@ Engine-only work (6.0 Uno speed, 6.1 `project-api` commands) has no screens of i
 - A Build mode where the assistant edits directly without the change card.
 - Voice input, images from the 3D view sent to the model, other providers besides Anthropic (added later in the same settings).
 
-## Decision needed from Mico
-The plan (6.2) has the assistant calling an `ai-proxy` on Cirku's Supabase with usage limits, paid by Cirku. That contradicts ADR-048 (no hosted cloud). Recommended: **no proxy**; the built-in assistant uses the user's own API key (A), and people with a Claude subscription connect Claude Desktop or Claude Code over MCP (D) at no cost to Cirku.
+## Decision (ADR-055)
+Approved by Mico 2026-12-17: **no `ai-proxy`**. The built-in assistant uses the user's own API key (A); people with a Claude subscription connect Claude Desktop or Claude Code over MCP (D). Cirku pays nothing for AI.

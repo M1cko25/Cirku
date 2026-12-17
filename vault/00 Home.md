@@ -48,7 +48,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Bench Power Supply v1]] — adjustable bench supply part (0–30 V, 0–5 A, CV/CC), approved 2026-12-16, step 3.11
 - [[Accounts and Cloud v1]] — Phase 4 screens: sign in, cloud save/sync, share links, custom part upload; approved 2026-12-16, implemented in steps 4.2–4.9 on `phase-4/cloud` (`06 Design/assets/phase-4-*.png`)
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
-- [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); draft, waiting for Mico
+- [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
 - [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images
 - [[3D Assets Wave 1]] — 19 more models: pots, RGB LED, diodes, transistors, TO-220 parts, capacitors, jumper wire ends
