@@ -117,9 +117,24 @@ export type NetworkProtocol = 'tcp' | 'udp'
 
 /** What the packet inspector shows (5.5). Filled by whoever sends the packet. */
 export interface PacketMeta {
-  readonly app?: 'MQTT' | 'HTTP' | 'TCP' | 'UDP'
+  readonly app?: 'MQTT' | 'HTTP' | 'TCP' | 'UDP' | 'WIFI'
   /** e.g. "PUBLISH home/temp" or "GET /api/time". */
   readonly summary?: string
+  /** Message details for the packet inspector's detail pane. */
+  readonly detail?: PacketDetail
+}
+
+/** What the packet inspector shows when a row is opened (5.5). */
+export interface PacketDetail {
+  readonly topic?: string
+  /** Payload bytes (first 1 KiB). */
+  readonly payload?: readonly number[]
+  readonly qos?: number
+  readonly retained?: boolean
+  readonly method?: string
+  readonly url?: string
+  readonly status?: number
+  readonly headers?: Readonly<Record<string, string>>
 }
 
 export interface PacketLogEntry {
@@ -129,13 +144,15 @@ export interface PacketLogEntry {
   readonly deliveredNs: bigint | null
   readonly from: string
   readonly to: string
-  readonly protocol: NetworkProtocol
+  /** `wifi` rows are association events (connected, disconnected, failed), not packets. */
+  readonly protocol: NetworkProtocol | 'wifi'
   readonly port: number
   readonly size: number
   readonly app: string
   readonly summary: string
   /** Lost on the radio and re-sent (TCP) this many times. */
   readonly retransmits: number
+  readonly detail?: PacketDetail
 }
 
 export interface Datagram {
@@ -192,6 +209,20 @@ interface StationState {
   packetsOut: number
   bytesIn: number
   bytesOut: number
+  /** Re-join after a lost link, like ESP32 auto-reconnect and Raspberry Pi OS (until wifiDisconnect). */
+  autoReconnect: boolean
+  /** The app's Disconnect switch: the radio link is cut until restored (fault, 5.7). */
+  linkCut: boolean
+}
+
+/** Delay between re-join attempts of a station that lost its network. */
+export const RECONNECT_INTERVAL_NS = 1_000_000_000n
+
+interface ScheduledOutage {
+  readonly apId: string
+  readonly startNs: bigint
+  readonly endNs: bigint
+  started: boolean
 }
 
 interface HostState {
@@ -292,6 +323,7 @@ export class NetworkModel implements SimDevice {
   readonly #logLimit: number
   #logSeq = 0
   readonly #packetListeners = new Set<(entry: PacketLogEntry) => void>()
+  readonly #outages: ScheduledOutage[] = []
   #nextSubnet = 1
 
   constructor(options: NetworkModelOptions = {}) {
@@ -352,7 +384,71 @@ export class NetworkModel implements SimDevice {
       packetsOut: 0,
       bytesIn: 0,
       bytesOut: 0,
+      autoReconnect: false,
+      linkCut: false,
     })
+  }
+
+  /** Cuts (or restores) a station's radio link while running: the Disconnect switch (5.7). */
+  setStationLinkCut(id: string, cut: boolean): void {
+    const st = this.#mustStation(id)
+    if (st.linkCut === cut) return
+    st.linkCut = cut
+    if (cut) {
+      if (st.apId) this.#disassociate(st, 'connection_lost')
+      else if (st.connectAtNs !== null) st.status = 'connection_lost'
+    } else if (st.autoReconnect && !st.apId) {
+      st.status = 'connecting'
+      st.connectAtNs = this.#nowNs + 300_000_000n
+    }
+  }
+
+  isStationLinkCut(id: string): boolean {
+    return this.#mustStation(id).linkCut
+  }
+
+  /**
+   * Router outage (5.7): the access point is off from `startNs` for `durationNs` (simulated time);
+   * `startNs` at or before now means "turn off now". Stations re-join when it is back.
+   */
+  scheduleOutage(apId: string, startNs: bigint, durationNs: bigint): void {
+    const start = startNs < this.#nowNs ? this.#nowNs : startNs
+    this.#outages.push({ apId, startNs: start, endNs: start + durationNs, started: false })
+    this.#outages.sort((a, b) => (a.startNs < b.startNs ? -1 : a.startNs > b.startNs ? 1 : 0))
+    if (start <= this.#nowNs) this.#runOutages(this.#nowNs)
+  }
+
+  /** Drops the router's scheduled and running outages (it stays as it is now). */
+  cancelOutages(apId: string): void {
+    for (let i = this.#outages.length - 1; i >= 0; i--) {
+      if (this.#outages[i]!.apId === apId) this.#outages.splice(i, 1)
+    }
+  }
+
+  /** Outages not finished yet (NETWORK panel). */
+  outages(): { apId: string; startNs: bigint; endNs: bigint; active: boolean }[] {
+    return this.#outages.map((o) => ({
+      apId: o.apId,
+      startNs: o.startNs,
+      endNs: o.endNs,
+      active: o.started,
+    }))
+  }
+
+  #runOutages(nowNs: bigint): void {
+    for (const o of [...this.#outages]) {
+      if (!o.started && o.startNs <= nowNs) {
+        o.started = true
+        this.setAccessPointEnabled(o.apId, false)
+      }
+      if (o.started && o.endNs <= nowNs) {
+        this.#outages.splice(this.#outages.indexOf(o), 1)
+        // Back on unless another outage of the same router is still running.
+        if (!this.#outages.some((x) => x.apId === o.apId && x.started)) {
+          this.setAccessPointEnabled(o.apId, true)
+        }
+      }
+    }
   }
 
   setStationPosition(id: string, position: SimVec3): void {
@@ -410,6 +506,7 @@ export class NetworkModel implements SimDevice {
     if (st.apId) this.#disassociate(st, 'disconnected')
     st.ssid = ssid
     st.password = password
+    st.autoReconnect = true
     st.status = 'connecting'
     // Scan + authentication + DHCP: 300–500 ms.
     const jitterMs = Math.floor(this.#rng.next() * 200)
@@ -418,6 +515,7 @@ export class NetworkModel implements SimDevice {
 
   wifiDisconnect(stationId: string): void {
     const st = this.#mustStation(stationId)
+    st.autoReconnect = false
     this.#disassociate(st, 'disconnected')
     st.connectAtNs = null
   }
@@ -665,6 +763,7 @@ export class NetworkModel implements SimDevice {
   /** Moves the model's clock (associations, RSSI) without delivering future packets. */
   advanceTo(nowNs: bigint): void {
     this.#nowNs = nowNs
+    if (this.#outages.length > 0) this.#runOutages(nowNs)
     for (const st of this.#sortedStations()) {
       if (st.connectAtNs !== null && st.connectAtNs <= nowNs) {
         st.connectAtNs = null
@@ -697,6 +796,7 @@ export class NetworkModel implements SimDevice {
     this.#log.length = 0
     this.#nowNs = 0n
     this.#nextRssiUpdateNs = 0n
+    this.#outages.length = 0
     for (const c of this.#connections) c.open = false
     this.#connections.clear()
     for (const st of this.#stations.values()) {
@@ -705,6 +805,8 @@ export class NetworkModel implements SimDevice {
       st.ip = null
       st.rssiDbm = null
       st.connectAtNs = null
+      st.autoReconnect = false
+      st.linkCut = false
       st.packetsIn = st.packetsOut = st.bytesIn = st.bytesOut = 0
     }
     for (const ap of this.#aps.values()) {
@@ -742,12 +844,16 @@ export class NetworkModel implements SimDevice {
         bestRssi = rssi
       }
     }
+    if (st.linkCut) {
+      st.status = 'connection_lost'
+      return
+    }
     if (!best || bestRssi < MIN_ASSOCIATE_RSSI_DBM) {
-      st.status = 'no_ap'
+      this.#joinFailed(st, 'no_ap')
       return
     }
     if ((best.cfg.password ?? '') !== st.password) {
-      st.status = 'wrong_password'
+      this.#joinFailed(st, 'wrong_password')
       return
     }
     let ip = best.leases.get(st.cfg.id)
@@ -759,10 +865,32 @@ export class NetworkModel implements SimDevice {
     st.ip = ip
     st.rssiDbm = bestRssi
     st.status = 'connected'
+    this.#logWifi(
+      st.cfg.id,
+      best.cfg.id,
+      `connected to ${best.cfg.ssid} (${ip}, ${Math.round(bestRssi)} dBm)`,
+      true,
+    )
+  }
+
+  #joinFailed(st: StationState, status: StationStatus): void {
+    // Log the first failure of a run of retries only.
+    if (st.status !== status)
+      this.#logWifi(st.cfg.id, st.ssid ?? '', `join failed: ${status}`, false)
+    st.status = status
+    if (st.autoReconnect) st.connectAtNs = this.#nowNs + RECONNECT_INTERVAL_NS
+  }
+
+  #logWifi(station: string, ap: string, summary: string, ok: boolean): void {
+    this.#logPacket(station, ap, 'wifi', 0, 0, { app: 'WIFI', summary }, ok ? this.#nowNs : null, 0)
   }
 
   #disassociate(st: StationState, status: StationStatus): void {
     const node = st.cfg.id
+    if (st.apId) this.#logWifi(node, st.apId, `disconnected (${status})`, false)
+    if (status === 'connection_lost' && st.autoReconnect && !st.linkCut) {
+      st.connectAtNs = this.#nowNs + RECONNECT_INTERVAL_NS
+    }
     st.apId = null
     st.ip = null
     st.rssiDbm = null
@@ -850,7 +978,7 @@ export class NetworkModel implements SimDevice {
   #logPacket(
     from: string,
     to: string,
-    protocol: NetworkProtocol,
+    protocol: NetworkProtocol | 'wifi',
     port: number,
     size: number,
     meta: PacketMeta | undefined,
@@ -870,6 +998,7 @@ export class NetworkModel implements SimDevice {
       app: meta?.app ?? (protocol === 'tcp' ? 'TCP' : 'UDP'),
       summary: meta?.summary ?? '',
       retransmits,
+      ...(meta?.detail ? { detail: meta.detail } : {}),
     }
     this.#logSeq = Math.max(this.#logSeq, seq) + 1
     this.#log.push(entry)

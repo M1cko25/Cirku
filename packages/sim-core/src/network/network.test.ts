@@ -382,3 +382,49 @@ describe('HTTP mock', () => {
     expect(errors.sort()).toEqual(['no_network', 'unreachable'])
   })
 })
+
+describe('faults and inspector data (5.5, 5.7)', () => {
+  it('a cut link drops the station, logs it, and it re-joins when restored', () => {
+    const { net, run } = setup()
+    joined(net, 'esp', [1, 1, 0], run)
+    net.setStationLinkCut('esp', true)
+    expect(net.station('esp').status).toBe('connection_lost')
+    run(3000)
+    expect(net.station('esp').status).toBe('connection_lost')
+    net.setStationLinkCut('esp', false)
+    run(600)
+    expect(net.station('esp').status).toBe('connected')
+    const wifi = net.packetLog().filter((p) => p.protocol === 'wifi')
+    expect(wifi.map((p) => [p.summary.split(' ')[0], p.deliveredNs === null])).toEqual([
+      ['connected', false],
+      ['disconnected', true],
+      ['connected', false],
+    ])
+  })
+
+  it('a timed router outage turns the router off and back on; stations re-join', () => {
+    const { net, run } = setup()
+    joined(net, 'esp', [1, 1, 0], run)
+    net.scheduleOutage('router', 1000n * MS, 2000n * MS)
+    run(500) // t = 1.1 s
+    expect(net.station('esp').status).not.toBe('connected')
+    expect(net.outages()[0]!.active).toBe(true)
+    run(2000) // t = 3.1 s: back on, re-join within the retry interval
+    run(1500)
+    expect(net.station('esp').status).toBe('connected')
+    expect(net.outages()).toEqual([])
+  })
+
+  it('publish packets carry topic, payload, QoS and retained for the detail pane', () => {
+    const { net, broker, run } = setup()
+    joined(net, 'esp', [1, 1, 0], run)
+    const c = new MqttClient(net, 'esp')
+    c.connect({ clientId: 'esp' })
+    run(100)
+    c.publish('home/t', 'hi', 1, true)
+    run(100)
+    const row = net.packetLog().find((p) => p.summary.startsWith('PUBLISH home/t'))!
+    expect(row.detail).toEqual({ topic: 'home/t', payload: [104, 105], qos: 1, retained: true })
+    expect(broker.topics()[0]!.retained).toBe(true)
+  })
+})

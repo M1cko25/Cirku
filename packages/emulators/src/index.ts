@@ -47,6 +47,6 @@ export {
   type GuestProcess,
 } from './guest/GuestEmulator'
 export { runGuest, type GuestRuntimeDeps } from './guest/runGuest'
-export { PI_GPIO_PINS, PI_TIER1_PROFILE } from './pi/piProfile'
+export { PI_GPIO_PINS, PI_SITE_PACKAGES, PI_TIER1_PROFILE } from './pi/piProfile'
 export { CIRKU_PY_LIB, CIRKU_PYTHON_MODULES } from './pi/python'
 export { ESP32_HAL_PINS, ESP32_HAL_PROFILE } from './esp32/esp32Profile'

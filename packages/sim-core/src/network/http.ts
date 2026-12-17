@@ -1,5 +1,5 @@
 import type { NetworkModel, TcpConnection } from './networkModel'
-import { utf8Length } from './utf8'
+import { utf8Encode, utf8Length } from './utf8'
 
 /**
  * HTTP endpoint mock and client (step 5.4, ADR-043). A request and its response each travel as one
@@ -166,6 +166,13 @@ export class HttpMockServer {
       conn.send(response, httpResponseSize(response), {
         app: 'HTTP',
         summary: `${response.status} ${req.method} ${req.path}`,
+        detail: {
+          method: req.method,
+          url: `http://${req.host}${req.path}`,
+          status: response.status,
+          headers: response.headers,
+          payload: Array.from(utf8Encode(response.body).subarray(0, 1024)),
+        },
       })
       conn.close()
     }
@@ -220,6 +227,12 @@ export function httpRequest(
       c.send(request, httpRequestSize(request), {
         app: 'HTTP',
         summary: `${request.method} ${target.host}${request.path}`,
+        detail: {
+          method: request.method,
+          url: req.url,
+          headers: request.headers,
+          payload: Array.from(utf8Encode(request.body).subarray(0, 1024)),
+        },
       }),
     onData: (data) =>
       finish({ ok: true, response: data as HttpResponse, elapsedNs: net.nowNs - startNs }),

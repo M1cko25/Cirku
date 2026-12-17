@@ -80,6 +80,82 @@ export interface SimUartChunk {
   readonly timesNs: bigint[]
 }
 
+/** One Wi-Fi router while running (NETWORK panel, 5.3/5.7). */
+export interface SimRouterState {
+  readonly id: string
+  readonly ssid: string
+  readonly enabled: boolean
+  readonly connected: number
+  /** Next or running outage (simulated time). */
+  readonly outage: {
+    readonly startNs: bigint
+    readonly endNs: bigint
+    readonly active: boolean
+  } | null
+}
+
+/** One Wi-Fi board while running (NETWORK panel, board inspector). */
+export interface SimStationState {
+  readonly id: string
+  readonly status:
+    | 'idle'
+    | 'connecting'
+    | 'connected'
+    | 'no_ap'
+    | 'wrong_password'
+    | 'connection_lost'
+    | 'disconnected'
+  readonly routerId: string | null
+  readonly ssid: string | null
+  readonly ip: string | null
+  readonly rssiDbm: number | null
+  readonly packetsIn: number
+  readonly packetsOut: number
+  /** The Disconnect switch is on. */
+  readonly linkCut: boolean
+}
+
+/** One topic of the built-in broker's tree. */
+export interface SimTopicState {
+  readonly topic: string
+  readonly payload: string
+  readonly retained: boolean
+  readonly atNs: bigint
+  readonly count: number
+}
+
+export interface SimNetworkState {
+  readonly routers: readonly SimRouterState[]
+  readonly stations: readonly SimStationState[]
+  readonly topics: readonly SimTopicState[]
+  readonly clients: readonly string[]
+}
+
+/** One row of the packet inspector (5.5). */
+export interface SimPacketRow {
+  readonly seq: number
+  readonly sentNs: bigint
+  /** null = dropped / failed (red row). */
+  readonly deliveredNs: bigint | null
+  readonly from: string
+  readonly to: string
+  /** MQTT, HTTP, TCP, UDP or WIFI (association events). */
+  readonly type: string
+  readonly summary: string
+  readonly size: number
+  readonly retransmits: number
+  readonly detail?: {
+    readonly topic?: string
+    readonly payload?: readonly number[]
+    readonly qos?: number
+    readonly retained?: boolean
+    readonly method?: string
+    readonly url?: string
+    readonly status?: number
+    readonly headers?: Readonly<Record<string, string>>
+  }
+}
+
 /**
  * State posted by the worker at render rate and after every input. Sections that did not change
  * since the previous snapshot are left out (`undefined`); `badges` and `uart` only hold what is new.
@@ -97,6 +173,10 @@ export interface SimSnapshot {
   readonly pinReadings?: Record<string, Record<string, LivePinReading>>
   readonly badges: SimBadgeEvent[]
   readonly uart: SimUartChunk[]
+  /** Network state while a network exists; `undefined` = unchanged or none. */
+  readonly network?: SimNetworkState
+  /** Packet inspector rows logged since the previous snapshot. */
+  readonly packets?: SimPacketRow[]
   /** Set when the simulation stopped because of an error (e.g. an emulator fault). */
   readonly error?: string
 }

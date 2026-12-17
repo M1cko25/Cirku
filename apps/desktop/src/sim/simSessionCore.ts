@@ -39,6 +39,8 @@ import type {
   SimBoardLedState,
   SimSessionConfig,
   SimSnapshot,
+  SimNetworkState,
+  SimPacketRow,
   SimUartChunk,
   SimWorldInput,
 } from './simTypes'
@@ -56,12 +58,35 @@ const UART_LED_PULSE_NS = 60_000_000n
 
 /** At most this many pin badges per snapshot (the store shows the last 4). */
 const MAX_BADGES_PER_SNAPSHOT = 8
+/** Packet inspector rows kept between two snapshots (older ones are dropped while busy). */
+const MAX_PACKETS_PER_SNAPSHOT = 500
 
 export interface SimSessionCoreOptions {
   readonly avrCore?: AvrCoreLoop
   readonly reuseSolve?: boolean
   /** Starts guest boards (ESP32 HAL, Pi) in their own workers (ADR-045). */
   readonly guestLauncher?: GuestLauncher
+}
+
+/**
+ * Hardware UART pins per board kind: [port, TX pin, RX pin]. A wire from one board's TX to another
+ * board's RX carries the bytes (an Uno or a Pico sending readings to an ESP32 or Pi gateway).
+ */
+const UART_PINS: Readonly<Record<string, readonly (readonly [number, string, string])[]>> = {
+  avr: [[0, 'D1', 'D0']],
+  rp2040: [
+    [0, 'GP0', 'GP1'],
+    [1, 'GP4', 'GP5'],
+  ],
+  'esp32-hal': [
+    [0, 'TX0', 'RX0'],
+    [2, 'TX2', 'RX2'],
+  ],
+  pi: [[1, 'GPIO14', 'GPIO15']],
+}
+
+function uartPinsOf(mcu: string): readonly (readonly [number, string, string])[] {
+  return UART_PINS[mcu] ?? UART_PINS.avr!
 }
 
 /** Part id of the Wi-Fi router (an access point in the network model, ADR-042). */
@@ -122,6 +147,10 @@ export class SimSessionCore {
   readonly #config: SimSessionConfig
   readonly #catalog: ReadonlyMap<string, PartManifest>
   readonly #boards: BoardRuntime[] = []
+  readonly #uartLinks = new Map<string, { emulator: McuEmulator; port: number }[]>()
+  #pendingPackets: SimPacketRow[] = []
+  /** Display names for network nodes (board / router part names) in the packet inspector. */
+  readonly #nodeNames = new Map<string, string>()
   readonly #bridges: AvrPartRuntimeBridge[] = []
   readonly #pinStates = new Map<string, PinStateRecord>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
@@ -176,6 +205,24 @@ export class SimSessionCore {
     registerCustomPartBehaviours(registry, config.customBehaviours)
     const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
     this.network = this.#buildNetwork(config)
+    if (this.network) {
+      for (const part of config.parts) this.#nodeNames.set(part.id, part.name || part.id)
+      this.network.net.onPacket((e) => {
+        if (this.#pendingPackets.length >= MAX_PACKETS_PER_SNAPSHOT) this.#pendingPackets.shift()
+        this.#pendingPackets.push({
+          seq: e.seq,
+          sentNs: e.sentNs,
+          deliveredNs: e.deliveredNs,
+          from: this.#nodeNames.get(e.from) ?? e.from,
+          to: this.#nodeNames.get(e.to) ?? e.to,
+          type: e.app,
+          summary: e.summary,
+          size: e.size,
+          retransmits: e.retransmits,
+          ...(e.detail ? { detail: e.detail } : {}),
+        })
+      })
+    }
 
     for (const board of config.boards) {
       const emulator = createBoardEmulator(board, options, this.network, config)
@@ -211,6 +258,30 @@ export class SimSessionCore {
     this.#solved = this.#solve()
     this.#solvedVersion = this.#inputsVersion
     this.#syncExternalInputsToBoards(this.#solved)
+    this.#buildUartLinks(config)
+  }
+
+  /** Board-to-board serial wires, from the first solve's nets (wiring is fixed while running). */
+  #buildUartLinks(config: SimSessionConfig): void {
+    const net = (boardId: string, pin: string) =>
+      this.#solved.pinToNetId.get(makePinKey(boardId, pin))
+    for (const from of config.boards) {
+      for (const [port, tx] of uartPinsOf(from.mcu)) {
+        const txNet = net(from.id, tx)
+        if (!txNet) continue
+        for (const to of this.#boards) {
+          if (to.id === from.id) continue
+          const toMcu = config.boards.find((b) => b.id === to.id)?.mcu ?? ''
+          for (const [toPort, , rx] of uartPinsOf(toMcu)) {
+            if (net(to.id, rx) !== txNet) continue
+            const key = `${from.id}:${port}`
+            const list = this.#uartLinks.get(key) ?? []
+            list.push({ emulator: to.emulator, port: toPort })
+            this.#uartLinks.set(key, list)
+          }
+        }
+      }
+    }
   }
 
   get nowNs(): bigint {
@@ -271,6 +342,79 @@ export class SimSessionCore {
   /** Live environment / zone / day-night / person / room edits while running. */
   syncWorld(input: SimWorldInput): void {
     syncWorldSimulationFromProject(this.world, input, this.nowNs)
+    // Walls and objects of the room weaken the Wi-Fi signal (5.7).
+    this.network?.net.setObstacles(this.world.listObstacles())
+  }
+
+  /** NETWORK panel "Publish…" form and dashboard switches. */
+  mqttPublish(topic: string, payload: string, qos: 0 | 1 = 0, retain = false): boolean {
+    if (!this.network || !topic) return false
+    this.network.broker.publish(topic, payload, qos, retain)
+    return true
+  }
+
+  /** The board inspector's Disconnect switch (5.7). */
+  setStationLinkCut(boardId: string, cut: boolean): boolean {
+    const net = this.network?.net
+    if (!net || !net.stations().some((s) => s.id === boardId)) return false
+    net.setStationLinkCut(boardId, cut)
+    return true
+  }
+
+  /** Router outage: `startNs` null = now (5.7). */
+  scheduleRouterOutage(routerId: string, startNs: bigint | null, durationNs: bigint): boolean {
+    const net = this.network?.net
+    if (!net || !net.accessPoints().some((a) => a.id === routerId)) return false
+    net.scheduleOutage(routerId, startNs ?? this.nowNs, durationNs)
+    return true
+  }
+
+  /** Turn a router back on (cancels its outages). */
+  setRouterEnabled(routerId: string, enabled: boolean): boolean {
+    const net = this.network?.net
+    if (!net || !net.accessPoints().some((a) => a.id === routerId)) return false
+    net.cancelOutages(routerId)
+    net.setAccessPointEnabled(routerId, enabled)
+    return true
+  }
+
+  #networkState(): SimNetworkState | undefined {
+    if (!this.network) return undefined
+    const { net, broker } = this.network
+    const stations = net.stations()
+    const outages = net.outages()
+    const decoder = new TextDecoder()
+    return {
+      routers: net.accessPoints().map((ap) => {
+        const o = outages.find((x) => x.apId === ap.id) ?? null
+        return {
+          id: ap.id,
+          ssid: ap.ssid,
+          enabled: ap.enabled !== false,
+          connected: stations.filter((s) => s.apId === ap.id && s.status === 'connected').length,
+          outage: o ? { startNs: o.startNs, endNs: o.endNs, active: o.active } : null,
+        }
+      }),
+      stations: stations.map((st) => ({
+        id: st.id,
+        status: st.status,
+        routerId: st.apId,
+        ssid: st.ssid,
+        ip: st.ip,
+        rssiDbm: st.rssiDbm === null ? null : Math.round(st.rssiDbm),
+        packetsIn: st.packetsIn,
+        packetsOut: st.packetsOut,
+        linkCut: net.isStationLinkCut(st.id),
+      })),
+      topics: broker.topics().map((t) => ({
+        topic: t.topic,
+        payload: decoder.decode(t.payload.subarray(0, 512)),
+        retained: t.retained,
+        atNs: t.atNs,
+        count: t.count,
+      })),
+      clients: broker.connectedClients(),
+    }
   }
 
   /**
@@ -313,6 +457,8 @@ export class SimSessionCore {
     this.#pendingUart.clear()
     const badges = [...this.#pendingBadges.values()].slice(-MAX_BADGES_PER_SNAPSHOT)
     this.#pendingBadges.clear()
+    const packets = this.#pendingPackets
+    this.#pendingPackets = []
 
     return {
       seq: ++this.#seq,
@@ -325,6 +471,8 @@ export class SimSessionCore {
       pinReadings: this.#pinReadingsIfChanged(solved),
       badges,
       uart,
+      network: this.#ifChanged('network', this.#networkState()),
+      packets: packets.length > 0 ? packets : undefined,
       error: extra.error,
     }
   }
@@ -438,6 +586,8 @@ export class SimSessionCore {
       }
     })
     bus.on('uart:tx', (ev) => {
+      const links = this.#uartLinks.get(`${ev.deviceId}:${ev.port}`)
+      if (links) for (const l of links) l.emulator.sendUart(ev.byte & 0xff, l.port)
       let chunk = this.#pendingUart.get(ev.deviceId)
       if (!chunk) {
         chunk = { bytes: [], timesNs: [] }

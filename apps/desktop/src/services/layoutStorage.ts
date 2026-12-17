@@ -28,11 +28,18 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function isLeftTab(value: unknown): value is LeftTab {
-  return value === 'parts' || value === 'scene' || value === 'world'
+  return value === 'parts' || value === 'scene' || value === 'world' || value === 'network'
 }
 
 function isBottomTab(value: unknown): value is BottomTab {
-  return value === 'code' || value === 'serial' || value === 'plotter' || value === 'problems'
+  return (
+    value === 'code' ||
+    value === 'serial' ||
+    value === 'plotter' ||
+    value === 'network' ||
+    value === 'terminal' ||
+    value === 'problems'
+  )
 }
 
 export function clampLayout(partial: Partial<LayoutPreferences>): LayoutPreferences {
