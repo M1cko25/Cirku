@@ -393,6 +393,21 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       return () => {}
     },
 
+    async mcpAttach() {
+      return {
+        exePath: 'C:\\Cirku\\cirku.exe',
+        isDev: false,
+        claudeDesktopConfig: null,
+        running: true,
+      }
+    },
+    async mcpRespond() {},
+    async mcpDisconnect() {},
+    async mcpRevealClaudeConfig() {},
+    async onMcpEvent() {
+      return () => {}
+    },
+
     async getDeviceName() {
       return 'MOCK-PC'
     },

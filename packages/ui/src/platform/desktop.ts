@@ -22,6 +22,8 @@ import type {
   BoardCoreId,
   CompileSketchResult,
   InstalledCoreInfo,
+  McpEvent,
+  McpInfo,
   Platform,
   PlatformOs,
   RecentFileCheck,
@@ -213,6 +215,12 @@ export function createDesktopPlatform(): Platform {
     aiCancel: (requestId) => invoke<void>('ai_cancel', { requestId }),
     onAiStream: (handler) =>
       listen<AiStreamMessage>('cirku://ai-stream', (e) => handler(e.payload)),
+
+    mcpAttach: () => invoke<McpInfo>('mcp_attach'),
+    mcpRespond: (conn, line) => invoke<void>('mcp_respond', { conn, line }),
+    mcpDisconnect: (conn) => invoke<void>('mcp_disconnect', { conn }),
+    mcpRevealClaudeConfig: () => invoke<void>('mcp_reveal_claude_config'),
+    onMcpEvent: (handler) => listen<McpEvent>('cirku://mcp', (e) => handler(e.payload)),
 
     getDeviceName: () => invoke<string>('get_device_name'),
 

@@ -18,6 +18,7 @@ import LeftRail from '@/components/layout/LeftRail.vue'
 import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import SettingsDialog from '@/components/layout/SettingsDialog.vue'
+import ConnectAiDialog from '@/components/assistant/ConnectAiDialog.vue'
 import StatusBar from '@/components/layout/StatusBar.vue'
 import ToastHost from '@/components/layout/ToastHost.vue'
 import TopBar from '@/components/layout/TopBar.vue'
@@ -40,6 +41,7 @@ import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useMcpStore } from '@/stores/mcp'
 import { useShareStore } from '@/stores/share'
 import { useSimulationStore } from '@/stores/simulation'
 import { buildOccupancyProblems } from '@/services/wireService'
@@ -57,9 +59,11 @@ cloudSync.init(platform)
 useEditorShortcuts()
 useProjectFileSession()
 const shareStore = useShareStore()
+const mcpStore = useMcpStore()
 useDeepLinks((slug) => shareStore.openSharedLink(platform, slug))
 
 onMounted(() => {
+  void mcpStore.start(platform)
   void compilerStore.initToolchain(platform)
   void customPartsStore.loadLocal(platform)
   simStore.setPreRunValidator(() => {
@@ -269,6 +273,7 @@ watch(
       <ModelSetupScreen />
       <PartBuilderScreen />
       <SettingsDialog />
+      <ConnectAiDialog />
       <CoreDownloadDialog />
       <SignInDialog />
       <SignOutDialog />
