@@ -1,11 +1,14 @@
 import type { ProjectHost, SimStatusInfo } from '../index'
 import type { ProjectApi } from '../api'
+import { createMemoryCustomPartsHost } from '../customPartsMemory'
 
 /** A host with a fake simulation: Run makes D13 and the LED toggle, Serial prints "blink". */
 export function stubHost(getProject: () => ProjectApi['project']) {
   let sim: SimStatusInfo = { status: 'idle', speed: 1, simTimeSeconds: 0, error: null }
   const compiled: string[] = []
+  const customParts = createMemoryCustomPartsHost({ now: () => '2026-12-17T00:00:00.000Z' })
   const host: ProjectHost = {
+    ...customParts.host,
     listParts: () => [{ id: 'uno', name: 'Arduino Uno', category: 'boards', fidelity: 'high' }],
     getPartDatasheet: (id) =>
       id === 'uno'
@@ -56,5 +59,5 @@ export function stubHost(getProject: () => ProjectApi['project']) {
         : []
     },
   }
-  return { host, compiled }
+  return { host, compiled, customParts }
 }

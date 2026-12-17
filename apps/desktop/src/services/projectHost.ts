@@ -1,5 +1,14 @@
 import type { CompileSketchResult, Platform } from '@cirku/ui'
 import { partCatalog, type PartManifest } from '@cirku/parts'
+import { draftToPackage } from '@cirku/project-api'
+import { renderSpecPng } from '@cirku/parts/spec'
+import { buildPartSpecInWorker } from '@cirku/scene'
+import { useAuthStore } from '@/stores/auth'
+import { useCloudPartsStore } from '@/stores/cloudParts'
+import { useCustomPartDraftsStore } from '@/stores/customPartDrafts'
+import { useCustomPartsStore } from '@/stores/customParts'
+import { useEditorStore } from '@/stores/editor'
+import { useToastsStore } from '@/stores/toasts'
 import type {
   CompileReport,
   PartDatasheet,
@@ -77,6 +86,45 @@ export function createProjectHost(platform: Platform): ProjectHost {
   })
 
   return {
+    partLibrary: () => getEffectiveManifestCatalog(),
+    getCustomPartDraft: (partId) => useCustomPartDraftsStore().get(partId),
+    putCustomPartDraft: (draft) => useCustomPartDraftsStore().put(draft),
+    async saveCustomPartLocal(draft) {
+      const customParts = useCustomPartsStore()
+      const { glbBytes, geometry } = await buildPartSpecInWorker(draft.spec)
+      const thumbnailPng = renderSpecPng(geometry, { width: 160, height: 160, pinDots: false }).png
+      const pkg = draftToPackage(draft, {
+        modelGlb: glbBytes,
+        thumbnailPng,
+        now: new Date().toISOString(),
+      })
+      const replaced = customParts.get(draft.partId)?.source === 'local'
+      if (!(await customParts.save(platform, pkg))) {
+        throw new Error(customParts.lastError ?? 'Could not save the part.')
+      }
+      return { partId: draft.partId, name: draft.name, replaced }
+    },
+    async requestCustomPartUpload(partId, visibility) {
+      const auth = useAuthStore()
+      if (!auth.isSignedIn) return { status: 'not_signed_in' }
+      const record = useCustomPartsStore().get(partId)
+      if (!record || record.source !== 'local') return { status: 'no_such_part' }
+      // Never uploads by itself: show the part under My parts; the user picks the visibility there.
+      const editor = useEditorStore()
+      if (editor.activeLeftTab !== 'parts' || editor.leftCollapsed) editor.selectLeftTab('parts')
+      useCloudPartsStore().focusMyParts()
+      const name = record.pkg.manifest.name
+      useToastsStore().show(
+        `An AI app would like to share "${name}" (${visibility}). Choose its visibility under My parts to upload it.`,
+        'info',
+        10000,
+      )
+      return {
+        status: 'waiting_for_user',
+        message: `Showed "${name}" under My parts. The user has to choose ${visibility} there; nothing is uploaded until they do.`,
+      }
+    },
+
     listParts(query) {
       const search = query?.search?.toLowerCase()
       return listCatalogParts()

@@ -46,6 +46,18 @@ export {
   type RateLimit,
 } from './mcp'
 export {
+  createCustomPartDraft,
+  customPartInputSchema,
+  draftToPackage,
+  listBasedOnChoices,
+  previewCustomPartDraft,
+  validateCustomPartDraft,
+  type CustomPartDraftData,
+  type CustomPartInput,
+  type DraftValidation,
+} from './customParts'
+export { createMemoryCustomPartsHost } from './customPartsMemory'
+export {
   assertionSchema,
   evaluateAssertion,
   type Assertion,

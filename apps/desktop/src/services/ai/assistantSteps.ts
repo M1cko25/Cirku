@@ -42,7 +42,12 @@ export function countLineChanges(
 }
 
 /** Plain-words description of a changing command, with a kind for the step icon. */
-export function describeStep(name: string, rawInput: unknown, project: ProjectDocument): Described {
+export function describeStep(
+  name: string,
+  rawInput: unknown,
+  project: ProjectDocument,
+  draftName?: (partId: string) => string | undefined,
+): Described {
   const input = (rawInput ?? {}) as Input
   switch (name) {
     case 'add_part':
@@ -86,6 +91,10 @@ export function describeStep(name: string, rawInput: unknown, project: ProjectDo
         label: `${verb} ${path} (+${added} −${removed} lines)`,
         code: { path, added, removed, before, after },
       }
+    }
+    case 'save_custom_part_local': {
+      const id = str(input.partId)
+      return { kind: 'part', label: `Save "${draftName?.(id) ?? id}" to My parts` }
     }
     case 'rename_project':
       return { kind: 'setting', label: `Rename project to "${str(input.name)}"` }

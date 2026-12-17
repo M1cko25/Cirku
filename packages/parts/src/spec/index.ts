@@ -17,6 +17,14 @@ export {
   type SpecHole,
 } from './schema'
 export {
+  encodePng,
+  renderSpecPng,
+  renderSpecPreview,
+  type PreviewImage,
+  type PreviewOptions,
+  type PreviewPin,
+} from './preview'
+export {
   BOX_TRIANGLES,
   buildSpecGeometry,
   CYLINDER_SEGMENTS,

@@ -32,6 +32,8 @@ The assistant uses the user's own key, or the user's own Claude app over MCP.
 ## C. Custom parts from the assistant (6.8)
 - In Suggest mode, "Make a part for the gizDuino from this datasheet" (with a PDF dropped onto the input, or a link) returns a change card with a **3D preview** of the proposed part (turntable, pins labelled) and the steps "Create part gizDuino", "Save to My parts". Apply saves it to My parts locally; nothing uploads unless the user uploads it later as today.
 
+- **As built (6.8, [[Decisions]] ADR-061/062):** a PDF dropped on the input shows as a chip (links are not opened: "paste the text instead"). The card has a locked "Create part X" line, the turntable with a label on each pin, and `Save "X" to My parts`; Undo removes the saved part. Upload is not on the card: `upload_custom_part` (MCP, write access, signed in) only opens My parts and the user picks the visibility there.
+
 ## D. Connect an AI (local MCP) (6.5)
 - Opened from **Settings → AI → Connect your own AI app** and from the assistant panel's no-key state.
 - A dialog **"Connect an AI app"** with tabs **Claude Desktop**, **Claude Code**, **Other MCP app**.

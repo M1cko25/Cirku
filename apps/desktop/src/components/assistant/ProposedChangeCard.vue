@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { usePlatform } from '@cirku/ui'
 import {
   Cable,
@@ -14,7 +14,9 @@ import {
   Wrench,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import PartPreview from '@/components/assistant/PartPreview.vue'
 import { useAssistantStore } from '@/stores/assistant'
+import { useCustomPartDraftsStore } from '@/stores/customPartDrafts'
 import type { ChatEntry, ProposedStep, StepKind } from '@/types/assistant'
 
 /** The proposed change card of Suggest mode (steps 6.3, 6.4, 6.6). */
@@ -22,6 +24,15 @@ const props = defineProps<{ entry: ChatEntry }>()
 const platform = usePlatform()
 const assistant = useAssistantStore()
 const openDiff = ref<string | null>(null)
+const drafts = useCustomPartDraftsStore()
+
+/** The part drafts this card is about, newest version, one preview each. */
+const previewDrafts = computed(() => {
+  const ids = new Set(
+    props.entry.proposal?.steps.map((s) => s.partId).filter((id): id is string => !!id),
+  )
+  return [...ids].map((id) => drafts.get(id)).filter((d) => d !== null)
+})
 
 const ICONS: Record<StepKind, typeof Cpu> = {
   part: Cpu,
@@ -53,8 +64,10 @@ function toggleDiff(step: ProposedStep) {
       <span v-if="entry.proposal.status === 'applied'" class="ml-1 text-emerald-600"
         >· Applied</span
       >
+      <span v-else-if="entry.proposal.status === 'undone'" class="ml-1">· Undone</span>
       <span v-else-if="entry.proposal.status === 'discarded'" class="ml-1">· Discarded</span>
     </div>
+    <PartPreview v-for="d in previewDrafts" :key="d.partId" :draft="d" />
     <ul class="divide-y divide-cirku-border">
       <li
         v-for="step in entry.proposal.steps"
@@ -67,6 +80,7 @@ function toggleDiff(step: ProposedStep) {
             v-if="entry.proposal.status === 'pending'"
             type="checkbox"
             :checked="step.selected"
+            :disabled="step.locked"
             :aria-label="step.label"
             @change="assistant.toggleStep(entry.id, step.id)"
           />
@@ -155,7 +169,7 @@ function toggleDiff(step: ProposedStep) {
         size="sm"
         variant="outline"
         data-testid="undo-applied"
-        @click="assistant.undoApplied()"
+        @click="void assistant.undoApplied(platform, entry.id)"
       >
         <Undo2 class="size-3" /> Undo (Ctrl+Z)
       </Button>

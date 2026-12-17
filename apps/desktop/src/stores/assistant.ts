@@ -5,8 +5,11 @@ import { createProjectHost } from '@/services/projectHost'
 import { applySteps, formatCheckFeedback } from '@/services/ai/applyService'
 import { runAssistantTurn } from '@/services/ai/assistantService'
 import { buildContext, type ContextSnapshot } from '@/services/ai/contextBuilder'
+import { datasheetBlock, stripDocuments } from '@/services/ai/datasheet'
 import { createTauriProvider } from '@/services/ai/tauriProvider'
 import { useAiSettingsStore } from '@/stores/aiSettings'
+import { useCustomPartDraftsStore } from '@/stores/customPartDrafts'
+import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
@@ -28,11 +31,15 @@ export const useAssistantStore = defineStore('assistant', () => {
   const editorStore = useEditorStore()
   const sim = useSimulationStore()
   const settings = useAiSettingsStore()
+  const drafts = useCustomPartDraftsStore()
+  const customParts = useCustomPartsStore()
 
   const mode = ref<AssistantMode>('explain')
   const entries = ref<ChatEntry[]>([])
   const chips = ref<ContextChipId[] | null>(null)
   const busy = ref(false)
+  /** A datasheet PDF dropped on the input, sent with the next message (step 6.8). */
+  const attachment = shallowRef<{ name: string; base64: string } | null>(null)
   const providerOverride = shallowRef<AiProvider | null>(null)
   let apiMessages: ApiMessage[] = []
   let notes: string[] = []
@@ -121,13 +128,15 @@ export const useAssistantStore = defineStore('assistant', () => {
         mode: mode.value,
         history: apiMessages,
         project: () => projectStore.project,
+        draftName: (id) => drafts.get(id)?.name,
         signal: abort.signal,
         onText: (delta) =>
           update(reply.id, {
             text: (entries.value.find((e) => e.id === reply.id)?.text ?? '') + delta,
           }),
       })
-      apiMessages = [...apiMessages, ...result.messages]
+      // The datasheet is only needed for the turn it came with; later turns send a short note instead.
+      apiMessages = stripDocuments([...apiMessages, ...result.messages])
       const proposal: Proposal | undefined = result.steps.length
         ? { id: `p${nextId++}`, steps: result.steps, status: 'pending', warnings: [] }
         : undefined
@@ -141,14 +150,35 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
+  function attachDatasheet(file: { name: string; base64: string } | null) {
+    attachment.value = file
+  }
+
   async function send(platform: Platform, text: string) {
     const trimmed = text.trim()
     if (!trimmed || busy.value) return
-    entries.value = [...entries.value, { id: `m${nextId++}`, role: 'user', text: trimmed }]
+    const doc = attachment.value
+    attachment.value = null
+    entries.value = [
+      ...entries.value,
+      {
+        id: `m${nextId++}`,
+        role: 'user',
+        text: trimmed,
+        ...(doc ? { attachments: [{ name: doc.name }] } : {}),
+      },
+    ]
     const context = buildContext(snapshot(), activeChips.value)
     const prefix = notes.length ? `${notes.join('\n')}\n\n` : ''
     notes = []
-    apiMessages = [...apiMessages, { role: 'user', content: `${prefix}${context}\n\n${trimmed}` }]
+    const body = `${prefix}${context}\n\n${trimmed}`
+    apiMessages = [
+      ...apiMessages,
+      {
+        role: 'user',
+        content: doc ? [datasheetBlock(doc.name, doc.base64), { type: 'text', text: body }] : body,
+      },
+    ]
     await runTurn(platform)
   }
 
@@ -164,6 +194,7 @@ export const useAssistantStore = defineStore('assistant', () => {
   function toggleStep(entryId: string, stepId: string) {
     const proposal = proposalOf(entryId)
     if (!proposal || proposal.status !== 'pending') return
+    if (proposal.steps.find((s) => s.id === stepId)?.locked) return
     patchProposal(entryId, {
       steps: proposal.steps.map((s) => (s.id === stepId ? { ...s, selected: !s.selected } : s)),
     })
@@ -178,10 +209,19 @@ export const useAssistantStore = defineStore('assistant', () => {
     patchProposal(entryId, { status: 'applying', error: undefined })
     const host = createProjectHost(platform)
     try {
-      const result = await applySteps(runnerFor(platform, 'read-write'), steps, () =>
-        host.checkCircuit(),
+      const result = await applySteps(
+        runnerFor(platform, 'read-write'),
+        steps,
+        () => host.checkCircuit(),
+        { removeSavedPart: async (id) => void (await customParts.remove(platform, id)) },
       )
-      patchProposal(entryId, { status: 'applied', warnings: result.warnings, steps })
+      patchProposal(entryId, {
+        status: 'applied',
+        warnings: result.warnings,
+        steps,
+        projectChanged: result.projectChanged,
+        savedPartIds: result.savedPartIds,
+      })
       notes.push(
         `[Cirku] The user applied ${steps.length} of your ${proposal.steps.length} proposed steps.`,
       )
@@ -217,9 +257,20 @@ export const useAssistantStore = defineStore('assistant', () => {
     notes.push('[Cirku] The user discarded your proposed change card.')
   }
 
-  /** Undo the last change (the AI's batch is one step). */
-  function undoApplied() {
-    projectStore.undo()
+  /**
+   * Undo an applied card: the project change is one undo step; parts it saved to My parts (new ones,
+   * not replacements) are removed again.
+   */
+  async function undoApplied(platform?: Platform, entryId?: string) {
+    const proposal = entryId ? proposalOf(entryId) : undefined
+    if (!proposal || proposal.projectChanged !== false) projectStore.undo()
+    if (platform) {
+      for (const id of proposal?.savedPartIds ?? []) await customParts.remove(platform, id)
+    }
+    if (proposal) {
+      patchProposal(entryId!, { status: 'undone', savedPartIds: [] })
+      notes.push('[Cirku] The user undid the change you proposed.')
+    }
   }
 
   function cancel() {
@@ -232,6 +283,7 @@ export const useAssistantStore = defineStore('assistant', () => {
     apiMessages = []
     notes = []
     chips.value = null
+    attachment.value = null
     busy.value = false
   }
 
@@ -240,6 +292,8 @@ export const useAssistantStore = defineStore('assistant', () => {
     entries,
     busy,
     activeChips,
+    attachment,
+    attachDatasheet,
     setMode,
     setProvider,
     removeChip,
