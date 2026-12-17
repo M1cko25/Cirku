@@ -3,8 +3,10 @@
  * Build-time prefetch for Cirku's bundled toolchains (ADR-009, bundle-arduino-toolchain skill).
  * - Downloads the pinned `arduino-cli` sidecar binary into `src-tauri/binaries/` and installs the
  *   pinned `arduino:avr` core into `src-tauri/resources/arduino-data/`.
- * - Downloads the pinned Zig (the ESP32 HAL compiler, ADR-046) into `build/` and copies a trimmed
- *   copy (only what `zig c++ -target wasm32-wasi` needs) into `src-tauri/resources/zig/`.
+ * - `--only=zig` (developers only): downloads the pinned Zig (the ESP32 HAL compiler, ADR-046)
+ *   into `build/` and copies a trimmed copy into `src-tauri/resources/zig/` for the ignored Rust
+ *   fixture test. The app does NOT bundle Zig: it downloads it on first ESP32 compile
+ *   (`src-tauri/src/commands/zig_toolchain.rs`, ADR-052).
  * - Copies the ESP32 HAL (`packages/esp32-hal/include`, `src`) into `src-tauri/resources/esp32-hal/`.
  * All outputs are git-ignored. NEVER installs anything system-wide.
  *
@@ -53,6 +55,7 @@ const HAL_FIXTURE_INO = join(
 )
 
 /**
+ * Keep in step with ZIG_KEEP in `src-tauri/src/commands/zig_toolchain.rs` (what the app unpacks).
  * The parts of a Zig release that `zig c++ -target wasm32-wasi` reads (paths relative to the
  * unpacked release root; the zig executable is added separately). Zig locates `lib/` next to its
  * executable and compiles compiler_rt, wasi-libc, libc++ and libc++abi from these sources on first
@@ -402,7 +405,7 @@ async function main() {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length)
   if (!only || only === 'arduino') await prefetchArduino(config, triple)
   if (!only || only === 'hal' || only === 'zig') prefetchHal()
-  if (!only || only === 'zig') await prefetchZig(config, triple)
+  if (only === 'zig') await prefetchZig(config, triple)
 }
 
 main().catch((err) => {

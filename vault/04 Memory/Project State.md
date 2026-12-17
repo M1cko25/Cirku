@@ -7,31 +7,25 @@ updated: 2026-12-17
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, which is merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens` and the questions below. Phase 4 is complete (PRs #19–#25).
+**Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
-2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage B (screens)** on `phase-5/screens`. ADR-052.
-- **Screens ([[Network and Dashboard v1]], "As built" with 12 screenshots `06 Design/assets/phase-5-*.png`):** NETWORK rail panel (routers, devices, broker topics, Publish), router inspector (SSID/password editable), range rings and signal lines in 3D, Network block with Disconnect in the board inspector, packet inspector tab "Network", Dashboard view (gauge, line chart, switch, value tile; saved in the project; Split with 3D), router Outage now/timed, Pi Python tab with file list, Terminal tab (xterm.js shell, `nano`, `python3`, `pip`).
-- **ESP32 HAL compile in the app (5.2):** trimmed Zig 0.17.1 bundled (225.5 MB unpacked), provisional (ADR-052).
-- **Fixes found by running the real app:** guest workers never started in WebView2 (now a blob trampoline + async boot); paho `loop_start` did not reconnect after an outage; ERC false positive for a relay IN on a Pi GPIO; a real 5 V → 3.3 V hazard in the demo (now a divider on a breadboard, and UART links pass one series resistor); range rings ~1 px; CSP blocked GLTF blob textures; bottom panel label overlap.
-- **Exit gate in the app:** demo `apps/desktop/perf/phase5-demo.cirku` (`node tools/demo/make-phase5-demo.mjs`): ESP32 HAL, Uno and Pico publish to the live dashboard; Pi 4 gpiozero button → relay → `home/relay` → dashboard switch; outage and recovery. 10-device gate `npm run test:perf`: 2.96×.
-- **Checked:** lint, format:check, typecheck, `npm test` (106 files, 558 tests), test:perf, cargo check, debug app build.
+2026-12-17 — Claude (Opus 5.5), Orca worker: **Zig on first use, interrupted downloads, short paths** on `phase-5/screens` (coordinator brief after Mico's PC shut down mid-download). ADR-052 updated (no longer provisional), ADR-053 new.
+- **Zig (the ESP32 compiler) is downloaded on first use**, not bundled: `commands/zig_toolchain.rs` (pins from `toolchains.json`, ureq + OS TLS, HTTP Range resume, sha256, trimmed zip / tar.xz unpack, `ZIG_KEEP` moved from the prefetch script). Settings → Compilers "ESP32 compiler (Zig 0.17.1)" (`cirku:zig`, ~100 MB, Remove only). First ESP32 compile opens the download dialog. `resources/zig` dropped from the bundle; `prefetch --only=zig` is a dev tool now. The old `esp32:esp32` core shows only while installed (Remove, no Update).
+- **Cut-off installs** (ADR-053): Zig staging + `.cirku-complete` stamp written last; arduino-cli cores get a `.cirku-installing-…` marker and need `platform.txt` + `boards.txt`; leftovers are uninstalled/deleted on the next check and the download is offered again. Compile checks first and opens the dialog (also on a `CORE_NOT_INSTALLED:` error from Rust). The bundled AVR copy writes its meta last.
+- **Short paths on Windows:** arduino data `%LOCALAPPDATA%\Cirku\ad` (moved once from the app data folder), builds `%LOCALAPPDATA%\Cirku\b\<16 hex>`, Zig `%LOCALAPPDATA%\Cirku\zig`. Outside the app's identifier folder but in the user's own local app data; nothing system-wide.
+- **Rings** fade to 20 % outside the room (imported room models' footprint).
+- **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Mico: review `phase-5/screens` (open a PR to `main`), answer the questions below.
-2. Fix the Pico compile on long user paths (below) — pick where the arduino data folder goes.
-3. Then Phase 6 (AI) per [[Implementation Phases]].
+1. Mico: review `phase-5/screens` (open a PR to `main`). In Settings → Compilers, Mico can remove the old "ESP32 Boards" core (7.47 GB on this PC).
+2. Phase 6, starting with 6.0 Uno speed, per [[Implementation Phases]].
 
-## Questions for Mico (Phase 5)
-- **Zig bundled in the installer** (≈ 225 MB unpacked, ≈ 100 MB compressed) so ESP32 HAL Compile works offline — keep, or download on first use like the cores (ADR-046/052)?
-  - Coordinator recommends **first-use download** through the toolchain manager. Not switched yet (paused 2026-12-17, it is a bigger change): Rust needs an HTTP client with progress, sha256 check (sha2 already there), zip + tar.xz unpacking and the ZIG_KEEP trim ported from `prefetch-toolchains.mjs` (new crates, e.g. ureq/rustls, zip, tar, lzma-rs: all MIT/Apache); install/list/remove commands; an "ESP32 compiler (~100 MB)" entry in Settings → Compilers and the first-compile Download prompt; mock platform + tests; release bundle drops `resources/zig`. The compile wiring (9c1177b) stays: only where `zig` is found changes.
-- **CI release build** must run `prefetch-toolchains.mjs` (and could cache `src-tauri/resources/zig`); `ci.yml` was not changed (not allowed). OK to add?
-- **macOS**: the bundled Zig binaries need signing/notarising; **Linux** not tried.
-- **Pico compile fails when the app data path is long** (this machine: `C:\Users\Irish Jane Alvarez\AppData\Roaming\io.github.m1cko25.cirku\toolchains\arduino-data\…`): arduino-pico's gcc can't open `bits/c++config.h` once its un-normalised include path passes Windows' 260-char limit (works at ≤ ~109 chars of prefix). Fix = move the arduino data folder to a short path (e.g. `%LOCALAPPDATA%\Cirku\ad`) with a one-time move of installed cores. OK to do that?
-- `pip install` ignores version pins (newest pure wheel); `input()` in Pi programs gets no keyboard input; the shell has no pipes. Fine for Phase 5?
-- Outage and Publish open inline in the panel, not as popovers; dashboard widgets may overlap. OK?
-- Range rings use real radio ranges (≈ 12 m / 58 m at 20 dBm) and don't fit the camera's zoom-out; show them clamped, or keep?
-- Scenes with Unos plus busy ESP32 loops run below real time (demo 0.3–0.9×). Worth an AVR speed step (lazy timers, ADR-040) before Phase 6?
+## Settled for Phase 5 (coordinator, 2026-12-17)
+- Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
+- Accepted limits for v1: `pip install` ignores version pins; `input()` gets no keyboard input on a Pi; the shell has no pipes; Outage and Publish open inline; dashboard widgets may overlap.
+- Rings keep real-world ranges and fade outside the room (done).
+- Uno speed is a Phase 6 start item (6.0).
 
 ## Mico's setup for the cloud project (from [[Accounts and Cloud v1]], ADR-033 to ADR-038)
 - **Supabase dashboard → Authentication → URL Configuration:** add `cirku://auth-callback` to Redirect URLs.
@@ -54,7 +48,8 @@ updated: 2026-12-17
 
 ## Known gaps (Phase 5)
 - AVR boards cost ~0.9 s wall per simulated second each (avr8js); busy-polling ESP32 `loop()`s cost a host round trip per 1 ms slice. The demo (ESP32 + Uno + Pico + Pi) runs at 0.3–0.9×.
-- Pico compile in the app fails on long app-data paths (question above); the in-app gate used the prebuilt fixture `packages/emulators/src/fixtures/gate/pico-sensor.uf2`.
+- `%LOCALAPPDATA%\Cirku` (Windows toolchains) is not removed by the uninstaller yet (7.6).
+- First ESP32 compile needs internet once (≈ 100 MB) and ≈ 45 s for Zig's cache.
 - Changing a router's Transmit power while running moves the rings but not the running radio (next Run).
 - ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS. Router has no LEDs.
 - Walls weakening Wi-Fi checked headless only.

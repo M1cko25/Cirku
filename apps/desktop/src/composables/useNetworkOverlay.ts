@@ -1,4 +1,5 @@
-import type { ViewportNetworkOverlay } from '@cirku/scene'
+import type { SceneModel } from '@cirku/project-format'
+import type { RoomBounds, ViewportNetworkOverlay } from '@cirku/scene'
 import { computed, type ComputedRef } from 'vue'
 import { partProperty } from '@/composables/useNetworkView'
 import { WIFI_ROUTER_PART_ID } from '@/services/networkFormat'
@@ -7,6 +8,33 @@ import { useNetworkStore } from '@/stores/network'
 import { useProjectStore } from '@/stores/project'
 
 type Vec3 = [number, number, number]
+
+/**
+ * Floor rectangle covered by the visible room models (their footprint after the yaw rotation),
+ * or null when the project has none. The Wi-Fi rings fade outside it.
+ */
+export function roomBoundsFromModels(models: readonly SceneModel[] | undefined): RoomBounds | null {
+  let bounds = null as RoomBounds | null
+  for (const m of models ?? []) {
+    if (m.role !== 'room' || !m.visible) continue
+    const [qx, qy, qz, qw] = m.transform.rotation
+    const yaw = Math.atan2(2 * (qw * qy + qx * qz), 1 - 2 * (qy * qy + qz * qz))
+    const hx = (m.sizeM[0] * m.transform.scale) / 2
+    const hz = (m.sizeM[2] * m.transform.scale) / 2
+    const c = Math.abs(Math.cos(yaw))
+    const s = Math.abs(Math.sin(yaw))
+    const ex = c * hx + s * hz
+    const ez = s * hx + c * hz
+    const [x, , z] = m.transform.position
+    bounds = {
+      minX: Math.min(bounds?.minX ?? Infinity, x - ex),
+      maxX: Math.max(bounds?.maxX ?? -Infinity, x + ex),
+      minZ: Math.min(bounds?.minZ ?? Infinity, z - ez),
+      maxZ: Math.max(bounds?.maxZ ?? -Infinity, z + ez),
+    }
+  }
+  return bounds
+}
 
 /**
  * 3D Wi-Fi overlay (Network and Dashboard v1, section A): range rings under the selected router,
@@ -47,6 +75,7 @@ export function useNetworkOverlay(): ComputedRef<ViewportNetworkOverlay | null> 
         }
       }),
       links,
+      roomBounds: roomBoundsFromModels(project.project.scene.models),
     }
   })
 }

@@ -11,6 +11,8 @@ import {
   MeshBasicMaterial,
   RingGeometry,
   DoubleSide,
+  Vector2,
+  type Material,
 } from 'three'
 
 /**
@@ -37,6 +39,63 @@ export interface ViewportNetworkOverlay {
   readonly links: readonly ViewportNetworkLink[]
   /** Floor height for the rings (metres). */
   readonly floorY?: number
+  /**
+   * Floor rectangle of the room (imported room models). Rings keep their real-world radius but
+   * fade outside it, so a 30 m ring does not swamp a 4 m room. None: no fade.
+   */
+  readonly roomBounds?: RoomBounds | null
+}
+
+export interface RoomBounds {
+  readonly minX: number
+  readonly maxX: number
+  readonly minZ: number
+  readonly maxZ: number
+}
+
+/** Opacity factor outside the room, reached `ROOM_FADE_M` past the walls. */
+export const ROOM_OUTSIDE_OPACITY = 0.2
+export const ROOM_FADE_M = 0.5
+
+/** Opacity factor at floor point (x, z): 1 inside the room, easing to ROOM_OUTSIDE_OPACITY. */
+export function roomFadeFactor(x: number, z: number, room: RoomBounds | null | undefined): number {
+  if (!room) return 1
+  const dx = Math.max(room.minX - x, x - room.maxX, 0)
+  const dz = Math.max(room.minZ - z, z - room.maxZ, 0)
+  const t = Math.min(1, Math.hypot(dx, dz) / ROOM_FADE_M)
+  const smooth = t * t * (3 - 2 * t)
+  return 1 - (1 - ROOM_OUTSIDE_OPACITY) * smooth
+}
+
+/** Same fade as `roomFadeFactor`, per pixel, for basic (mesh / line) materials. */
+function fadeOutsideRoom<M extends Material>(material: M, room: RoomBounds | null | undefined): M {
+  if (!room) return material
+  material.userData.roomFade = room
+  material.customProgramCacheKey = () => 'cirku-room-fade'
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRoomMin = { value: new Vector2(room.minX, room.minZ) }
+    shader.uniforms.uRoomMax = { value: new Vector2(room.maxX, room.maxZ) }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCirkuXZ;')
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvCirkuXZ = (modelMatrix * vec4(transformed, 1.0)).xz;',
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vCirkuXZ;\nuniform vec2 uRoomMin;\nuniform vec2 uRoomMax;',
+      )
+      .replace(
+        'vec4 diffuseColor = vec4( diffuse, opacity );',
+        `vec4 diffuseColor = vec4( diffuse, opacity );
+{
+  vec2 outside = max(max(uRoomMin - vCirkuXZ, vCirkuXZ - uRoomMax), 0.0);
+  diffuseColor.a *= mix(1.0, ${ROOM_OUTSIDE_OPACITY.toFixed(2)}, smoothstep(0.0, ${ROOM_FADE_M.toFixed(2)}, length(outside)));
+}`,
+      )
+  }
+  return material
 }
 
 /** Same radio model as sim-core's NetworkModel (ADR-042): free-space path loss, no walls. */
@@ -70,19 +129,23 @@ function ring(
   x: number,
   z: number,
   opacity: number,
+  room: RoomBounds | null | undefined,
   disc = false,
 ) {
   const group = new Group()
   if (disc) {
     const inside = new Mesh(
       new CircleGeometry(radius, 96),
-      new MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: opacity * 0.3,
-        side: DoubleSide,
-        depthWrite: false,
-      }),
+      fadeOutsideRoom(
+        new MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: opacity * 0.3,
+          side: DoubleSide,
+          depthWrite: false,
+        }),
+        room,
+      ),
     )
     inside.rotation.x = -Math.PI / 2
     inside.position.set(x, y - 0.0005, z)
@@ -92,13 +155,16 @@ function ring(
   const band = Math.max(0.04, radius * 0.015)
   const fill = new Mesh(
     new RingGeometry(Math.max(0, radius - band), radius, 96),
-    new MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity,
-      side: DoubleSide,
-      depthWrite: false,
-    }),
+    fadeOutsideRoom(
+      new MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: DoubleSide,
+        depthWrite: false,
+      }),
+      room,
+    ),
   )
   fill.rotation.x = -Math.PI / 2
   fill.position.set(x, y, z)
@@ -113,7 +179,10 @@ function ring(
   geom.setAttribute('position', new Float32BufferAttribute(points, 3))
   const loop = new LineLoop(
     geom,
-    new LineBasicMaterial({ color, transparent: true, opacity: Math.min(1, opacity * 4) }),
+    fadeOutsideRoom(
+      new LineBasicMaterial({ color, transparent: true, opacity: Math.min(1, opacity * 4) }),
+      room,
+    ),
   )
   loop.raycast = () => {}
   group.add(loop)
@@ -130,8 +199,9 @@ export function createNetworkOverlayGroup(overlay: ViewportNetworkOverlay): Grou
     const strong = rangeForRssi(r.txPowerDbm, STRONG_RSSI_DBM)
     const weak = rangeForRssi(r.txPowerDbm, WEAK_RSSI_DBM)
     const dim = r.enabled ? 1 : 0.4
-    root.add(ring(strong, '#22c55e', floorY, x, z, 0.35 * dim, true))
-    root.add(ring(weak, '#eab308', floorY + 0.001, x, z, 0.25 * dim))
+    const room = overlay.roomBounds
+    root.add(ring(strong, '#22c55e', floorY, x, z, 0.35 * dim, room, true))
+    root.add(ring(weak, '#eab308', floorY + 0.001, x, z, 0.25 * dim, room))
   }
   for (const link of overlay.links) {
     const geom = new BufferGeometry()

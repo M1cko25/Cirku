@@ -1,14 +1,15 @@
 //! ESP32 HAL builds (ADR-046): an Arduino sketch is compiled against the Cirku HAL into a
-//! wasm32-wasi reactor module with the Zig bundled in the app resources (`zig c++`; clang,
-//! wasm-ld, wasi-libc and libc++). No arduino-cli is involved. This mirrors
+//! wasm32-wasi reactor module with Zig (`zig c++`; clang, wasm-ld, wasi-libc and libc++). Zig
+//! is downloaded on first use (`zig_toolchain.rs`, ADR-052); the HAL sources are bundled. No arduino-cli is involved. This mirrors
 //! `packages/esp32-hal/build.mjs` (prototype generation and flags); keep the two in step.
 
 use super::compile::{
-    encode_base64, extract_basename, parse_gcc_diagnostics, strip_verbatim_prefix,
-    CompileDiagnostic, CompileSketchResult,
+    encode_base64, extract_basename, missing_core_error, parse_gcc_diagnostics, short_hash,
+    strip_verbatim_prefix, CompileDiagnostic, CompileSketchResult,
 };
+use super::toolchain_dirs;
+use super::zig_toolchain::{self, ZIG_CORE_ID};
 use regex::Regex;
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ pub fn is_esp32_hal_fqbn(fqbn: &str) -> bool {
     fqbn == ESP32_HAL_FQBN
 }
 
+#[cfg(test)]
 const ZIG_BINARY: &str = if cfg!(windows) { "zig.exe" } else { "zig" };
 
 /// A sketch split where Arduino-style prototypes are inserted (after the last `#include`).
@@ -141,17 +143,7 @@ pub fn zig_compile_args(hal_dir: &Path, sketch_cpp: &Path, out_wasm: &Path) -> V
     args
 }
 
-#[derive(Debug, Deserialize)]
-struct ZigBundleMeta {
-    bundle: ZigBundleInfo,
-}
-
-#[derive(Debug, Deserialize)]
-struct ZigBundleInfo {
-    version: String,
-}
-
-/// Bundled resource `name` (`zig`, `esp32-hal`) in the app's resource dir, or in
+/// Bundled resource `name` (`esp32-hal`) in the app's resource dir, or in
 /// `src-tauri/resources/` during development.
 fn find_resource_dir(app: &AppHandle, name: &str, marker: &str) -> Option<PathBuf> {
     if let Ok(res_dir) = app.path().resource_dir() {
@@ -235,27 +227,22 @@ pub async fn compile_esp32_hal_sketch(
         .filter(|s| s.ends_with(".ino"))
         .unwrap_or_else(|| "sketch.ino".to_string());
 
-    const NOT_BUNDLED: &str = "The ESP32 compiler is not bundled. Run `node apps/desktop/scripts/prefetch-toolchains.mjs`.";
-    let zig_dir = find_resource_dir(&app, "zig", "cirku-zig.json").ok_or(NOT_BUNDLED)?;
-    let hal_dir = find_resource_dir(&app, "esp32-hal", "src/cirku_hal.cpp").ok_or(NOT_BUNDLED)?;
-    let zig_exe = zig_dir.join(ZIG_BINARY);
-    let zig_version = fs::read_to_string(zig_dir.join("cirku-zig.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str::<ZigBundleMeta>(&s).ok())
-        .map(|m| m.bundle.version)
-        .ok_or(NOT_BUNDLED)?;
-
-    let app_cache = app
-        .path()
-        .app_cache_dir()
-        .map_err(|e| format!("Unable to resolve app cache dir: {e}"))?;
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
+    let hal_dir = find_resource_dir(&app, "esp32-hal", "src/cirku_hal.cpp").ok_or(
+        "The ESP32 HAL sources are missing from the app. Run `node apps/desktop/scripts/prefetch-toolchains.mjs --only=hal`.",
+    )?;
+    let zig_root = toolchain_dirs::zig_root(&app)?;
+    let pin = zig_toolchain::zig_pin()?;
+    if !zig_toolchain::zig_installed(&zig_root, &pin, toolchain_dirs::is_installing(ZIG_CORE_ID)) {
+        return Err(missing_core_error(
+            ZIG_CORE_ID,
+            &format!("The ESP32 compiler (Zig {})", pin.version),
+        ));
+    }
+    let zig_exe = zig_toolchain::zig_exe(&zig_root, &pin);
+    let zig_version = pin.version.clone();
 
     let hash = hal_build_hash(&zig_version, &hal_dir, &sketch_file, &source);
-    let build_root = app_cache.join("builds").join(&hash);
+    let build_root = toolchain_dirs::build_root(&app)?.join(short_hash(&hash));
     let cached_wasm_path = build_root.join("cached.wasm");
     if let Ok(wasm) = fs::read(&cached_wasm_path) {
         if wasm.starts_with(b"\0asm") {
@@ -273,7 +260,7 @@ pub async fn compile_esp32_hal_sketch(
     fs::create_dir_all(&build_root).map_err(|e| format!("Failed to create build dir: {e}"))?;
     // Zig builds wasi-libc, libc++ and compiler_rt into this cache on the first compile (slow);
     // later compiles reuse them.
-    let zig_cache = app_data.join("toolchains").join("zig-cache");
+    let zig_cache = zig_toolchain::zig_cache_dir(&zig_root);
     fs::create_dir_all(&zig_cache).map_err(|e| format!("Failed to create Zig cache dir: {e}"))?;
 
     let sketch_cpp = build_root.join("sketch.cpp");
@@ -425,7 +412,7 @@ mod tests {
         assert_eq!(diags[1].severity, "warning");
     }
 
-    /// Builds the hal-mqtt fixture with the bundled Zig (run `prefetch-toolchains.mjs` first) and
+    /// Builds the hal-mqtt fixture with the dev copy of Zig (`prefetch-toolchains.mjs --only=zig`) and
     /// checks it equals the committed fixture wasm. Slow on a cold cache: `cargo test -- --ignored`.
     #[test]
     #[ignore]

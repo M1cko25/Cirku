@@ -158,7 +158,8 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
   - done 2026-12-17 (branch `phase-5/engine`): rp2040js 1.4.4 with a clean-room boot ROM, `.uf2` from arduino-cli (arduino-pico 3.9.5 pinned, ~210 MB on first use), headless Blink. ADR-044.
 - [x] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
   - partial 2026-12-17 (`phase-5/engine`): HAL (`packages/esp32-hal`), WASM guest runtime and the MQTT gate done (ADR-046).
-  - done 2026-12-17 (`phase-5/screens`): trimmed Zig 0.17.1 bundled (225.5 MB unpacked), Compile builds HAL sketches in the app (first build ≈ 45 s, then cached). Bundling is provisional until Mico confirms (ADR-052).
+  - done 2026-12-17 (`phase-5/screens`): Compile builds HAL sketches in the app with Zig 0.17.1 (first build ≈ 45 s, then cached).
+  - changed 2026-12-17: Zig is **downloaded on first use** (~100 MB, resumable, sha256-checked, trimmed to 236 MB unpacked), not bundled; cut-off installs of Zig and board cores are detected and offered again; arduino data, builds and Zig use short paths on Windows (`%LOCALAPPDATA%\Cirku`) so the Pico compiles under long user folders (ADR-052, ADR-053).
 - [x] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).
   - done 2026-12-17: `NetworkModel` in sim-core (ADR-042); Wi-Fi router part (ADR-050).
 - [x] 5.4 Built-in MQTT broker in a worker (topics, QoS 0/1, retained); HTTP endpoint mock.
@@ -180,9 +181,10 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
 
 **Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
   - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051).
-  - **passes in the app 2026-12-17** (`phase-5/screens`, demo `apps/desktop/perf/phase5-demo.cirku`): ESP32 HAL, Uno (serial wire through a divider) and Pico (serial to the Pi) publish to a live dashboard; the Pi button switches the relay and the dashboard switch shows it; 10-device gate 2.96× (`npm run test:perf`). The 4-board demo itself runs at 0.3–0.9× (Uno + busy ESP32 loop on one thread). The Pico firmware in the app run was the prebuilt fixture: compiling for the Pico in the app fails on this machine (gcc path length, see Project State).
+  - **passes in the app 2026-12-17** (`phase-5/screens`, demo `apps/desktop/perf/phase5-demo.cirku`): ESP32 HAL, Uno (serial wire through a divider) and Pico (serial to the Pi) publish to a live dashboard; the Pi button switches the relay and the dashboard switch shows it; 10-device gate 2.96× (`npm run test:perf`). The 4-board demo itself runs at 0.3–0.9× (Uno + busy ESP32 loop on one thread). The Pico firmware in that run was the prebuilt fixture; since ADR-053 (short paths) the Pico also compiles in the app on this machine (27.7 s).
 
 ## Phase 6 — AI
+- [ ] 6.0 **Start item: Uno speed.** Scenes with Unos and a busy ESP32 loop run below real time (Phase 5 demo 0.3–0.9×). Make avr8js cheaper (lazy timers / idle-cycle skipping, ADR-040) and cut the per-slice host round trip for busy-polling ESP32 `loop()`s; target: the Phase 5 demo at ≥ 1×.
 - [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.
 - [ ] 6.2 `ai-proxy` Edge Function: Claude by default (current model id from the Anthropic docs), streaming, per-user metering into `ai_usage`, plan limits; bring-your-own-key setting calls the provider from the app.
 - [ ] 6.3 Assistant panel: Explain mode (context = selection, wiring, serial, terminal, compile errors) and Suggest mode (proposed command list shown as a diff to accept).
@@ -201,6 +203,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
 - [ ] 7.4 App e2e with WebdriverIO + `tauri-driver` (Windows, Linux) for the main flows; headless sim tests for each template in CI; manual macOS checklist.
 - [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics with opt-out, feedback button.
 - [ ] 7.6 Release pipeline: (no hosted public Supabase, ADR-048; Mico’s project stays for development); **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
+  - From Phase 5 (2026-12-17): sign/notarise the first-use Zig download on macOS (or check it runs un-notarised from app data), test the Zig download and ESP32 compile on Linux, and have the uninstaller offer to remove `%LOCALAPPDATA%\Cirku` (Windows toolchains, ADR-053).
 - [ ] 7.7 Landing page with downloads per OS and a docs site (including the Phase 10 "use my own Supabase" guide); no pricing, there is no hosted cloud (ADR-048).
 - [ ] 7.8 Install budget: measure installer size per OS with the bundled AVR core (ADR-009); switch to a single archive if install time is slow; sign the bundled toolchain binaries for macOS notarization.
   - Linux AppImage is off in CI since Phase 2 (2026-12-16): linuxdeploy segfaults scanning the AVR ELF files in `usr/lib/Cirku/arduino-data` (reproduced in WSL; removing that folder makes it pass). Fix: ship arduino-data as a single archive resource and extract it on first launch (the 2.11 first-launch copy already shows progress), then re-enable AppImage (`--bundles` in `.github/workflows/ci.yml`).

@@ -68,6 +68,15 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       bundled: false,
       approxDownloadMb: 210,
     },
+    {
+      id: 'cirku:zig',
+      name: 'ESP32 compiler (Zig 0.17.1)',
+      version: null,
+      installed: false,
+      sizeBytes: 0,
+      bundled: false,
+      approxDownloadMb: 100,
+    },
   ]
 
   const emitProgress = (progress: ToolchainProgress) => {
@@ -241,7 +250,9 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       })
       target.installed = true
       target.version =
-        coreId === 'esp32:esp32' ? '3.1.1' : coreId === 'rp2040:rp2040' ? '4.4.0' : '1.8.6'
+        { 'esp32:esp32': '3.1.1', 'rp2040:rp2040': '3.9.5', 'cirku:zig': '0.17.1' }[
+          coreId as string
+        ] ?? '1.8.6'
       target.sizeBytes = target.approxDownloadMb * 1024 * 1024
       emitProgress({
         stage: 'ready',
@@ -282,8 +293,8 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       const diagnostics: CompileDiagnostic[] = []
       const sketchFile = request.sketchName ?? 'sketch.ino'
       if (request.fqbn === MOCK_ESP32_HAL_FQBN) {
-        // The ESP32 HAL compiler (Zig) ships with the desktop app only (ADR-046).
-        const message = 'ESP32 HAL compile needs the desktop app (the compiler is bundled there).'
+        // The ESP32 HAL compiler (Zig) runs in the desktop app only (ADR-046, ADR-052).
+        const message = 'ESP32 HAL compile needs the desktop app (it downloads the compiler).'
         return {
           success: false,
           cached: false,

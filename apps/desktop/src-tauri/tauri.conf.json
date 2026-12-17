@@ -34,7 +34,6 @@
     "resources": {
       "resources/arduino-data/": "arduino-data/",
       "resources/arduino-libraries/": "arduino-libraries/",
-      "resources/zig/": "zig/",
       "resources/esp32-hal/": "esp32-hal/"
     },
     "icon": [

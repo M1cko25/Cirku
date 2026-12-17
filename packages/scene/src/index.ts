@@ -165,7 +165,9 @@ export {
 export {
   createNetworkOverlayGroup,
   rangeForRssi,
+  roomFadeFactor,
   signalColor,
+  type RoomBounds,
   type ViewportNetworkLink,
   type ViewportNetworkOverlay,
   type ViewportNetworkRouter,

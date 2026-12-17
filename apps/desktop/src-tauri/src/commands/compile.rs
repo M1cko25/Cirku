@@ -7,6 +7,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_shell::ShellExt;
 
 use super::esp32_hal::{compile_esp32_hal_sketch, is_esp32_hal_fqbn};
+use super::toolchain_dirs::{
+    self, clean_interrupted_core, core_state, installing_marker, CoreState, InstallGuard,
+};
+use super::zig_toolchain::{self, ZIG_CORE_ID};
 
 pub const TOOLCHAIN_PROGRESS_EVENT: &str = "toolchain://progress";
 
@@ -71,7 +75,8 @@ const KNOWN_CORES: &[KnownCoreSpec] = &[
         id: "esp32:esp32",
         vendor: "esp32",
         arch: "esp32",
-        name: "ESP32 Boards",
+        // No longer used: ESP32 builds with Zig (ADR-052). Listed while installed so it can be removed.
+        name: "ESP32 Boards (old arduino-cli core, not used)",
         bundled: false,
         approx_download_mb: 300,
         pinned_version: None,
@@ -98,6 +103,27 @@ pub fn validate_core_id(core_id: &str) -> Result<&'static KnownCoreSpec, String>
         .ok_or_else(|| format!("Unsupported board core: \"{core_id}\""))
 }
 
+/// The known core an FQBN belongs to (`rp2040:rp2040:rpipico` → `rp2040:rp2040`).
+pub fn core_for_fqbn(fqbn: &str) -> Option<&'static KnownCoreSpec> {
+    let mut parts = fqbn.split(':');
+    let vendor = parts.next()?;
+    let arch = parts.next()?;
+    KNOWN_CORES
+        .iter()
+        .find(|spec| spec.vendor == vendor && spec.arch == arch)
+}
+
+/// Error text for a compile that needs a download first; the UI matches the
+/// `CORE_NOT_INSTALLED:` prefix (`compilerService.ts`) and opens the download dialog.
+pub fn missing_core_error(core_id: &str, name: &str) -> String {
+    format!("CORE_NOT_INSTALLED:{core_id}: {name} is not installed. Download it from Settings → Compilers.")
+}
+
+/// Build folders are named by the first 16 hex digits of the build hash (short paths on Windows).
+pub fn short_hash(hash: &str) -> &str {
+    &hash[..hash.len().min(16)]
+}
+
 pub fn compute_dir_size_bytes(dir: &Path) -> u64 {
     let mut total: u64 = 0;
     if let Ok(entries) = fs::read_dir(dir) {
@@ -113,21 +139,12 @@ pub fn compute_dir_size_bytes(dir: &Path) -> u64 {
     total
 }
 
+/// The installed version of a core, if its install finished (see `toolchain_dirs::core_state`).
 pub fn detect_installed_core_version(data_dir: &Path, vendor: &str, arch: &str) -> Option<String> {
-    let arch_dir = data_dir.join("packages").join(vendor).join("hardware").join(arch);
-    let mut versions: Vec<String> = fs::read_dir(arch_dir)
-        .ok()?
-        .flatten()
-        .filter_map(|entry| {
-            if entry.path().is_dir() {
-                entry.file_name().into_string().ok()
-            } else {
-                None
-            }
-        })
-        .collect();
-    versions.sort();
-    versions.pop()
+    match core_state(data_dir, vendor, arch) {
+        CoreState::Installed(version) => Some(version),
+        _ => None,
+    }
 }
 
 fn inspect_core_info(data_dir: &Path, spec: &KnownCoreSpec) -> InstalledCoreInfo {
@@ -422,6 +439,7 @@ fn count_files_recursive(dir: &Path) -> usize {
 fn copy_dir_recursive_with_progress(
     src: &Path,
     dst: &Path,
+    skip: &Path,
     total_files: usize,
     copied: &mut usize,
     last_percent: &mut u8,
@@ -433,10 +451,14 @@ fn copy_dir_recursive_with_progress(
         let entry = entry.map_err(|e| format!("Directory entry error: {e}"))?;
         let src_path = entry.path();
         let dst_path = dst.join(entry.file_name());
+        if dst_path == skip {
+            continue;
+        }
         if src_path.is_dir() {
             copy_dir_recursive_with_progress(
                 &src_path,
                 &dst_path,
+                skip,
                 total_files,
                 copied,
                 last_percent,
@@ -508,11 +530,7 @@ fn write_arduino_cli_config(app: &AppHandle, data_dir: &Path) -> Result<PathBuf,
 }
 
 fn ensure_avr_toolchain_sync(app: &AppHandle) -> Result<(ToolchainStatus, PathBuf), String> {
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
-    let target_data = app_data.join("toolchains").join("arduino-data");
+    let target_data = toolchain_dirs::arduino_data_dir(app)?;
 
     let bundled_dir = find_bundled_arduino_data(app);
     let bundled_meta = bundled_dir.as_deref().and_then(read_bundle_meta);
@@ -549,17 +567,24 @@ fn ensure_avr_toolchain_sync(app: &AppHandle) -> Result<(ToolchainStatus, PathBu
                     message: "Setting up the Arduino compiler… 1 %".to_string(),
                 },
             );
+            // The bundle meta is what marks the copy as done, so it goes last: a copy cut off
+            // half-way has no meta and is done again on the next start.
+            let meta_target = target_data.join("cirku-bundle.json");
+            let _ = fs::remove_file(&meta_target);
             let total = count_files_recursive(src_dir);
             let mut copied = 0usize;
             let mut last_percent = 0u8;
             copy_dir_recursive_with_progress(
                 src_dir,
                 &target_data,
+                &meta_target,
                 total,
                 &mut copied,
                 &mut last_percent,
                 app,
             )?;
+            fs::copy(src_dir.join("cirku-bundle.json"), &meta_target)
+                .map_err(|e| format!("Failed to copy the AVR bundle meta: {e}"))?;
             let _ = app.emit(
                 TOOLCHAIN_PROGRESS_EVENT,
                 ToolchainProgress {
@@ -587,11 +612,7 @@ fn ensure_avr_toolchain_sync(app: &AppHandle) -> Result<(ToolchainStatus, PathBu
 
 #[tauri::command]
 pub async fn get_toolchain_status(app: AppHandle) -> Result<ToolchainStatus, String> {
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
-    let target_data = app_data.join("toolchains").join("arduino-data");
+    let target_data = toolchain_dirs::arduino_data_dir(&app)?;
     if let Some(meta) = read_bundle_meta(&target_data) {
         return Ok(ToolchainStatus {
             ready: true,
@@ -658,14 +679,19 @@ pub async fn compile_arduino_sketch(
             .unwrap_or_else(|| "Arduino AVR toolchain is not ready.".to_string()));
     }
 
+    // A downloaded core must be complete before arduino-cli sees it (a cut-off install would
+    // otherwise fail with confusing errors). The UI checks first and offers the download; this
+    // is the backstop.
+    if let Some(spec) = core_for_fqbn(&fqbn).filter(|spec| !spec.bundled) {
+        let data_dir = toolchain_dirs::arduino_data_dir(&app)?;
+        if detect_installed_core_version(&data_dir, spec.vendor, spec.arch).is_none() {
+            return Err(missing_core_error(spec.id, spec.name));
+        }
+    }
+
     let avr_version = status.avr_version.as_deref().unwrap_or("unknown");
     let source_hash = compute_source_hash(&fqbn, avr_version, &request.source);
-
-    let app_cache = app
-        .path()
-        .app_cache_dir()
-        .map_err(|e| format!("Unable to resolve app cache dir: {e}"))?;
-    let build_root = app_cache.join("builds").join(&source_hash);
+    let build_root = toolchain_dirs::build_root(&app)?.join(short_hash(&source_hash));
     let cached_hex_path = build_root.join("cached.hex");
     let cached_uf2_path = build_root.join("cached.uf2");
     let wants_uf2 = fqbn_outputs_uf2(&fqbn);
@@ -857,25 +883,123 @@ pub async fn compile_arduino_sketch(
 }
 
 fn resolve_arduino_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let app_data = app
+    toolchain_dirs::arduino_data_dir(app)
+}
+
+fn arduino_downloads_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
         .path()
-        .app_data_dir()
-        .map_err(|e| format!("Unable to resolve app data dir: {e}"))?;
-    Ok(app_data.join("toolchains").join("arduino-data"))
+        .app_cache_dir()
+        .map_err(|e| format!("Unable to resolve app cache dir: {e}"))?
+        .join("arduino-downloads"))
+}
+
+fn emit_progress(app: &AppHandle, stage: &str, percent: u8, message: String) {
+    let _ = app.emit(
+        TOOLCHAIN_PROGRESS_EVENT,
+        ToolchainProgress {
+            stage: stage.to_string(),
+            percent,
+            message,
+        },
+    );
+}
+
+async fn run_arduino_cli(app: &AppHandle, cfg_path: &Path, args: &[&str]) -> Result<(bool, String), String> {
+    let cfg = cfg_path.to_string_lossy().to_string();
+    let mut all: Vec<&str> = vec!["--config-file", &cfg];
+    all.extend_from_slice(args);
+    let out = app
+        .shell()
+        .sidecar("arduino-cli")
+        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
+        .args(all)
+        .output()
+        .await
+        .map_err(|e| format!("Failed to run arduino-cli: {e}"))?;
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let text = if stderr.is_empty() { stdout } else { stderr };
+    Ok((out.status.success(), text))
+}
+
+/// Cleans up after a cut-off `core install` (marker left, or a version folder without
+/// platform.txt/boards.txt) so the core shows as not installed and can be downloaded again.
+async fn clean_interrupted_cores(app: &AppHandle, data_dir: &Path) -> Result<(), String> {
+    for spec in KNOWN_CORES.iter().filter(|spec| !spec.bundled) {
+        if toolchain_dirs::is_installing(spec.id)
+            || core_state(data_dir, spec.vendor, spec.arch) != CoreState::Interrupted
+        {
+            continue;
+        }
+        let cfg_path = write_arduino_cli_config(app, data_dir)?;
+        let _ = run_arduino_cli(app, &cfg_path, &["core", "uninstall", spec.id]).await;
+        clean_interrupted_core(data_dir, spec.vendor, spec.arch)
+            .map_err(|e| format!("Failed to clean up the cut-off {} install: {e}", spec.name))?;
+        // arduino-cli checks archive checksums, but a half-written archive is no use either.
+        if let Ok(dir) = arduino_downloads_dir(app) {
+            let _ = fs::remove_dir_all(dir.join("packages"));
+        }
+    }
+    Ok(())
+}
+
+fn zig_root_and_pin(app: &AppHandle) -> Result<(PathBuf, zig_toolchain::ZigPin), String> {
+    Ok((toolchain_dirs::zig_root(app)?, zig_toolchain::zig_pin()?))
+}
+
+/// Settings → Compilers entry for Zig (the ESP32 compiler).
+fn inspect_zig_info(app: &AppHandle) -> Result<InstalledCoreInfo, String> {
+    let (root, pin) = zig_root_and_pin(app)?;
+    let installed =
+        zig_toolchain::zig_installed(&root, &pin, toolchain_dirs::is_installing(ZIG_CORE_ID));
+    Ok(InstalledCoreInfo {
+        id: ZIG_CORE_ID.to_string(),
+        name: format!("ESP32 compiler (Zig {})", pin.version),
+        version: installed.then(|| pin.version.clone()),
+        installed,
+        size_bytes: if installed { compute_dir_size_bytes(&root) } else { 0 },
+        bundled: false,
+        approx_download_mb: zig_toolchain::approx_download_mb(&pin),
+    })
 }
 
 #[tauri::command]
 pub async fn list_installed_cores(app: AppHandle) -> Result<Vec<InstalledCoreInfo>, String> {
+    let data_dir = resolve_arduino_data_dir(&app)?;
+    clean_interrupted_cores(&app, &data_dir).await?;
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let data_dir = resolve_arduino_data_dir(&handle)?;
-        Ok(KNOWN_CORES
+        let mut cores: Vec<InstalledCoreInfo> = KNOWN_CORES
             .iter()
             .map(|spec| inspect_core_info(&data_dir, spec))
-            .collect())
+            .collect();
+        cores.push(inspect_zig_info(&handle)?);
+        Ok(cores)
     })
     .await
     .map_err(|e| format!("Core inspection task failed: {e}"))?
+}
+
+async fn install_zig(app: AppHandle) -> Result<InstalledCoreInfo, String> {
+    let guard = InstallGuard::acquire(ZIG_CORE_ID)?;
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let (root, pin) = zig_root_and_pin(&handle)?;
+        if zig_toolchain::zig_installed(&root, &pin, true) {
+            return Ok(());
+        }
+        let progress_app = handle.clone();
+        zig_toolchain::install_zig(&root, &pin, &mut |percent, message| {
+            let stage = if percent >= 100 { "ready" } else { "downloading" };
+            emit_progress(&progress_app, stage, percent, message);
+        })
+        .map(|_| ())
+    })
+    .await
+    .map_err(|e| format!("ESP32 compiler install task failed: {e}"))??;
+    inspect_zig_info(&app)
 }
 
 #[tauri::command]
@@ -883,89 +1007,53 @@ pub async fn install_board_core(
     app: AppHandle,
     core_id: String,
 ) -> Result<InstalledCoreInfo, String> {
+    if core_id.trim() == ZIG_CORE_ID {
+        return install_zig(app).await;
+    }
     let spec = validate_core_id(&core_id)?;
+    let _guard = InstallGuard::acquire(spec.id)?;
     let data_dir = resolve_arduino_data_dir(&app)?;
     fs::create_dir_all(&data_dir)
         .map_err(|e| format!("Failed to create arduino-data dir: {e}"))?;
     let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
 
-    let _ = app.emit(
-        TOOLCHAIN_PROGRESS_EVENT,
-        ToolchainProgress {
-            stage: "downloading".to_string(),
-            percent: 10,
-            message: format!("Updating board index for {}…", spec.name),
-        },
-    );
-
-    let update_out = app
-        .shell()
-        .sidecar("arduino-cli")
-        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
-        .args([
-            "--config-file",
-            &cfg_path.to_string_lossy(),
-            "core",
-            "update-index",
-        ])
-        .output()
-        .await
-        .map_err(|e| format!("Failed to update Arduino core index: {e}"))?;
-
-    if !update_out.status.success() {
-        let stderr = String::from_utf8_lossy(&update_out.stderr);
-        return Err(format!("Failed to update board index: {}", stderr.trim()));
+    emit_progress(&app, "downloading", 10, format!("Updating board index for {}…", spec.name));
+    let (ok, msg) = run_arduino_cli(&app, &cfg_path, &["core", "update-index"]).await?;
+    if !ok {
+        return Err(format!("Failed to update board index: {msg}"));
     }
 
-    let _ = app.emit(
-        TOOLCHAIN_PROGRESS_EVENT,
-        ToolchainProgress {
-            stage: "downloading".to_string(),
-            percent: 35,
-            message: format!("Downloading {} (~{} MB)…", spec.name, spec.approx_download_mb),
-        },
+    emit_progress(
+        &app,
+        "downloading",
+        35,
+        format!("Downloading {} (~{} MB)…", spec.name, spec.approx_download_mb),
     );
-
     let core_ref = match spec.pinned_version {
         Some(version) => format!("{}@{version}", spec.id),
         None => spec.id.to_string(),
     };
-    let install_out = app
-        .shell()
-        .sidecar("arduino-cli")
-        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
-        .args([
-            "--config-file",
-            &cfg_path.to_string_lossy(),
-            "core",
-            "install",
-            &core_ref,
-        ])
-        .output()
-        .await
-        .map_err(|e| format!("Failed to install {}: {e}", spec.name))?;
-
-    if !install_out.status.success() {
-        let stderr = String::from_utf8_lossy(&install_out.stderr);
-        let stdout = String::from_utf8_lossy(&install_out.stdout);
-        let msg = if !stderr.trim().is_empty() {
-            stderr.trim()
-        } else {
-            stdout.trim()
-        };
+    // The marker stays if the app or the computer stops mid-install; the next check then
+    // cleans up and offers the download again (toolchain_dirs::core_state).
+    let marker = installing_marker(&data_dir, spec.vendor, spec.arch);
+    fs::write(&marker, spec.id).map_err(|e| format!("Failed to start the install: {e}"))?;
+    let (ok, msg) = run_arduino_cli(&app, &cfg_path, &["core", "install", &core_ref]).await?;
+    if !ok {
+        let _ = run_arduino_cli(&app, &cfg_path, &["core", "uninstall", spec.id]).await;
+        let _ = clean_interrupted_core(&data_dir, spec.vendor, spec.arch);
         return Err(format!("Failed to install {}: {msg}", spec.name));
     }
+    fs::remove_file(&marker).map_err(|e| format!("Failed to finish the install: {e}"))?;
 
-    let _ = app.emit(
-        TOOLCHAIN_PROGRESS_EVENT,
-        ToolchainProgress {
-            stage: "ready".to_string(),
-            percent: 100,
-            message: format!("{} installed", spec.name),
-        },
-    );
-
-    Ok(inspect_core_info(&data_dir, spec))
+    let info = inspect_core_info(&data_dir, spec);
+    if !info.installed {
+        return Err(format!(
+            "{} was installed but its files are incomplete. Remove it and download it again.",
+            spec.name
+        ));
+    }
+    emit_progress(&app, "ready", 100, format!("{} installed", spec.name));
+    Ok(info)
 }
 
 #[tauri::command]
@@ -973,91 +1061,51 @@ pub async fn update_board_core(
     app: AppHandle,
     core_id: String,
 ) -> Result<InstalledCoreInfo, String> {
+    if core_id.trim() == ZIG_CORE_ID {
+        // Zig is pinned: "update" just makes sure the pinned version is there.
+        return install_zig(app).await;
+    }
     let spec = validate_core_id(&core_id)?;
+    let _guard = InstallGuard::acquire(spec.id)?;
     let data_dir = resolve_arduino_data_dir(&app)?;
     let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
 
-    let _ = app.emit(
-        TOOLCHAIN_PROGRESS_EVENT,
-        ToolchainProgress {
-            stage: "downloading".to_string(),
-            percent: 25,
-            message: format!("Checking updates for {}…", spec.name),
-        },
-    );
-
-    let _ = app
-        .shell()
-        .sidecar("arduino-cli")
-        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
-        .args([
-            "--config-file",
-            &cfg_path.to_string_lossy(),
-            "core",
-            "update-index",
-        ])
-        .output()
-        .await
-        .map_err(|e| format!("Failed to refresh board index: {e}"))?;
-
-    let upgrade_out = app
-        .shell()
-        .sidecar("arduino-cli")
-        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
-        .args([
-            "--config-file",
-            &cfg_path.to_string_lossy(),
-            "core",
-            "upgrade",
-            spec.id,
-        ])
-        .output()
-        .await
-        .map_err(|e| format!("Failed to update {}: {e}", spec.name))?;
-
-    if !upgrade_out.status.success() {
-        let stderr = String::from_utf8_lossy(&upgrade_out.stderr);
-        return Err(format!("Failed to update {}: {}", spec.name, stderr.trim()));
+    emit_progress(&app, "downloading", 25, format!("Checking updates for {}…", spec.name));
+    let _ = run_arduino_cli(&app, &cfg_path, &["core", "update-index"]).await?;
+    let marker = installing_marker(&data_dir, spec.vendor, spec.arch);
+    fs::write(&marker, spec.id).map_err(|e| format!("Failed to start the update: {e}"))?;
+    let (ok, msg) = run_arduino_cli(&app, &cfg_path, &["core", "upgrade", spec.id]).await?;
+    if !ok {
+        // arduino-cli leaves the old version in place when an upgrade fails.
+        let _ = fs::remove_file(&marker);
+        return Err(format!("Failed to update {}: {msg}", spec.name));
     }
-
-    let _ = app.emit(
-        TOOLCHAIN_PROGRESS_EVENT,
-        ToolchainProgress {
-            stage: "ready".to_string(),
-            percent: 100,
-            message: format!("{} up to date", spec.name),
-        },
-    );
-
+    let _ = fs::remove_file(&marker);
+    emit_progress(&app, "ready", 100, format!("{} up to date", spec.name));
     Ok(inspect_core_info(&data_dir, spec))
 }
 
 #[tauri::command]
 pub async fn remove_board_core(app: AppHandle, core_id: String) -> Result<(), String> {
+    if core_id.trim() == ZIG_CORE_ID {
+        let _guard = InstallGuard::acquire(ZIG_CORE_ID)?;
+        let root = toolchain_dirs::zig_root(&app)?;
+        return tauri::async_runtime::spawn_blocking(move || zig_toolchain::remove_zig(&root))
+            .await
+            .map_err(|e| format!("Remove task failed: {e}"))?;
+    }
     let spec = validate_core_id(&core_id)?;
+    let _guard = InstallGuard::acquire(spec.id)?;
     let data_dir = resolve_arduino_data_dir(&app)?;
     let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
-
-    let out = app
-        .shell()
-        .sidecar("arduino-cli")
-        .map_err(|e| format!("Failed to locate arduino-cli sidecar: {e}"))?
-        .args([
-            "--config-file",
-            &cfg_path.to_string_lossy(),
-            "core",
-            "uninstall",
-            spec.id,
-        ])
-        .output()
-        .await
-        .map_err(|e| format!("Failed to uninstall {}: {e}", spec.name))?;
-
-    if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("Failed to remove {}: {}", spec.name, stderr.trim()));
+    let (ok, msg) = run_arduino_cli(&app, &cfg_path, &["core", "uninstall", spec.id]).await?;
+    if !ok {
+        return Err(format!("Failed to remove {}: {msg}", spec.name));
     }
-
+    // Tools a downloaded vendor brought along (its gcc) go too, to free the disk space.
+    if !spec.bundled {
+        let _ = clean_interrupted_core(&data_dir, spec.vendor, spec.arch);
+    }
     Ok(())
 }
 
@@ -1172,6 +1220,7 @@ mod tests {
         let ver_dir = tmp.join("packages").join("arduino").join("hardware").join("avr").join("1.8.6");
         fs::create_dir_all(&ver_dir).unwrap();
         fs::write(ver_dir.join("boards.txt"), b"uno.name=Arduino Uno\n").unwrap();
+        fs::write(ver_dir.join("platform.txt"), b"name=Arduino AVR Boards\n").unwrap();
 
         let info = inspect_core_info(&tmp, validate_core_id("arduino:avr").unwrap());
         assert!(info.installed);
