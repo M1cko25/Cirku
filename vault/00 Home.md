@@ -10,7 +10,7 @@ Root entry point for agents: `../AGENTS.md`.
 ## Start here
 - [[Project State]] — current phase, done, next, blockers (read first, update last)
 - [[Agent Guide]] — how agents work here and hand off
-- [[Implementation Phases]] — the phased step list
+- [[Implementation Phases]] — the phased step list (Phase 10, use my own Supabase, added 2026-12-17, ADR-048)
 - [[Linux Board Simulation]] — how Cirku runs Pi 4 / Pi 5 (Python-on-Pi now, full Linux VM later; proposed)
 
 ## 01 Plan
@@ -47,7 +47,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[World and Custom Parts v1]] — Phase 3 screens (World panel, walking person, model import and setup, custom part builder, low graphics option); approved 2026-12-16, implemented in steps 3.5–3.10 (`06 Design/assets/phase-3-world.png`, `06 Design/assets/phase-3-part-builder.png`)
 - [[Bench Power Supply v1]] — adjustable bench supply part (0–30 V, 0–5 A, CV/CC), approved 2026-12-16, step 3.11
 - [[Accounts and Cloud v1]] — Phase 4 screens: sign in, cloud save/sync, share links, custom part upload; approved 2026-12-16, implemented in steps 4.2–4.9 on `phase-4/cloud` (`06 Design/assets/phase-4-*.png`)
-- [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal (draft, waiting for Mico)
+- [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
 - [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images
 - [[3D Assets Wave 1]] — 19 more models: pots, RGB LED, diodes, transistors, TO-220 parts, capacitors, jumper wire ends
