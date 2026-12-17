@@ -147,10 +147,11 @@ pub fn zig_compile_args(
     .iter()
     .map(|s| s.to_string())
     .collect();
+    // `-I` above takes the next argument, so the include dir must follow it directly.
+    args.push(p(&hal_dir.join("include")));
     if esp8266 {
         args.push("-DCIRKU_ESP8266=1".to_string());
     }
-    args.push(p(&hal_dir.join("include")));
     args.push(p(&hal_dir.join("src").join("cirku_hal.cpp")));
     args.push(p(sketch_cpp));
     args.push("-Wl,--strip-all".to_string());
@@ -389,6 +390,11 @@ mod tests {
         let (cpp, wasm) = (Path::new("/b/sketch.cpp"), Path::new("/b/sketch.wasm"));
         assert!(zig_compile_args(hal, cpp, wasm, true).contains(&"-DCIRKU_ESP8266=1".to_string()));
         assert!(!zig_compile_args(hal, cpp, wasm, false).contains(&"-DCIRKU_ESP8266=1".to_string()));
+        for esp8266 in [true, false] {
+            let args = zig_compile_args(hal, cpp, wasm, esp8266);
+            let i = args.iter().position(|a| a == "-I").unwrap();
+            assert_eq!(args[i + 1], hal.join("include").to_string_lossy());
+        }
     }
 
     #[test]
