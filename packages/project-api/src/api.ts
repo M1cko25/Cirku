@@ -1,6 +1,7 @@
 import { cameraSchema, type CameraState, type ProjectDocument } from '@cirku/project-format'
-import { CommandError, type Invocation } from './command'
-import { registry } from './registry'
+import { CommandError, type Author, type Invocation } from './command'
+import { diffProjects, type ChangeSummary } from './changes'
+import { documentRegistry as registry } from './registry'
 
 interface HistoryEntry {
   /** The call as made (used by redo). */
@@ -11,10 +12,20 @@ interface HistoryEntry {
   beforeRev: number
   /** Revision id after this change ran. */
   afterRev: number
+  author: Author
 }
 
 export interface RunResult<O = unknown> {
   output: O
+  /** What the command changed, by id. Empty for read-only commands. */
+  changes: ChangeSummary
+  /** True when the call went onto the undo stack as one step. */
+  undoable: boolean
+}
+
+export interface HistoryItem {
+  name: string
+  author: Author
 }
 
 export interface LoadProjectOptions {
@@ -24,7 +35,9 @@ export interface LoadProjectOptions {
 
 export interface ProjectApi {
   readonly project: ProjectDocument
-  run<O = unknown>(name: string, input: unknown): RunResult<O>
+  run<O = unknown>(name: string, input: unknown, options?: { author?: Author }): RunResult<O>
+  /** Undo stack, oldest first, with who made each change. */
+  readonly history: readonly HistoryItem[]
   undo(): boolean
   redo(): boolean
   readonly canUndo: boolean
@@ -89,6 +102,9 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
     get project() {
       return project
     },
+    get history() {
+      return undoStack.map((e) => ({ name: e.invocation.name, author: e.author }))
+    },
     get canUndo() {
       return undoStack.length > 0
     },
@@ -147,8 +163,9 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
       project = { ...project, devices, files }
       notify()
     },
-    run(name, input) {
+    run(name, input, options) {
       const { def, result, input: parsedInput } = execute({ name, input })
+      const before = project
       if (def.mutates) {
         const beforeRev = currentRev
         const afterRev = nextRev++
@@ -159,12 +176,17 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
           inverse: result.inverse!,
           beforeRev,
           afterRev,
+          author: options?.author ?? 'user',
         })
         if (undoStack.length > HISTORY_LIMIT) undoStack.shift()
         redoStack = []
         notify()
       }
-      return { output: result.output as never }
+      return {
+        output: result.output as never,
+        changes: diffProjects(before, project),
+        undoable: def.mutates,
+      }
     },
     undo() {
       const entry = undoStack.pop()
@@ -186,6 +208,7 @@ export function createProjectApi(initial: ProjectDocument): ProjectApi {
         inverse: result.inverse!,
         beforeRev: entry.beforeRev,
         afterRev: entry.afterRev,
+        author: entry.author,
       })
       notify()
       return true

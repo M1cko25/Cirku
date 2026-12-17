@@ -271,6 +271,9 @@ const cases: [string, Invocation][] = [
   ['remove_dashboard_widget', { name: 'remove_dashboard_widget', input: { id: 'dw-1' } }],
 ]
 
+/** Covered in commands.test.ts (batch, undo and the blink project). */
+const COVERED_ELSEWHERE = new Set(['add_device', 'connect_pins', 'batch'])
+
 describe('commands: execute, undo, redo', () => {
   it.each(cases)('%s round-trips', (_, call) => {
     const api = populated()
@@ -335,7 +338,11 @@ describe('commands: execute, undo, redo', () => {
   it('every mutating command is covered by a test case', () => {
     const tested = new Set(cases.map(([n]) => n))
     const untested = commands.filter(
-      (c) => c.mutates && !tested.has(c.name) && c.name !== 'restore_part',
+      (c) =>
+        c.mutates &&
+        !tested.has(c.name) &&
+        !COVERED_ELSEWHERE.has(c.name) &&
+        c.name !== 'restore_part',
     )
     expect(untested.map((c) => c.name)).toEqual([])
   })
