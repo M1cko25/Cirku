@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Compiles an Arduino sketch against the Cirku ESP32 HAL into a WebAssembly module (ADR-046).
 //
-//   node packages/esp32-hal/build.mjs <sketch.ino> -o <out.wasm> [--cc "<compiler command>"]
+//   node packages/esp32-hal/build.mjs <sketch.ino> -o <out.wasm> [--esp8266] [--cc "<compiler command>"]
+//
+// `--esp8266` builds for the ESP8266 (NodeMCU / ESP-01) with -DCIRKU_ESP8266 (ADR-054).
 //
 // The compiler is a clang that targets wasm32-wasi with a WASI sysroot. By default this runs
 // `zig c++` (Zig bundles clang, wasm-ld and wasi-libc): the Zig bundled with the desktop app
@@ -70,7 +72,7 @@ export function addPrototypes(source) {
  * @param {string} sketchPath
  * @param {string} outPath
  * @param {string} [cc] compiler command (see resolveCompiler)
- * @param {{ halDir?: string, env?: NodeJS.ProcessEnv, stdio?: import('node:child_process').StdioOptions }} [options]
+ * @param {{ halDir?: string, esp8266?: boolean, env?: NodeJS.ProcessEnv, stdio?: import('node:child_process').StdioOptions }} [options]
  *   `halDir`: a copy of this package's `include` + `src` (e.g. the bundled resource copy)
  */
 export function buildSketch(sketchPath, outPath, cc, options = {}) {
@@ -105,6 +107,7 @@ export function buildSketch(sketchPath, outPath, cc, options = {}) {
       '-fno-rtti',
       '-Wall',
       '-Wno-unused-function',
+      ...(options.esp8266 ? ['-DCIRKU_ESP8266=1'] : []),
       '-I',
       join(halDir, 'include'),
       join(halDir, 'src', 'cirku_hal.cpp'),
@@ -128,8 +131,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const out = args[args.indexOf('-o') + 1]
   const cc = args.includes('--cc') ? args[args.indexOf('--cc') + 1] : undefined
   if (!sketch || !out || args.indexOf('-o') < 0) {
-    console.error('usage: node build.mjs <sketch.ino> -o <out.wasm> [--cc "<compiler>"]')
+    console.error(
+      'usage: node build.mjs <sketch.ino> -o <out.wasm> [--esp8266] [--cc "<compiler>"]',
+    )
     process.exit(2)
   }
-  buildSketch(sketch, out, cc)
+  buildSketch(sketch, out, cc, { esp8266: args.includes('--esp8266') })
 }

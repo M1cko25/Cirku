@@ -39,6 +39,19 @@ const PART_TO_CORE_REQUIREMENT: Readonly<Record<string, BoardCoreRequirement>> =
     approxDownloadMb: 100,
     fqbn: 'cirku:esp32hal:devkit',
   },
+  // The ESP8266 boards use the same Zig-built HAL (ADR-054).
+  esp8266_nodemcu: {
+    coreId: 'cirku:zig',
+    displayName: 'ESP8266',
+    approxDownloadMb: 100,
+    fqbn: 'cirku:esp8266hal:nodemcu',
+  },
+  esp01: {
+    coreId: 'cirku:zig',
+    displayName: 'ESP8266',
+    approxDownloadMb: 100,
+    fqbn: 'cirku:esp8266hal:nodemcu',
+  },
   pico: {
     coreId: 'rp2040:rp2040',
     displayName: 'RP2040',

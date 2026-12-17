@@ -40,6 +40,8 @@ public:
     hostname_ = name;
     return true;
   }
+  bool hostname(const char *name) { return setHostname(name); }
+  String hostname() { return hostname_; }
   const char *getHostname() { return hostname_.c_str(); }
   void setAutoReconnect(bool v) {}
   void persistent(bool v) {}
@@ -49,7 +51,11 @@ public:
 private:
   String ssid_;
   String pass_;
+#ifdef CIRKU_ESP8266
+  String hostname_ = "ESP-CIRKU";
+#else
   String hostname_ = "esp32";
+#endif
   wifi_mode_t mode_ = WIFI_STA;
 };
 

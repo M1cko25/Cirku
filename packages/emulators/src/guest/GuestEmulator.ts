@@ -21,11 +21,11 @@ export interface GuestProcess {
 }
 
 export interface GuestInit {
-  readonly kind: 'pi' | 'esp32-hal'
+  readonly kind: 'pi' | 'esp32-hal' | 'esp8266-hal'
   readonly sab: SharedArrayBuffer
   readonly deviceId: string
   readonly seed: number
-  /** Python source (Pi) or a WASM module (ESP32 HAL). */
+  /** Python source (Pi) or a WASM module (ESP32 / ESP8266 HAL). */
   readonly program: string | Uint8Array
   /** Extra files for the guest (Pi: `{ '/home/pi/config.json': '...' }`). */
   readonly files?: Readonly<Record<string, string>>

@@ -31,8 +31,13 @@ class ExitError extends Error {
   }
 }
 
-function pinName(pin: number): string {
-  return `D${pin}`
+/** ESP8266 `A0` in Arduino code (the sketch's `A0` constant is 17). */
+const ESP8266_A0 = 17
+
+/** Canonical pin id the host knows for a GPIO number: `D<n>` (ESP32), `GPIO<n>`/`A0` (ESP8266). */
+function pinNameFor(kind: GuestInit['kind']): (pin: number) => string {
+  if (kind === 'esp8266-hal') return (pin) => (pin === ESP8266_A0 ? 'A0' : `GPIO${pin}`)
+  return (pin) => `D${pin}`
 }
 
 function packIp(ip: unknown): number {
@@ -57,6 +62,7 @@ function httpError(error: string): number {
 
 export async function runHalGuest(init: GuestInit): Promise<void> {
   const client = new GuestChannelClient(init.sab)
+  const pinName = pinNameFor(init.kind)
   const encoder = new TextEncoder()
   const decoder = new TextDecoder()
   let nowNs = 0

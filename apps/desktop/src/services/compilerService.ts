@@ -17,8 +17,11 @@ export interface ArduinoBoardSpec {
 /** Builds for this FQBN go to the bundled HAL compiler instead of arduino-cli (ADR-046). */
 export const ESP32_HAL_FQBN = 'cirku:esp32hal:devkit'
 
+/** The ESP8266 (NodeMCU, ESP-01) on the same HAL, built with -DCIRKU_ESP8266 (ADR-054). */
+export const ESP8266_HAL_FQBN = 'cirku:esp8266hal:nodemcu'
+
 export function isEsp32HalFqbn(fqbn: string): boolean {
-  return fqbn === ESP32_HAL_FQBN
+  return fqbn === ESP32_HAL_FQBN || fqbn === ESP8266_HAL_FQBN
 }
 
 /** Arduino AVR boards supported in Phase 2 local compile & simulation. */
@@ -77,6 +80,21 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
     mcu: 'esp32-hal',
     label: 'ESP32 DevKit',
     languageLabel: 'Arduino C++ · ESP32 (HAL, behavioural)',
+  },
+  // The ESP8266 boards run the same HAL guest with ESP8266 pins (ADR-054).
+  esp8266_nodemcu: {
+    partId: 'esp8266_nodemcu',
+    fqbn: ESP8266_HAL_FQBN,
+    mcu: 'esp8266-hal',
+    label: 'NodeMCU ESP8266',
+    languageLabel: 'Arduino C++ · ESP8266 (HAL, behavioural)',
+  },
+  esp01: {
+    partId: 'esp01',
+    fqbn: ESP8266_HAL_FQBN,
+    mcu: 'esp8266-hal',
+    label: 'ESP-01',
+    languageLabel: 'Arduino C++ · ESP8266 (HAL, behavioural)',
   },
 }
 
@@ -150,6 +168,27 @@ void loop() {
   delay(500);
 }
 `
+
+/** Blink for the ESP8266 boards: the built-in LED is GPIO2 and lights when the pin is LOW. */
+export const DEFAULT_ESP8266_BLINK_SKETCH = `// Blink — toggles LED_BUILTIN (GPIO2, D4) every 500 ms. The ESP8266 LED is active LOW.
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, LOW); // LED on
+  delay(500);
+  digitalWrite(LED_BUILTIN, HIGH); // LED off
+  delay(500);
+}
+`
+
+/** The sketch a new board of this part starts with. */
+export function defaultSketchFor(partId: string): string {
+  return getArduinoBoardSpec(partId)?.mcu === 'esp8266-hal'
+    ? DEFAULT_ESP8266_BLINK_SKETCH
+    : DEFAULT_BLINK_SKETCH
+}
 
 /** Deterministic FNV-1a 64-bit hash string for in-memory build caching (browser/Node/Tauri safe). */
 export function hashSketchSource(fqbn: string, source: string): string {

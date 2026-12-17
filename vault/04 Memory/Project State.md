@@ -10,6 +10,9 @@ updated: 2026-12-17
 **Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
+2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **ESP8266 code support** (step 5.12, ADR-054) on branch `phase-5/esp8266`. NodeMCU and ESP-01 are codeable on the ESP32 HAL guest (`esp8266-hal`): NodeMCU/ESP-01 pin maps, 10-bit ADC on A0, `ESP8266WiFi.h` / `ESP8266HTTPClient.h`, Wi-Fi station, active-LOW Blink default. Headless tests pass; not yet tried in the running app. Details in [[Handoff Log]].
+
+Before that:
 2026-12-17 — Claude (Opus 5.5), Orca worker: **Zig on first use, interrupted downloads, short paths** on `phase-5/screens` (coordinator brief after Mico's PC shut down mid-download). ADR-052 updated (no longer provisional), ADR-053 new.
 - **Zig (the ESP32 compiler) is downloaded on first use**, not bundled: `commands/zig_toolchain.rs` (pins from `toolchains.json`, ureq + OS TLS, HTTP Range resume, sha256, trimmed zip / tar.xz unpack, `ZIG_KEEP` moved from the prefetch script). Settings → Compilers "ESP32 compiler (Zig 0.17.1)" (`cirku:zig`, ~100 MB, Remove only). First ESP32 compile opens the download dialog. `resources/zig` dropped from the bundle; `prefetch --only=zig` is a dev tool now. The old `esp32:esp32` core shows only while installed (Remove, no Update).
 - **Cut-off installs** (ADR-053): Zig staging + `.cirku-complete` stamp written last; arduino-cli cores get a `.cirku-installing-…` marker and need `platform.txt` + `boards.txt`; leftovers are uninstalled/deleted on the next check and the download is offered again. Compile checks first and opens the dialog (also on a `CORE_NOT_INSTALLED:` error from Rust). The bundled AVR copy writes its meta last.

@@ -658,7 +658,7 @@ pub async fn compile_arduino_sketch(
     let fqbn = validate_fqbn(&request.fqbn)?;
     if is_esp32_hal_fqbn(&fqbn) {
         // The bundled Zig builds the sketch against the Cirku HAL; arduino-cli is not involved.
-        return compile_esp32_hal_sketch(app, request.source, request.sketch_name).await;
+        return compile_esp32_hal_sketch(app, fqbn, request.source, request.sketch_name).await;
     }
     let sketch_file = request
         .sketch_name

@@ -3,6 +3,7 @@ import {
   AvrPartRuntimeBridge,
   createAvrSimDevice,
   ESP32_HAL_PROFILE,
+  ESP8266_HAL_PROFILE,
   GuestEmulator,
   PI_TIER1_PROFILE,
   Rp2040Emulator,
@@ -82,6 +83,7 @@ const UART_PINS: Readonly<Record<string, readonly (readonly [number, string, str
     [0, 'TX0', 'RX0'],
     [2, 'TX2', 'RX2'],
   ],
+  'esp8266-hal': [[0, 'TX', 'RX']],
   pi: [[1, 'GPIO14', 'GPIO15']],
 }
 
@@ -102,7 +104,7 @@ const GPIO_PIN_TYPES: ReadonlySet<string> = new Set([
 /** Part id of the Wi-Fi router (an access point in the network model, ADR-042). */
 export const WIFI_ROUTER_PART_ID = 'wifi_router'
 
-const GUEST_MCUS = new Set(['esp32-hal', 'pi'])
+const GUEST_MCUS = new Set(['esp32-hal', 'esp8266-hal', 'pi'])
 
 /** Network side of a session: present when the project has a router or a Wi-Fi guest board. */
 export interface SimNetwork {
@@ -122,6 +124,8 @@ interface BoardRuntime {
   readonly id: string
   readonly partId: string
   readonly emulator: McuEmulator
+  /** The on-board LED lights when its pin is LOW (ESP8266: GPIO2). */
+  readonly ledActiveLow?: boolean
   /** Pin of the on-board LED (`D13` on Arduino boards, `GP25` on the Pico). */
   readonly ledPin: string
 }
@@ -163,6 +167,7 @@ export class SimSessionCore {
   readonly #nodeNames = new Map<string, string>()
   readonly #bridges: AvrPartRuntimeBridge[] = []
   readonly #pinStates = new Map<string, PinStateRecord>()
+  readonly #partPinIdCache = new Map<string, readonly string[]>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
   readonly #lastAdcSent = new Map<string, number>()
   readonly #txPulseUntilNs = new Map<string, bigint>()
@@ -241,7 +246,8 @@ export class SimSessionCore {
         id: board.id,
         partId: board.partId,
         emulator,
-        ledPin: board.mcu === 'rp2040' ? 'GP25' : board.mcu === 'esp32-hal' ? 'D2' : 'D13',
+        ledPin: ledPinOf(board.mcu),
+        ledActiveLow: board.mcu === 'esp8266-hal',
       })
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
@@ -466,6 +472,11 @@ export class SimSessionCore {
       if (d13) {
         if (typeof d13.pwmDuty === 'number') l13 = d13.pwmDuty
         else if (d13.mode === 'output_high') l13 = 1
+        // Active LOW: lit while the pin is driven low (an input or floating pin leaves it off).
+        if (board.ledActiveLow) {
+          if (typeof d13.pwmDuty === 'number') l13 = 1 - d13.pwmDuty
+          else l13 = d13.mode === 'output_low' ? 1 : 0
+        }
       }
       boardLeds[board.id] = {
         power: true,
@@ -576,45 +587,69 @@ export class SimSessionCore {
     this.#pendingBadges.set(id, badge)
   }
 
+  /**
+   * Pin ids a board's canonical pin goes by on its part: the canonical id itself plus every part
+   * pin that aliases it (an ESP8266's `GPIO2` is the part's `D4`, `IO2` and `LED_BUILTIN`).
+   */
+  #partPinIds(boardId: string, canonical: string): readonly string[] {
+    const cacheKey = makePinKey(boardId, canonical)
+    const cached = this.#partPinIdCache.get(cacheKey)
+    if (cached) return cached
+    const board = this.#boards.find((b) => b.id === boardId)
+    const ids = [canonical]
+    for (const pin of (board && this.#catalog.get(board.partId)?.pins) ?? []) {
+      if (pin.id !== canonical && board!.emulator.resolvePinAlias(pin.id) === canonical) {
+        ids.push(pin.id)
+      }
+    }
+    this.#partPinIdCache.set(cacheKey, ids)
+    return ids
+  }
+
   #subscribeBus() {
     const bus = this.scheduler.bus
     bus.on('pin:change', (ev) => {
       this.#inputsVersion++
-      const key = makePinKey(ev.deviceId, ev.pinId)
-      const prev = this.#pinStates.get(key)
-      this.#pinStates.set(key, {
-        partInstanceId: ev.deviceId,
-        pinId: ev.pinId,
-        mode: ev.mode,
-        pwmDuty: prev?.pwmDuty,
-      })
-      if ((ev.mode === 'output_high' || ev.mode === 'output_low') && prev?.mode !== ev.mode) {
-        const high = ev.mode === 'output_high'
-        this.#pushBadge({
+      for (const pinId of this.#partPinIds(ev.deviceId, ev.pinId)) {
+        const key = makePinKey(ev.deviceId, pinId)
+        const prev = this.#pinStates.get(key)
+        this.#pinStates.set(key, {
           partInstanceId: ev.deviceId,
-          pinId: ev.pinId,
-          text: `${ev.pinId} ${high ? 'HIGH' : 'LOW'}`,
-          tone: high ? 'high' : 'low',
+          pinId,
+          mode: ev.mode,
+          pwmDuty: prev?.pwmDuty,
         })
+        if (pinId !== ev.pinId) continue
+        if ((ev.mode === 'output_high' || ev.mode === 'output_low') && prev?.mode !== ev.mode) {
+          const high = ev.mode === 'output_high'
+          this.#pushBadge({
+            partInstanceId: ev.deviceId,
+            pinId: ev.pinId,
+            text: `${ev.pinId} ${high ? 'HIGH' : 'LOW'}`,
+            tone: high ? 'high' : 'low',
+          })
+        }
       }
     })
     bus.on('pwm:change', (ev) => {
       this.#inputsVersion++
-      const key = makePinKey(ev.deviceId, ev.pinId)
-      const prev = this.#pinStates.get(key)
-      this.#pinStates.set(key, {
-        partInstanceId: ev.deviceId,
-        pinId: ev.pinId,
-        mode: prev?.mode ?? (ev.duty > 0 ? 'output_high' : 'output_low'),
-        pwmDuty: ev.duty,
-      })
-      if (ev.duty > 0 && ev.duty < 1) {
-        this.#pushBadge({
+      for (const pinId of this.#partPinIds(ev.deviceId, ev.pinId)) {
+        const key = makePinKey(ev.deviceId, pinId)
+        const prev = this.#pinStates.get(key)
+        this.#pinStates.set(key, {
           partInstanceId: ev.deviceId,
-          pinId: ev.pinId,
-          text: `${ev.pinId} PWM ${Math.round(ev.duty * 100)} %`,
-          tone: 'info',
+          pinId,
+          mode: prev?.mode ?? (ev.duty > 0 ? 'output_high' : 'output_low'),
+          pwmDuty: ev.duty,
         })
+        if (pinId === ev.pinId && ev.duty > 0 && ev.duty < 1) {
+          this.#pushBadge({
+            partInstanceId: ev.deviceId,
+            pinId: ev.pinId,
+            text: `${ev.pinId} PWM ${Math.round(ev.duty * 100)} %`,
+            tone: 'info',
+          })
+        }
       }
     })
     bus.on('uart:tx', (ev) => {
@@ -739,13 +774,20 @@ export class SimSessionCore {
   }
 }
 
+function ledPinOf(mcu: string): string {
+  if (mcu === 'rp2040') return 'GP25'
+  if (mcu === 'esp32-hal') return 'D2'
+  if (mcu === 'esp8266-hal') return 'GPIO2'
+  return 'D13'
+}
+
 function createBoardEmulator(
   board: SimSessionConfig['boards'][number],
   options: SimSessionCoreOptions,
   network: SimNetwork | null,
   config: SimSessionConfig,
 ): McuEmulator {
-  if (board.mcu === 'esp32-hal' || board.mcu === 'pi') {
+  if (board.mcu === 'esp32-hal' || board.mcu === 'esp8266-hal' || board.mcu === 'pi') {
     if (!options.guestLauncher) throw new Error(`Board ${board.id} needs a guest worker launcher`)
     const part = config.parts.find((p) => p.id === board.id)
     const position = (part?.transform.position ?? [0, 0, 0]) as [number, number, number]
@@ -765,8 +807,12 @@ function createBoardEmulator(
     if (program === undefined) throw new Error(`Board ${board.id} (ESP32 HAL) has no WebAssembly`)
     return new GuestEmulator({
       deviceId: board.id,
-      kind: isPi ? 'pi' : 'esp32-hal',
-      profile: isPi ? PI_TIER1_PROFILE : ESP32_HAL_PROFILE,
+      kind: isPi ? 'pi' : board.mcu,
+      profile: isPi
+        ? PI_TIER1_PROFILE
+        : board.mcu === 'esp8266-hal'
+          ? ESP8266_HAL_PROFILE
+          : ESP32_HAL_PROFILE,
       program,
       files: board.files,
       launcher: options.guestLauncher,

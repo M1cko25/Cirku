@@ -593,7 +593,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       const spec = getArduinoBoardSpec(board.partId)
       const hex = hexByBoardId.get(board.id)
       if (!spec || !hex) continue
-      if (spec.mcu === 'esp32-hal') {
+      if (spec.mcu === 'esp32-hal' || spec.mcu === 'esp8266-hal') {
         if (!isWasmFirmware(hex)) continue
         boardConfigs.push({
           id: board.id,

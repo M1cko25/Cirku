@@ -21,8 +21,16 @@ use tauri::{AppHandle, Manager};
 /// Cirku's own FQBN for the ESP32 DevKit in HAL mode (`ESP32_HAL_FQBN` in compilerService.ts).
 pub const ESP32_HAL_FQBN: &str = "cirku:esp32hal:devkit";
 
+/// Cirku's own FQBN for the ESP8266 (NodeMCU / ESP-01) in HAL mode (`ESP8266_HAL_FQBN`).
+pub const ESP8266_HAL_FQBN: &str = "cirku:esp8266hal:nodemcu";
+
 pub fn is_esp32_hal_fqbn(fqbn: &str) -> bool {
-    fqbn == ESP32_HAL_FQBN
+    fqbn == ESP32_HAL_FQBN || fqbn == ESP8266_HAL_FQBN
+}
+
+/// `-DCIRKU_ESP8266=1` selects the ESP8266 pin names, 10-bit ADC and ESP8266 headers' defaults.
+fn is_esp8266_fqbn(fqbn: &str) -> bool {
+    fqbn == ESP8266_HAL_FQBN
 }
 
 #[cfg(test)]
@@ -115,7 +123,12 @@ pub fn assemble_sketch_cpp(source: &str, sketch_name: &str) -> String {
 }
 
 /// Arguments for `zig <args>` (same flags as build.mjs).
-pub fn zig_compile_args(hal_dir: &Path, sketch_cpp: &Path, out_wasm: &Path) -> Vec<String> {
+pub fn zig_compile_args(
+    hal_dir: &Path,
+    sketch_cpp: &Path,
+    out_wasm: &Path,
+    esp8266: bool,
+) -> Vec<String> {
     let p = |path: &Path| path.to_string_lossy().to_string();
     let mut args: Vec<String> = [
         "c++",
@@ -134,7 +147,11 @@ pub fn zig_compile_args(hal_dir: &Path, sketch_cpp: &Path, out_wasm: &Path) -> V
     .iter()
     .map(|s| s.to_string())
     .collect();
+    // `-I` above takes the next argument, so the include dir must follow it directly.
     args.push(p(&hal_dir.join("include")));
+    if esp8266 {
+        args.push("-DCIRKU_ESP8266=1".to_string());
+    }
     args.push(p(&hal_dir.join("src").join("cirku_hal.cpp")));
     args.push(p(sketch_cpp));
     args.push("-Wl,--strip-all".to_string());
@@ -163,9 +180,15 @@ fn find_resource_dir(app: &AppHandle, name: &str, marker: &str) -> Option<PathBu
 }
 
 /// SHA-256 over everything that decides the output: compiler version, HAL sources, sketch.
-fn hal_build_hash(zig_version: &str, hal_dir: &Path, sketch_name: &str, source: &str) -> String {
+fn hal_build_hash(
+    fqbn: &str,
+    zig_version: &str,
+    hal_dir: &Path,
+    sketch_name: &str,
+    source: &str,
+) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(ESP32_HAL_FQBN.as_bytes());
+    hasher.update(fqbn.as_bytes());
     hasher.update(b"\0zig ");
     hasher.update(zig_version.as_bytes());
     for sub in ["include", "src"] {
@@ -218,9 +241,10 @@ fn wasm_result(
     }
 }
 
-/// Compile `source` for the ESP32 DevKit (HAL mode). Called from `compile_arduino_sketch`.
+/// Compile `source` for the ESP32 DevKit or the ESP8266 (HAL mode, chosen by `fqbn`). Called from `compile_arduino_sketch`.
 pub async fn compile_esp32_hal_sketch(
     app: AppHandle,
+    fqbn: String,
     source: String,
     sketch_name: Option<String>,
 ) -> Result<CompileSketchResult, String> {
@@ -245,7 +269,7 @@ pub async fn compile_esp32_hal_sketch(
     let zig_exe = zig_toolchain::zig_exe(&zig_root, &pin);
     let zig_version = pin.version.clone();
 
-    let hash = hal_build_hash(&zig_version, &hal_dir, &sketch_file, &source);
+    let hash = hal_build_hash(&fqbn, &zig_version, &hal_dir, &sketch_file, &source);
     let build_root = toolchain_dirs::build_root(&app)?.join(short_hash(&hash));
     let cached_wasm_path = build_root.join("cached.wasm");
     if let Ok(wasm) = fs::read(&cached_wasm_path) {
@@ -273,7 +297,7 @@ pub async fn compile_esp32_hal_sketch(
     fs::write(&sketch_cpp, assemble_sketch_cpp(&source, &sketch_file))
         .map_err(|e| format!("Failed to write the sketch: {e}"))?;
 
-    let args = zig_compile_args(&hal_dir, &sketch_cpp, &out_wasm);
+    let args = zig_compile_args(&hal_dir, &sketch_cpp, &out_wasm, is_esp8266_fqbn(&fqbn));
     let cwd = build_root.clone();
     let output = tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = Command::new(&zig_exe);
@@ -354,6 +378,23 @@ mod tests {
         assert!(is_esp32_hal_fqbn("cirku:esp32hal:devkit"));
         assert!(!is_esp32_hal_fqbn("esp32:esp32:esp32"));
         assert!(super::super::compile::validate_fqbn(ESP32_HAL_FQBN).is_ok());
+        assert!(is_esp32_hal_fqbn(ESP8266_HAL_FQBN));
+        assert!(super::super::compile::validate_fqbn(ESP8266_HAL_FQBN).is_ok());
+    }
+
+    #[test]
+    fn esp8266_builds_define_cirku_esp8266() {
+        assert!(is_esp8266_fqbn(ESP8266_HAL_FQBN));
+        assert!(!is_esp8266_fqbn(ESP32_HAL_FQBN));
+        let hal = Path::new("/res/esp32-hal");
+        let (cpp, wasm) = (Path::new("/b/sketch.cpp"), Path::new("/b/sketch.wasm"));
+        assert!(zig_compile_args(hal, cpp, wasm, true).contains(&"-DCIRKU_ESP8266=1".to_string()));
+        assert!(!zig_compile_args(hal, cpp, wasm, false).contains(&"-DCIRKU_ESP8266=1".to_string()));
+        for esp8266 in [true, false] {
+            let args = zig_compile_args(hal, cpp, wasm, esp8266);
+            let i = args.iter().position(|a| a == "-I").unwrap();
+            assert_eq!(args[i + 1], hal.join("include").to_string_lossy());
+        }
     }
 
     #[test]
@@ -388,7 +429,12 @@ mod tests {
     #[test]
     fn builds_zig_arguments() {
         let hal = Path::new("/res/esp32-hal");
-        let args = zig_compile_args(hal, Path::new("/b/sketch.cpp"), Path::new("/b/sketch.wasm"));
+        let args = zig_compile_args(
+            hal,
+            Path::new("/b/sketch.cpp"),
+            Path::new("/b/sketch.wasm"),
+            false,
+        );
         assert_eq!(&args[..3], &["c++", "-target", "wasm32-wasi"]);
         assert!(args.contains(&"-mexec-model=reactor".to_string()));
         assert!(args.contains(&"-fno-exceptions".to_string()));
@@ -435,7 +481,7 @@ mod tests {
         let _ = fs::remove_file(&out);
         fs::write(&cpp, assemble_sketch_cpp(&source, "hal-mqtt.ino")).unwrap();
         let status = Command::new(zig)
-            .args(zig_compile_args(&hal, &cpp, &out))
+            .args(zig_compile_args(&hal, &cpp, &out, false))
             .env("ZIG_GLOBAL_CACHE_DIR", work.join("zig-cache"))
             .env("ZIG_LOCAL_CACHE_DIR", work.join("zig-cache"))
             .status()

@@ -6,6 +6,14 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — ESP8266 code support
+- **Steps:** 5.12 (new, approved by Mico). Branch `phase-5/esp8266`.
+- **Changed:** `packages/esp32-hal` (`-DCIRKU_ESP8266` constants in `Arduino.h`, `WiFi.h` hostname, new `ESP8266WiFi.h`, `ESP8266HTTPClient.h`, `build.mjs --esp8266`); `packages/emulators` (`esp8266/esp8266Profile.ts`, `halGuest.ts` pin names, guest kind `esp8266-hal`); Rust `esp32_hal.rs` + `compile.rs` (FQBN `cirku:esp8266hal:nodemcu`); desktop `compilerService.ts` (specs, default sketch), `simSessionCore.ts` (UART pins, active-LOW LED, profile), `simulation.ts`, `toolchainService.ts`, `stores/compiler.ts`; `packages/ui` mock FQBN. ADR-054, plan step 5.12.
+- **Checked:** emulators + desktop lint/typecheck/tests for the touched files, `cargo test --lib esp32_hal`; the two Zig tests ran (not skipped) with the app's downloaded Zig. Full `npm test` once at the end.
+- **Not done:** not tried in the running app (no UI run); no ESP8266-only APIs beyond Wi-Fi / HTTP / MQTT (ESP8266WiFiMulti, mDNS, OTA, SoftwareSerial); Serial1 on GPIO2 not modelled.
+- **Verify:** `npx vitest run src/esp8266` in `packages/emulators`; place a NodeMCU, open the code panel, Run: the board LED blinks (active LOW).
+
+---
 ## 2026-12-17 — Claude (Opus 5.5), Orca worker — Zig on first use, interrupted downloads, short paths
 - **Steps:** 5.2 follow-up (coordinator brief): Zig downloaded on first use; cut-off downloads of Zig and board cores detected and offered again; Pico compile on long Windows user paths fixed; rings fade outside the room; Phase 6.0 (Uno speed) and 7.6 items added. Branch `phase-5/screens`, pushed.
 - **Changed:** Rust `commands/zig_toolchain.rs` (new), `commands/toolchain_dirs.rs` (new), `compile.rs` (core state/markers, `cirku:zig` in list/install/update/remove, compile guard, short build root, AVR meta last), `esp32_hal.rs` (installed Zig, short build root); Cargo deps ureq 2 + native-tls, zip 2, tar, lzma-rs; `tauri.conf.json` drops `resources/zig`; `prefetch-toolchains.mjs` zig only with `--only=zig`. UI: `BoardCoreId` + mock `cirku:zig`, `toolchainService.ts` (ESP32 → Zig, `isListedInSettings`, `canUpdate`, `parseMissingCoreError`), `stores/compiler.ts` (`requireCoreForCompile`), `SettingsDialog.vue`; `networkVisuals.ts` room fade, `useNetworkOverlay.ts` `roomBoundsFromModels`. Vault: ADR-052 (settled), ADR-053, [[Implementation Phases]], [[Network and Dashboard v1]] (2 screenshots), [[Project State]].

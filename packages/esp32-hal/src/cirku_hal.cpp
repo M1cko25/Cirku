@@ -1,4 +1,4 @@
-// Cirku ESP32 HAL implementation (ADR-046). Compiled together with the user's sketch.
+// Cirku ESP32 / ESP8266 HAL implementation (ADR-046, ADR-054; -DCIRKU_ESP8266 selects the ESP8266). Compiled together with the user's sketch.
 // SPDX-License-Identifier: GPL-3.0-only
 #include <Arduino.h>
 #include <HTTPClient.h>
@@ -21,7 +21,7 @@ void pinMode(uint8_t pin, uint8_t mode) { cirku_pin_mode(pin, mode); }
 void digitalWrite(uint8_t pin, uint8_t value) { cirku_digital_write(pin, value ? 1 : 0); }
 int digitalRead(uint8_t pin) { return cirku_digital_read(pin); }
 
-static uint8_t g_adc_bits = 12;
+static uint8_t g_adc_bits = ADC_BITS_DEFAULT;
 uint16_t analogRead(uint8_t pin) {
   int32_t v = cirku_analog_read(pin); // 12-bit
   return (uint16_t)(g_adc_bits >= 12 ? v << (g_adc_bits - 12) : v >> (12 - g_adc_bits));
@@ -33,7 +33,7 @@ void analogReadResolution(uint8_t bits) { g_adc_bits = bits < 9 ? 9 : (bits > 16
 // No per-cycle PWM in the HAL: the pin is high while the duty is at least half.
 void analogWrite(uint8_t pin, int value) {
   cirku_pin_mode(pin, OUTPUT);
-  cirku_digital_write(pin, value >= 128 ? 1 : 0);
+  cirku_digital_write(pin, value >= (PWMRANGE + 1) / 2 ? 1 : 0);
 }
 
 unsigned long micros(void) { return (unsigned long)cirku_micros(); }

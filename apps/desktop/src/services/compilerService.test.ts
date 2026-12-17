@@ -6,12 +6,38 @@ import {
   createSketchCompileCache,
   decodeWasmFirmware,
   DEFAULT_BLINK_SKETCH,
+  defaultSketchFor,
+  DEFAULT_ESP8266_BLINK_SKETCH,
   ESP32_HAL_FQBN,
+  ESP8266_HAL_FQBN,
+  getArduinoBoardSpec,
+  isEsp32HalFqbn,
   formatCompileSummary,
   hashSketchSource,
   parseCompilerDiagnostics,
   validateUploadedHex,
 } from './compilerService'
+
+describe('ESP8266 boards', () => {
+  it('have HAL specs with the ESP8266 language label', () => {
+    for (const partId of ['esp8266_nodemcu', 'esp01']) {
+      const spec = getArduinoBoardSpec(partId)
+      expect(spec).toMatchObject({
+        fqbn: ESP8266_HAL_FQBN,
+        mcu: 'esp8266-hal',
+        languageLabel: 'Arduino C++ · ESP8266 (HAL, behavioural)',
+      })
+    }
+    expect(isEsp32HalFqbn(ESP8266_HAL_FQBN)).toBe(true)
+  })
+
+  it('start with an active-LOW Blink on LED_BUILTIN; other boards keep the Uno blink', () => {
+    expect(defaultSketchFor('esp01')).toBe(DEFAULT_ESP8266_BLINK_SKETCH)
+    expect(DEFAULT_ESP8266_BLINK_SKETCH).toContain('digitalWrite(LED_BUILTIN, LOW); // LED on')
+    expect(defaultSketchFor('uno')).toContain('pin 13')
+    expect(defaultSketchFor('esp32_devkit_v1')).toContain('pin 13')
+  })
+})
 
 describe('compilerService', () => {
   it('parses GCC / arduino-cli error and warning lines accurately', () => {
