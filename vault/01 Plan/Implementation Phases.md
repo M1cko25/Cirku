@@ -159,7 +159,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
 - [ ] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
   - partial 2026-12-17 (`phase-5/engine`): HAL (`packages/esp32-hal`), WASM guest runtime and the MQTT gate done (ADR-046). Left: the compiler sidecar (Zig vs wasi-sdk, waiting for Mico) and wiring Compile to it.
 - [x] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).
-  - done 2026-12-17: `NetworkModel` in sim-core (ADR-042); Wi-Fi router part (ADR-049).
+  - done 2026-12-17: `NetworkModel` in sim-core (ADR-042); Wi-Fi router part (ADR-050).
 - [x] 5.4 Built-in MQTT broker in a worker (topics, QoS 0/1, retained); HTTP endpoint mock.
   - done 2026-12-17: `MqttBroker`, `HttpMockServer` (ADR-043).
 - [ ] 5.5 Packet inspector panel (each MQTT publish / HTTP call with timing).
@@ -174,6 +174,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
   - done 2026-12-17: Pi 4/5 pin maps, ERC for 5 V on GPIO; gpiozero blink + button test.
 
 **Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
+  - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051). The live dashboard comes with Stage B (5.6).
 
 ## Phase 6 — AI
 - [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.
@@ -235,3 +236,16 @@ Added by Mico 2026-12-17 ("stick to adding the 'use my own Supabase' option. Mak
 - [ ] 10.7 Tests: setup on a fresh local Supabase stack from the bundle; RLS tests (4.8) run against it; a second "foreign" stack proves links from another server open read-only.
 
 **Exit gate:** a user with a new free Supabase account connects Cirku to it, sets up the database from the app in under 10 minutes, signs in, syncs a project and opens a share link on a second PC.
+
+## Phase 11 — Cirku parts marketplace (website)
+Added by Mico 2026-12-17 ("the app is free and have use my own supabase feature. but we have a website, where the components from other users can upload there, the app can connect to our website and that website is the one that makes money for us. The components can be sell, bought, or share for free by users"; "lets put it in phase 11"). After launch (Phase 7), once there are users. [[Decisions]] ADR-049.
+- [ ] 11.1 **Website and accounts:** a marketplace site (its own repo, not the GPL app repo) with creator and buyer accounts, part pages (3D preview, pins, photos, licence, price or Free, ratings), search and categories.
+- [ ] 11.2 **Upload and review:** creators upload a `.cirkupart` (Part SDK v1 schema check, model size/poly limits, behaviour runs in the sandbox); every part is reviewed before it goes live (broken models, copied or branded designs, malware in behaviour scripts); report button and takedown process.
+- [ ] 11.3 **Licences:** each part has a clear licence chosen at upload (free: CC0 / CC BY / CC BY-SA; paid: a Cirku standard paid-asset licence). Paid parts and their files never go into the GPL app repo; the app downloads them into the user's data folder.
+- [ ] 11.4 **Payments through a merchant of record** (Lemon Squeezy or Paddle, decided at 11.4): checkout, VAT/sales tax, refunds and creator payouts handled by them; Cirku takes a share of each sale (to decide: 15–30 %). No card data in Cirku.
+- [ ] 11.5 **In the app:** a "Marketplace" tab in the Parts panel: browse, search, preview in 3D, "Get" (free) or "Buy" (opens the website checkout in the browser), then the part appears in My parts; owned parts re-download on another PC after signing in to the marketplace. UI: describe for Mico's approval first (ADR-015).
+- [ ] 11.6 **Publish from the app:** a "Publish to marketplace…" action on a custom part (from the Phase 3 part builder), sending the creator to the website to finish the listing (price, licence, photos).
+- [ ] 11.7 **Starter catalogue:** the in-house part models published as free parts at launch so the store is not empty.
+- [ ] 11.8 Legal and operations: terms for creators and buyers, privacy policy, DMCA/takedown contact, creator payout terms; moderation queue tooling; backups.
+
+**Exit gate:** a creator publishes a paid part and a free part from Cirku; another user on a different PC finds both in the app's Marketplace tab, gets the free one, buys the paid one (test mode) and uses both in a project; the creator sees the sale minus Cirku's share.
