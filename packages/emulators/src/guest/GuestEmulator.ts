@@ -166,7 +166,7 @@ export class GuestEmulator implements McuEmulator {
         this.#pending = null
         if (done.atNs > this.#guestNs) this.#guestNs = done.atNs
         this.#applyScheduled(this.#guestNs)
-        this.#channel.reply({ ...done.reply, now: Number(this.#guestNs) })
+        this.#channel.reply({ ...done.reply, now: Number(this.#guestNs), horizon: Number(endNs) })
       }
       const timeout = this.#booted
         ? (this.#opts.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS)
@@ -306,6 +306,10 @@ export class GuestEmulator implements McuEmulator {
 
   #dispatch(request: GuestMessage): void {
     const op = typeof request.op === 'string' ? request.op : ''
+    // Local time the guest spent since its last call (clock reads, loop rounds; ADR-046).
+    if (typeof request.adv === 'number' && request.adv > 0) {
+      this.#guestNs += BigInt(Math.round(request.adv))
+    }
     let result: GuestOpResult
     try {
       result = this.#handle(op, request)
@@ -351,8 +355,16 @@ export class GuestEmulator implements McuEmulator {
       case 'gpio_write':
         this.#drive(String(req.pin), req.value === true || req.value === 1)
         return { kind: 'reply', reply: {} }
-      case 'gpio_read':
-        return { kind: 'reply', reply: { value: this.#read(String(req.pin)) ? 1 : 0 } }
+      case 'gpio_read': {
+        // The level cannot change before the next scheduled edge or the end of the slice, so
+        // the guest may reuse it until then (`until`, null = end of slice).
+        const pin = this.resolvePinAlias(String(req.pin))
+        const next = this.#scheduled.find((s) => s.pin === pin && s.atNs > this.#guestNs)
+        return {
+          kind: 'reply',
+          reply: { value: this.#read(pin) ? 1 : 0, until: next ? Number(next.atNs) : null },
+        }
+      }
       case 'adc_read': {
         const ch = this.getAdcChannelForPin(String(req.pin))
         const v = ch === null ? 0 : (this.#adc[ch] ?? 0)
@@ -360,10 +372,10 @@ export class GuestEmulator implements McuEmulator {
       }
       case 'uart_write': {
         const data = Array.isArray(req.data) ? req.data : []
-        this.#uartTx(
-          num(req.port),
-          data.map((b) => num(b) & 0xff),
-        )
+        const port = num(req.port)
+        const bytes = data.map((b) => num(b) & 0xff)
+        this.#uartTx(port, bytes)
+        if (port === 0) this.#appendStdout(new TextDecoder().decode(Uint8Array.from(bytes)))
         return { kind: 'reply', reply: {} }
       }
       case 'uart_read': {
@@ -557,9 +569,12 @@ export class GuestEmulator implements McuEmulator {
 
   #print(text: string): void {
     if (!text) return
-    const last = this.stdout.length > 0 ? this.stdout.pop()! : ''
-    const lines = (last + text).split('\n')
-    this.stdout.push(...lines)
+    this.#appendStdout(text)
     this.#uartTx(0, Array.from(new TextEncoder().encode(text)))
+  }
+
+  #appendStdout(text: string): void {
+    const last = this.stdout.length > 0 ? this.stdout.pop()! : ''
+    this.stdout.push(...(last + text.replace(/\r\n/g, '\n')).split('\n'))
   }
 }

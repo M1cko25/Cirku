@@ -1,0 +1,119 @@
+// Cirku ESP32 HAL: the Arduino core API for sketches compiled to WebAssembly (ADR-046).
+// Behavioural fidelity: pins, time, Serial, Wire, Wi-Fi, MQTT and HTTP behave like
+// Arduino-ESP32; registers, FreeRTOS and the second core are not modelled.
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cirku_host.h"
+
+typedef uint8_t byte;
+typedef bool boolean;
+typedef uint16_t word;
+
+#define HIGH 0x1
+#define LOW 0x0
+#define INPUT 0x01
+#define OUTPUT 0x03
+#define PULLUP 0x04
+#define INPUT_PULLUP 0x05
+#define PULLDOWN 0x08
+#define INPUT_PULLDOWN 0x09
+#define OPEN_DRAIN 0x10
+#define OUTPUT_OPEN_DRAIN 0x13
+#define LED_BUILTIN 2
+#define BUILTIN_LED 2
+
+#define DEC 10
+#define HEX 16
+#define OCT 8
+#define BIN 2
+
+#define PI 3.1415926535897932384626433832795
+#define HALF_PI 1.5707963267948966192313216916398
+#define TWO_PI 6.283185307179586476925286766559
+#define DEG_TO_RAD 0.017453292519943295769236907684886
+#define RAD_TO_DEG 57.295779513082320876798154814105
+
+#define F(s) (s)
+#define PSTR(s) (s)
+#define PROGMEM
+#define IRAM_ATTR
+#define bit(b) (1UL << (b))
+#define bitRead(value, b) (((value) >> (b)) & 0x01)
+#define bitSet(value, b) ((value) |= (1UL << (b)))
+#define bitClear(value, b) ((value) &= ~(1UL << (b)))
+#define bitWrite(value, b, v) ((v) ? bitSet(value, b) : bitClear(value, b))
+#define lowByte(w) ((uint8_t)((w) & 0xff))
+#define highByte(w) ((uint8_t)((w) >> 8))
+#define radians(deg) ((deg) * DEG_TO_RAD)
+#define degrees(rad) ((rad) * RAD_TO_DEG)
+#define sq(x) ((x) * (x))
+
+#ifdef __cplusplus
+template <class T, class U> constexpr auto min(const T &a, const U &b) -> decltype(a < b ? a : b) {
+  return b < a ? b : a;
+}
+template <class T, class U> constexpr auto max(const T &a, const U &b) -> decltype(a < b ? a : b) {
+  return a < b ? b : a;
+}
+template <class T, class L, class H> constexpr T constrain(T x, L lo, H hi) {
+  return x < lo ? lo : (x > hi ? hi : x);
+}
+
+extern "C" {
+#endif
+
+void pinMode(uint8_t pin, uint8_t mode);
+void digitalWrite(uint8_t pin, uint8_t value);
+int digitalRead(uint8_t pin);
+uint16_t analogRead(uint8_t pin);
+uint32_t analogReadMilliVolts(uint8_t pin);
+void analogWrite(uint8_t pin, int value);
+void analogReadResolution(uint8_t bits);
+unsigned long millis(void);
+unsigned long micros(void);
+void delay(uint32_t ms);
+void delayMicroseconds(uint32_t us);
+void yield(void);
+long map(long x, long in_min, long in_max, long out_min, long out_max);
+void randomSeed(unsigned long seed);
+long random_max(long max);
+long random_range(long min, long max);
+uint32_t esp_random(void);
+unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout);
+void tone(uint8_t pin, unsigned int frequency, unsigned long duration);
+void noTone(uint8_t pin);
+
+#ifdef __cplusplus
+}
+inline long random(long max) { return random_max(max); }
+inline long random(long min, long max) { return random_range(min, max); }
+inline unsigned long pulseIn(uint8_t pin, uint8_t state) { return pulseIn(pin, state, 1000000UL); }
+inline void tone(uint8_t pin, unsigned int frequency) { tone(pin, frequency, 0); }
+
+void setup(void);
+void loop(void);
+
+#include "WString.h"
+#include "Print.h"
+#include "HardwareSerial.h"
+#include "IPAddress.h"
+
+struct EspClass {
+  uint32_t getFreeHeap() { return 280000; }
+  uint32_t getHeapSize() { return 327680; }
+  uint32_t getCpuFreqMHz() { return 240; }
+  const char *getChipModel() { return "ESP32-D0WD (Cirku)"; }
+  void restart();
+};
+extern EspClass ESP;
+#endif

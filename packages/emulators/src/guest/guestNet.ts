@@ -290,7 +290,11 @@ export class GuestNetStack {
     const lost = h.lostAt && h.lostAt.atNs <= guestNs ? h.lostAt.value : null
     const lostLater = h.lostAt !== null && h.lostAt.atNs > guestNs
     if (lost !== null) h.lostAt = null
+    // Nothing changes for this client before its next stamped arrival (or the next slice).
+    let nextAt: bigint | null = h.lostAt?.atNs ?? null
+    for (const m of h.inbox) if (nextAt === null || m.atNs < nextAt) nextAt = m.atNs
     return {
+      nextAt: nextAt === null ? null : Number(nextAt),
       connected: h.client.connected || lostLater,
       lost,
       messages: due.map((m) => m.value),

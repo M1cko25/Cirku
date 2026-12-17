@@ -1,5 +1,5 @@
 import type { BenchSupplySettings } from '@cirku/sim-core'
-import { SimSessionCore } from './simSessionCore'
+import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
 
 /** Snapshots are posted at most this often while running (render rate). */
@@ -86,7 +86,10 @@ export interface SimWorkerApi {
  * Worker-side implementation: owns one `SimSessionCore` and a real-time loop that steps it off the
  * render thread. Pure (no Worker globals), so tests drive it directly or over a `MessageChannel`.
  */
-export function createSimWorkerTarget(clock: SimRunnerClock = createDefaultClock()): SimWorkerApi {
+export function createSimWorkerTarget(
+  clock: SimRunnerClock = createDefaultClock(),
+  sessionOptions: SimSessionCoreOptions = {},
+): SimWorkerApi {
   let core: SimSessionCore | null = null
   let listener: SimSnapshotListener | null = null
   let running = false
@@ -170,7 +173,7 @@ export function createSimWorkerTarget(clock: SimRunnerClock = createDefaultClock
       stopLoop()
       core?.dispose()
       core = null
-      core = new SimSessionCore(config)
+      core = new SimSessionCore(config, sessionOptions)
       return emit()
     },
     run(nextSpeed) {

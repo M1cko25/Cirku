@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// Compiles an Arduino sketch against the Cirku ESP32 HAL into a WebAssembly module (ADR-046).
+//
+//   node packages/esp32-hal/build.mjs <sketch.ino> -o <out.wasm> [--cc "<compiler command>"]
+//
+// The compiler is a clang that targets wasm32-wasi with a WASI sysroot. By default this runs
+// `zig c++` (Zig bundles clang, wasm-ld and wasi-libc); set CIRKU_WASM_CXX or pass --cc to use
+// another one, e.g. wasi-sdk's `clang++ --sysroot=<wasi-sysroot>`.
+// SPDX-License-Identifier: GPL-3.0-only
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HAL = dirname(fileURLToPath(import.meta.url))
+
+/**
+ * Arduino's builder adds prototypes for functions defined in the sketch so they can be used
+ * before their definition. This does the same for top-level definitions that start at column 0.
+ */
+export function addPrototypes(source) {
+  const prototypes = []
+  const re =
+    /^((?:static\s+|inline\s+)*(?:unsigned\s+|signed\s+|const\s+)*[A-Za-z_][\w:<>]*(?:\s*[*&]+\s*|\s+))([A-Za-z_]\w*)\s*\(([^)]*)\)\s*\{/gm
+  for (const m of source.matchAll(re)) {
+    const [, type, name, params] = m
+    if (['if', 'for', 'while', 'switch', 'return', 'else'].includes(name)) continue
+    if (/^\s*(?:class|struct|enum|namespace|typedef|template)\b/.test(type)) continue
+    if (name === 'setup' || name === 'loop') continue
+    prototypes.push(`${type.trim()} ${name}(${params.replace(/=[^,)]*/g, '').trim()});`)
+  }
+  // Insert after the last #include so user types from headers are known.
+  const lines = source.split('\n')
+  let lastInclude = -1
+  lines.forEach((line, i) => {
+    if (/^\s*#\s*include\b/.test(line)) lastInclude = i
+  })
+  const at = lastInclude + 1
+  const head = lines.slice(0, at).join('\n')
+  const tail = lines.slice(at).join('\n')
+  return { head, prototypes, tail, tailLine: at + 1 }
+}
+
+export function buildSketch(sketchPath, outPath, cc) {
+  const source = readFileSync(sketchPath, 'utf8')
+  const name = basename(sketchPath)
+  const { head, prototypes, tail, tailLine } = addPrototypes(source)
+  const work = mkdtempSync(join(tmpdir(), 'cirku-hal-'))
+  try {
+    const cpp = join(work, 'sketch.cpp')
+    writeFileSync(
+      cpp,
+      [
+        '#include <Arduino.h>',
+        `#line 1 "${name}"`,
+        head,
+        ...prototypes,
+        `#line ${tailLine} "${name}"`,
+        tail,
+      ].join('\n'),
+    )
+    const command = (cc ?? process.env.CIRKU_WASM_CXX ?? 'zig c++').split(' ').filter(Boolean)
+    const zig = basename(command[0]).startsWith('zig')
+    const args = [
+      ...command.slice(1),
+      zig ? '-target' : '--target=wasm32-wasi',
+      ...(zig ? ['wasm32-wasi'] : []),
+      '-mexec-model=reactor',
+      '-Os',
+      '-std=gnu++17',
+      '-fno-exceptions',
+      '-fno-rtti',
+      '-Wall',
+      '-Wno-unused-function',
+      '-I',
+      join(HAL, 'include'),
+      join(HAL, 'src', 'cirku_hal.cpp'),
+      cpp,
+      '-Wl,--strip-all',
+      '-o',
+      outPath,
+    ]
+    mkdirSync(dirname(resolve(outPath)), { recursive: true })
+    execFileSync(command[0], args, { stdio: 'inherit' })
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2)
+  const sketch = args.find(
+    (a, i) => !a.startsWith('-') && args[i - 1] !== '-o' && args[i - 1] !== '--cc',
+  )
+  const out = args[args.indexOf('-o') + 1]
+  const cc = args.includes('--cc') ? args[args.indexOf('--cc') + 1] : undefined
+  if (!sketch || !out || args.indexOf('-o') < 0) {
+    console.error('usage: node build.mjs <sketch.ino> -o <out.wasm> [--cc "<compiler>"]')
+    process.exit(2)
+  }
+  buildSketch(sketch, out, cc)
+}

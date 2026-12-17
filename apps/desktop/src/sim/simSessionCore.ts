@@ -2,8 +2,12 @@ import {
   AvrEmulator,
   AvrPartRuntimeBridge,
   createAvrSimDevice,
+  ESP32_HAL_PROFILE,
+  GuestEmulator,
+  PI_TIER1_PROFILE,
   Rp2040Emulator,
   type AvrCoreLoop,
+  type GuestLauncher,
   type McuEmulator,
 } from '@cirku/emulators'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
@@ -12,7 +16,10 @@ import type { PartVisualState } from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
 import {
   DEFAULT_SLICE_NS,
+  HttpMockServer,
   makePinKey,
+  MqttBroker,
+  NetworkModel,
   SimScheduler,
   solveCircuit,
   type BenchSupplyEvaluation,
@@ -53,6 +60,20 @@ const MAX_BADGES_PER_SNAPSHOT = 8
 export interface SimSessionCoreOptions {
   readonly avrCore?: AvrCoreLoop
   readonly reuseSolve?: boolean
+  /** Starts guest boards (ESP32 HAL, Pi) in their own workers (ADR-045). */
+  readonly guestLauncher?: GuestLauncher
+}
+
+/** Part id of the Wi-Fi router (an access point in the network model, ADR-042). */
+export const WIFI_ROUTER_PART_ID = 'wifi_router'
+
+const GUEST_MCUS = new Set(['esp32-hal', 'pi'])
+
+/** Network side of a session: present when the project has a router or a Wi-Fi guest board. */
+export interface SimNetwork {
+  readonly net: NetworkModel
+  readonly broker: MqttBroker
+  readonly http: HttpMockServer
 }
 
 interface PinStateRecord {
@@ -95,6 +116,8 @@ function stableKey(value: unknown): string {
 export class SimSessionCore {
   readonly scheduler: SimScheduler
   readonly world: WorldSimulation
+  /** Network model, built-in MQTT broker and HTTP mock (null when nothing uses the network). */
+  readonly network: SimNetwork | null
 
   readonly #config: SimSessionConfig
   readonly #catalog: ReadonlyMap<string, PartManifest>
@@ -152,15 +175,16 @@ export class SimSessionCore {
     const registry = createDefaultBehaviourRegistry()
     registerCustomPartBehaviours(registry, config.customBehaviours)
     const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
+    this.network = this.#buildNetwork(config)
 
     for (const board of config.boards) {
-      const emulator = createBoardEmulator(board, options)
+      const emulator = createBoardEmulator(board, options, this.network, config)
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
       this.#boards.push({
         id: board.id,
         partId: board.partId,
         emulator,
-        ledPin: board.mcu === 'rp2040' ? 'GP25' : 'D13',
+        ledPin: board.mcu === 'rp2040' ? 'GP25' : board.mcu === 'esp32-hal' ? 'D2' : 'D13',
       })
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
@@ -308,6 +332,37 @@ export class SimSessionCore {
   dispose(): void {
     for (const bridge of this.#bridges) bridge.dispose()
     this.#bridges.length = 0
+    for (const board of this.#boards) {
+      if (board.emulator instanceof GuestEmulator) board.emulator.dispose()
+    }
+  }
+
+  /**
+   * Routers become access points at their place in the room; walls and doors of the world block
+   * the signal (ADR-042). The broker and the HTTP mock are always there once a network exists.
+   */
+  #buildNetwork(config: SimSessionConfig): SimNetwork | null {
+    const routers = config.parts.filter((p) => p.partId === WIFI_ROUTER_PART_ID)
+    const guests = config.boards.some((b) => GUEST_MCUS.has(b.mcu))
+    if (routers.length === 0 && !guests) return null
+    const net = new NetworkModel({ seed: config.seed, obstacles: this.world.listObstacles() })
+    const broker = new MqttBroker(net)
+    const http = new HttpMockServer(net)
+    for (const router of routers) {
+      const props = router.properties as Record<string, unknown>
+      net.upsertAccessPoint({
+        id: router.id,
+        ssid: typeof props.ssid === 'string' && props.ssid ? props.ssid : 'Cirku',
+        password: typeof props.password === 'string' ? props.password : '',
+        channel: typeof props.channel === 'number' ? props.channel : undefined,
+        txPowerDbm: typeof props.tx_power_dbm === 'number' ? props.tx_power_dbm : undefined,
+        enabled: props.enabled !== false,
+        position: router.transform.position as [number, number, number],
+      })
+    }
+    this.scheduler.registerDevice(net)
+    this.scheduler.registerDevice(broker)
+    return { net, broker, http }
   }
 
   /** Pin readings only change when the solve or the MCU pin states do; skip rebuilding otherwise. */
@@ -505,7 +560,38 @@ export class SimSessionCore {
 function createBoardEmulator(
   board: SimSessionConfig['boards'][number],
   options: SimSessionCoreOptions,
+  network: SimNetwork | null,
+  config: SimSessionConfig,
 ): McuEmulator {
+  if (board.mcu === 'esp32-hal' || board.mcu === 'pi') {
+    if (!options.guestLauncher) throw new Error(`Board ${board.id} needs a guest worker launcher`)
+    const part = config.parts.find((p) => p.id === board.id)
+    const position = (part?.transform.position ?? [0, 0, 0]) as [number, number, number]
+    network?.net.addStation({ id: board.id, position })
+    const isPi = board.mcu === 'pi'
+    // A Pi joins the first router when it boots; an ESP32 sketch calls WiFi.begin itself.
+    const router = config.parts.find((p) => p.partId === WIFI_ROUTER_PART_ID)
+    const props = (router?.properties ?? {}) as Record<string, unknown>
+    const autoConnect =
+      isPi && router
+        ? {
+            ssid: typeof props.ssid === 'string' && props.ssid ? props.ssid : 'Cirku',
+            password: typeof props.password === 'string' ? props.password : '',
+          }
+        : undefined
+    const program = isPi ? (board.python ?? '') : board.wasm
+    if (program === undefined) throw new Error(`Board ${board.id} (ESP32 HAL) has no WebAssembly`)
+    return new GuestEmulator({
+      deviceId: board.id,
+      kind: isPi ? 'pi' : 'esp32-hal',
+      profile: isPi ? PI_TIER1_PROFILE : ESP32_HAL_PROFILE,
+      program,
+      files: board.files,
+      launcher: options.guestLauncher,
+      seed: config.seed,
+      network: network ? { net: network.net, stationId: board.id, autoConnect } : undefined,
+    })
+  }
   if (board.mcu === 'rp2040') {
     const emulator = new Rp2040Emulator({ deviceId: board.id })
     if (!board.uf2) throw new Error(`Board ${board.id} (RP2040) has no .uf2 firmware`)

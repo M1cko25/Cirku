@@ -2,7 +2,7 @@
   "id": "esp32_devkit_v1",
   "name": "ESP32 DevKit V1 (30-pin)",
   "category": "boards",
-  "fidelity": "cycle-accurate",
+  "fidelity": "behavioural",
   "properties": {
     "mcu": "esp32",
     "family": "esp32",

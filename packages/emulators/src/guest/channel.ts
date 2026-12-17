@@ -22,6 +22,23 @@ export const TURN_HOST = 1
 
 export type GuestMessage = Record<string, unknown>
 
+/**
+ * Before blocking in `Atomics.wait`, spin on the flag for a while: waking a blocked thread costs
+ * ~100 µs or more on Windows. The host spins briefly (a guest answers within microseconds); a
+ * guest spins longer, since its next reply usually comes at the start of the next slice, after the
+ * other boards ran. A paced (real-time) simulation leaves the guests blocked, not spinning.
+ */
+const HOST_SPIN_MS = 0.2
+const GUEST_SPIN_MS = 2
+
+function spinWhile(i32: Int32Array, value: number, ms: number): boolean {
+  const end = performance.now() + ms
+  for (;;) {
+    for (let i = 0; i < 256; i++) if (Atomics.load(i32, TURN) !== value) return true
+    if (performance.now() >= end) return false
+  }
+}
+
 export function createGuestChannelBuffer(bytes = GUEST_CHANNEL_BYTES): SharedArrayBuffer {
   return new SharedArrayBuffer(bytes)
 }
@@ -61,7 +78,9 @@ export class GuestChannelClient {
     write(this.#sab, request)
     Atomics.store(this.#i32, TURN, TURN_HOST)
     Atomics.notify(this.#i32, TURN)
-    while (Atomics.load(this.#i32, TURN) === TURN_HOST) Atomics.wait(this.#i32, TURN, TURN_HOST)
+    if (!spinWhile(this.#i32, TURN_HOST, GUEST_SPIN_MS)) {
+      while (Atomics.load(this.#i32, TURN) === TURN_HOST) Atomics.wait(this.#i32, TURN, TURN_HOST)
+    }
     const reply = read(this.#sab)
     if (typeof reply.error === 'string' && reply.fatal === true) throw new Error(reply.error)
     return reply
@@ -91,6 +110,7 @@ export class GuestChannelHost {
 
   /** The guest's request, or `null` if it sent none within `timeoutMs` of wall time. */
   waitRequest(timeoutMs: number): GuestMessage | null {
+    if (spinWhile(this.#i32, TURN_GUEST, HOST_SPIN_MS)) return read(this.#sab)
     const deadline = Date.now() + timeoutMs
     while (Atomics.load(this.#i32, TURN) !== TURN_HOST) {
       const left = deadline - Date.now()
