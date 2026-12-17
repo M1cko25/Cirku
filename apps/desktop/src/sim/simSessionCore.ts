@@ -275,15 +275,30 @@ export class SimSessionCore {
   #buildUartLinks(config: SimSessionConfig): void {
     const net = (boardId: string, pin: string) =>
       this.#solved.pinToNetId.get(makePinKey(boardId, pin))
+    // The RX pin may also sit one series resistor away from the TX net: a 5 V TX into a 3.3 V RX
+    // goes through a voltage divider (TX - R1 - RX - R2 - GND), as on real hardware.
+    const resistors = config.parts.filter((p) => p.partId === 'resistor')
+    const reachable = (txNet: string): Set<string> => {
+      const nets = new Set([txNet])
+      for (const r of resistors) {
+        const a = net(r.id, '1')
+        const b = net(r.id, '2')
+        if (a === txNet && b) nets.add(b)
+        if (b === txNet && a) nets.add(a)
+      }
+      return nets
+    }
     for (const from of config.boards) {
       for (const [port, tx] of uartPinsOf(from.mcu)) {
         const txNet = net(from.id, tx)
         if (!txNet) continue
+        const txNets = reachable(txNet)
         for (const to of this.#boards) {
           if (to.id === from.id) continue
           const toMcu = config.boards.find((b) => b.id === to.id)?.mcu ?? ''
           for (const [toPort, , rx] of uartPinsOf(toMcu)) {
-            if (net(to.id, rx) !== txNet) continue
+            const rxNet = net(to.id, rx)
+            if (!rxNet || !txNets.has(rxNet)) continue
             const key = `${from.id}:${port}`
             const list = this.#uartLinks.get(key) ?? []
             list.push({ emulator: to.emulator, port: toPort })
@@ -485,6 +500,13 @@ export class SimSessionCore {
       packets: packets.length > 0 ? packets : undefined,
       error: extra.error,
     }
+  }
+
+  /** Start every guest board (ESP32 HAL, Pi) and wait until each has booted; see `GuestEmulator.boot`. */
+  async bootGuests(): Promise<void> {
+    await Promise.all(
+      this.#boards.map((b) => (b.emulator instanceof GuestEmulator ? b.emulator.boot() : null)),
+    )
   }
 
   dispose(): void {

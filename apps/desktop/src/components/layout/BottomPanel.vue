@@ -227,7 +227,10 @@ function onProblemClick(problem: EditorProblem) {
           : 'border-b border-cirku-border',
       ]"
     >
-      <div class="flex h-full min-w-0 items-center gap-1" role="tablist">
+      <div
+        class="flex h-full min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+        role="tablist"
+      >
         <!-- Multi-board picker dropdown when > 1 programmable board is in the scene -->
         <select
           v-if="codeBoards.length > 1"
@@ -278,8 +281,9 @@ function onProblemClick(problem: EditorProblem) {
       <div class="flex shrink-0 items-center gap-2">
         <template v-if="activeBoard">
           <span
+            :title="compileStatusLabel"
             :class="[
-              'hidden text-[11px] sm:inline',
+              'hidden max-w-52 truncate text-[11px] xl:inline',
               compileHasError ? 'font-medium text-status-error' : 'text-cirku-muted',
             ]"
           >
@@ -323,7 +327,7 @@ function onProblemClick(problem: EditorProblem) {
         </template>
         <span
           v-else-if="activePi"
-          class="hidden rounded-full bg-cirku-subtle px-2 py-0.5 text-[11px] text-cirku-muted sm:inline"
+          class="hidden max-w-52 truncate rounded-full bg-cirku-subtle px-2 py-0.5 text-[11px] text-cirku-muted xl:inline"
           title="Raspberry Pi programs run as Python (Pyodide) with behavioural GPIO; no compile step"
         >
           {{ piLabel }}

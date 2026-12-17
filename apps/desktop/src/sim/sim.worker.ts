@@ -1,17 +1,39 @@
 import * as Comlink from 'comlink'
 import type { GuestLauncher } from '@cirku/emulators'
-import GuestWorker from '@cirku/emulators/guest-worker?worker'
+import guestWorkerUrl from '@cirku/emulators/guest-worker?worker&url'
 import { createSimWorkerTarget } from './simWorkerApi'
 
 // The whole simulation (emulators, part bridges, world, circuit solve) runs here, off the
 // render thread (ADR-031). The main thread only renders and sends user input.
 
 /**
+ * Starts a guest worker from inside this (sim) worker. In the desktop app (WebView2 + Tauri's
+ * asset protocol) a worker created by a worker cannot load its script from the app's URL (the
+ * load fails with a bare error event), but a blob worker can `import()` that URL. So a tiny blob
+ * module queues the first messages, imports the guest entry (which sets `self.onmessage`) and
+ * replays them.
+ */
+function startGuestWorker(): Worker {
+  const entry = new URL(guestWorkerUrl, self.location.href).href
+  const source =
+    'const queued = []\n' +
+    'const queue = (event) => queued.push(event)\n' +
+    'self.onmessage = queue\n' +
+    `await import(${JSON.stringify(entry)})\n` +
+    'if (self.onmessage !== queue) for (const event of queued) self.onmessage?.(event)\n'
+  const blobUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  const worker = new Worker(blobUrl, { type: 'module' })
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
+  return worker
+}
+
+/**
  * Guest boards (ESP32 HAL sketches, Raspberry Pi Python) each get a worker of their own, in
  * lockstep with this one (ADR-045). Pyodide's files ship with the app under `/pyodide/`.
  */
 const guestLauncher: GuestLauncher = (init) => {
-  const worker = new GuestWorker()
+  const worker = startGuestWorker()
+  worker.onerror = (event) => console.error('Guest worker failed to load', event.message ?? event)
   worker.postMessage({ ...init, pyodideIndexURL: new URL('/pyodide/', self.location.href).href })
   return { terminate: () => worker.terminate() }
 }

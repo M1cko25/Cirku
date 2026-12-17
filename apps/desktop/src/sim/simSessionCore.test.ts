@@ -101,14 +101,14 @@ describe('SimSessionCore (simulation worker core, ADR-031)', () => {
     expect(a).toEqual(b)
   }, 30_000)
 
-  it('gives the same output however the real-time loop chunks the slices (wall-clock independent)', () => {
+  it('gives the same output however the real-time loop chunks the slices (wall-clock independent)', async () => {
     const reference = runCoreDirect()
     for (const seed of [1, 7]) {
       const fake = createFakeClock(seed)
       const target = createSimWorkerTarget(fake.clock)
       const snapshots: SimSnapshot[] = []
       target.subscribe((s) => snapshots.push(s))
-      target.init(pirDht22Config())
+      await target.init(pirDht22Config())
       target.run(1)
       // Run past RUN_MS of sim time, then compare only bytes sent within the reference window.
       fake.advance(RUN_MS + 200)

@@ -108,4 +108,28 @@ describe('ercService', () => {
     const wires = [makeWire('w1', 'pi-1', '3V3_1', 'pi-1', 'GPIO27')]
     expect(evaluateCircuitErc(parts, wires).blockingErrors).toHaveLength(0)
   })
+
+  it('accepts a 5 V relay module IN (an input) on a Pi GPIO', () => {
+    const parts = [makePart('pi-1', 'pi4b', 'Pi'), makePart('relay-1', 'relay_1ch', 'Relay')]
+    const wires = [makeWire('w1', 'pi-1', 'GPIO17', 'relay-1', 'IN')]
+    expect(evaluateCircuitErc(parts, wires).blockingErrors).toHaveLength(0)
+  })
+
+  it('accepts a 5 V Uno TX into an ESP32 RX through a divider, not directly', () => {
+    const parts = [
+      makePart('uno-1', 'uno', 'Uno'),
+      makePart('esp-1', 'esp32_devkit_v1', 'ESP32'),
+      makePart('r1', 'resistor', 'R1', { resistance: 1000 }),
+      makePart('r2', 'resistor', 'R2', { resistance: 2000 }),
+    ]
+    const direct = [makeWire('w1', 'uno-1', 'D1', 'esp-1', 'RX2')]
+    expect(evaluateCircuitErc(parts, direct).blockingErrors).toHaveLength(1)
+    const divider = [
+      makeWire('w1', 'uno-1', 'D1', 'r1', '1'),
+      makeWire('w2', 'r1', '2', 'esp-1', 'RX2'),
+      makeWire('w3', 'esp-1', 'RX2', 'r2', '1'),
+      makeWire('w4', 'r2', '2', 'esp-1', 'GND_1'),
+    ]
+    expect(evaluateCircuitErc(parts, divider).blockingErrors).toHaveLength(0)
+  })
 })

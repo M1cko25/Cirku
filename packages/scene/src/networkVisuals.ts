@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  CircleGeometry,
   Float32BufferAttribute,
   Group,
   LineBasicMaterial,
@@ -57,10 +58,40 @@ export function signalColor(rssiDbm: number): string {
   return '#ef4444'
 }
 
-function ring(radius: number, color: string, y: number, x: number, z: number, opacity: number) {
+/**
+ * A range ring on the floor. Rings are metres to tens of metres across while parts are
+ * centimetres, so the band scales with the radius (1.5 %) to stay visible when zoomed out, and
+ * `disc` adds a faint fill inside (the strong-signal zone).
+ */
+function ring(
+  radius: number,
+  color: string,
+  y: number,
+  x: number,
+  z: number,
+  opacity: number,
+  disc = false,
+) {
   const group = new Group()
+  if (disc) {
+    const inside = new Mesh(
+      new CircleGeometry(radius, 96),
+      new MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: opacity * 0.3,
+        side: DoubleSide,
+        depthWrite: false,
+      }),
+    )
+    inside.rotation.x = -Math.PI / 2
+    inside.position.set(x, y - 0.0005, z)
+    inside.raycast = () => {}
+    group.add(inside)
+  }
+  const band = Math.max(0.04, radius * 0.015)
   const fill = new Mesh(
-    new RingGeometry(Math.max(0, radius - 0.04), radius, 96),
+    new RingGeometry(Math.max(0, radius - band), radius, 96),
     new MeshBasicMaterial({
       color,
       transparent: true,
@@ -82,7 +113,7 @@ function ring(radius: number, color: string, y: number, x: number, z: number, op
   geom.setAttribute('position', new Float32BufferAttribute(points, 3))
   const loop = new LineLoop(
     geom,
-    new LineBasicMaterial({ color, transparent: true, opacity: opacity * 2 }),
+    new LineBasicMaterial({ color, transparent: true, opacity: Math.min(1, opacity * 4) }),
   )
   loop.raycast = () => {}
   group.add(loop)
@@ -99,8 +130,8 @@ export function createNetworkOverlayGroup(overlay: ViewportNetworkOverlay): Grou
     const strong = rangeForRssi(r.txPowerDbm, STRONG_RSSI_DBM)
     const weak = rangeForRssi(r.txPowerDbm, WEAK_RSSI_DBM)
     const dim = r.enabled ? 1 : 0.4
-    root.add(ring(strong, '#22c55e', floorY, x, z, 0.18 * dim))
-    root.add(ring(weak, '#eab308', floorY + 0.001, x, z, 0.12 * dim))
+    root.add(ring(strong, '#22c55e', floorY, x, z, 0.35 * dim, true))
+    root.add(ring(weak, '#eab308', floorY + 0.001, x, z, 0.25 * dim))
   }
   for (const link of overlay.links) {
     const geom = new BufferGeometry()

@@ -155,9 +155,23 @@ export class GuestEmulator implements McuEmulator {
     return this.#profile.aliases?.[pinId] ?? pinId
   }
 
+  /**
+   * Starts the guest worker and waits, without blocking the thread, for its first request. The
+   * sim worker calls this before the first `runSlice`: a browser may need the creating thread's
+   * event loop while a new worker starts, so it must not sit in `Atomics.wait` meanwhile.
+   * (`runSlice` also starts a guest that was not booted, as headless tests do.)
+   */
+  async boot(): Promise<void> {
+    this.#start()
+    const channel = this.#channel
+    if (!channel || this.#booted) return
+    const ok = await channel.waitRequestAsync(this.#opts.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS)
+    if (!ok && this.#channel === channel) this.#exit(1, 'The guest did not start.')
+  }
+
   runSlice(durationNs: bigint): SimEvent[] {
     const endNs = this.#timeNs + durationNs
-    this.#events = []
+    // Keep events from before the slice (a failed boot prints why).
     this.#start()
     while (this.#exited === null && this.#channel) {
       if (this.#pending) {
