@@ -1,5 +1,5 @@
 import type { BenchSupplySettings } from '@cirku/sim-core'
-import { SimSessionCore } from './simSessionCore'
+import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
 
 /** Snapshots are posted at most this often while running (render rate). */
@@ -79,6 +79,11 @@ export interface SimWorkerApi {
   /** Queue bytes for a board's UART RX. Returns the snapshot seq, or -1 if there is no such board. */
   sendUart(boardId: string, bytes: number[]): number
   syncWorld(input: SimWorldInput): void
+  /** Network commands (Phase 5 screens); -1 when there is no network or no such node. */
+  mqttPublish(topic: string, payload: string, qos: 0 | 1, retain: boolean): number
+  setStationLinkCut(boardId: string, cut: boolean): number
+  scheduleRouterOutage(routerId: string, startNs: bigint | null, durationNs: bigint): number
+  setRouterEnabled(routerId: string, enabled: boolean): number
   dispose(): void
 }
 
@@ -86,7 +91,10 @@ export interface SimWorkerApi {
  * Worker-side implementation: owns one `SimSessionCore` and a real-time loop that steps it off the
  * render thread. Pure (no Worker globals), so tests drive it directly or over a `MessageChannel`.
  */
-export function createSimWorkerTarget(clock: SimRunnerClock = createDefaultClock()): SimWorkerApi {
+export function createSimWorkerTarget(
+  clock: SimRunnerClock = createDefaultClock(),
+  sessionOptions: SimSessionCoreOptions = {},
+): SimWorkerApi {
   let core: SimSessionCore | null = null
   let listener: SimSnapshotListener | null = null
   let running = false
@@ -170,7 +178,7 @@ export function createSimWorkerTarget(clock: SimRunnerClock = createDefaultClock
       stopLoop()
       core?.dispose()
       core = null
-      core = new SimSessionCore(config)
+      core = new SimSessionCore(config, sessionOptions)
       return emit()
     },
     run(nextSpeed) {
@@ -216,6 +224,22 @@ export function createSimWorkerTarget(clock: SimRunnerClock = createDefaultClock
     },
     syncWorld(input) {
       core?.syncWorld(input)
+    },
+    mqttPublish(topic, payload, qos, retain) {
+      if (!requireCore().mqttPublish(topic, payload, qos, retain)) return -1
+      return emit()
+    },
+    setStationLinkCut(boardId, cut) {
+      if (!requireCore().setStationLinkCut(boardId, cut)) return -1
+      return emit()
+    },
+    scheduleRouterOutage(routerId, startNs, durationNs) {
+      if (!requireCore().scheduleRouterOutage(routerId, startNs, durationNs)) return -1
+      return emit()
+    },
+    setRouterEnabled(routerId, enabled) {
+      if (!requireCore().setRouterEnabled(routerId, enabled)) return -1
+      return emit()
     },
     dispose() {
       stopLoop()

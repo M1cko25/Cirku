@@ -14,6 +14,7 @@ import {
   type TWIEventHandler,
 } from 'avr8js'
 import type { I2cTransaction } from '@cirku/parts/sdk'
+import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
 import type { PinDriverMode, SimEvent } from '@cirku/sim-core'
 import { parseIntelHexInto } from '../intelHex'
 import { avrInstructionFast } from './fastInstruction.generated'
@@ -75,21 +76,10 @@ function runCyclesFast(cpu: CPU, targetCycles: number): void {
 }
 
 /** Cycle-accurate callback invoked immediately when an AVR GPIO pin changes drive mode. */
-export type AvrPinCycleListener = (event: {
-  readonly pinId: string
-  readonly cycles: number
-  readonly timeNs: bigint
-  readonly mode: PinDriverMode
-  readonly level: boolean | null
-}) => void
+export type AvrPinCycleListener = McuPinCycleListener
 
 /** Synchronous I2C slave device handler attached to `AvrEmulator`'s hardware TWI peripheral. */
-export interface AvrI2cSlaveHandler {
-  /** Called on STOP after a write transaction addressed to this slave. */
-  onWrite?(data: Uint8Array, timeNs: bigint): void
-  /** Called for each byte read by the master; returns the next byte (`0..255`). */
-  onRead?(timeNs: bigint): number
-}
+export type AvrI2cSlaveHandler = McuI2cSlaveHandler
 
 interface PinBinding {
   readonly pinId: string
@@ -137,7 +127,7 @@ function isPhasePwmWgm(bits: 8 | 16, wgm: number): boolean {
  * Pure, deterministic AVR microcontroller emulator built on avr8js.
  * Runs cleanly in Node.js (headless tests) and inside a Web Worker (via Comlink).
  */
-export class AvrEmulator {
+export class AvrEmulator implements McuEmulator {
   readonly profile: AvrMcuProfile
   readonly mcu: SupportedMcu
   readonly deviceId: string
@@ -300,6 +290,16 @@ export class AvrEmulator {
     this.#cpu.addClockEvent(() => {
       binding.port.setPin(binding.bit, high)
     }, deltaCycles)
+  }
+
+  get i2cBusPins(): readonly string[] {
+    return this.mcu === 'atmega2560' ? ['SDA', 'SCL', 'D20', 'D21'] : ['SDA', 'SCL', 'A4', 'A5']
+  }
+
+  resolvePinAlias(pinId: string): string {
+    if (pinId === 'SDA') return this.mcu === 'atmega2560' ? 'D20' : 'A4'
+    if (pinId === 'SCL') return this.mcu === 'atmega2560' ? 'D21' : 'A5'
+    return pinId
   }
 
   /** Register a cycle-accurate GPIO transition listener. Returns an unsubscribe function. */

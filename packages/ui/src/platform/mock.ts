@@ -63,7 +63,7 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       installed: false,
       sizeBytes: 0,
       bundled: false,
-      approxDownloadMb: 220,
+      approxDownloadMb: 210,
     },
   ]
 

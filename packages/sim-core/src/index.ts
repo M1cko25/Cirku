@@ -98,3 +98,5 @@ export {
   type WorldObstacleBox,
   type WorldSimulationOptions,
 } from './world/worldSimulation'
+
+export * from './network'

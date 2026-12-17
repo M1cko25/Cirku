@@ -2,16 +2,23 @@ import {
   BLINK_ATMEGA328P_HEX,
   parseIntelHexInto,
   SERIAL_HELLO_ATMEGA328P_HEX,
-  type SupportedMcu,
 } from '@cirku/emulators'
 import type { CompileDiagnostic, CompileSketchResult, Platform } from '@cirku/ui'
+import type { SimBoardMcu } from '@/sim/simTypes'
 
 export interface ArduinoBoardSpec {
   readonly partId: string
   readonly fqbn: string
-  readonly mcu: SupportedMcu
+  readonly mcu: SimBoardMcu
   readonly label: string
   readonly languageLabel: string
+}
+
+/** Builds for this FQBN go to the bundled HAL compiler instead of arduino-cli (ADR-046). */
+export const ESP32_HAL_FQBN = 'cirku:esp32hal:devkit'
+
+export function isEsp32HalFqbn(fqbn: string): boolean {
+  return fqbn === ESP32_HAL_FQBN
 }
 
 /** Arduino AVR boards supported in Phase 2 local compile & simulation. */
@@ -44,6 +51,56 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
     label: 'Mega 2560',
     languageLabel: 'Arduino C++ · Mega 2560',
   },
+  // Step 5.1: arduino-pico core (installed on first use), .uf2 firmware on rp2040js (ADR-044).
+  pico: {
+    partId: 'pico',
+    fqbn: 'rp2040:rp2040:rpipico',
+    mcu: 'rp2040',
+    label: 'Pico',
+    languageLabel: 'Arduino C++ · Pico',
+  },
+  // Step 5.2: the sketch is built against the Cirku HAL into WebAssembly by the bundled compiler
+  // (ADR-046); "behavioural" fidelity. The FQBN is Cirku's own, not an arduino-cli core.
+  esp32_devkit_v1: {
+    partId: 'esp32_devkit_v1',
+    fqbn: ESP32_HAL_FQBN,
+    mcu: 'esp32-hal',
+    label: 'ESP32 DevKit',
+    languageLabel: 'Arduino C++ · ESP32 (HAL, behavioural)',
+  },
+}
+
+/**
+ * RP2040 builds produce a .uf2 image, not Intel HEX. The build state keeps one opaque firmware
+ * string per board, so a .uf2 travels as `uf2:<base64>` in the `hex` slot (ADR-044).
+ */
+export const UF2_FIRMWARE_PREFIX = 'uf2:'
+
+export function isUf2Firmware(firmware: string): boolean {
+  return firmware.startsWith(UF2_FIRMWARE_PREFIX)
+}
+
+export function decodeUf2Firmware(firmware: string): Uint8Array {
+  if (!isUf2Firmware(firmware)) throw new Error('Firmware is not a .uf2 image')
+  const binary = atob(firmware.slice(UF2_FIRMWARE_PREFIX.length))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+/** ESP32 HAL builds produce WebAssembly; it travels as `wasm:<base64>` like a .uf2. */
+export const WASM_FIRMWARE_PREFIX = 'wasm:'
+
+export function isWasmFirmware(firmware: string): boolean {
+  return firmware.startsWith(WASM_FIRMWARE_PREFIX)
+}
+
+export function decodeWasmFirmware(firmware: string): Uint8Array {
+  if (!isWasmFirmware(firmware)) throw new Error('Firmware is not a WebAssembly module')
+  const binary = atob(firmware.slice(WASM_FIRMWARE_PREFIX.length))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 /**
@@ -216,6 +273,10 @@ export async function compileArduinoSketch(options: {
     if (parsed.length > 0) {
       result = { ...result, diagnostics: parsed }
     }
+  }
+
+  if (result.success && !result.hex && result.uf2Base64) {
+    result = { ...result, hex: UF2_FIRMWARE_PREFIX + result.uf2Base64, uf2Base64: null }
   }
 
   // In mock mode (`dev:web`), supply a real executable AVR fixture HEX so Blink & Serial run!

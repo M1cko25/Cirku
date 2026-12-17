@@ -24,13 +24,14 @@ import {
   type PinDriverMode,
   type Rng,
 } from '@cirku/sim-core'
-import type { AvrEmulator } from './AvrEmulator'
+import type { McuEmulator } from '../mcu'
 
 /** Part IDs that emit cycle-accurate sub-slice pulses in response to MCU pin edges. */
 const IMMEDIATE_PULSE_PART_IDS = new Set(['dht22', 'dht11', 'ultrasonic_hcsr04'])
 
 export interface AvrPartRuntimeBridgeOptions {
-  readonly emulator: AvrEmulator
+  /** Any emulated MCU (AVR, RP2040, ...; ADR-044). */
+  readonly emulator: McuEmulator
   readonly boardPartInstanceId: string
   readonly parts: readonly PartInstance[]
   readonly wires: readonly Wire[]
@@ -72,7 +73,7 @@ function compareAscii(a: string, b: string): number {
  * Works identically in headless Node tests (Phase 3 exit gate) and the desktop app runtime.
  */
 export class AvrPartRuntimeBridge {
-  readonly #emulator: AvrEmulator
+  readonly #emulator: McuEmulator
   readonly #boardId: string
   readonly #parts: readonly PartInstance[]
   readonly #wires: readonly Wire[]
@@ -345,10 +346,7 @@ export class AvrPartRuntimeBridge {
     this.#unsubscribers.push(offPin)
 
     // 2. Register hardware I2C slave addresses for any I2C part wired to this board's I2C pins
-    const i2cBoardPins =
-      this.#emulator.mcu === 'atmega2560'
-        ? ['SDA', 'SCL', 'D20', 'D21']
-        : ['SDA', 'SCL', 'A4', 'A5']
+    const i2cBoardPins = this.#emulator.i2cBusPins
     const boardI2cNetIds = new Set<string>()
     for (const bp of i2cBoardPins) {
       const net = this.#lastSolved.getPinNet(this.#boardId, bp)
@@ -450,11 +448,7 @@ export class AvrPartRuntimeBridge {
       // Normalize board pin aliases (e.g. Uno SDA -> A4, SCL -> A5)
       const resolvedBoardPins = new Set<string>()
       for (const bp of boardPins) {
-        if (this.#emulator.mcu === 'atmega328p' && bp === 'SDA') resolvedBoardPins.add('A4')
-        else if (this.#emulator.mcu === 'atmega328p' && bp === 'SCL') resolvedBoardPins.add('A5')
-        else if (this.#emulator.mcu === 'atmega2560' && bp === 'SDA') resolvedBoardPins.add('D20')
-        else if (this.#emulator.mcu === 'atmega2560' && bp === 'SCL') resolvedBoardPins.add('D21')
-        else resolvedBoardPins.add(bp)
+        resolvedBoardPins.add(this.#emulator.resolvePinAlias(bp))
       }
 
       for (const bp of resolvedBoardPins) {

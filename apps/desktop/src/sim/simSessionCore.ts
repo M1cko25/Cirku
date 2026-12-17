@@ -2,7 +2,13 @@ import {
   AvrEmulator,
   AvrPartRuntimeBridge,
   createAvrSimDevice,
+  ESP32_HAL_PROFILE,
+  GuestEmulator,
+  PI_TIER1_PROFILE,
+  Rp2040Emulator,
   type AvrCoreLoop,
+  type GuestLauncher,
+  type McuEmulator,
 } from '@cirku/emulators'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
@@ -10,7 +16,10 @@ import type { PartVisualState } from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
 import {
   DEFAULT_SLICE_NS,
+  HttpMockServer,
   makePinKey,
+  MqttBroker,
+  NetworkModel,
   SimScheduler,
   solveCircuit,
   type BenchSupplyEvaluation,
@@ -30,6 +39,8 @@ import type {
   SimBoardLedState,
   SimSessionConfig,
   SimSnapshot,
+  SimNetworkState,
+  SimPacketRow,
   SimUartChunk,
   SimWorldInput,
 } from './simTypes'
@@ -47,10 +58,57 @@ const UART_LED_PULSE_NS = 60_000_000n
 
 /** At most this many pin badges per snapshot (the store shows the last 4). */
 const MAX_BADGES_PER_SNAPSHOT = 8
+/** Packet inspector rows kept between two snapshots (older ones are dropped while busy). */
+const MAX_PACKETS_PER_SNAPSHOT = 500
 
 export interface SimSessionCoreOptions {
   readonly avrCore?: AvrCoreLoop
   readonly reuseSolve?: boolean
+  /** Starts guest boards (ESP32 HAL, Pi) in their own workers (ADR-045). */
+  readonly guestLauncher?: GuestLauncher
+}
+
+/**
+ * Hardware UART pins per board kind: [port, TX pin, RX pin]. A wire from one board's TX to another
+ * board's RX carries the bytes (an Uno or a Pico sending readings to an ESP32 or Pi gateway).
+ */
+const UART_PINS: Readonly<Record<string, readonly (readonly [number, string, string])[]>> = {
+  avr: [[0, 'D1', 'D0']],
+  rp2040: [
+    [0, 'GP0', 'GP1'],
+    [1, 'GP4', 'GP5'],
+  ],
+  'esp32-hal': [
+    [0, 'TX0', 'RX0'],
+    [2, 'TX2', 'RX2'],
+  ],
+  pi: [[1, 'GPIO14', 'GPIO15']],
+}
+
+function uartPinsOf(mcu: string): readonly (readonly [number, string, string])[] {
+  return UART_PINS[mcu] ?? UART_PINS.avr!
+}
+
+/** Board pins that can be read as inputs (bus pins like a Pi's GPIO2/SDA are GPIOs too). */
+const GPIO_PIN_TYPES: ReadonlySet<string> = new Set([
+  'digital',
+  'analog',
+  'i2c',
+  'spi',
+  'uart',
+  'pwm',
+])
+
+/** Part id of the Wi-Fi router (an access point in the network model, ADR-042). */
+export const WIFI_ROUTER_PART_ID = 'wifi_router'
+
+const GUEST_MCUS = new Set(['esp32-hal', 'pi'])
+
+/** Network side of a session: present when the project has a router or a Wi-Fi guest board. */
+export interface SimNetwork {
+  readonly net: NetworkModel
+  readonly broker: MqttBroker
+  readonly http: HttpMockServer
 }
 
 interface PinStateRecord {
@@ -63,7 +121,9 @@ interface PinStateRecord {
 interface BoardRuntime {
   readonly id: string
   readonly partId: string
-  readonly emulator: AvrEmulator
+  readonly emulator: McuEmulator
+  /** Pin of the on-board LED (`D13` on Arduino boards, `GP25` on the Pico). */
+  readonly ledPin: string
 }
 
 /** Stable text for change detection; typed arrays (OLED frame buffers) become a short hash. */
@@ -91,10 +151,16 @@ function stableKey(value: unknown): string {
 export class SimSessionCore {
   readonly scheduler: SimScheduler
   readonly world: WorldSimulation
+  /** Network model, built-in MQTT broker and HTTP mock (null when nothing uses the network). */
+  readonly network: SimNetwork | null
 
   readonly #config: SimSessionConfig
   readonly #catalog: ReadonlyMap<string, PartManifest>
   readonly #boards: BoardRuntime[] = []
+  readonly #uartLinks = new Map<string, { emulator: McuEmulator; port: number }[]>()
+  #pendingPackets: SimPacketRow[] = []
+  /** Display names for network nodes (board / router part names) in the packet inspector. */
+  readonly #nodeNames = new Map<string, string>()
   readonly #bridges: AvrPartRuntimeBridge[] = []
   readonly #pinStates = new Map<string, PinStateRecord>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
@@ -148,16 +214,35 @@ export class SimSessionCore {
     const registry = createDefaultBehaviourRegistry()
     registerCustomPartBehaviours(registry, config.customBehaviours)
     const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
+    this.network = this.#buildNetwork(config)
+    if (this.network) {
+      for (const part of config.parts) this.#nodeNames.set(part.id, part.name || part.id)
+      this.network.net.onPacket((e) => {
+        if (this.#pendingPackets.length >= MAX_PACKETS_PER_SNAPSHOT) this.#pendingPackets.shift()
+        this.#pendingPackets.push({
+          seq: e.seq,
+          sentNs: e.sentNs,
+          deliveredNs: e.deliveredNs,
+          from: this.#nodeNames.get(e.from) ?? e.from,
+          to: this.#nodeNames.get(e.to) ?? e.to,
+          type: e.app,
+          summary: e.summary,
+          size: e.size,
+          retransmits: e.retransmits,
+          ...(e.detail ? { detail: e.detail } : {}),
+        })
+      })
+    }
 
     for (const board of config.boards) {
-      const emulator = new AvrEmulator({
-        mcu: board.mcu,
-        deviceId: board.id,
-        core: options.avrCore,
-      })
-      emulator.loadHex(board.hex)
+      const emulator = createBoardEmulator(board, options, this.network, config)
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
-      this.#boards.push({ id: board.id, partId: board.partId, emulator })
+      this.#boards.push({
+        id: board.id,
+        partId: board.partId,
+        emulator,
+        ledPin: board.mcu === 'rp2040' ? 'GP25' : board.mcu === 'esp32-hal' ? 'D2' : 'D13',
+      })
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
       const bridge = new AvrPartRuntimeBridge({
@@ -183,6 +268,30 @@ export class SimSessionCore {
     this.#solved = this.#solve()
     this.#solvedVersion = this.#inputsVersion
     this.#syncExternalInputsToBoards(this.#solved)
+    this.#buildUartLinks(config)
+  }
+
+  /** Board-to-board serial wires, from the first solve's nets (wiring is fixed while running). */
+  #buildUartLinks(config: SimSessionConfig): void {
+    const net = (boardId: string, pin: string) =>
+      this.#solved.pinToNetId.get(makePinKey(boardId, pin))
+    for (const from of config.boards) {
+      for (const [port, tx] of uartPinsOf(from.mcu)) {
+        const txNet = net(from.id, tx)
+        if (!txNet) continue
+        for (const to of this.#boards) {
+          if (to.id === from.id) continue
+          const toMcu = config.boards.find((b) => b.id === to.id)?.mcu ?? ''
+          for (const [toPort, , rx] of uartPinsOf(toMcu)) {
+            if (net(to.id, rx) !== txNet) continue
+            const key = `${from.id}:${port}`
+            const list = this.#uartLinks.get(key) ?? []
+            list.push({ emulator: to.emulator, port: toPort })
+            this.#uartLinks.set(key, list)
+          }
+        }
+      }
+    }
   }
 
   get nowNs(): bigint {
@@ -243,6 +352,79 @@ export class SimSessionCore {
   /** Live environment / zone / day-night / person / room edits while running. */
   syncWorld(input: SimWorldInput): void {
     syncWorldSimulationFromProject(this.world, input, this.nowNs)
+    // Walls and objects of the room weaken the Wi-Fi signal (5.7).
+    this.network?.net.setObstacles(this.world.listObstacles())
+  }
+
+  /** NETWORK panel "Publish…" form and dashboard switches. */
+  mqttPublish(topic: string, payload: string, qos: 0 | 1 = 0, retain = false): boolean {
+    if (!this.network || !topic) return false
+    this.network.broker.publish(topic, payload, qos, retain)
+    return true
+  }
+
+  /** The board inspector's Disconnect switch (5.7). */
+  setStationLinkCut(boardId: string, cut: boolean): boolean {
+    const net = this.network?.net
+    if (!net || !net.stations().some((s) => s.id === boardId)) return false
+    net.setStationLinkCut(boardId, cut)
+    return true
+  }
+
+  /** Router outage: `startNs` null = now (5.7). */
+  scheduleRouterOutage(routerId: string, startNs: bigint | null, durationNs: bigint): boolean {
+    const net = this.network?.net
+    if (!net || !net.accessPoints().some((a) => a.id === routerId)) return false
+    net.scheduleOutage(routerId, startNs ?? this.nowNs, durationNs)
+    return true
+  }
+
+  /** Turn a router back on (cancels its outages). */
+  setRouterEnabled(routerId: string, enabled: boolean): boolean {
+    const net = this.network?.net
+    if (!net || !net.accessPoints().some((a) => a.id === routerId)) return false
+    net.cancelOutages(routerId)
+    net.setAccessPointEnabled(routerId, enabled)
+    return true
+  }
+
+  #networkState(): SimNetworkState | undefined {
+    if (!this.network) return undefined
+    const { net, broker } = this.network
+    const stations = net.stations()
+    const outages = net.outages()
+    const decoder = new TextDecoder()
+    return {
+      routers: net.accessPoints().map((ap) => {
+        const o = outages.find((x) => x.apId === ap.id) ?? null
+        return {
+          id: ap.id,
+          ssid: ap.ssid,
+          enabled: ap.enabled !== false,
+          connected: stations.filter((s) => s.apId === ap.id && s.status === 'connected').length,
+          outage: o ? { startNs: o.startNs, endNs: o.endNs, active: o.active } : null,
+        }
+      }),
+      stations: stations.map((st) => ({
+        id: st.id,
+        status: st.status,
+        routerId: st.apId,
+        ssid: st.ssid,
+        ip: st.ip,
+        rssiDbm: st.rssiDbm === null ? null : Math.round(st.rssiDbm),
+        packetsIn: st.packetsIn,
+        packetsOut: st.packetsOut,
+        linkCut: net.isStationLinkCut(st.id),
+      })),
+      topics: broker.topics().map((t) => ({
+        topic: t.topic,
+        payload: decoder.decode(t.payload.subarray(0, 512)),
+        retained: t.retained,
+        atNs: t.atNs,
+        count: t.count,
+      })),
+      clients: broker.connectedClients(),
+    }
   }
 
   /**
@@ -264,7 +446,7 @@ export class SimSessionCore {
 
     const boardLeds: Record<string, SimBoardLedState> = {}
     for (const board of this.#boards) {
-      const d13 = this.#pinStates.get(makePinKey(board.id, 'D13'))
+      const d13 = this.#pinStates.get(makePinKey(board.id, board.ledPin))
       let l13 = 0
       if (d13) {
         if (typeof d13.pwmDuty === 'number') l13 = d13.pwmDuty
@@ -285,6 +467,8 @@ export class SimSessionCore {
     this.#pendingUart.clear()
     const badges = [...this.#pendingBadges.values()].slice(-MAX_BADGES_PER_SNAPSHOT)
     this.#pendingBadges.clear()
+    const packets = this.#pendingPackets
+    this.#pendingPackets = []
 
     return {
       seq: ++this.#seq,
@@ -297,6 +481,8 @@ export class SimSessionCore {
       pinReadings: this.#pinReadingsIfChanged(solved),
       badges,
       uart,
+      network: this.#ifChanged('network', this.#networkState()),
+      packets: packets.length > 0 ? packets : undefined,
       error: extra.error,
     }
   }
@@ -304,6 +490,37 @@ export class SimSessionCore {
   dispose(): void {
     for (const bridge of this.#bridges) bridge.dispose()
     this.#bridges.length = 0
+    for (const board of this.#boards) {
+      if (board.emulator instanceof GuestEmulator) board.emulator.dispose()
+    }
+  }
+
+  /**
+   * Routers become access points at their place in the room; walls and doors of the world block
+   * the signal (ADR-042). The broker and the HTTP mock are always there once a network exists.
+   */
+  #buildNetwork(config: SimSessionConfig): SimNetwork | null {
+    const routers = config.parts.filter((p) => p.partId === WIFI_ROUTER_PART_ID)
+    const guests = config.boards.some((b) => GUEST_MCUS.has(b.mcu))
+    if (routers.length === 0 && !guests) return null
+    const net = new NetworkModel({ seed: config.seed, obstacles: this.world.listObstacles() })
+    const broker = new MqttBroker(net)
+    const http = new HttpMockServer(net)
+    for (const router of routers) {
+      const props = router.properties as Record<string, unknown>
+      net.upsertAccessPoint({
+        id: router.id,
+        ssid: typeof props.ssid === 'string' && props.ssid ? props.ssid : 'Cirku',
+        password: typeof props.password === 'string' ? props.password : '',
+        channel: typeof props.channel === 'number' ? props.channel : undefined,
+        txPowerDbm: typeof props.tx_power_dbm === 'number' ? props.tx_power_dbm : undefined,
+        enabled: props.enabled !== false,
+        position: router.transform.position as [number, number, number],
+      })
+    }
+    this.scheduler.registerDevice(net)
+    this.scheduler.registerDevice(broker)
+    return { net, broker, http }
   }
 
   /** Pin readings only change when the solve or the MCU pin states do; skip rebuilding otherwise. */
@@ -379,6 +596,8 @@ export class SimSessionCore {
       }
     })
     bus.on('uart:tx', (ev) => {
+      const links = this.#uartLinks.get(`${ev.deviceId}:${ev.port}`)
+      if (links) for (const l of links) l.emulator.sendUart(ev.byte & 0xff, l.port)
       let chunk = this.#pendingUart.get(ev.deviceId)
       if (!chunk) {
         chunk = { bytes: [], timesNs: [] }
@@ -417,18 +636,17 @@ export class SimSessionCore {
       const manifest = this.#catalog.get(board.partId)
       if (!manifest) continue
       for (const pin of manifest.pins) {
-        if (pin.type !== 'digital' && pin.type !== 'analog') continue
+        if (!GPIO_PIN_TYPES.has(pin.type)) continue
         const key = makePinKey(board.id, pin.id)
         const netId = solved.pinToNetId.get(key)
         const net = netId ? solved.netById.get(netId) : undefined
 
         // 1. Analog channel voltage (A0..A15) from a potentiometer / divider or a driven net
-        const analogMatch = /^A(\d+)$/.exec(pin.id)
-        if (analogMatch && netId) {
-          const channel = Number.parseInt(analogMatch[1]!, 10)
+        const channel = board.emulator.getAdcChannelForPin(pin.id)
+        if (channel !== null && netId) {
           const analogV = solved.analogNetVoltages.get(netId) ?? net?.voltage ?? null
           if (analogV !== null) {
-            const adcKey = `${board.id}:A${channel}`
+            const adcKey = `${board.id}:adc${channel}`
             const prevV = this.#lastAdcSent.get(adcKey)
             if (prevV === undefined || Math.abs(prevV - analogV) > 0.005) {
               this.#lastAdcSent.set(adcKey, analogV)
@@ -497,4 +715,50 @@ export class SimSessionCore {
     }
     return readings
   }
+}
+
+function createBoardEmulator(
+  board: SimSessionConfig['boards'][number],
+  options: SimSessionCoreOptions,
+  network: SimNetwork | null,
+  config: SimSessionConfig,
+): McuEmulator {
+  if (board.mcu === 'esp32-hal' || board.mcu === 'pi') {
+    if (!options.guestLauncher) throw new Error(`Board ${board.id} needs a guest worker launcher`)
+    const part = config.parts.find((p) => p.id === board.id)
+    const position = (part?.transform.position ?? [0, 0, 0]) as [number, number, number]
+    network?.net.addStation({ id: board.id, position })
+    const isPi = board.mcu === 'pi'
+    // A Pi joins the first router when it boots; an ESP32 sketch calls WiFi.begin itself.
+    const router = config.parts.find((p) => p.partId === WIFI_ROUTER_PART_ID)
+    const props = (router?.properties ?? {}) as Record<string, unknown>
+    const autoConnect =
+      isPi && router
+        ? {
+            ssid: typeof props.ssid === 'string' && props.ssid ? props.ssid : 'Cirku',
+            password: typeof props.password === 'string' ? props.password : '',
+          }
+        : undefined
+    const program = isPi ? (board.python ?? '') : board.wasm
+    if (program === undefined) throw new Error(`Board ${board.id} (ESP32 HAL) has no WebAssembly`)
+    return new GuestEmulator({
+      deviceId: board.id,
+      kind: isPi ? 'pi' : 'esp32-hal',
+      profile: isPi ? PI_TIER1_PROFILE : ESP32_HAL_PROFILE,
+      program,
+      files: board.files,
+      launcher: options.guestLauncher,
+      seed: config.seed,
+      network: network ? { net: network.net, stationId: board.id, autoConnect } : undefined,
+    })
+  }
+  if (board.mcu === 'rp2040') {
+    const emulator = new Rp2040Emulator({ deviceId: board.id })
+    if (!board.uf2) throw new Error(`Board ${board.id} (RP2040) has no .uf2 firmware`)
+    emulator.loadUf2(board.uf2)
+    return emulator
+  }
+  const emulator = new AvrEmulator({ mcu: board.mcu, deviceId: board.id, core: options.avrCore })
+  emulator.loadHex(board.hex)
+  return emulator
 }

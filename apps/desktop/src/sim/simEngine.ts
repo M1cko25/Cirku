@@ -21,6 +21,14 @@ export interface SimEngine {
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
   syncWorld(input: SimWorldInput): Promise<void>
+  mqttPublish(topic: string, payload: string, qos: 0 | 1, retain: boolean): Promise<boolean>
+  setStationLinkCut(boardId: string, cut: boolean): Promise<boolean>
+  scheduleRouterOutage(
+    routerId: string,
+    startNs: bigint | null,
+    durationNs: bigint,
+  ): Promise<boolean>
+  setRouterEnabled(routerId: string, enabled: boolean): Promise<boolean>
   dispose(): void
 }
 
@@ -59,6 +67,11 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
   const waitApplied = (seq: number): Promise<void> => {
     if (disposed || seq <= appliedSeq) return Promise.resolve()
     return new Promise((resolve) => waiters.push({ seq, resolve }))
+  }
+  const applied = async (seq: number): Promise<boolean> => {
+    if (seq < 0) return false
+    await waitApplied(seq)
+    return true
   }
 
   const useWorker = !options.inProcess && typeof Worker !== 'undefined'
@@ -118,6 +131,18 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async syncWorld(input) {
       await api.syncWorld(input)
+    },
+    async mqttPublish(topic, payload, qos, retain) {
+      return applied(await api.mqttPublish(topic, payload, qos, retain))
+    },
+    async setStationLinkCut(boardId, cut) {
+      return applied(await api.setStationLinkCut(boardId, cut))
+    },
+    async scheduleRouterOutage(routerId, startNs, durationNs) {
+      return applied(await api.scheduleRouterOutage(routerId, startNs, durationNs))
+    },
+    async setRouterEnabled(routerId, enabled) {
+      return applied(await api.setRouterEnabled(routerId, enabled))
     },
     dispose() {
       if (disposed) return

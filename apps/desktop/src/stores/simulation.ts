@@ -14,7 +14,14 @@ import {
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
 import { BuzzerAudioController } from '@/services/buzzerAudio'
-import { getArduinoBoardSpec, isArduinoBoardPartId } from '@/services/compilerService'
+import {
+  decodeUf2Firmware,
+  getArduinoBoardSpec,
+  isArduinoBoardPartId,
+  isUf2Firmware,
+  isWasmFirmware,
+  decodeWasmFirmware,
+} from '@/services/compilerService'
 import {
   encodeSerialTx,
   formatSimTime,
@@ -38,6 +45,8 @@ import {
   type ZoneSparklineSample,
 } from '@/services/worldService'
 import { createSimEngine, type SimEngine } from '@/sim/simEngine'
+import { isPiPartId, piFilesOf, PI_HOME } from '@/services/piFiles'
+import { useNetworkStore } from '@/stores/network'
 import type { SimBoardConfig, SimSessionConfig, SimSnapshot } from '@/sim/simTypes'
 import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
@@ -119,6 +128,16 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   /** The running session: emulators, part bridges, world and solver in a Web Worker (ADR-031). */
   let engine: SimEngine | null = null
+  /**
+   * Program a Pi runs instead of main.py on the next Run (`/home/pi/<file>`), set by the
+   * Terminal's `python3 <file>`; cleared by `setPiEntry(id, null)`.
+   */
+  const piEntryById = new Map<string, string>()
+
+  function setPiEntry(piId: string, piPath: string | null) {
+    if (piPath) piEntryById.set(piId, piPath)
+    else piEntryById.delete(piId)
+  }
   /** Main-thread copy of the world for display only (people, sensor tiles, sparklines). */
   let activeWorld: WorldSimulation | null = null
   let lastSparklineRecordSec = -1
@@ -354,6 +373,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       }
     }
 
+    if (snap.network || snap.packets) useNetworkStore().apply(snap.network, snap.packets)
     for (const chunk of snap.uart) pushSerialBytes(chunk.boardId, chunk.bytes, chunk.timesNs)
     for (const badge of snap.badges) {
       pushFloatingBadge(badge.partInstanceId, badge.pinId, badge.text, badge.tone)
@@ -364,6 +384,41 @@ export const useSimulationStore = defineStore('simulation', () => {
       lastError.value = snap.error
       stop()
     }
+  }
+
+  /** NETWORK panel Publish form and dashboard switches (needs a running network). */
+  async function mqttPublish(
+    topic: string,
+    payload: string,
+    qos: 0 | 1 = 0,
+    retain = false,
+  ): Promise<boolean> {
+    return (await engine?.mqttPublish(topic, payload, qos, retain)) ?? false
+  }
+
+  /** Board inspector Disconnect switch. */
+  async function setStationLinkCut(boardId: string, cut: boolean): Promise<boolean> {
+    return (await engine?.setStationLinkCut(boardId, cut)) ?? false
+  }
+
+  /** Router Outage: `startSec` null = now; times are simulated seconds. */
+  async function scheduleRouterOutage(
+    routerId: string,
+    startSec: number | null,
+    durationSec: number,
+  ): Promise<boolean> {
+    const toNs = (s: number) => BigInt(Math.round(s * 1000)) * 1_000_000n
+    return (
+      (await engine?.scheduleRouterOutage(
+        routerId,
+        startSec === null ? null : toNs(startSec),
+        toNs(durationSec),
+      )) ?? false
+    )
+  }
+
+  async function setRouterEnabled(routerId: string, enabled: boolean): Promise<boolean> {
+    return (await engine?.setRouterEnabled(routerId, enabled)) ?? false
   }
 
   async function setButtonPressed(partInstanceId: string, pressed: boolean): Promise<void> {
@@ -494,6 +549,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
 
     const boards = projectStore.project.parts.filter((p) => isArduinoBoardPartId(p.partId))
+    const pis = projectStore.project.parts.filter((p) => isPiPartId(p.partId))
 
     // 1. Compile any board whose sketch changed (or has no hex yet)
     status.value = 'compiling'
@@ -525,7 +581,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     // Clear previous serial lines for active boards on fresh run
     const clearedSerial: Record<string, SerialOutputLine[]> = {}
-    for (const board of boards) {
+    for (const board of [...boards, ...pis]) {
       getOrCreateSerialBuffer(board.id).clear()
       lastCompletedLineId.delete(board.id)
       clearedSerial[board.id] = []
@@ -537,8 +593,44 @@ export const useSimulationStore = defineStore('simulation', () => {
       const spec = getArduinoBoardSpec(board.partId)
       const hex = hexByBoardId.get(board.id)
       if (!spec || !hex) continue
+      if (spec.mcu === 'esp32-hal') {
+        if (!isWasmFirmware(hex)) continue
+        boardConfigs.push({
+          id: board.id,
+          partId: board.partId,
+          mcu: spec.mcu,
+          hex: '',
+          wasm: decodeWasmFirmware(hex),
+        })
+        continue
+      }
+      if (spec.mcu === 'rp2040') {
+        if (!isUf2Firmware(hex)) continue
+        boardConfigs.push({
+          id: board.id,
+          partId: board.partId,
+          mcu: spec.mcu,
+          hex: '',
+          uf2: decodeUf2Firmware(hex),
+        })
+        continue
+      }
       boardConfigs.push({ id: board.id, partId: board.partId, mcu: spec.mcu, hex })
     }
+
+    // Raspberry Pis run main.py on Pyodide (no compile step; ADR-047).
+    for (const pi of pis) {
+      const files = piFilesOf(projectStore.project, pi.id)
+      boardConfigs.push({
+        id: pi.id,
+        partId: pi.partId,
+        mcu: 'pi',
+        hex: '',
+        python: files[piEntryById.get(pi.id) ?? `${PI_HOME}/main.py`] ?? '',
+        files,
+      })
+    }
+    useNetworkStore().reset()
 
     activeWorld = buildWorldSimulationFromProject(projectStore.project, 1)
     sparklineByZoneId.value = {}
@@ -696,5 +788,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     stepOnce,
     stop,
     sendSerial,
+    mqttPublish,
+    setPiEntry,
+    setStationLinkCut,
+    scheduleRouterOutage,
+    setRouterEnabled,
   }
 })

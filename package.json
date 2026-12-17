@@ -23,6 +23,7 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "test:perf": "node tools/perf/phase5-gate.mjs",
     "supabase:types": "supabase gen types typescript --local > packages/supabase-client/src/database.types.ts && prettier --write packages/supabase-client/src/database.types.ts",
     "test:rls": "vitest run --config supabase/tests/vitest.config.mjs"
   },
