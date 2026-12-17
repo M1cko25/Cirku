@@ -64,8 +64,39 @@ const CROSS_ORIGIN_ISOLATION = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 }
 
+/**
+ * Vite only adds `server.headers` to full (200) responses. A 304 from the browser cache then
+ * carries no COOP/COEP, and the webview keeps the headers it cached earlier, so a page cached
+ * before these headers existed stays not cross-origin isolated (no SharedArrayBuffer for the Pi
+ * and ESP32 guest boards). Setting them first, on every response, avoids that.
+ */
+function crossOriginIsolation(): Plugin {
+  const setHeaders = (
+    _req: unknown,
+    res: { setHeader(name: string, value: string): unknown },
+    next: () => void,
+  ) => {
+    for (const [name, value] of Object.entries(CROSS_ORIGIN_ISOLATION)) res.setHeader(name, value)
+    next()
+  }
+  return {
+    name: 'cirku-cross-origin-isolation',
+    configureServer(server) {
+      server.middlewares.use(setHeaders)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(setHeaders)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [vue({ ...templateCompilerOptions }), tailwindcss(), pyodideAssets()],
+  plugins: [
+    crossOriginIsolation(),
+    vue({ ...templateCompilerOptions }),
+    tailwindcss(),
+    pyodideAssets(),
+  ],
   // Module workers: the sim worker starts guest-board workers, which load code on demand.
   worker: { format: 'es' },
   assetsInclude: ['**/*.glb'],
