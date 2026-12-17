@@ -82,6 +82,18 @@ export interface CompileSketchResult {
 }
 
 /** Everything the UI needs from the operating system goes through this interface (tauri-command skill). */
+/** A model offered by the AI provider (Settings → AI). */
+export interface AiModelInfo {
+  id: string
+  displayName: string
+}
+
+/** One message from the Rust stream relay. `event` carries a Messages API stream event. */
+export type AiStreamMessage =
+  | { requestId: string; kind: 'event'; data: Record<string, unknown> }
+  | { requestId: string; kind: 'error'; data: string }
+  | { requestId: string; kind: 'done'; data: null }
+
 export interface Platform {
   readonly kind: 'desktop' | 'mock'
   readonly os: PlatformOs
@@ -127,6 +139,19 @@ export interface Platform {
   secureStoreGet(key: string): Promise<string | null>
   secureStoreSet(key: string, value: string): Promise<void>
   secureStoreDelete(key: string): Promise<void>
+  /**
+   * Built-in assistant (ADR-058). The API key lives in the OS keychain and is read only by the
+   * native side; the webview can save or remove it but never read it back.
+   */
+  aiKeyStatus(): Promise<{ hasKey: boolean }>
+  aiSaveKey(key: string): Promise<void>
+  aiRemoveKey(): Promise<void>
+  /** Models available to the saved key. Rejects with the provider's error if the key is refused. */
+  aiListModels(): Promise<AiModelInfo[]>
+  /** Starts a streaming Messages request; events arrive through `onAiStream` by `requestId`. */
+  aiStreamMessage(requestId: string, body: Record<string, unknown>): Promise<void>
+  aiCancel(requestId: string): Promise<void>
+  onAiStream(handler: (message: AiStreamMessage) => void): Promise<() => void>
   /** The PC name shown in version history and the conflict prompt. */
   getDeviceName(): Promise<string>
   /** cirku://auth-callback and cirku://open/<slug> links received before the UI subscribed. */

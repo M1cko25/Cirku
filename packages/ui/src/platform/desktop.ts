@@ -17,6 +17,8 @@ import {
   writeTextFile,
 } from '@tauri-apps/plugin-fs'
 import type {
+  AiModelInfo,
+  AiStreamMessage,
   BoardCoreId,
   CompileSketchResult,
   InstalledCoreInfo,
@@ -202,6 +204,15 @@ export function createDesktopPlatform(): Platform {
     secureStoreSet: (key, value) => invoke<void>('secure_store_set', { key, value }),
 
     secureStoreDelete: (key) => invoke<void>('secure_store_delete', { key }),
+
+    aiKeyStatus: () => invoke<{ hasKey: boolean }>('ai_key_status'),
+    aiSaveKey: (key) => invoke<void>('ai_save_key', { key }),
+    aiRemoveKey: () => invoke<void>('ai_remove_key'),
+    aiListModels: () => invoke<AiModelInfo[]>('ai_list_models'),
+    aiStreamMessage: (requestId, body) => invoke<void>('ai_stream_message', { requestId, body }),
+    aiCancel: (requestId) => invoke<void>('ai_cancel', { requestId }),
+    onAiStream: (handler) =>
+      listen<AiStreamMessage>('cirku://ai-stream', (e) => handler(e.payload)),
 
     getDeviceName: () => invoke<string>('get_device_name'),
 

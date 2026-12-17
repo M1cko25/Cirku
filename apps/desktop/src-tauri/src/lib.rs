@@ -27,6 +27,7 @@ pub fn run() {
     let builder = builder
         .manage(PendingOpenFiles::default())
         .manage(PendingDeepLinks::default())
+        .manage(commands::ai::AiState::keychain())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -73,6 +74,12 @@ pub fn run() {
             commands::account::secure_store_set,
             commands::account::secure_store_delete,
             commands::account::get_device_name,
+            commands::ai::ai_key_status,
+            commands::ai::ai_save_key,
+            commands::ai::ai_remove_key,
+            commands::ai::ai_list_models,
+            commands::ai::ai_stream_message,
+            commands::ai::ai_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Cirku");

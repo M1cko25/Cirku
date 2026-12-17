@@ -2,6 +2,8 @@ import { inject, type App, type InjectionKey } from 'vue'
 import type { Platform } from './types'
 
 export type {
+  AiModelInfo,
+  AiStreamMessage,
   BoardCoreId,
   CompileDiagnostic,
   CompileSketchRequest,

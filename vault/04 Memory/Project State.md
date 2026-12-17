@@ -10,6 +10,9 @@ updated: 2026-12-17
 **Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
+2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 steps 6.2, 6.3, 6.4, 6.6 done** (assistant, bring-your-own key), ADR-058/059, branch `phase-6/assistant`. Settings → AI (key in the OS keychain, model list, Test key) and the Assistant panel (Explain / Suggest, context chips, proposed change card, Apply as one AI undo step, ERC warnings fed back). Rust unverified (`cargo test --lib ai` for Andrei); not tried in the app or against the real API. Next in Phase 6: 6.5 (MCP + "Connect an AI"), 6.7, 6.8. Details in [[Handoff Log]].
+
+Before that:
 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 step 6.0 Uno speed done**, ADR-057, branch `phase-6/uno-speed`. Headless Phase 5 demo 0.67–0.73× → 1.2–1.3× (ESP32 alone 2.2× → ~25×, Pi 3.5× → ~6.5×; Uno ~2–3.4× unchanged, noisy). New benchmark `node tools/perf/board-speed.mjs`. Not re-measured in the running app. Waiting for Andrei's full run.
 
 Before that:

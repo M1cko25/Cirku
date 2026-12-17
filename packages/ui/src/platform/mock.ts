@@ -373,6 +373,26 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       secureStore.delete(key)
     },
 
+    async aiKeyStatus() {
+      return { hasKey: secureStore.has('mock-ai-key') }
+    },
+    async aiSaveKey(key: string) {
+      secureStore.set('mock-ai-key', key)
+    },
+    async aiRemoveKey() {
+      secureStore.delete('mock-ai-key')
+    },
+    async aiListModels() {
+      return [{ id: 'mock-model', displayName: 'Mock model' }]
+    },
+    async aiStreamMessage() {
+      // Streaming is provided by a test provider in the app's services.
+    },
+    async aiCancel() {},
+    async onAiStream() {
+      return () => {}
+    },
+
     async getDeviceName() {
       return 'MOCK-PC'
     },

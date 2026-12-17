@@ -10,6 +10,9 @@ import {
   type ProjectHost,
 } from '@cirku/project-api'
 
+/** Added to a cloud version's device name when it includes changes made by the assistant (6.6). */
+export const AI_VERSION_SUFFIX = ' · AI edit'
+
 function newProject(name?: string): ProjectDocument {
   return createEmptyProject({ id: crypto.randomUUID(), name, now: new Date().toISOString() })
 }
@@ -45,6 +48,8 @@ export const useProjectStore = defineStore('project', () => {
   const isDirty = computed(() => (version.value, api.isDirty))
   /** A shared project opened read-only (step 4.5): only World panel changes are allowed. */
   const readOnly = shallowRef(false)
+  /** True once the assistant changed this project; the next cloud version is marked and clears it. */
+  const aiEditedSinceSync = shallowRef(false)
 
   function run<O = unknown>(name: string, input: unknown): O | undefined {
     if (readOnly.value && !READ_ONLY_COMMANDS.has(name)) return undefined
@@ -79,6 +84,7 @@ export const useProjectStore = defineStore('project', () => {
       invoke: async (name, input, options) => {
         const result = await inner.invoke(name, input, options)
         if (result.undoable) editCount.value++
+        if (result.undoable && options?.author === 'ai') aiEditedSinceSync.value = true
         return result
       },
     }
@@ -93,6 +99,7 @@ export const useProjectStore = defineStore('project', () => {
     canRedo,
     isDirty,
     readOnly,
+    aiEditedSinceSync,
     setReadOnly: (value: boolean) => (readOnly.value = value),
     run,
     undo: () => {
@@ -119,7 +126,13 @@ export const useProjectStore = defineStore('project', () => {
       mainFile: string,
       defaultContent: string,
     ) => api.ensureDeviceSketch(partInstanceId, language, mainFile, defaultContent),
-    load: (doc: ProjectDocument, options?: LoadProjectOptions) => api.load(doc, options),
-    reset: (name?: string) => api.load(newProject(name)),
+    load: (doc: ProjectDocument, options?: LoadProjectOptions) => {
+      aiEditedSinceSync.value = false
+      return api.load(doc, options)
+    },
+    reset: (name?: string) => {
+      aiEditedSinceSync.value = false
+      return api.load(newProject(name))
+    },
   }
 })

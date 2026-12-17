@@ -7,12 +7,14 @@ import {
   Download,
   Loader2,
   MonitorCog,
+  Sparkles,
   RefreshCw,
   Trash2,
   UserRound,
   X,
 } from '@lucide/vue'
 import { usePlatform, type BoardCoreId } from '@cirku/ui'
+import AiSettingsSection from '@/components/assistant/AiSettingsSection.vue'
 import AccountSettingsSection from '@/components/account/AccountSettingsSection.vue'
 import { GRAPHICS_SETTING_OPTIONS } from '@/services/graphicsQuality'
 import { canUpdate, formatDiskSize, isListedInSettings } from '@/services/toolchainService'
@@ -30,6 +32,7 @@ const graphicsStore = useGraphicsStore()
 /** Tabs of the Settings dialog: Compilers (Phase 2, step 2.10) and Graphics (step 3.10). */
 const SECTIONS: readonly { id: SettingsSection; label: string }[] = [
   { id: 'compilers', label: 'Compilers' },
+  { id: 'ai', label: 'AI' },
   { id: 'graphics', label: 'Graphics' },
   { id: 'account', label: 'Account' },
 ]
@@ -89,6 +92,10 @@ async function onRemove(coreId: BoardCoreId) {
           <div class="flex items-center gap-3">
             <div class="flex items-center gap-2">
               <Cpu v-if="editorStore.settingsSection === 'compilers'" class="size-4 text-brand" />
+              <Sparkles
+                v-else-if="editorStore.settingsSection === 'ai'"
+                class="size-4 text-brand"
+              />
               <UserRound
                 v-else-if="editorStore.settingsSection === 'account'"
                 class="size-4 text-brand"
@@ -264,6 +271,9 @@ async function onRemove(coreId: BoardCoreId) {
             </div>
           </div>
         </div>
+
+        <!-- Body: AI (Phase 6, step 6.2) -->
+        <AiSettingsSection v-else-if="editorStore.settingsSection === 'ai'" />
 
         <!-- Body: Graphics (World and Custom Parts v1 F, ADR-027) -->
         <section
