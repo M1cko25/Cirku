@@ -1,6 +1,7 @@
 import type { AnyCommandDef, CommandDef, CommandGroup } from './command'
 import { addDevice, connectPins } from './commands/assist'
 import { batch, bindBatchLookup } from './commands/batch'
+import * as customParts from './commands/customParts'
 import * as host from './commands/host'
 import { getProject, getSceneGraph, getWiring } from './commands/inspect'
 import { documentOutputs } from './outputs'
@@ -112,6 +113,12 @@ export const hostCommands: readonly AnyCommandDef[] = [
   host.assertCommand,
   host.runTestSuite,
   host.getTestReport,
+  customParts.getPartSpecSchema,
+  customParts.createCustomPart,
+  customParts.validateCustomPart,
+  customParts.previewCustomPart,
+  customParts.saveCustomPartLocal,
+  customParts.uploadCustomPart,
 ] as AnyCommandDef[]
 
 /** Every command the UI, assistant and MCP server can call. */

@@ -60,9 +60,13 @@ export interface ProposedStep {
   /** For code changes: lines added and removed, and the before/after text for the diff view. */
   code?: { path: string; added: number; removed: number; before: string; after: string }
   selected: boolean
+  /** Shown but not optional (e.g. "Create part X": the draft already exists). */
+  locked?: boolean
+  /** Custom part steps: the draft this step is about (the card shows its 3D preview). */
+  partId?: string
 }
 
-export type ProposalStatus = 'pending' | 'applying' | 'applied' | 'discarded' | 'failed'
+export type ProposalStatus = 'pending' | 'applying' | 'applied' | 'undone' | 'discarded' | 'failed'
 
 export interface Proposal {
   id: string
@@ -71,6 +75,9 @@ export interface Proposal {
   /** Rule-check warnings found after applying (step 6.4). */
   warnings: CircuitProblem[]
   error?: string
+  /** Set when applied: what Undo has to take back besides the project change. */
+  projectChanged?: boolean
+  savedPartIds?: string[]
 }
 
 export interface ChatEntry {
@@ -80,6 +87,8 @@ export interface ChatEntry {
   streaming?: boolean
   error?: string
   proposal?: Proposal
+  /** Datasheets dropped on the input with this message (only names are kept in the chat). */
+  attachments?: { name: string }[]
   /** Shown as a small grey line instead of a bubble (electrical check feedback). */
   note?: boolean
 }

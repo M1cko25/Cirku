@@ -8,7 +8,12 @@ import type {
   ProposedStep,
 } from '@/types/assistant'
 import { describeStep } from './assistantSteps'
-import { buildSystemPrompt, buildTools, classifyCommand } from './assistantTools'
+import {
+  PART_MAKING_COMMANDS,
+  buildSystemPrompt,
+  buildTools,
+  classifyCommand,
+} from './assistantTools'
 import { createStreamAccumulator } from './streamAccumulator'
 
 const MAX_ROUNDS = 12
@@ -23,6 +28,8 @@ export interface TurnOptions {
   /** Messages so far, ending with the user's new message. Not changed. */
   history: ApiMessage[]
   project: () => ProjectDocument
+  /** Name of an AI part draft, for the step text "Save X to My parts". */
+  draftName?: (partId: string) => string | undefined
   onText?: (delta: string) => void
   signal?: AbortSignal
 }
@@ -37,6 +44,47 @@ export interface TurnResult {
 
 function clip(text: string): string {
   return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut off)` : text
+}
+
+/** The model sees the preview picture itself, not its base64 text. */
+function toolResult(id: string, name: string, output: unknown): ApiBlock {
+  const o = output as { base64?: unknown; mimeType?: unknown } | null
+  if (name === 'preview_custom_part' && o && typeof o.base64 === 'string') {
+    const { base64, mimeType, ...rest } = o as Record<string, unknown> & {
+      base64: string
+      mimeType: string
+    }
+    return {
+      type: 'tool_result',
+      tool_use_id: id,
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: mimeType, data: base64 } },
+        { type: 'text', text: clip(JSON.stringify(rest)) },
+      ],
+    }
+  }
+  return { type: 'tool_result', tool_use_id: id, content: clip(JSON.stringify(output)) }
+}
+
+/** A part draft the model just made becomes the card's "Create part X" line (one per part). */
+function noteCreatedPart(steps: ProposedStep[], output: unknown, mode: AssistantMode) {
+  const o = output as { partId?: string; name?: string } | null
+  if (mode !== 'suggest' || !o?.partId) return
+  const label = `Create part ${o.name ?? o.partId}`
+  const existing = steps.find((s) => s.name === 'create_custom_part' && s.partId === o.partId)
+  if (existing) existing.label = label
+  else {
+    steps.push({
+      id: `step-${steps.length + 1}`,
+      name: 'create_custom_part',
+      input: {},
+      label,
+      kind: 'part',
+      selected: true,
+      locked: true,
+      partId: o.partId,
+    })
+  }
 }
 
 function errorResult(id: string, message: string): ApiBlock {
@@ -96,6 +144,13 @@ export async function runAssistantTurn(options: TurnOptions): Promise<TurnResult
       const kind = classifyCommand(name)
       if (kind === 'blocked') {
         results.push(errorResult(id, `${name} is not available to the assistant.`))
+      } else if (kind === 'read' && mode === 'explain' && PART_MAKING_COMMANDS.has(name)) {
+        results.push(
+          errorResult(
+            id,
+            'Making a part needs Suggest mode. Tell the user to switch to Suggest mode.',
+          ),
+        )
       } else if (kind === 'change' && mode === 'explain') {
         results.push(
           errorResult(
@@ -112,13 +167,16 @@ export async function runAssistantTurn(options: TurnOptions): Promise<TurnResult
           results.push(errorResult(id, `Invalid input for ${name}: ${why ?? 'unknown'}`))
           continue
         }
-        const described = describeStep(name, call.input, project())
+        const described = describeStep(name, call.input, project(), options.draftName)
         steps.push({
           id: `step-${steps.length + 1}`,
           name,
           input: call.input,
           selected: true,
           ...described,
+          ...(name === 'save_custom_part_local'
+            ? { partId: String((call.input as { partId?: unknown }).partId) }
+            : {}),
         })
         results.push({
           type: 'tool_result',
@@ -128,11 +186,8 @@ export async function runAssistantTurn(options: TurnOptions): Promise<TurnResult
       } else {
         try {
           const result = await runner.invoke(name, call.input, { author: 'ai' })
-          results.push({
-            type: 'tool_result',
-            tool_use_id: id,
-            content: clip(JSON.stringify(result.output)),
-          })
+          results.push(toolResult(id, name, result.output))
+          if (name === 'create_custom_part') noteCreatedPart(steps, result.output, mode)
         } catch (error) {
           results.push(errorResult(id, error instanceof Error ? error.message : String(error)))
         }

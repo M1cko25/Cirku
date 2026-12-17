@@ -4,7 +4,17 @@ import type { AssistantMode, ToolDefinition } from '@/types/assistant'
 export type ToolClass = 'read' | 'change' | 'blocked'
 
 /** Commands the assistant never calls itself: it proposes changes as steps, and the user runs apps. */
-const HIDDEN = new Set(['batch', 'restore_part', 'screenshot_view'])
+const HIDDEN = new Set(['batch', 'restore_part', 'screenshot_view', 'upload_custom_part'])
+
+/** Saving a part is proposed on the card like a document change; it runs when the user applies (6.8). */
+const PROPOSED_HOST_COMMANDS = new Set(['save_custom_part_local'])
+
+/** Making a part draft needs Suggest mode (Explain only answers). The draft is not saved anywhere. */
+export const PART_MAKING_COMMANDS = new Set([
+  'create_custom_part',
+  'validate_custom_part',
+  'preview_custom_part',
+])
 
 /**
  * `read`: runs directly (inspect, observe). `change`: edits the project document, so it becomes a
@@ -13,6 +23,7 @@ const HIDDEN = new Set(['batch', 'restore_part', 'screenshot_view'])
 export function classifyCommand(name: string): ToolClass {
   const def = registry.get(name)
   if (!def || HIDDEN.has(name)) return 'blocked'
+  if (PROPOSED_HOST_COMMANDS.has(name)) return 'change'
   if (def.readOnly) return 'read'
   if (def.kind === 'document' && def.mutates) return 'change'
   return 'blocked'
@@ -23,6 +34,7 @@ export function buildTools(mode: AssistantMode): ToolDefinition[] {
   return listCommandSchemas()
     .filter((c) => {
       const kind = classifyCommand(c.name)
+      if (mode === 'explain' && PART_MAKING_COMMANDS.has(c.name)) return false
       return kind === 'read' || (kind === 'change' && mode === 'suggest')
     })
     .map((c) => {
@@ -54,6 +66,7 @@ export function buildSystemPrompt(mode: AssistantMode): string {
     ...common,
     'You are in Suggest mode. Changing tools do NOT run: each call is added to a proposed change card that the user reviews and applies, so later steps cannot see the effects of earlier ones.',
     'Therefore always give every new part an explicit id (for example "led1") and refer to that id in the wiring and property steps that follow. Order steps so each depends only on earlier steps.',
+    'To make a part the library lacks (a board like the gizDuino, a sensor module) from a datasheet the user gave: read get_part_spec_schema, call create_custom_part (for a board set basedOn to its MCU twin, e.g. "uno" for an ATmega328P/644 Uno-compatible, so Blink runs on it), fix every error validate_custom_part reports, look at preview_custom_part, then call save_custom_part_local and use the part id it needs in add_device. Only use facts from the datasheet or the user; if a pin or size is missing, say so instead of guessing. The user decides on the card; saving goes to My parts on their PC and nothing is uploaded.',
     'Prefer a few clear steps. After calling the changing tools, end with one or two sentences saying what the card does and why. If the user reports electrical warnings after applying, propose a fix.',
   ].join('\n')
 }

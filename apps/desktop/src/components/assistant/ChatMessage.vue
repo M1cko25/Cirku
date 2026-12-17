@@ -50,7 +50,16 @@ async function copy(text: string, index: number) {
         entry.role === 'user' ? 'bg-brand text-white' : 'bg-cirku-subtle text-cirku-text',
       ]"
     >
-      <template v-if="entry.role === 'user'">{{ entry.text }}</template>
+      <template v-if="entry.role === 'user'">
+        <span
+          v-for="a in entry.attachments ?? []"
+          :key="a.name"
+          class="mb-1 block truncate rounded bg-white/20 px-1.5 py-0.5 text-[10.5px]"
+          data-testid="message-attachment"
+          >PDF · {{ a.name }}</span
+        >
+        {{ entry.text }}
+      </template>
       <template v-else>
         <template v-for="(block, i) in blocks" :key="i">
           <p v-if="block.kind === 'prose'" class="whitespace-pre-wrap">

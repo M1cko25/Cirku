@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { usePlatform } from '@cirku/ui'
-import { PanelRightClose, Send, Sparkles, Square, SquarePen, X } from '@lucide/vue'
+import { FileText, PanelRightClose, Send, Sparkles, Square, SquarePen, X } from '@lucide/vue'
 import ChatMessage from '@/components/assistant/ChatMessage.vue'
 import { Button } from '@/components/ui/button'
 import { CHIP_LABELS } from '@/services/ai/contextBuilder'
+import { readDroppedDatasheet } from '@/services/ai/datasheet'
 import { useAiSettingsStore } from '@/stores/aiSettings'
 import { useAssistantStore } from '@/stores/assistant'
 import { useEditorStore } from '@/stores/editor'
@@ -40,6 +41,7 @@ watch(
 )
 
 async function submit(text = input.value) {
+  if (!text.trim() && assistant.attachment) text = 'Make a part from this datasheet.'
   if (!text.trim() || assistant.busy) return
   input.value = ''
   await assistant.send(platform, text)
@@ -49,6 +51,29 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     void submit()
+  }
+}
+
+const dropNotice = ref<string | null>(null)
+const dragging = ref(false)
+
+/** A PDF dropped on the input is read as a datasheet; a link is not fetched (step 6.8). */
+async function onDrop(e: DragEvent) {
+  dragging.value = false
+  if (!e.dataTransfer) return
+  const dropped = await readDroppedDatasheet({
+    files: e.dataTransfer.files,
+    getData: (type) => e.dataTransfer?.getData(type) ?? '',
+  })
+  if (dropped.kind === 'pdf') {
+    assistant.attachDatasheet({ name: dropped.name, base64: dropped.base64 })
+    dropNotice.value =
+      assistant.mode === 'suggest' ? null : 'Switch to Suggest mode to make a part from it.'
+  } else if (dropped.kind === 'link') {
+    dropNotice.value =
+      'Cirku does not open links. Paste the pin table or the text of the datasheet into the message instead.'
+  } else {
+    dropNotice.value = dropped.message
   }
 }
 
@@ -185,14 +210,43 @@ function openAiSettings() {
             <option v-for="c in missingChips" :key="c" :value="c">{{ CHIP_LABELS[c] }}</option>
           </select>
         </div>
+        <div v-if="assistant.attachment" class="mb-1.5" data-testid="datasheet-chip">
+          <span
+            class="inline-flex max-w-full items-center gap-1 rounded-full bg-cirku-subtle px-2 py-0.5 text-[10.5px] text-cirku-text"
+          >
+            <FileText class="size-3 shrink-0" />
+            <span class="truncate">{{ assistant.attachment.name }}</span>
+            <button
+              type="button"
+              aria-label="Remove datasheet"
+              class="text-cirku-muted hover:text-cirku-text"
+              @click="assistant.attachDatasheet(null)"
+            >
+              <X class="size-3" />
+            </button>
+          </span>
+        </div>
+        <p
+          v-if="dropNotice"
+          class="mb-1.5 text-[10.5px] text-cirku-muted"
+          data-testid="drop-notice"
+        >
+          {{ dropNotice }}
+        </p>
         <div class="flex items-end gap-1.5">
           <textarea
             v-model="input"
             rows="2"
-            placeholder="Ask the assistant…"
-            class="min-h-12 flex-1 resize-none rounded-md border border-cirku-border bg-cirku-panel p-2 text-xs text-cirku-text outline-none focus:border-brand"
+            placeholder="Ask the assistant… (drop a PDF datasheet here)"
+            :class="[
+              'min-h-12 flex-1 resize-none rounded-md border bg-cirku-panel p-2 text-xs text-cirku-text outline-none focus:border-brand',
+              dragging ? 'border-brand' : 'border-cirku-border',
+            ]"
             data-testid="assistant-input"
             @keydown="onKey"
+            @dragover.prevent="dragging = true"
+            @dragleave="dragging = false"
+            @drop.prevent="void onDrop($event)"
           />
           <Button
             v-if="assistant.busy"
@@ -207,7 +261,7 @@ function openAiSettings() {
             v-else
             size="icon"
             aria-label="Send"
-            :disabled="!input.trim()"
+            :disabled="!input.trim() && !assistant.attachment"
             data-testid="assistant-send"
             @click="void submit()"
           >

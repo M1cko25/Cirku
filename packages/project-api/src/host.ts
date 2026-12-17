@@ -4,6 +4,9 @@
  * Plain JSON in and out: no Vue, no DOM, no bigint.
  */
 
+import type { PartManifest } from '@cirku/parts'
+import type { CustomPartDraftData } from './customParts'
+
 export interface PartSummary {
   id: string
   name: string
@@ -79,7 +82,28 @@ export type WorldEventInput =
   | { kind: 'cut_wifi_link'; boardId: string; cut: boolean }
   | { kind: 'send_serial'; boardId: string; text: string }
 
+/** Answer to "upload this custom part" (step 6.8): the app never uploads without the user's click. */
+export type CustomPartUploadRequest =
+  | { status: 'not_signed_in' }
+  | { status: 'no_such_part' }
+  | { status: 'waiting_for_user'; message: string }
+
 export interface ProjectHost {
+  /** Library parts plus the user's custom parts (for "based on" and id checks). */
+  partLibrary(): ReadonlyMap<string, PartManifest>
+  /** Custom part drafts live for the session; nothing is saved until save_custom_part_local. */
+  getCustomPartDraft(partId: string): CustomPartDraftData | null
+  putCustomPartDraft(draft: CustomPartDraftData): void
+  /** Save a valid draft to My parts, the same way the Part Builder does. */
+  saveCustomPartLocal(
+    draft: CustomPartDraftData,
+  ): Promise<{ partId: string; name: string; replaced: boolean }>
+  /** Open My parts for the user to click Upload. Never uploads by itself. */
+  requestCustomPartUpload(
+    partId: string,
+    visibility: 'private' | 'unlisted' | 'public',
+  ): Promise<CustomPartUploadRequest>
+
   listParts(query?: { category?: string; search?: string }): PartSummary[]
   getPartDatasheet(partId: string): PartDatasheet | null
 

@@ -10,6 +10,9 @@ updated: 2026-12-17
 **Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
+2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 step 6.8 done** (AI-made custom parts + section C), ADR-061/062, branch `phase-6/ai-parts`. Six new project-api commands (`get_part_spec_schema`, `create_custom_part`, `validate_custom_part`, `preview_custom_part`, `save_custom_part_local`, `upload_custom_part`); headless PNG preview; assistant Suggest mode takes a dropped PDF datasheet, shows a turntable preview with pin labels on the card, Apply saves to My parts (Undo removes it); upload only opens My parts, the user clicks. Eval passes headless with a scripted model (gizDuino as an Uno twin, Blink toggles L13). Not tried in the app, with the real API or a real datasheet. Next in Phase 6: 6.7 (eval via MCP). Details in [[Handoff Log]].
+
+Before that:
 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 step 6.5 done** (local MCP server + Connect an AI app dialog), ADR-060, branch `phase-6/mcp`. `cirku mcp` (same exe, stdio) relays to the running app over a loopback socket with a per-session token file; tools are the project-api commands (author `ai`, read-only by default, rate-limited compile/run); end-to-end test through the real bridge passes. Not tried with real Claude Desktop / Claude Code yet. Next in Phase 6: 6.7 (eval), 6.8 (custom parts). Details in [[Handoff Log]].
 
 Before that:
