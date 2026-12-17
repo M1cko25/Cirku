@@ -1,15 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RotateCcw } from '@lucide/vue'
-import {
-  getPropertyMeta,
-  type BooleanPropertyMeta,
-  type ChoicePropertyMeta,
-  type ColorPropertyMeta,
-  type NumberPropertyMeta,
-  type PropertyMeta,
-  type ReadOnlyPropertyMeta,
-} from '@cirku/parts'
+import { Eye, EyeOff, RotateCcw } from '@lucide/vue'
+import { getPropertyMeta, type PropertyMeta, type ReadOnlyPropertyMeta } from '@cirku/parts'
 import type { PartInstance } from '@cirku/project-format'
 import {
   Select,
@@ -25,6 +17,7 @@ import {
   parsePropertyNumber,
 } from '@/services/propertyUnits'
 import { useProjectStore } from '@/stores/project'
+import { useSimulationStore } from '@/stores/simulation'
 
 const props = defineProps<{
   part: PartInstance
@@ -36,10 +29,14 @@ const props = defineProps<{
 }>()
 
 const projectStore = useProjectStore()
+const simStore = useSimulationStore()
+
+/** Parts whose settings are only read when a run starts (Wi-Fi router): locked while running. */
+const LOCKED_WHILE_RUNNING_PART_IDS = ['wifi_router']
 
 interface EditablePropertyRow {
   key: string
-  meta: NumberPropertyMeta | ChoicePropertyMeta | BooleanPropertyMeta | ColorPropertyMeta
+  meta: Exclude<PropertyMeta, ReadOnlyPropertyMeta>
   defaultValue: unknown
   value: unknown
   isOverridden: boolean
@@ -123,6 +120,71 @@ const propertyRows = computed(() => {
 
   return { editable, readOnly }
 })
+
+/** Text rows are always locked while running; router settings are locked as a whole. */
+function isRowLocked(row: EditablePropertyRow): boolean {
+  if (!simStore.isEditingLocked) return false
+  return row.meta.kind === 'text' || LOCKED_WHILE_RUNNING_PART_IDS.includes(props.part.partId)
+}
+
+const textDrafts = ref<Record<string, string>>({})
+const revealed = ref<Record<string, boolean>>({})
+
+function syncTextDrafts() {
+  const next: Record<string, string> = {}
+  for (const row of propertyRows.value.editable) {
+    if (row.meta.kind === 'text') next[row.key] = String(row.value ?? '')
+  }
+  textDrafts.value = next
+}
+
+watch(
+  () => [props.part.id, props.part.properties, props.manifestProperties],
+  () => syncTextDrafts(),
+  { immediate: true, deep: true },
+)
+
+watch(
+  () => props.part.id,
+  () => {
+    revealed.value = {}
+  },
+)
+
+function onTextInput(key: string, value: string) {
+  textDrafts.value = { ...textDrafts.value, [key]: value }
+}
+
+function commitText(row: EditablePropertyRow) {
+  if (row.meta.kind !== 'text') return
+  if (isRowLocked(row)) {
+    syncTextDrafts()
+    return
+  }
+  let next = textDrafts.value[row.key] ?? ''
+  if (!row.meta.secret) next = next.trim()
+  if (row.meta.maxLength !== undefined) next = next.slice(0, row.meta.maxLength)
+  if (!next && !row.meta.allowEmpty) {
+    syncTextDrafts()
+    return
+  }
+  textDrafts.value = { ...textDrafts.value, [row.key]: next }
+  if (next === row.value) return
+  projectStore.run('set_part_property', {
+    id: props.part.id,
+    key: row.key,
+    value: valuesEqual(next, row.defaultValue) ? null : next,
+  })
+}
+
+function revertText(row: EditablePropertyRow, event: KeyboardEvent) {
+  textDrafts.value = { ...textDrafts.value, [row.key]: String(row.value ?? '') }
+  ;(event.target as HTMLInputElement | null)?.blur()
+}
+
+function toggleReveal(key: string) {
+  revealed.value = { ...revealed.value, [key]: !revealed.value[key] }
+}
 
 const numberDrafts = ref<Record<string, string>>({})
 const numberInvalid = ref<Record<string, boolean>>({})
@@ -259,8 +321,9 @@ function resetProperty(key: string) {
             :value="numberDrafts[row.key] ?? ''"
             :aria-label="row.meta.label"
             :aria-invalid="Boolean(numberInvalid[row.key])"
+            :disabled="isRowLocked(row)"
             :class="[
-              'h-7 w-[112px] shrink-0 rounded-md border bg-cirku-panel px-2 text-right font-mono text-xs transition-colors outline-none',
+              'h-7 w-[112px] shrink-0 rounded-md border bg-cirku-panel px-2 text-right font-mono text-xs transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-60',
               numberInvalid[row.key]
                 ? 'border-status-error bg-red-50/70 text-status-error focus:border-status-error focus:ring-2 focus:ring-status-error/20'
                 : 'border-cirku-border text-cirku-text focus:border-brand focus:ring-2 focus:ring-brand/15',
@@ -275,6 +338,7 @@ function resetProperty(key: string) {
           <div v-else-if="row.meta.kind === 'choice'" class="w-[126px] shrink-0">
             <Select
               :model-value="String(row.value)"
+              :disabled="isRowLocked(row)"
               @update:model-value="commitChoice(row, $event)"
             >
               <SelectTrigger :aria-label="row.meta.label">
@@ -293,8 +357,43 @@ function resetProperty(key: string) {
             v-else-if="row.meta.kind === 'boolean'"
             :model-value="Boolean(row.value)"
             :aria-label="row.meta.label"
+            :disabled="isRowLocked(row)"
             @update:model-value="commitBoolean(row, $event)"
           />
+
+          <!-- Text (SSID) and secret text (password, masked with a reveal toggle) -->
+          <div
+            v-else-if="row.meta.kind === 'text'"
+            class="flex h-7 w-[140px] shrink-0 items-center rounded-md border border-cirku-border bg-cirku-panel transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"
+          >
+            <input
+              :type="row.meta.secret && !revealed[row.key] ? 'password' : 'text'"
+              :value="textDrafts[row.key] ?? ''"
+              :aria-label="row.meta.label"
+              :maxlength="row.meta.maxLength"
+              :disabled="isRowLocked(row)"
+              :title="isRowLocked(row) ? 'Stop the simulation to edit' : undefined"
+              :placeholder="row.meta.allowEmpty ? 'None' : undefined"
+              autocomplete="off"
+              spellcheck="false"
+              class="h-full w-full min-w-0 bg-transparent px-2 font-mono text-xs text-cirku-text outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              @input="onTextInput(row.key, ($event.target as HTMLInputElement).value)"
+              @keydown.enter="($event.target as HTMLInputElement).blur()"
+              @keydown.esc.prevent="revertText(row, $event)"
+              @blur="commitText(row)"
+            />
+            <button
+              v-if="row.meta.secret"
+              type="button"
+              :aria-label="revealed[row.key] ? `Hide ${row.meta.label}` : `Show ${row.meta.label}`"
+              :aria-pressed="Boolean(revealed[row.key])"
+              class="inline-flex size-6 shrink-0 items-center justify-center rounded text-cirku-muted hover:text-cirku-text"
+              @click="toggleReveal(row.key)"
+            >
+              <EyeOff v-if="revealed[row.key]" class="size-3.5" />
+              <Eye v-else class="size-3.5" />
+            </button>
+          </div>
 
           <!-- LED color swatches -->
           <div
@@ -332,6 +431,7 @@ function resetProperty(key: string) {
           <button
             type="button"
             :aria-label="`Reset ${row.meta.label} to default`"
+            :disabled="isRowLocked(row)"
             class="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline focus:outline-none"
             @click="resetProperty(row.key)"
           >

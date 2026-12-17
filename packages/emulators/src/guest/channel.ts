@@ -120,6 +120,36 @@ export class GuestChannelHost {
     return read(this.#sab)
   }
 
+  /**
+   * Like `waitRequest`, but yields to the event loop while it waits. A browser cannot start a
+   * worker created by a thread that is blocked in `Atomics.wait`, so the first request (the boot)
+   * must be awaited this way. Resolves `false` after `timeoutMs` of wall time.
+   */
+  async waitRequestAsync(timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs
+    const waitAsync = (
+      Atomics as unknown as {
+        waitAsync?: (
+          a: Int32Array,
+          i: number,
+          v: number,
+          t: number,
+        ) => { async: boolean; value: unknown }
+      }
+    ).waitAsync
+    while (Atomics.load(this.#i32, TURN) !== TURN_HOST) {
+      const left = deadline - Date.now()
+      if (left <= 0) return false
+      if (waitAsync) {
+        const result = waitAsync(this.#i32, TURN, TURN_GUEST, left)
+        if (result.async) await result.value
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(left, 5)))
+      }
+    }
+    return true
+  }
+
   reply(message: GuestMessage): void {
     write(this.#sab, message)
     Atomics.store(this.#i32, TURN, TURN_GUEST)

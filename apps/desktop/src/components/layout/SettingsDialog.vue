@@ -15,7 +15,7 @@ import {
 import { usePlatform, type BoardCoreId } from '@cirku/ui'
 import AccountSettingsSection from '@/components/account/AccountSettingsSection.vue'
 import { GRAPHICS_SETTING_OPTIONS } from '@/services/graphicsQuality'
-import { formatDiskSize } from '@/services/toolchainService'
+import { canUpdate, formatDiskSize, isListedInSettings } from '@/services/toolchainService'
 import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
@@ -42,6 +42,9 @@ watch(
     }
   },
 )
+
+/** The old arduino-cli ESP32 core only shows while installed, so it can be removed. */
+const listedCores = computed(() => compilerStore.installedCores.filter(isListedInSettings))
 
 const totalDiskBytes = computed(() =>
   compilerStore.installedCores.reduce((sum, c) => sum + (c.installed ? c.sizeBytes : 0), 0),
@@ -189,7 +192,7 @@ async function onRemove(coreId: BoardCoreId) {
 
           <div class="divide-y divide-cirku-border rounded-lg border border-cirku-border">
             <div
-              v-for="core in compilerStore.installedCores"
+              v-for="core in listedCores"
               :key="core.id"
               class="flex items-center justify-between gap-3 px-3.5 py-3"
             >
@@ -220,6 +223,7 @@ async function onRemove(coreId: BoardCoreId) {
               <div class="flex shrink-0 items-center gap-1.5">
                 <template v-if="core.installed">
                   <button
+                    v-if="canUpdate(core.id)"
                     type="button"
                     :disabled="Boolean(compilerStore.activeCoreActionId)"
                     class="inline-flex h-7 items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-[11px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-50"

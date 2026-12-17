@@ -36,7 +36,11 @@ export interface ToolchainProgress {
   message: string
 }
 
-export type BoardCoreId = 'arduino:avr' | 'esp32:esp32' | 'rp2040:rp2040'
+/**
+ * Downloadable compilers. `cirku:zig` is Zig for ESP32 HAL builds (ADR-052); `esp32:esp32` is the
+ * old arduino-cli ESP32 core, no longer used but still listed while installed so it can be removed.
+ */
+export type BoardCoreId = 'arduino:avr' | 'esp32:esp32' | 'rp2040:rp2040' | 'cirku:zig'
 
 export interface InstalledCoreInfo {
   id: BoardCoreId
@@ -69,6 +73,8 @@ export interface CompileSketchResult {
   hex: string | null
   /** Base64 .uf2 image for RP2040 boards (they have no Intel HEX output; ADR-044). */
   uf2Base64?: string | null
+  /** Base64 WebAssembly module for the ESP32 DevKit in HAL mode (bundled Zig; ADR-046). */
+  wasmBase64?: string | null
   sizeBytes: number | null
   diagnostics: CompileDiagnostic[]
   stdout: string

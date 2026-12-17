@@ -5,9 +5,11 @@ import type { PartInstance } from '@cirku/project-format'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
+import NetworkInspectorSection from '@/components/inspector/NetworkInspectorSection.vue'
 import PartPinsSection from '@/components/inspector/PartPinsSection.vue'
 import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.vue'
 import { Separator } from '@/components/ui/separator'
+import { isWifiBoard } from '@/services/networkFormat'
 import { createDuplicatePartPayload } from '@/services/partPlacement'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
@@ -379,6 +381,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
         </div>
       </section>
 
+      <Separator class="bg-cirku-border" />
+    </template>
+
+    <!-- Wi-Fi boards: Network block (Network and Dashboard v1, section B) -->
+    <template v-if="isWifiBoard(part.partId)">
+      <NetworkInspectorSection :part="part" />
       <Separator class="bg-cirku-border" />
     </template>
 

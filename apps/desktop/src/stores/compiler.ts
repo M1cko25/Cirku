@@ -19,7 +19,12 @@ import {
   isArduinoBoardPartId,
   validateUploadedHex,
 } from '@/services/compilerService'
-import { findMissingCoreForPart, type BoardCoreRequirement } from '@/services/toolchainService'
+import {
+  findMissingCoreForPart,
+  getRequiredCoreForPart,
+  parseMissingCoreError,
+  type BoardCoreRequirement,
+} from '@/services/toolchainService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
@@ -194,6 +199,13 @@ export const useCompilerStore = defineStore('compiler', () => {
     isCompiling.value = true
     uploadError.value = null
     try {
+      // A missing or cut-off download opens the download dialog instead of a failing compile.
+      const missing = await requireCoreForCompile(platform, part.partId)
+      if (missing) {
+        throw new Error(
+          `The ${missing.displayName} compiler is not installed. Download it to compile this board.`,
+        )
+      }
       const result = await compileArduinoSketch({
         platform,
         fqbn: spec.fqbn,
@@ -233,7 +245,18 @@ export const useCompilerStore = defineStore('compiler', () => {
 
       return result
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
+      let message = err instanceof Error ? err.message : String(err)
+      const missingCore = parseMissingCoreError(message)
+      if (missingCore) {
+        // The backend found the download missing or incomplete (it cleans up a cut-off one).
+        message = missingCore.text
+        await refreshInstalledCores(platform)
+        const req = getRequiredCoreForPart(part.partId)
+        if (req) {
+          coreActionError.value = null
+          pendingCorePrompt.value = req
+        }
+      }
       const fallbackResult: CompileSketchResult = {
         success: false,
         cached: false,
@@ -335,6 +358,25 @@ export const useCompilerStore = defineStore('compiler', () => {
     }
   }
 
+  /**
+   * Before a compile: refreshes the installed list (which also cleans up cut-off installs) and,
+   * if the board needs a download that is missing, opens the download dialog, even if it was
+   * dismissed earlier. Returns the missing requirement, or null.
+   */
+  async function requireCoreForCompile(
+    platform: Platform,
+    partId: string,
+  ): Promise<BoardCoreRequirement | null> {
+    await refreshInstalledCores(platform)
+    if (installedCores.value.length === 0) return null
+    const missing = findMissingCoreForPart(partId, installedCores.value)
+    if (missing) {
+      coreActionError.value = null
+      pendingCorePrompt.value = missing
+    }
+    return missing
+  }
+
   function checkMissingCoreForPart(partId: string): boolean {
     if (installedCores.value.length === 0) return false
     const missing = findMissingCoreForPart(partId, installedCores.value)
@@ -434,6 +476,7 @@ export const useCompilerStore = defineStore('compiler', () => {
     initToolchain,
     refreshInstalledCores,
     checkMissingCoreForPart,
+    requireCoreForCompile,
     dismissCorePrompt,
     installCore,
     updateCore,

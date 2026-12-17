@@ -218,6 +218,45 @@ export const embeddedCustomPartSchema = z.object({
   cirkupartBase64: z.string().min(1),
 })
 
+/** Dashboard grid width in columns (Network and Dashboard v1 D). */
+export const DASHBOARD_COLUMNS = 12
+
+export const dashboardWidgetTypeSchema = z.enum(['gauge', 'line_chart', 'switch', 'value_tile'])
+
+/** One dashboard widget, placed on the grid in whole cells (x/w in columns, y/h in rows). */
+export const dashboardWidgetSchema = z.object({
+  id,
+  type: dashboardWidgetTypeSchema,
+  x: z
+    .number()
+    .int()
+    .min(0)
+    .max(DASHBOARD_COLUMNS - 1),
+  y: z.number().int().min(0).max(1000),
+  w: z.number().int().min(1).max(DASHBOARD_COLUMNS),
+  h: z.number().int().min(1).max(50),
+  title: z.string().max(100),
+  /** MQTT topic the widget shows (for a switch: the topic it listens to for its state). */
+  topic: z.string().max(256),
+  /** JSON payloads: dotted path of the number to show, such as `temp` or `data.raw`. */
+  field: z.string().max(128).optional(),
+  unit: z.string().max(16).optional(),
+  /** Gauge range. */
+  min: z.number().optional(),
+  max: z.number().optional(),
+  /** Line chart time window in simulated seconds. */
+  windowSec: z.number().positive().max(86400).optional(),
+  /** Switch: messages sent when turned on / off. */
+  onPayload: z.string().max(256).optional(),
+  offPayload: z.string().max(256).optional(),
+  /** Switch: topic it publishes to (its state topic `topic` is used when empty). */
+  publishTopic: z.string().max(256).optional(),
+})
+
+export const dashboardSchema = z.object({
+  widgets: z.array(dashboardWidgetSchema),
+})
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(PROJECT_SCHEMA_VERSION),
   id,
@@ -231,6 +270,8 @@ export const projectSchema = z.object({
   environment: environmentSchema,
   files: z.array(projectFileSchema),
   customParts: z.array(embeddedCustomPartSchema).optional(),
+  /** MQTT dashboard (Phase 5, step 5.6). Optional, so older files stay valid. */
+  dashboard: dashboardSchema.optional(),
 })
 
 export type Transform = z.infer<typeof transformSchema>
@@ -263,4 +304,7 @@ export type WalkingPersonRecord = z.infer<typeof walkingPersonSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>
 export type EmbeddedCustomPart = z.infer<typeof embeddedCustomPartSchema>
+export type DashboardWidgetType = z.infer<typeof dashboardWidgetTypeSchema>
+export type DashboardWidget = z.infer<typeof dashboardWidgetSchema>
+export type Dashboard = z.infer<typeof dashboardSchema>
 export type ProjectDocument = z.infer<typeof projectSchema>

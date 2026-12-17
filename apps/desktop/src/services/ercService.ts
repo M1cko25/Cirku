@@ -208,6 +208,8 @@ export function evaluateCircuitErc(
       const manifest = part ? partCatalog.get(part.partId) : undefined
       const pin = findManifestPin(manifest, ref.pinId)
       if (!pin || pin.type === 'gnd') continue
+      // An input (e.g. a relay module's IN) is rated for its voltage but never drives it.
+      if (pin.direction === 'input') continue
       // A bench supply can output anything up to its maximum: use its set voltage instead.
       const capable =
         part && ref.pinId === BENCH_SUPPLY_POSITIVE_PIN && isBenchSupplyManifest(manifest)

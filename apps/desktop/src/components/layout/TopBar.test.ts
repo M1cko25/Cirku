@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMockPlatform, PlatformKey, type Platform } from '@cirku/ui'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import TopBar from './TopBar.vue'
@@ -123,5 +124,19 @@ describe('TopBar', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[aria-label="Simulation clock"]').text()).toBe('00:00.000')
     expect(undoBtn.attributes('disabled')).toBeUndefined()
+  })
+
+  it('offers 3D, Breadboard, Split and Dashboard in the view switch', async () => {
+    const editorStore = useEditorStore()
+    const wrapper = mountTopBar()
+    const group = wrapper.get('[aria-label="Viewport view mode"]')
+    expect(group.findAll('button').map((b) => b.text())).toEqual([
+      '3D',
+      'Breadboard',
+      'Split',
+      'Dashboard',
+    ])
+    await group.findAll('button')[3]!.trigger('click')
+    expect(editorStore.viewMode).toBe('dashboard')
   })
 })

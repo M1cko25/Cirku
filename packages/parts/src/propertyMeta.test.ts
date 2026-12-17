@@ -98,6 +98,19 @@ describe('propertyMeta', () => {
     }
   })
 
+  it('makes the Wi-Fi router SSID and password editable text (password secret)', () => {
+    expect(getPropertyMeta('ssid', 'Cirku')).toMatchObject({
+      kind: 'text',
+      label: 'Network name (SSID)',
+    })
+    const password = getPropertyMeta('password', '')
+    expect(password).toMatchObject({ kind: 'text', secret: true, allowEmpty: true })
+    expect(READ_ONLY_PROPERTY_KEYS).not.toContain('ssid')
+    expect(READ_ONLY_PROPERTY_KEYS).not.toContain('password')
+    // A non-string value is shown read-only.
+    expect(getPropertyMeta('ssid', 42)).toEqual({ kind: 'read-only', label: 'Network name (SSID)' })
+  })
+
   it('falls back to a plain read-only row for unknown keys', () => {
     expect(humanizePropertyKey('custom_gain_db')).toBe('Custom gain db')
     expect(getPropertyMeta('totally_unknown_key', 42)).toEqual({

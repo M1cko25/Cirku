@@ -261,6 +261,36 @@ print("got", got)
     expect(pi.exited?.code).toBe(0)
   }, 120_000)
 
+  it('paho-mqtt: loop_start reconnects after a router outage, like paho', () => {
+    const { pi, run, net, broker } = networked(`
+import paho.mqtt.client as mqtt
+import time
+
+def on_connect(client, userdata, flags, reason_code, properties):
+    print("connected", reason_code)
+
+c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="pi-1")
+c.on_connect = on_connect
+c.connect("broker.cirku.local", 1883, 30)
+c.loop_start()
+n = 0
+while True:
+    n += 1
+    c.publish("home/n", str(n))
+    time.sleep(0.5)
+`)
+    run(1500)
+    net.setAccessPointEnabled('router', false)
+    run(2000)
+    const before = broker.topics().find((t) => t.topic === 'home/n')!
+    const lastBefore = utf8Decode(before.payload)
+    net.setAccessPointEnabled('router', true)
+    run(4000)
+    const after = utf8Decode(broker.topics().find((t) => t.topic === 'home/n')!.payload)
+    expect(pi.stdout.join('\n').match(/connected Success/g)).toHaveLength(2)
+    expect(Number(after)).toBeGreaterThan(Number(lastBefore))
+  }, 120_000)
+
   it('requests: GET and POST to the HTTP mock; sockets: TCP echo', () => {
     const { pi, run, net, http } = networked(`
 import requests, socket

@@ -1,0 +1,541 @@
+{
+  "schemaVersion": 1,
+  "id": "phase5-demo",
+  "name": "Phase 5 demo: smart room",
+  "createdAt": "2026-12-17T00:00:00.000Z",
+  "updatedAt": "2026-12-17T00:00:00.000Z",
+  "parts": [
+    {
+      "id": "router-1",
+      "partId": "wifi_router",
+      "name": "Wi-Fi router",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -0.35
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "ssid": "Home",
+        "password": "secret"
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "esp-1",
+      "partId": "esp32_devkit_v1",
+      "name": "ESP32 gateway",
+      "transform": {
+        "position": [
+          0.3,
+          0,
+          0.05
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "uno-1",
+      "partId": "uno",
+      "name": "Uno sensor",
+      "transform": {
+        "position": [
+          0.3,
+          0,
+          0.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "pico-1",
+      "partId": "pico",
+      "name": "Pico sensor",
+      "transform": {
+        "position": [
+          -0.3,
+          0,
+          0.3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "pi-1",
+      "partId": "pi4b",
+      "name": "Pi 4 gateway",
+      "transform": {
+        "position": [
+          -0.3,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "btn-1",
+      "partId": "button_6x6",
+      "name": "Button",
+      "transform": {
+        "position": [
+          -0.45,
+          0,
+          -0.15
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "relay-1",
+      "partId": "relay_1ch",
+      "name": "Relay",
+      "transform": {
+        "position": [
+          -0.15,
+          0,
+          -0.18
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "bb-1",
+      "partId": "breadboard_170",
+      "name": "Mini breadboard",
+      "transform": {
+        "position": [
+          0.32,
+          0,
+          0.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "r-top",
+      "partId": "resistor",
+      "name": "R1 1k",
+      "transform": {
+        "position": [
+          0.26,
+          0,
+          0.14
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "resistance": 1000
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "r-bottom",
+      "partId": "resistor",
+      "name": "R2 2k",
+      "transform": {
+        "position": [
+          0.38,
+          0,
+          0.14
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "resistance": 2000
+      },
+      "pinLabels": {}
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev-esp",
+      "partInstanceId": "esp-1",
+      "language": "arduino",
+      "mainFile": "esp-1/sketch.ino"
+    },
+    {
+      "id": "dev-uno",
+      "partInstanceId": "uno-1",
+      "language": "arduino",
+      "mainFile": "uno-1/sketch.ino"
+    },
+    {
+      "id": "dev-pico",
+      "partInstanceId": "pico-1",
+      "language": "arduino",
+      "mainFile": "pico-1/sketch.ino"
+    },
+    {
+      "id": "dev-pi",
+      "partInstanceId": "pi-1",
+      "language": "python",
+      "mainFile": "pi-1/main.py"
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-1",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D1"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "a3"
+      },
+      "color": "#f59e0b",
+      "bends": []
+    },
+    {
+      "id": "wire-2",
+      "from": {
+        "partInstanceId": "r-top",
+        "pinId": "1"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "b3"
+      },
+      "color": "#f59e0b",
+      "bends": []
+    },
+    {
+      "id": "wire-3",
+      "from": {
+        "partInstanceId": "r-top",
+        "pinId": "2"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "b8"
+      },
+      "color": "#f59e0b",
+      "bends": []
+    },
+    {
+      "id": "wire-4",
+      "from": {
+        "partInstanceId": "esp-1",
+        "pinId": "RX2"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "a8"
+      },
+      "color": "#f59e0b",
+      "bends": []
+    },
+    {
+      "id": "wire-5",
+      "from": {
+        "partInstanceId": "r-bottom",
+        "pinId": "1"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "c8"
+      },
+      "color": "#f59e0b",
+      "bends": []
+    },
+    {
+      "id": "wire-6",
+      "from": {
+        "partInstanceId": "r-bottom",
+        "pinId": "2"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "b13"
+      },
+      "color": "#111827",
+      "bends": []
+    },
+    {
+      "id": "wire-7",
+      "from": {
+        "partInstanceId": "esp-1",
+        "pinId": "GND_1"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "a13"
+      },
+      "color": "#111827",
+      "bends": []
+    },
+    {
+      "id": "wire-8",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "GND_1"
+      },
+      "to": {
+        "partInstanceId": "esp-1",
+        "pinId": "GND_2"
+      },
+      "color": "#111827",
+      "bends": []
+    },
+    {
+      "id": "wire-9",
+      "from": {
+        "partInstanceId": "pico-1",
+        "pinId": "GP0"
+      },
+      "to": {
+        "partInstanceId": "pi-1",
+        "pinId": "GPIO15"
+      },
+      "color": "#f59e0b",
+      "bends": []
+    },
+    {
+      "id": "wire-10",
+      "from": {
+        "partInstanceId": "pico-1",
+        "pinId": "GND_1"
+      },
+      "to": {
+        "partInstanceId": "pi-1",
+        "pinId": "GND_2"
+      },
+      "color": "#111827",
+      "bends": []
+    },
+    {
+      "id": "wire-11",
+      "from": {
+        "partInstanceId": "pi-1",
+        "pinId": "GPIO2"
+      },
+      "to": {
+        "partInstanceId": "btn-1",
+        "pinId": "1"
+      },
+      "color": "#3b82f6",
+      "bends": []
+    },
+    {
+      "id": "wire-12",
+      "from": {
+        "partInstanceId": "btn-1",
+        "pinId": "3"
+      },
+      "to": {
+        "partInstanceId": "pi-1",
+        "pinId": "GND_1"
+      },
+      "color": "#111827",
+      "bends": []
+    },
+    {
+      "id": "wire-13",
+      "from": {
+        "partInstanceId": "pi-1",
+        "pinId": "5V_1"
+      },
+      "to": {
+        "partInstanceId": "relay-1",
+        "pinId": "VCC"
+      },
+      "color": "#ef4444",
+      "bends": []
+    },
+    {
+      "id": "wire-14",
+      "from": {
+        "partInstanceId": "pi-1",
+        "pinId": "GND_3"
+      },
+      "to": {
+        "partInstanceId": "relay-1",
+        "pinId": "GND"
+      },
+      "color": "#111827",
+      "bends": []
+    },
+    {
+      "id": "wire-15",
+      "from": {
+        "partInstanceId": "pi-1",
+        "pinId": "GPIO17"
+      },
+      "to": {
+        "partInstanceId": "relay-1",
+        "pinId": "IN"
+      },
+      "color": "#22c55e",
+      "bends": []
+    }
+  ],
+  "scene": {
+    "camera": {
+      "preset": "orbit",
+      "position": [
+        0.35,
+        0.3,
+        0.35
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gridSnapM": 0.005
+  },
+  "environment": {
+    "temperatureC": 25,
+    "humidityPct": 50,
+    "lightLux": 300
+  },
+  "files": [
+    {
+      "path": "esp-1/sketch.ino",
+      "content": "// Cirku Phase 5 exit-gate fixture (ESP32 HAL): publishes its potentiometer (GPIO34) to\n// home/esp32 every second and forwards each line an Uno sends to Serial2 (RX2) to home/uno.\n// Build: node packages/esp32-hal/build.mjs esp32-gateway.ino -o ../esp32-gateway.wasm\n#include <WiFi.h>\n#include <PubSubClient.h>\n\nWiFiClient net;\nPubSubClient mqtt(net);\nunsigned long lastPublish = 0;\nString line;\n\nvoid setup() {\n  Serial.begin(115200);\n  Serial2.begin(9600);\n  WiFi.begin(\"Home\", \"secret\");\n  while (WiFi.status() != WL_CONNECTED) delay(100);\n  mqtt.setServer(\"broker.cirku.local\", 1883);\n}\n\nvoid loop() {\n  if (!mqtt.connected()) {\n    if (mqtt.connect(\"esp32-gateway\")) Serial.println(\"mqtt connected\");\n    else delay(500);\n    return;\n  }\n  mqtt.loop();\n  while (Serial2.available()) {\n    char c = (char)Serial2.read();\n    if (c == '\\n') {\n      line.trim();\n      if (line.length() > 0) {\n        mqtt.publish(\"home/uno\", line.c_str());\n        Serial.printf(\"fwd %s\\n\", line.c_str());\n      }\n      line = \"\";\n    } else {\n      line += c;\n    }\n  }\n  if (millis() - lastPublish >= 1000) {\n    lastPublish = millis();\n    String payload = String(\"{\\\"raw\\\":\") + analogRead(34) + \"}\";\n    mqtt.publish(\"home/esp32\", payload.c_str());\n  }\n}\n"
+    },
+    {
+      "path": "uno-1/sketch.ino",
+      "content": "// Cirku Phase 5 exit-gate fixture (Uno): sends a JSON reading of A0 over Serial (TX = D1)\n// every 700 ms; the ESP32 gateway forwards it to MQTT.\nint n = 0;\n\nvoid setup() {\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int a0 = analogRead(A0);\n  Serial.print(\"{\\\"n\\\":\");\n  Serial.print(n++);\n  Serial.print(\",\\\"a0\\\":\");\n  Serial.print(a0);\n  Serial.println(\"}\");\n  delay(700);\n}\n"
+    },
+    {
+      "path": "pico-1/sketch.ino",
+      "content": "// Cirku Phase 5 exit-gate fixture (Pico): sends a JSON reading of GP26 (ADC0) over Serial1\n// (UART0, TX = GP0) every 600 ms; a Raspberry Pi reads it on /dev/serial0 and forwards it.\nint n = 0;\n\nvoid setup() {\n  Serial1.begin(9600);\n  pinMode(LED_BUILTIN, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED_BUILTIN, n % 2);\n  Serial1.print(\"{\\\"n\\\":\");\n  Serial1.print(n++);\n  Serial1.print(\",\\\"adc\\\":\");\n  Serial1.print(analogRead(26));\n  Serial1.println(\"}\");\n  delay(600);\n}\n"
+    },
+    {
+      "path": "pi-1/main.py",
+      "content": "# Pi 4 gateway: Pico readings from /dev/serial0 -> MQTT, button toggles the relay.\nimport serial\nimport paho.mqtt.client as mqtt\nfrom gpiozero import Button, OutputDevice\n\nrelay = OutputDevice(17)\nbutton = Button(2)\nclient = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=\"pi-gateway\")\n\ndef report():\n    client.publish(\"home/relay\", \"ON\" if relay.value else \"OFF\", retain=True)\n\ndef on_connect(c, userdata, flags, reason_code, properties):\n    print(\"connected to broker:\", reason_code)\n    c.subscribe(\"home/relay/set\")\n\ndef on_message(c, userdata, msg):\n    relay.on() if msg.payload == b\"ON\" else relay.off()\n    report()\n\ndef pressed():\n    relay.toggle()\n    print(\"button -> relay\", \"ON\" if relay.value else \"OFF\")\n    report()\n\nbutton.when_pressed = pressed\nclient.on_connect = on_connect\nclient.on_message = on_message\nclient.connect(\"broker.cirku.local\", 1883, 30)\nclient.loop_start()\n\nport = serial.Serial(\"/dev/serial0\", 9600, timeout=0.1)\nwhile True:\n    line = port.readline().decode().strip()\n    if line:\n        print(\"pico:\", line)\n        client.publish(\"home/pico\", line)\n"
+    }
+  ],
+  "dashboard": {
+    "widgets": [
+      {
+        "id": "w-esp",
+        "type": "gauge",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 3,
+        "title": "ESP32 sensor",
+        "topic": "home/esp32",
+        "field": "raw",
+        "min": 0,
+        "max": 4095
+      },
+      {
+        "id": "w-uno",
+        "type": "value_tile",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2,
+        "title": "Uno A0",
+        "topic": "home/uno",
+        "field": "a0"
+      },
+      {
+        "id": "w-pico",
+        "type": "line_chart",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 3,
+        "title": "Pico reading #",
+        "topic": "home/pico",
+        "field": "n",
+        "windowSec": 30
+      },
+      {
+        "id": "w-relay",
+        "type": "switch",
+        "x": 3,
+        "y": 2,
+        "w": 3,
+        "h": 2,
+        "title": "Relay",
+        "topic": "home/relay",
+        "onPayload": "ON",
+        "offPayload": "OFF",
+        "publishTopic": "home/relay/set"
+      }
+    ]
+  }
+}

@@ -11,6 +11,9 @@ import type {
   ToolchainStatus,
 } from './types'
 
+/** `ESP32_HAL_FQBN` in apps/desktop compilerService.ts (the ESP32 DevKit in HAL mode). */
+const MOCK_ESP32_HAL_FQBN = 'cirku:esp32hal:devkit'
+
 export interface MockPlatformOptions extends Partial<Platform> {
   /** Initial virtual project files for tests or dev:web sessions. */
   initialFiles?: Record<string, string>
@@ -64,6 +67,15 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       sizeBytes: 0,
       bundled: false,
       approxDownloadMb: 210,
+    },
+    {
+      id: 'cirku:zig',
+      name: 'ESP32 compiler (Zig 0.17.1)',
+      version: null,
+      installed: false,
+      sizeBytes: 0,
+      bundled: false,
+      approxDownloadMb: 100,
     },
   ]
 
@@ -238,7 +250,9 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
       })
       target.installed = true
       target.version =
-        coreId === 'esp32:esp32' ? '3.1.1' : coreId === 'rp2040:rp2040' ? '4.4.0' : '1.8.6'
+        { 'esp32:esp32': '3.1.1', 'rp2040:rp2040': '3.9.5', 'cirku:zig': '0.17.1' }[
+          coreId as string
+        ] ?? '1.8.6'
       target.sizeBytes = target.approxDownloadMb * 1024 * 1024
       emitProgress({
         stage: 'ready',
@@ -278,6 +292,20 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
     async compileSketch(request: CompileSketchRequest): Promise<CompileSketchResult> {
       const diagnostics: CompileDiagnostic[] = []
       const sketchFile = request.sketchName ?? 'sketch.ino'
+      if (request.fqbn === MOCK_ESP32_HAL_FQBN) {
+        // The ESP32 HAL compiler (Zig) runs in the desktop app only (ADR-046, ADR-052).
+        const message = 'ESP32 HAL compile needs the desktop app (it downloads the compiler).'
+        return {
+          success: false,
+          cached: false,
+          durationMs: 1,
+          hex: null,
+          sizeBytes: null,
+          diagnostics: [{ file: sketchFile, line: 1, column: 1, severity: 'error', message }],
+          stdout: '',
+          stderr: message,
+        }
+      }
       const lines = request.source.split(/\r?\n/)
       lines.forEach((line, idx) => {
         if (line.includes('#error')) {

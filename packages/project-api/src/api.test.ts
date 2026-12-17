@@ -55,11 +55,21 @@ function populated() {
     sizeM: [4, 2.6, 3.5],
     triangleCount: 1200,
   })
+  api.run('add_dashboard_widget', {
+    id: 'dw-1',
+    type: 'gauge',
+    x: 0,
+    y: 0,
+    w: 3,
+    h: 3,
+    topic: 'home/temp',
+  })
   const withDevice = {
     ...api.project,
     devices: [
       { id: 'd1', partInstanceId: 'uno-1', language: 'arduino' as const, mainFile: 'main.ino' },
     ],
+    files: [{ path: 'main.ino', content: 'void setup() {}' }],
   }
   return createProjectApi(withDevice)
 }
@@ -124,6 +134,7 @@ const cases: [string, Invocation][] = [
       input: { id: 'd2', partInstanceId: 'led-1', language: 'arduino', mainFile: 'led.ino' },
     },
   ],
+  ['rename_file', { name: 'rename_file', input: { from: 'main.ino', to: 'uno-1/app.ino' } }],
   ['unregister_device', { name: 'unregister_device', input: { partInstanceId: 'uno-1' } }],
   [
     'update_environment',
@@ -239,6 +250,25 @@ const cases: [string, Invocation][] = [
     },
   ],
   ['remove_model', { name: 'remove_model', input: { id: 'model-1' } }],
+  [
+    'add_dashboard_widget',
+    {
+      name: 'add_dashboard_widget',
+      input: { id: 'dw-2', type: 'switch', x: 6, y: 0, w: 3, h: 2, topic: 'home/lamp' },
+    },
+  ],
+  [
+    'update_dashboard_widget',
+    {
+      name: 'update_dashboard_widget',
+      input: { id: 'dw-1', title: 'Temp', unit: '°C', min: 0, max: 50, field: 'temp' },
+    },
+  ],
+  [
+    'move_dashboard_widget',
+    { name: 'move_dashboard_widget', input: { id: 'dw-1', x: 4, y: 2, w: 4 } },
+  ],
+  ['remove_dashboard_widget', { name: 'remove_dashboard_widget', input: { id: 'dw-1' } }],
 ]
 
 describe('commands: execute, undo, redo', () => {
@@ -288,6 +318,18 @@ describe('commands: execute, undo, redo', () => {
     api.undo()
     api.undo()
     expect(api.project).toEqual(before)
+  })
+
+  it('rename_file moves the device main file with it and refuses clashes', () => {
+    const api = populated()
+    api.run('write_file', { path: 'other.ino', content: '' })
+    api.run('rename_file', { from: 'main.ino', to: 'uno-1/app.ino' })
+    expect(api.project.files.map((f) => f.path)).toEqual(['uno-1/app.ino', 'other.ino'])
+    expect(api.project.devices[0]?.mainFile).toBe('uno-1/app.ino')
+    expect(() => api.run('rename_file', { from: 'uno-1/app.ino', to: 'other.ino' })).toThrow(
+      CommandError,
+    )
+    expect(() => api.run('rename_file', { from: 'missing.ino', to: 'x.ino' })).toThrow(CommandError)
   })
 
   it('every mutating command is covered by a test case', () => {

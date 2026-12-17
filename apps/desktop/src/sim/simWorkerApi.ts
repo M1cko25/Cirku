@@ -65,8 +65,11 @@ export function createDefaultClock(): SimRunnerClock {
 export interface SimWorkerApi {
   /** Register the snapshot listener (a `Comlink.proxy` callback over the worker boundary). */
   subscribe(listener: SimSnapshotListener): void
-  /** Build the session at t = 0 (compiled firmware, parts, wires, world). Throws on bad firmware. */
-  init(config: SimSessionConfig): number
+  /**
+   * Build the session at t = 0 (compiled firmware, parts, wires, world) and boot guest boards.
+   * Throws on bad firmware.
+   */
+  init(config: SimSessionConfig): Promise<number>
   /** Run in real time × `speed` until `pause()`. */
   run(speed: number): void
   pause(): number
@@ -174,11 +177,14 @@ export function createSimWorkerTarget(
     subscribe(next) {
       listener = next
     },
-    init(config) {
+    async init(config) {
       stopLoop()
       core?.dispose()
       core = null
-      core = new SimSessionCore(config, sessionOptions)
+      const next = new SimSessionCore(config, sessionOptions)
+      core = next
+      await next.bootGuests()
+      if (core !== next) return -1
       return emit()
     },
     run(nextSpeed) {

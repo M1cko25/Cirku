@@ -54,6 +54,16 @@ export interface ColorPropertyMeta {
   swatches: readonly LedColorSwatch[]
 }
 
+export interface TextPropertyMeta {
+  kind: 'text'
+  label: string
+  /** Shown masked with a reveal toggle (e.g. a Wi-Fi password). */
+  secret?: boolean
+  maxLength?: number
+  /** Allow an empty value (e.g. an open Wi-Fi network has no password). */
+  allowEmpty?: boolean
+}
+
 export interface ReadOnlyPropertyMeta {
   kind: 'read-only'
   label: string
@@ -66,6 +76,7 @@ export type PropertyMeta =
   | ChoicePropertyMeta
   | BooleanPropertyMeta
   | ColorPropertyMeta
+  | TextPropertyMeta
   | ReadOnlyPropertyMeta
 
 export type PropertyKind = PropertyMeta['kind']
@@ -75,10 +86,9 @@ export type PropertyKind = PropertyMeta['kind']
  * Unknown keys automatically fall back to a plain read-only row via `getPropertyMeta`.
  */
 export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
-  // --- Wi-Fi router (network, ADR-042). SSID and password are text; editing comes with the
-  // NETWORK panel (Network and Dashboard v1), shown read-only until then.
-  ssid: { kind: 'read-only', label: 'Network name (SSID)' },
-  password: { kind: 'read-only', label: 'Password' },
+  // --- Wi-Fi router (network, ADR-042; Network and Dashboard v1 section A) ---
+  ssid: { kind: 'text', label: 'Network name (SSID)', maxLength: 32 },
+  password: { kind: 'text', label: 'Password', secret: true, maxLength: 63, allowEmpty: true },
   channel: { kind: 'number', label: 'Channel', unit: '', min: 1, max: 13, integer: true },
   tx_power_dbm: { kind: 'number', label: 'Transmit power', unit: 'dBm', min: 0, max: 30 },
   enabled: { kind: 'boolean', label: 'Powered on' },
@@ -584,6 +594,9 @@ export function getPropertyMeta(key: string, defaultValue?: unknown): PropertyMe
     return { kind: 'read-only', label: meta.label, unit: meta.unit || undefined }
   }
   if (meta.kind === 'boolean' && typeof defaultValue !== 'boolean') {
+    return { kind: 'read-only', label: meta.label }
+  }
+  if (meta.kind === 'text' && typeof defaultValue !== 'string') {
     return { kind: 'read-only', label: meta.label }
   }
   if (meta.kind === 'color' && typeof defaultValue !== 'string') {
