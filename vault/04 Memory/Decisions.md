@@ -415,3 +415,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **Wi-Fi:** the boards are guest boards, so they are network stations like the ESP32 (they were already in `WIFI_BOARD_PART_IDS`); the NETWORK panel and inspector show them.
   - Language label "Arduino C++ · ESP8266 (HAL, behavioural)"; no other UI change.
 - **Consequences:** same limits as the ESP32 HAL (no PWM, `attachInterrupt`, TLS, SoftwareSerial; `Serial1` is not modelled on the ESP8266 TX-only UART). Only one UART; `ESP.restart()` does not restart. Tests: `esp8266Profile.test.ts`, `compilerService.test.ts`, `esp8266Hal.test.ts` (compiles with Zig and runs a NodeMCU blink on D1 and an ESP-01 MQTT publish; skipped when no Zig is found), Rust `esp8266_builds_define_cirku_esp8266`.
+
+## ADR-055 — AI is bring-your-own: no ai-proxy, Cirku pays nothing (Phase 6)
+- **Date:** 2026-12-17 · **Status:** accepted · **Decided by:** Mico ("goods, start phase 6 now", approving the recommendation)
+- **Context:** step 6.2 planned an `ai-proxy` Edge Function on Cirku's Supabase with per-user metering, paid by Cirku. ADR-048 removed the hosted cloud.
+- **Decision:** no `ai-proxy`. The built-in assistant calls Anthropic directly from the app with the user's own API key, stored in the OS keychain (never in the project or Supabase). Users with a Claude subscription can instead connect Claude Desktop or Claude Code over the local MCP server (6.5). Screens: [[AI Assistant and MCP v1]].
+- **Consequences:** no `ai_usage` table, metering or plan limits; the key never leaves the user's PC except to the provider. Other providers can be added later in the same settings.
