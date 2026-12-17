@@ -23,3 +23,6 @@ export const PI_TIER1_PROFILE: GuestBoardProfile = {
   syscallCostNs: 20_000n,
   bootNs: 0n,
 }
+
+/** `pip install` puts pure-Python packages here (saved with the Pi's files in the project). */
+export const PI_SITE_PACKAGES = '/home/pi/.local/lib/python3/site-packages'

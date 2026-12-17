@@ -1,5 +1,5 @@
 import type { SimDevice, SimSliceContext } from '../scheduler'
-import type { NetworkModel, TcpCallbacks, TcpConnection } from './networkModel'
+import type { NetworkModel, PacketDetail, TcpCallbacks, TcpConnection } from './networkModel'
 import { utf8Encode, utf8Length } from './utf8'
 
 /**
@@ -97,8 +97,18 @@ function summary(p: MqttPacket): string {
   }
 }
 
+function detail(p: MqttPacket): PacketDetail | undefined {
+  if (p.type !== 'PUBLISH') return undefined
+  return {
+    topic: p.topic,
+    payload: Array.from(p.payload.subarray(0, 1024)),
+    qos: p.qos,
+    retained: p.retain,
+  }
+}
+
 function sendPacket(conn: TcpConnection, p: MqttPacket): void {
-  conn.send(p, mqttPacketSize(p), { app: 'MQTT', summary: summary(p) })
+  conn.send(p, mqttPacketSize(p), { app: 'MQTT', summary: summary(p), detail: detail(p) })
 }
 
 /** Is `filter` (with `+` / `#`) valid per MQTT 3.1.1 §4.7? */

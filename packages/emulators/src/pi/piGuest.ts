@@ -1,6 +1,7 @@
 import { GuestChannelClient } from '../guest/channel'
 import type { GuestInit } from '../guest/GuestEmulator'
 import { CIRKU_BOOT_PY, CIRKU_PY_LIB, CIRKU_PYTHON_MODULES } from './python'
+import { PI_SITE_PACKAGES } from './piProfile'
 
 /**
  * Guest side of a Raspberry Pi (Tier 1, ADR-047): runs inside the Pi's own worker, loads Pyodide,
@@ -69,18 +70,20 @@ export async function runPiGuest(
   }
   const program = typeof init.program === 'string' ? init.program : decoder.decode(init.program)
   py.FS.mkdirTree('/home/pi')
-  py.FS.writeFile('/home/pi/main.py', program)
+  // The program to run is main.py unless the Terminal's `python3 <file>` picked another file.
+  if (!init.files?.['/home/pi/main.py']) py.FS.writeFile('/home/pi/main.py', program)
+  py.FS.mkdirTree(PI_SITE_PACKAGES)
 
   client.call({ op: 'ready' })
   let code = 1
   let error = ''
   try {
     py.runPython(
-      `import sys, os\nsys.path.insert(0, ${JSON.stringify(CIRKU_PY_LIB)})\nos.chdir('/home/pi')\n` +
+      `import sys, os\nsys.path.insert(0, ${JSON.stringify(CIRKU_PY_LIB)})\nsys.path.append(${JSON.stringify(PI_SITE_PACKAGES)})\nos.chdir('/home/pi')\n` +
         CIRKU_BOOT_PY.replace('CIRKU_SEED', String(init.seed >>> 0)),
     )
     const result = py.runPython(
-      `import cirku._runner\ncirku._runner.run(open('/home/pi/main.py').read(), 'main.py')`,
+      `import cirku._runner\ncirku._runner.run(${JSON.stringify(program)}, 'main.py')`,
     ) as { toJs?: () => unknown } | undefined
     const value = (result?.toJs ? result.toJs() : result) as [number, string] | undefined
     code = Number(value?.[0] ?? 0)

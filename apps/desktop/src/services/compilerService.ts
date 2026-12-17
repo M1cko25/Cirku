@@ -14,6 +14,13 @@ export interface ArduinoBoardSpec {
   readonly languageLabel: string
 }
 
+/** Builds for this FQBN go to the bundled HAL compiler instead of arduino-cli (ADR-046). */
+export const ESP32_HAL_FQBN = 'cirku:esp32hal:devkit'
+
+export function isEsp32HalFqbn(fqbn: string): boolean {
+  return fqbn === ESP32_HAL_FQBN
+}
+
 /** Arduino AVR boards supported in Phase 2 local compile & simulation. */
 export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
   uno: {
@@ -52,6 +59,15 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
     label: 'Pico',
     languageLabel: 'Arduino C++ · Pico',
   },
+  // Step 5.2: the sketch is built against the Cirku HAL into WebAssembly by the bundled compiler
+  // (ADR-046); "behavioural" fidelity. The FQBN is Cirku's own, not an arduino-cli core.
+  esp32_devkit_v1: {
+    partId: 'esp32_devkit_v1',
+    fqbn: ESP32_HAL_FQBN,
+    mcu: 'esp32-hal',
+    label: 'ESP32 DevKit',
+    languageLabel: 'Arduino C++ · ESP32 (HAL, behavioural)',
+  },
 }
 
 /**
@@ -67,6 +83,21 @@ export function isUf2Firmware(firmware: string): boolean {
 export function decodeUf2Firmware(firmware: string): Uint8Array {
   if (!isUf2Firmware(firmware)) throw new Error('Firmware is not a .uf2 image')
   const binary = atob(firmware.slice(UF2_FIRMWARE_PREFIX.length))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+/** ESP32 HAL builds produce WebAssembly; it travels as `wasm:<base64>` like a .uf2. */
+export const WASM_FIRMWARE_PREFIX = 'wasm:'
+
+export function isWasmFirmware(firmware: string): boolean {
+  return firmware.startsWith(WASM_FIRMWARE_PREFIX)
+}
+
+export function decodeWasmFirmware(firmware: string): Uint8Array {
+  if (!isWasmFirmware(firmware)) throw new Error('Firmware is not a WebAssembly module')
+  const binary = atob(firmware.slice(WASM_FIRMWARE_PREFIX.length))
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
   return bytes

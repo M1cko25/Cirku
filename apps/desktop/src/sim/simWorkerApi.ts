@@ -79,6 +79,11 @@ export interface SimWorkerApi {
   /** Queue bytes for a board's UART RX. Returns the snapshot seq, or -1 if there is no such board. */
   sendUart(boardId: string, bytes: number[]): number
   syncWorld(input: SimWorldInput): void
+  /** Network commands (Phase 5 screens); -1 when there is no network or no such node. */
+  mqttPublish(topic: string, payload: string, qos: 0 | 1, retain: boolean): number
+  setStationLinkCut(boardId: string, cut: boolean): number
+  scheduleRouterOutage(routerId: string, startNs: bigint | null, durationNs: bigint): number
+  setRouterEnabled(routerId: string, enabled: boolean): number
   dispose(): void
 }
 
@@ -219,6 +224,22 @@ export function createSimWorkerTarget(
     },
     syncWorld(input) {
       core?.syncWorld(input)
+    },
+    mqttPublish(topic, payload, qos, retain) {
+      if (!requireCore().mqttPublish(topic, payload, qos, retain)) return -1
+      return emit()
+    },
+    setStationLinkCut(boardId, cut) {
+      if (!requireCore().setStationLinkCut(boardId, cut)) return -1
+      return emit()
+    },
+    scheduleRouterOutage(routerId, startNs, durationNs) {
+      if (!requireCore().scheduleRouterOutage(routerId, startNs, durationNs)) return -1
+      return emit()
+    },
+    setRouterEnabled(routerId, enabled) {
+      if (!requireCore().setRouterEnabled(routerId, enabled)) return -1
+      return emit()
     },
     dispose() {
       stopLoop()
