@@ -1,0 +1,196 @@
+import type { CompileSketchResult, Platform } from '@cirku/ui'
+import { partCatalog, type PartManifest } from '@cirku/parts'
+import type {
+  CompileReport,
+  PartDatasheet,
+  ProjectHost,
+  SimStatusInfo,
+  WorldEventInput,
+} from '@cirku/project-api'
+import { evaluateCircuitErc } from '@/services/ercService'
+import { captureViewportThumbnail } from '@/services/viewportCapture'
+import { getEffectiveManifestCatalog, listCatalogParts } from '@/services/partsCatalog'
+import { useCompilerStore } from '@/stores/compiler'
+import { useNetworkStore } from '@/stores/network'
+import { useProjectStore } from '@/stores/project'
+import { useSimulationStore, type SimSpeed } from '@/stores/simulation'
+
+function toReport(boardId: string, r: CompileSketchResult): CompileReport {
+  return {
+    boardId,
+    ok: r.success,
+    sizeBytes: r.sizeBytes,
+    diagnostics: r.diagnostics.map((d) => ({
+      severity: d.severity,
+      file: d.file || undefined,
+      line: d.line || undefined,
+      message: d.message,
+    })),
+    summary: r.success
+      ? `Compiled${r.cached ? ' (cached)' : ''} in ${(r.durationMs / 1000).toFixed(1)} s`
+      : `${r.diagnostics.filter((d) => d.severity === 'error').length || 1} error(s)`,
+  }
+}
+
+function toDatasheet(m: PartManifest): PartDatasheet {
+  return {
+    id: m.id,
+    name: m.name,
+    category: m.category,
+    fidelity: m.fidelity,
+    properties: m.properties ?? {},
+    pins: m.pins.map((p) => ({
+      id: p.id,
+      label: p.label,
+      type: p.type,
+      voltage: p.voltage,
+      direction: p.direction,
+    })),
+  }
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
+/**
+ * The Project API's view of the running app (ADR-056): simulation, compiler, network and viewport
+ * through the Pinia stores, the same code paths the Run button and the Code tab use.
+ * Call inside a component or after Pinia is installed.
+ */
+export function createProjectHost(platform: Platform): ProjectHost {
+  const projectStore = useProjectStore()
+  const sim = useSimulationStore()
+  const compiler = useCompilerStore()
+  const network = useNetworkStore()
+
+  const status = (): SimStatusInfo => ({
+    status: sim.status,
+    speed: sim.speed,
+    simTimeSeconds: Number(sim.simTimeNs) / 1e9,
+    error: sim.lastError,
+  })
+
+  return {
+    listParts(query) {
+      const search = query?.search?.toLowerCase()
+      return listCatalogParts()
+        .map((item) => getEffectiveManifestCatalog().get(item.id))
+        .filter((m): m is PartManifest => !!m)
+        .filter((m) => !query?.category || m.category === query.category)
+        .filter((m) => !search || `${m.id} ${m.name}`.toLowerCase().includes(search))
+        .map((m) => ({ id: m.id, name: m.name, category: m.category, fidelity: m.fidelity }))
+    },
+    getPartDatasheet(partId) {
+      const manifest = getEffectiveManifestCatalog().get(partId) ?? partCatalog.get(partId)
+      return manifest ? toDatasheet(manifest) : null
+    },
+
+    async compile(boardId) {
+      return toReport(boardId, await compiler.compileBoard(platform, boardId))
+    },
+    lastCompileReport(boardId) {
+      const last = compiler.getBuildState(boardId).lastResult
+      return last ? toReport(boardId, last) : null
+    },
+
+    async start() {
+      await sim.startOrResume(platform)
+      return status()
+    },
+    pause() {
+      sim.pause()
+      return status()
+    },
+    async step() {
+      await sim.stepOnce(platform)
+      return status()
+    },
+    stop() {
+      sim.stop()
+      return status()
+    },
+    setSpeed(speed) {
+      sim.setSpeed(speed as SimSpeed)
+      return status()
+    },
+    status,
+
+    readSerial(boardId, { afterId, limit }) {
+      const lines = (sim.serialLinesByBoardId[boardId] ?? []).filter(
+        (l) => afterId === undefined || l.id > afterId,
+      )
+      return lines.slice(-limit).map((l) => ({
+        id: l.id,
+        timeSeconds: Number(l.timeNs) / 1e9,
+        text: l.text,
+      }))
+    },
+    // Pi shells share the board's serial buffer for now (ADR-056 known gap).
+    readTerminal(partId, { limit }) {
+      return (sim.serialLinesByBoardId[partId] ?? []).slice(-limit).map((l) => l.text)
+    },
+    readPins(partId) {
+      const all = sim.livePinReadingsByPartId
+      if (!partId) return JSON.parse(JSON.stringify(all))
+      return partId in all ? { [partId]: JSON.parse(JSON.stringify(all[partId])) } : {}
+    },
+    mqttMessages({ topic, limit }) {
+      const state = network.state
+      return (state?.topics ?? [])
+        .filter((t) => !topic || t.topic === topic)
+        .slice(-limit)
+        .map((t) => ({ topic: t.topic, payload: t.payload, timeSeconds: Number(t.atNs) / 1e9 }))
+    },
+    sensorValues() {
+      const out: { partId: string; name: string; values: Record<string, number> }[] = []
+      for (const part of projectStore.project.parts) {
+        const telemetry = sim.getSensorTelemetry(part)
+        if (!telemetry) continue
+        const { temperatureC, humidityPct, lightLux, soilMoisturePct } = telemetry.environmentHere
+        out.push({
+          partId: part.id,
+          name: part.name,
+          values: { temperatureC, humidityPct, lightLux, soilMoisturePct },
+        })
+      }
+      return out
+    },
+    async screenshot() {
+      const blob = await captureViewportThumbnail()
+      if (!blob) throw new Error('The 3D view is not open, so there is nothing to capture.')
+      return { mimeType: blob.type || 'image/png', base64: await blobToBase64(blob) }
+    },
+
+    async triggerEvent(event: WorldEventInput) {
+      switch (event.kind) {
+        case 'press_button':
+          return sim.setButtonPressed(event.partId, event.pressed)
+        case 'set_potentiometer':
+          return sim.setPotRatio(event.partId, event.ratio)
+        case 'router_power':
+          await sim.setRouterEnabled(event.routerId, event.enabled)
+          return
+        case 'cut_wifi_link':
+          await sim.setStationLinkCut(event.boardId, event.cut)
+          return
+        case 'send_serial':
+          await sim.sendSerial(event.boardId, event.text)
+          return
+      }
+    },
+    checkCircuit() {
+      const { project } = projectStore
+      return evaluateCircuitErc(project.parts, project.wires).problems.map((p) => ({
+        severity: p.severity,
+        message: p.message,
+        partIds: p.partInstanceId ? [p.partInstanceId] : [],
+      }))
+    },
+  }
+}

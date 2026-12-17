@@ -1,4 +1,9 @@
-import type { CommandDef } from './command'
+import type { AnyCommandDef, CommandDef, CommandGroup } from './command'
+import { addDevice, connectPins } from './commands/assist'
+import { batch, bindBatchLookup } from './commands/batch'
+import * as host from './commands/host'
+import { getProject, getSceneGraph, getWiring } from './commands/inspect'
+import { documentOutputs } from './outputs'
 import { registerDevice, renameFile, unregisterDevice, writeFile } from './commands/files'
 import { renameProject } from './commands/project'
 import {
@@ -29,10 +34,23 @@ import {
   updateZone,
 } from './commands/world'
 
-/** Every command the UI, assistant and MCP server can call. */
-export const commands: readonly CommandDef[] = [
+const WORLD_COMMANDS = new Set([
+  'update_environment',
+  'add_zone',
+  'update_zone',
+  'remove_zone',
+  'add_person',
+  'update_person',
+  'remove_person',
+])
+
+const baseDocumentCommands = [
+  getProject,
+  getSceneGraph,
+  getWiring,
   renameProject,
   addPart,
+  addDevice,
   duplicatePart,
   removePart,
   restorePart,
@@ -41,6 +59,7 @@ export const commands: readonly CommandDef[] = [
   setPartProperty,
   setPinLabel,
   addWire,
+  connectPins,
   updateWire,
   removeWire,
   writeFile,
@@ -61,6 +80,47 @@ export const commands: readonly CommandDef[] = [
   updateDashboardWidget,
   moveDashboardWidget,
   removeDashboardWidget,
+  batch,
 ] as CommandDef[]
 
-export const registry: ReadonlyMap<string, CommandDef> = new Map(commands.map((c) => [c.name, c]))
+/** Commands that change or read the document only. The Project API runs these with undo. */
+export const documentCommands: readonly CommandDef[] = baseDocumentCommands.map((def) => {
+  const group: CommandGroup = WORLD_COMMANDS.has(def.name) ? 'world' : def.group
+  return { ...def, group, output: documentOutputs[def.name] ?? def.output }
+})
+
+/** Commands that act on the running app (simulation, compiler, viewport) through a ProjectHost. */
+export const hostCommands: readonly AnyCommandDef[] = [
+  host.listParts,
+  host.getPartDatasheet,
+  host.checkCircuit,
+  host.compile,
+  host.getCompileErrors,
+  host.start,
+  host.pause,
+  host.step,
+  host.stop,
+  host.setSpeed,
+  host.getStatus,
+  host.readSerial,
+  host.readTerminal,
+  host.readPins,
+  host.getMqttMessages,
+  host.getSensorValues,
+  host.screenshotView,
+  host.triggerEvent,
+  host.assertCommand,
+  host.runTestSuite,
+  host.getTestReport,
+] as AnyCommandDef[]
+
+/** Every command the UI, assistant and MCP server can call. */
+export const commands: readonly AnyCommandDef[] = [...documentCommands, ...hostCommands]
+
+export const registry: ReadonlyMap<string, AnyCommandDef> = new Map(
+  commands.map((c) => [c.name, c]),
+)
+export const documentRegistry: ReadonlyMap<string, CommandDef> = new Map(
+  documentCommands.map((c) => [c.name, c]),
+)
+bindBatchLookup((name) => documentRegistry.get(name))

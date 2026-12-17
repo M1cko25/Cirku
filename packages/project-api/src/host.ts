@@ -1,0 +1,107 @@
+/**
+ * What the app gives the package so run/observe/code/test commands work. The desktop adapter
+ * (apps/desktop/src/services/projectHost.ts) implements it on the Pinia stores; tests use a stub.
+ * Plain JSON in and out: no Vue, no DOM, no bigint.
+ */
+
+export interface PartSummary {
+  id: string
+  name: string
+  category: string
+  fidelity: string
+}
+
+export interface PartDatasheet extends PartSummary {
+  properties: Record<string, unknown>
+  pins: { id: string; label: string; type: string; voltage?: number; direction?: string }[]
+}
+
+export interface CompileDiagnosticInfo {
+  severity: 'error' | 'warning'
+  file?: string
+  line?: number
+  message: string
+}
+
+export interface CompileReport {
+  boardId: string
+  ok: boolean
+  /** Compile time, bytes of firmware, and the raw tool output tail. */
+  sizeBytes: number | null
+  diagnostics: CompileDiagnosticInfo[]
+  summary: string
+}
+
+export type SimStatus = 'idle' | 'compiling' | 'running' | 'paused'
+
+export interface SimStatusInfo {
+  status: SimStatus
+  speed: number
+  simTimeSeconds: number
+  error: string | null
+}
+
+export interface SerialLineInfo {
+  id: number
+  timeSeconds: number
+  text: string
+}
+
+export type PinTone = 'high' | 'low' | 'pwm' | 'analog' | 'conflict' | 'floating'
+
+export interface PinReadingInfo {
+  label: string
+  tone: PinTone
+}
+
+export interface MqttMessageInfo {
+  topic: string
+  payload: string
+  timeSeconds: number
+}
+
+export interface SensorValueInfo {
+  partId: string
+  name: string
+  values: Record<string, number>
+}
+
+export interface CircuitProblem {
+  severity: 'error' | 'warning'
+  message: string
+  partIds: string[]
+}
+
+export type WorldEventInput =
+  | { kind: 'press_button'; partId: string; pressed: boolean }
+  | { kind: 'set_potentiometer'; partId: string; ratio: number }
+  | { kind: 'router_power'; routerId: string; enabled: boolean }
+  | { kind: 'cut_wifi_link'; boardId: string; cut: boolean }
+  | { kind: 'send_serial'; boardId: string; text: string }
+
+export interface ProjectHost {
+  listParts(query?: { category?: string; search?: string }): PartSummary[]
+  getPartDatasheet(partId: string): PartDatasheet | null
+
+  /** Compile the board's sketch. Not mocked in the app: the real arduino-cli / Zig runs. */
+  compile(boardId: string): Promise<CompileReport>
+  lastCompileReport(boardId: string): CompileReport | null
+
+  start(): Promise<SimStatusInfo>
+  pause(): SimStatusInfo
+  step(): Promise<SimStatusInfo>
+  stop(): SimStatusInfo
+  setSpeed(speed: number): SimStatusInfo
+  status(): SimStatusInfo
+
+  readSerial(boardId: string, options: { afterId?: number; limit: number }): SerialLineInfo[]
+  readTerminal(partId: string, options: { limit: number }): string[]
+  readPins(partId?: string): Record<string, Record<string, PinReadingInfo>>
+  mqttMessages(options: { topic?: string; limit: number }): MqttMessageInfo[]
+  sensorValues(): SensorValueInfo[]
+  screenshot(): Promise<{ mimeType: string; base64: string }>
+
+  triggerEvent(event: WorldEventInput): Promise<void>
+  /** Electrical rule checks on the current document. */
+  checkCircuit(): CircuitProblem[]
+}
