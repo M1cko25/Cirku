@@ -55,7 +55,7 @@ export const useProjectStore = defineStore('project', () => {
   }
 
   /**
-   * The command runner for the built-in assistant and the local MCP server (ADR-055): every
+   * The command runner for the built-in assistant and the local MCP server (ADR-056): every
    * command by name with validated input and output. Document changes land in the same undo
    * history as the UI's, marked with the author. Read-only shared projects refuse changes.
    */

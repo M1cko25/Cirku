@@ -3,7 +3,7 @@ import type { ProjectDocument } from '@cirku/project-format'
 
 export type CommandGroup = 'inspect' | 'build' | 'code' | 'run' | 'observe' | 'world' | 'test'
 
-/** Who made a change. `ai` entries are marked in the history (ADR-055). */
+/** Who made a change. `ai` entries are marked in the history (ADR-056). */
 export type Author = 'user' | 'ai'
 
 /** A call to a command by name: what the UI, the assistant and MCP send. Serialisable. */

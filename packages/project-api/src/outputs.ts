@@ -14,7 +14,7 @@ import {
 const none = z.object({})
 const id = z.object({ id: z.string() })
 
-/** Output schema of every document command written before output schemas existed (ADR-055). */
+/** Output schema of every document command written before output schemas existed (ADR-056). */
 export const documentOutputs: Record<string, z.ZodType> = {
   rename_project: z.object({ name: z.string() }),
   add_part: z.object({ part: partInstanceSchema }),

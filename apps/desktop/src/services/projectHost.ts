@@ -59,7 +59,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /**
- * The Project API's view of the running app (ADR-055): simulation, compiler, network and viewport
+ * The Project API's view of the running app (ADR-056): simulation, compiler, network and viewport
  * through the Pinia stores, the same code paths the Run button and the Code tab use.
  * Call inside a component or after Pinia is installed.
  */
@@ -131,7 +131,7 @@ export function createProjectHost(platform: Platform): ProjectHost {
         text: l.text,
       }))
     },
-    // Pi shells share the board's serial buffer for now (ADR-055 known gap).
+    // Pi shells share the board's serial buffer for now (ADR-056 known gap).
     readTerminal(partId, { limit }) {
       return (sim.serialLinesByBoardId[partId] ?? []).slice(-limit).map((l) => l.text)
     },

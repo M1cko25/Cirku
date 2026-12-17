@@ -7,7 +7,7 @@ const entityChanges = z.object({
   changed: z.array(z.string()),
 })
 
-/** What a read-write command changed, by id. Returned with every change (ADR-055). */
+/** What a read-write command changed, by id. Returned with every change (ADR-056). */
 export const changeSummarySchema = z.object({
   parts: entityChanges,
   wires: entityChanges,
