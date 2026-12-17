@@ -120,14 +120,47 @@ fn strip_verbatim(path: PathBuf) -> String {
 }
 
 fn claude_desktop_config_path() -> Option<PathBuf> {
+    claude_desktop_config_candidates()
+        .into_iter()
+        .find(|p| p.exists())
+        .or_else(|| claude_desktop_config_candidates().into_iter().next())
+}
+
+/// Where Claude Desktop's config can live, most likely first. The Windows Store / MSIX build of
+/// Claude Desktop keeps its %APPDATA% inside its package folder
+/// (%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude), which other apps cannot
+/// see under the real %APPDATA%.
+fn claude_desktop_config_candidates() -> Vec<PathBuf> {
     let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    let mut out = Vec::new();
     #[cfg(windows)]
-    let base = var("APPDATA")?;
+    {
+        if let Some(local) = var("LOCALAPPDATA") {
+            if let Ok(entries) = std::fs::read_dir(local.join("Packages")) {
+                let mut packaged: Vec<PathBuf> = entries
+                    .flatten()
+                    .filter(|e| e.file_name().to_string_lossy().starts_with("Claude_"))
+                    .map(|e| e.path().join("LocalCache").join("Roaming").join("Claude"))
+                    .filter(|dir| dir.is_dir())
+                    .map(|dir| dir.join("claude_desktop_config.json"))
+                    .collect();
+                packaged.sort();
+                out.extend(packaged);
+            }
+        }
+        if let Some(base) = var("APPDATA") {
+            out.push(base.join("Claude").join("claude_desktop_config.json"));
+        }
+    }
     #[cfg(target_os = "macos")]
-    let base = var("HOME")?.join("Library/Application Support");
+    if let Some(home) = var("HOME") {
+        out.push(home.join("Library/Application Support/Claude/claude_desktop_config.json"));
+    }
     #[cfg(not(any(windows, target_os = "macos")))]
-    let base = var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))?;
-    Some(base.join("Claude").join("claude_desktop_config.json"))
+    if let Some(base) = var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config"))) {
+        out.push(base.join("Claude").join("claude_desktop_config.json"));
+    }
+    out
 }
 
 /// Called once by the webview when it listens: from now on requests are forwarded to it.
@@ -164,18 +197,21 @@ pub fn mcp_disconnect(state: State<'_, McpState>, conn: u64) {
 /// Shows Claude Desktop's config file (or the folder it will be in) in the file manager.
 #[tauri::command]
 pub fn mcp_reveal_claude_config() -> Result<(), String> {
-    let file =
-        claude_desktop_config_path().ok_or("Cannot work out Claude Desktop's config path.")?;
-    let target = if file.exists() {
-        file
-    } else {
-        file.parent()
-            .filter(|p| p.exists())
-            .map(PathBuf::from)
-            .ok_or(
-            "Claude Desktop's config folder does not exist yet. Open Claude Desktop once first.",
-        )?
-    };
+    let candidates = claude_desktop_config_candidates();
+    let target = candidates
+        .iter()
+        .find(|f| f.exists())
+        .cloned()
+        .or_else(|| {
+            candidates
+                .iter()
+                .filter_map(|f| f.parent())
+                .find(|p| p.is_dir())
+                .map(PathBuf::from)
+        })
+        .ok_or(
+            "Claude Desktop's config folder was not found. Open Claude Desktop, go to Settings → Developer → Edit Config, then try again.",
+        )?;
     tauri_plugin_opener::reveal_item_in_dir(&target)
         .map_err(|e| format!("Could not show the file: {e}"))
 }

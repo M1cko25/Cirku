@@ -77,15 +77,29 @@ const STATUS_TEXT = {
   'rate-limited': 'rate limit hit',
 } as const
 
+// Shown under the buttons when "Open file location" fails, so the click never does nothing.
+const revealError = ref('')
+async function revealConfig() {
+  revealError.value = ''
+  try {
+    await platform.mcpRevealClaudeConfig()
+  } catch (e) {
+    revealError.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
 function onOpenChange(open: boolean) {
-  if (!open) mcp.closeDialog()
+  if (!open) {
+    revealError.value = ''
+    mcp.closeDialog()
+  }
 }
 </script>
 
 <template>
   <Dialog :open="mcp.dialogOpen" @update:open="onOpenChange">
     <DialogContent
-      class="max-h-[90vh] gap-3 overflow-y-auto border-cirku-border bg-cirku-panel sm:max-w-xl"
+      class="max-h-[90vh] gap-3 overflow-x-hidden overflow-y-auto border-cirku-border bg-cirku-panel sm:max-w-xl [&>*]:min-w-0"
       data-testid="connect-ai-dialog"
     >
       <DialogHeader>
@@ -131,7 +145,7 @@ function onOpenChange(open: boolean) {
         <template v-if="mcp.tab === 'claude-desktop'">
           <li>
             In Claude Desktop open Settings → Developer → Edit Config. It opens
-            <code class="font-mono text-[11px]">claude_desktop_config.json</code>.
+            <code class="font-mono text-[11px] break-all">claude_desktop_config.json</code>.
           </li>
           <li>
             Add this block (inside the file's braces, merged with any "mcpServers" already there).
@@ -144,8 +158,8 @@ function onOpenChange(open: boolean) {
             Run this command once. Claude Code then starts Cirku's connector when it needs it.
           </li>
           <li>
-            In Claude Code, run <code class="font-mono text-[11px]">/mcp</code> to check "cirku" is
-            connected.
+            In Claude Code, run <code class="font-mono text-[11px] break-all">/mcp</code> to check
+            "cirku" is connected.
           </li>
         </template>
         <template v-else>
@@ -157,7 +171,7 @@ function onOpenChange(open: boolean) {
 
       <div class="space-y-1.5">
         <pre
-          class="max-h-40 overflow-auto rounded-md border border-cirku-border bg-cirku-subtle/50 p-2.5 font-mono text-[11px] leading-relaxed text-cirku-text"
+          class="max-h-40 overflow-y-auto rounded-md border border-cirku-border bg-cirku-subtle/50 p-2.5 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-cirku-text"
           data-testid="mcp-snippet"
           >{{ snippet || 'Loading…' }}</pre>
         <div class="flex items-center gap-2">
@@ -177,11 +191,19 @@ function onOpenChange(open: boolean) {
             size="sm"
             variant="outline"
             data-testid="mcp-open-config"
-            @click="void platform.mcpRevealClaudeConfig().catch(() => {})"
+            @click="void revealConfig()"
           >
             <FolderOpen class="size-3.5" /> Open file location
           </Button>
         </div>
+        <p
+          v-if="revealError"
+          class="text-[11px] text-status-error"
+          role="alert"
+          data-testid="mcp-open-config-error"
+        >
+          {{ revealError }}
+        </p>
         <p v-if="mcp.info?.isDev" class="text-[11px] text-cirku-muted" data-testid="mcp-dev-note">
           This is a development build: the path above changes when it is rebuilt. An installed Cirku
           has a fixed path.
