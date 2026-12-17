@@ -167,6 +167,7 @@ export class SimSessionCore {
   readonly #nodeNames = new Map<string, string>()
   readonly #bridges: AvrPartRuntimeBridge[] = []
   readonly #pinStates = new Map<string, PinStateRecord>()
+  readonly #partPinIdCache = new Map<string, readonly string[]>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
   readonly #lastAdcSent = new Map<string, number>()
   readonly #txPulseUntilNs = new Map<string, bigint>()
@@ -586,45 +587,69 @@ export class SimSessionCore {
     this.#pendingBadges.set(id, badge)
   }
 
+  /**
+   * Pin ids a board's canonical pin goes by on its part: the canonical id itself plus every part
+   * pin that aliases it (an ESP8266's `GPIO2` is the part's `D4`, `IO2` and `LED_BUILTIN`).
+   */
+  #partPinIds(boardId: string, canonical: string): readonly string[] {
+    const cacheKey = makePinKey(boardId, canonical)
+    const cached = this.#partPinIdCache.get(cacheKey)
+    if (cached) return cached
+    const board = this.#boards.find((b) => b.id === boardId)
+    const ids = [canonical]
+    for (const pin of (board && this.#catalog.get(board.partId)?.pins) ?? []) {
+      if (pin.id !== canonical && board!.emulator.resolvePinAlias(pin.id) === canonical) {
+        ids.push(pin.id)
+      }
+    }
+    this.#partPinIdCache.set(cacheKey, ids)
+    return ids
+  }
+
   #subscribeBus() {
     const bus = this.scheduler.bus
     bus.on('pin:change', (ev) => {
       this.#inputsVersion++
-      const key = makePinKey(ev.deviceId, ev.pinId)
-      const prev = this.#pinStates.get(key)
-      this.#pinStates.set(key, {
-        partInstanceId: ev.deviceId,
-        pinId: ev.pinId,
-        mode: ev.mode,
-        pwmDuty: prev?.pwmDuty,
-      })
-      if ((ev.mode === 'output_high' || ev.mode === 'output_low') && prev?.mode !== ev.mode) {
-        const high = ev.mode === 'output_high'
-        this.#pushBadge({
+      for (const pinId of this.#partPinIds(ev.deviceId, ev.pinId)) {
+        const key = makePinKey(ev.deviceId, pinId)
+        const prev = this.#pinStates.get(key)
+        this.#pinStates.set(key, {
           partInstanceId: ev.deviceId,
-          pinId: ev.pinId,
-          text: `${ev.pinId} ${high ? 'HIGH' : 'LOW'}`,
-          tone: high ? 'high' : 'low',
+          pinId,
+          mode: ev.mode,
+          pwmDuty: prev?.pwmDuty,
         })
+        if (pinId !== ev.pinId) continue
+        if ((ev.mode === 'output_high' || ev.mode === 'output_low') && prev?.mode !== ev.mode) {
+          const high = ev.mode === 'output_high'
+          this.#pushBadge({
+            partInstanceId: ev.deviceId,
+            pinId: ev.pinId,
+            text: `${ev.pinId} ${high ? 'HIGH' : 'LOW'}`,
+            tone: high ? 'high' : 'low',
+          })
+        }
       }
     })
     bus.on('pwm:change', (ev) => {
       this.#inputsVersion++
-      const key = makePinKey(ev.deviceId, ev.pinId)
-      const prev = this.#pinStates.get(key)
-      this.#pinStates.set(key, {
-        partInstanceId: ev.deviceId,
-        pinId: ev.pinId,
-        mode: prev?.mode ?? (ev.duty > 0 ? 'output_high' : 'output_low'),
-        pwmDuty: ev.duty,
-      })
-      if (ev.duty > 0 && ev.duty < 1) {
-        this.#pushBadge({
+      for (const pinId of this.#partPinIds(ev.deviceId, ev.pinId)) {
+        const key = makePinKey(ev.deviceId, pinId)
+        const prev = this.#pinStates.get(key)
+        this.#pinStates.set(key, {
           partInstanceId: ev.deviceId,
-          pinId: ev.pinId,
-          text: `${ev.pinId} PWM ${Math.round(ev.duty * 100)} %`,
-          tone: 'info',
+          pinId,
+          mode: prev?.mode ?? (ev.duty > 0 ? 'output_high' : 'output_low'),
+          pwmDuty: ev.duty,
         })
+        if (pinId === ev.pinId && ev.duty > 0 && ev.duty < 1) {
+          this.#pushBadge({
+            partInstanceId: ev.deviceId,
+            pinId: ev.pinId,
+            text: `${ev.pinId} PWM ${Math.round(ev.duty * 100)} %`,
+            tone: 'info',
+          })
+        }
       }
     })
     bus.on('uart:tx', (ev) => {
