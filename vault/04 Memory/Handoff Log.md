@@ -6,6 +6,15 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-17 — Claude (Opus 5.5), Orca worker — Phase 5 Stage B: screens, exit gate in the app
+- **Steps:** 5.2 (compile in the app), 5.5, 5.6, 5.7, 5.9 done; Phase 5 exit gate passes in the desktop app. Branch `phase-5/screens` (worktree `orca/workspaces/Cirku/phase5-screens`), `main` d043f9e (PR #27) merged in, pushed.
+- **Changed:** `components/network/*`, inspector Network block, `components/packets/PacketInspectorPanel.vue`, `components/dashboard/*` + `services/dashboard.ts` + project-format `dashboard`, `components/code/PiCodePanel.vue`, `components/terminal/*` + `services/piShell.ts`, `pipInstall.ts`; `packages/scene/src/networkVisuals.ts` + `composables/useNetworkOverlay.ts`; Zig toolchain (`toolchains.json`, `prefetch-toolchains.mjs`, `commands/esp32_hal.rs`); COOP/COEP + CSP in `tauri.conf.json`; guest worker trampoline (`sim/sim.worker.ts`), async guest boot (`GuestEmulator.boot`, `SimSessionCore.bootGuests`, `channel.ts`); paho reconnect (`pi/python/net.ts`); ERC input pins; UART through a resistor; demo generator `tools/demo/make-phase5-demo.mjs`. ADR-052. Screenshots `06 Design/assets/phase-5-*.png`, as-built notes in [[Network and Dashboard v1]].
+- **Checked:** lint, format:check, typecheck, `npm test` (106 files, 558 tests), `npm run test:perf` (2.96×), cargo check, `npx tauri build --debug --no-bundle`, then the app run over CDP (hidden window, port 9335).
+- **Left:** Mico's answers (Zig bundle, CI prefetch, Pico path length, see Project State); Pico compile on long app-data paths; AVR speed.
+- **Gotchas:** in WebView2 a worker started by a worker cannot load its script by URL — use the blob trampoline in `sim.worker.ts`. Headless Node hides this, so the gate test now boots guests with `bootGuests()` like the app. Every pin takes one wire end: dividers go on a breadboard. Snapshots omit unchanged sections. To drive the hidden app: `CDP_PORT=9335 node tools/cloud/cdp.mjs eval "<js with return>"`; nested worker targets are not listed, evaluate in the sim worker target instead.
+- **Verify:** `node tools/demo/make-phase5-demo.mjs`, build the debug app, open `apps/desktop/perf/phase5-demo.cirku`, Run, open Dashboard.
+
+---
 ## 2026-12-17 — Claude (Opus 5.5), Orca worker — Phase 5 Stage A: headless exit gate
 - **Steps:** Phase 5 exit gate (headless part), branch `phase-5/engine` on top of 011fb47.
 - **Changed:** sim-core network (packet `detail`, `wifi` event rows, `setStationLinkCut`, `scheduleOutage`/`cancelOutages`, auto-reconnect); `SimSessionCore` (board-to-board UART wires, bus pins as GPIO inputs, network state + packet rows in snapshots, publish/disconnect/outage/router commands); worker API, engine, new `stores/network.ts`, Pi boards run `main.py` from project files (`services/piFiles.ts`), ESP32 HAL firmware slot `wasm:<base64>`; layout types for the Stage B tabs; gate fixtures `packages/emulators/src/fixtures/gate/` (ESP32 gateway .ino/.wasm, Uno .ino/.hex, Pico .ino/.uf2) and `simSessionCore.gate.test.ts`. ADR-051.

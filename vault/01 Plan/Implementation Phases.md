@@ -156,25 +156,31 @@ total stays about the same (29–36 weeks for one developer).
 Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Network and Dashboard v1]] (approved by Mico 2026-12-17).
 - [x] 5.1 Pico support: rp2040js worker, .uf2 loading, same GPIO/UART/I2C interfaces; RP2040 core in the toolchain manager.
   - done 2026-12-17 (branch `phase-5/engine`): rp2040js 1.4.4 with a clean-room boot ROM, `.uf2` from arduino-cli (arduino-pico 3.9.5 pinned, ~210 MB on first use), headless Blink. ADR-044.
-- [ ] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
-  - partial 2026-12-17 (`phase-5/engine`): HAL (`packages/esp32-hal`), WASM guest runtime and the MQTT gate done (ADR-046). Left: the compiler sidecar (Zig vs wasi-sdk, waiting for Mico) and wiring Compile to it.
+- [x] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
+  - partial 2026-12-17 (`phase-5/engine`): HAL (`packages/esp32-hal`), WASM guest runtime and the MQTT gate done (ADR-046).
+  - done 2026-12-17 (`phase-5/screens`): trimmed Zig 0.17.1 bundled (225.5 MB unpacked), Compile builds HAL sketches in the app (first build ≈ 45 s, then cached). Bundling is provisional until Mico confirms (ADR-052).
 - [x] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).
   - done 2026-12-17: `NetworkModel` in sim-core (ADR-042); Wi-Fi router part (ADR-050).
 - [x] 5.4 Built-in MQTT broker in a worker (topics, QoS 0/1, retained); HTTP endpoint mock.
   - done 2026-12-17: `MqttBroker`, `HttpMockServer` (ADR-043).
-- [ ] 5.5 Packet inspector panel (each MQTT publish / HTTP call with timing).
-- [ ] 5.6 Dashboard builder: gauge, line chart, switch, value tile bound to MQTT topics; saved in the project.
-- [ ] 5.7 Network faults: drop a link, outage events, move a node behind a wall and watch it disconnect.
+- [x] 5.5 Packet inspector panel (each MQTT publish / HTTP call with timing).
+  - done 2026-12-17 (`phase-5/screens`): bottom tab "Network" (filter, type chips, pause, clear, details), checked in the app ([[Network and Dashboard v1]], "As built").
+- [x] 5.6 Dashboard builder: gauge, line chart, switch, value tile bound to MQTT topics; saved in the project.
+  - done 2026-12-17 (`phase-5/screens`): Dashboard view and Split 3D + dashboard; live in the app with the demo scene.
+- [x] 5.7 Network faults: drop a link, outage events, move a node behind a wall and watch it disconnect.
+  - done 2026-12-17 (`phase-5/screens`): Disconnect switch, router Outage now / at a time, walls from the world; outage and recovery checked in the app (walls headless only).
 - [x] 5.8 **Pi script level runtime:** Pyodide in a worker per Pi (bundled with the app, no download); Cirku modules for `RPi.GPIO`, `gpiozero`, `smbus`/`smbus2`, `spidev`, `serial` driving sim-core pins and buses; label "behavioural". See [[Linux Board Simulation]] (Tier 1).
   - done 2026-12-17 (engine): Pyodide 314.0.8 bundled (13.4 MB), Python shims (ADR-047). Terminal UI waits for the screens.
-- [ ] 5.9 Pretend Pi shell: xterm.js terminal with a small shell (`ls`, `cd`, `cat`, `mkdir`, editor, `python3`, `pip` for pure-Python wheels via micropip), virtual file system per Pi saved in the project.
+- [x] 5.9 Pretend Pi shell: xterm.js terminal with a small shell (`ls`, `cd`, `cat`, `mkdir`, editor, `python3`, `pip` for pure-Python wheels via micropip), virtual file system per Pi saved in the project.
+  - done 2026-12-17 (`phase-5/screens`): xterm.js Terminal tab, shell over the Pi's project files, `nano`, `python3`, `pip install` via the PyPI JSON API (not micropip; ADR-052). Pi Python tab with a file list.
 - [x] 5.10 Pi networking: sockets, `paho-mqtt` and `requests` routed through the Cirku network model, so a Pi gateway joins MQTT scenes.
   - done 2026-12-17: sockets, paho-mqtt, requests over the network model; ESP32 ↔ Pi MQTT gate passes.
 - [x] 5.11 Pi 4 and Pi 5 part definitions on the wave 5 models (40-pin header map, 3.3 V logic, ERC for 5 V on GPIO); headless test: gpiozero LED blink and button.
   - done 2026-12-17: Pi 4/5 pin maps, ERC for 5 V on GPIO; gpiozero blink + button test.
 
 **Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
-  - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051). The live dashboard comes with Stage B (5.6).
+  - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051).
+  - **passes in the app 2026-12-17** (`phase-5/screens`, demo `apps/desktop/perf/phase5-demo.cirku`): ESP32 HAL, Uno (serial wire through a divider) and Pico (serial to the Pi) publish to a live dashboard; the Pi button switches the relay and the dashboard switch shows it; 10-device gate 2.96× (`npm run test:perf`). The 4-board demo itself runs at 0.3–0.9× (Uno + busy ESP32 loop on one thread). The Pico firmware in the app run was the prebuilt fixture: compiling for the Pico in the app fails on this machine (gcc path length, see Project State).
 
 ## Phase 6 — AI
 - [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.

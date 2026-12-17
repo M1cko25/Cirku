@@ -7,28 +7,30 @@ updated: 2026-12-17
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 5 — Networked IoT and Linux boards, Stage A (engine, no screens)** on branch `phase-5/engine` (pushed). Steps 5.1, 5.3, 5.4, 5.8, 5.10, 5.11 done; 5.2 done except the compiler sidecar. **Headless Phase 5 exit gate passes** (ADR-051). Mico approved [[Network and Dashboard v1]] on 2026-12-17 ("yup good"); Stage B (screens) is in progress on `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
+**Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, which is merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens` and the questions below. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
-2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage A** on `phase-5/engine`. ADR-044 to ADR-047, ADR-050, ADR-051.
-- **Pico (5.1):** rp2040js 1.4.4 behind a shared `McuEmulator` interface, Cirku clean-room boot ROM (the official one is not GPL-compatible), `.uf2` from arduino-cli; arduino-pico 3.9.5 pinned (~210 MB on first use). Headless Blink passes.
-- **Network (5.3, 5.4):** seeded `NetworkModel`, `MqttBroker`, `HttpMockServer` in sim-core; new `wifi_router` part (category `network`, 3D model) becomes an access point in `SimSessionCore`.
-- **Guest boards (ADR-045):** ESP32 HAL and Pi run in their own worker in lockstep with the simulation over a SharedArrayBuffer.
-- **ESP32 HAL (5.2):** `packages/esp32-hal` (Arduino/WiFi/PubSubClient/HTTPClient/Wire in C++) compiled to wasm32-wasi; runtime `esp32/halGuest.ts`. Fixture `hal-mqtt.wasm` built with a scratch Zig.
-- **Pi Tier 1 (5.8, 5.10, 5.11):** Pyodide 314.0.8 bundled (13.4 MB, served from `/pyodide/` by a Vite plugin), RPi.GPIO / gpiozero / smbus / spidev / serial / socket / paho-mqtt / requests shims; Pi 4/5 ERC.
-- **Gates (headless, `apps/desktop/src/sim/simSessionCore.network.test.ts`):** ESP32 sketch ↔ Pi paho-mqtt through the broker over the network model; 10-board networked scene (5 ESP32, 3 Pi, 2 Pico) at **1.23–1.25×** real time on the 12-thread dev laptop (`npm run test:perf`). Pico Blink and gpiozero blink + button in their own tests.
-- **Exit gate (headless, `simSessionCore.gate.test.ts`):** an ESP32 HAL gateway, a Pico and an Uno publish sensor data over MQTT (the Uno over a serial wire to the ESP32's RX2, the Pico to the Pi's GPIO15); a Pi 4 gpiozero script reads a button, drives a relay module and forwards MQTT; a publish from the app (what a dashboard switch sends) switches the relay through the Pi. The live dashboard itself is a Stage B screen.
+2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage B (screens)** on `phase-5/screens`. ADR-052.
+- **Screens ([[Network and Dashboard v1]], "As built" with 12 screenshots `06 Design/assets/phase-5-*.png`):** NETWORK rail panel (routers, devices, broker topics, Publish), router inspector (SSID/password editable), range rings and signal lines in 3D, Network block with Disconnect in the board inspector, packet inspector tab "Network", Dashboard view (gauge, line chart, switch, value tile; saved in the project; Split with 3D), router Outage now/timed, Pi Python tab with file list, Terminal tab (xterm.js shell, `nano`, `python3`, `pip`).
+- **ESP32 HAL compile in the app (5.2):** trimmed Zig 0.17.1 bundled (225.5 MB unpacked), provisional (ADR-052).
+- **Fixes found by running the real app:** guest workers never started in WebView2 (now a blob trampoline + async boot); paho `loop_start` did not reconnect after an outage; ERC false positive for a relay IN on a Pi GPIO; a real 5 V → 3.3 V hazard in the demo (now a divider on a breadboard, and UART links pass one series resistor); range rings ~1 px; CSP blocked GLTF blob textures; bottom panel label overlap.
+- **Exit gate in the app:** demo `apps/desktop/perf/phase5-demo.cirku` (`node tools/demo/make-phase5-demo.mjs`): ESP32 HAL, Uno and Pico publish to the live dashboard; Pi 4 gpiozero button → relay → `home/relay` → dashboard switch; outage and recovery. 10-device gate `npm run test:perf`: 2.96×.
+- **Checked:** lint, format:check, typecheck, `npm test` (106 files, 558 tests), test:perf, cargo check, debug app build.
 
 ## Next step
-1. Mico: answer the Stage A questions below, review `phase-5/engine`.
-2. Mico: approve or change [[Network and Dashboard v1]]; then Stage B (5.5–5.7, 5.9, network/router/dashboard/terminal UI).
-3. Then: the ESP32 compiler sidecar per Mico's choice in `prefetch-toolchains.mjs` / toolchain manager, and Compile for `esp32-hal` boards.
+1. Mico: review `phase-5/screens` (open a PR to `main`), answer the questions below.
+2. Fix the Pico compile on long user paths (below) — pick where the arduino data folder goes.
+3. Then Phase 6 (AI) per [[Implementation Phases]].
 
-## Stage A questions for Mico
-- ESP32 compiler: Zig 0.17.1 (100 MB Windows download, on first use) or trimmed wasi-sdk (674 MB full on Windows), or bundle Zig in the installer (ADR-046)?
-- SharedArrayBuffer in the app needs cross-origin isolation (COOP/COEP) in the Tauri webview; OK to add the headers (checked headless in Node only so far)?
-- arduino-pico pinned at 3.9.5 (ADR-044): OK, or newest?
-- Router SSID/password editing: text fields in the properties panel now, or wait for the Network screens?
+## Questions for Mico (Phase 5)
+- **Zig bundled in the installer** (≈ 225 MB unpacked, ≈ 100 MB compressed) so ESP32 HAL Compile works offline — keep, or download on first use like the cores (ADR-046/052)?
+- **CI release build** must run `prefetch-toolchains.mjs` (and could cache `src-tauri/resources/zig`); `ci.yml` was not changed (not allowed). OK to add?
+- **macOS**: the bundled Zig binaries need signing/notarising; **Linux** not tried.
+- **Pico compile fails when the app data path is long** (this machine: `C:\Users\Irish Jane Alvarez\AppData\Roaming\io.github.m1cko25.cirku\toolchains\arduino-data\…`): arduino-pico's gcc can't open `bits/c++config.h` once its un-normalised include path passes Windows' 260-char limit (works at ≤ ~109 chars of prefix). Fix = move the arduino data folder to a short path (e.g. `%LOCALAPPDATA%\Cirku\ad`) with a one-time move of installed cores. OK to do that?
+- `pip install` ignores version pins (newest pure wheel); `input()` in Pi programs gets no keyboard input; the shell has no pipes. Fine for Phase 5?
+- Outage and Publish open inline in the panel, not as popovers; dashboard widgets may overlap. OK?
+- Range rings use real radio ranges (≈ 12 m / 58 m at 20 dBm) and don't fit the camera's zoom-out; show them clamped, or keep?
+- Scenes with Unos plus busy ESP32 loops run below real time (demo 0.3–0.9×). Worth an AVR speed step (lazy timers, ADR-040) before Phase 6?
 
 ## Mico's setup for the cloud project (from [[Accounts and Cloud v1]], ADR-033 to ADR-038)
 - **Supabase dashboard → Authentication → URL Configuration:** add `cirku://auth-callback` to Redirect URLs.
@@ -49,11 +51,12 @@ updated: 2026-12-17
 - macOS/Linux 50-part perf checks (1.8) and OS installer double-click `.cirku` (1.6).
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.
 
-## Known gaps (Phase 5 Stage A)
-- AVR boards cost ~0.9 s wall per simulated second each (avr8js); a scene with 3+ Unos/Nanos falls below real time. Not in the 10-device gate (ADR-050).
-- Guest boards need SharedArrayBuffer: the app's webview must be cross-origin isolated (not done; Vite build works, not run in the Tauri app).
-- ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS; Compile does not build HAL sketches yet (no compiler bundled).
-- Router has no LEDs/behaviour beyond being an access point.
+## Known gaps (Phase 5)
+- AVR boards cost ~0.9 s wall per simulated second each (avr8js); busy-polling ESP32 `loop()`s cost a host round trip per 1 ms slice. The demo (ESP32 + Uno + Pico + Pi) runs at 0.3–0.9×.
+- Pico compile in the app fails on long app-data paths (question above); the in-app gate used the prebuilt fixture `packages/emulators/src/fixtures/gate/pico-sensor.uf2`.
+- Changing a router's Transmit power while running moves the rings but not the running radio (next Run).
+- ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS. Router has no LEDs.
+- Walls weakening Wi-Fi checked headless only.
 
 ## Known gaps (Phase 4)
 - Sim speed measured on the busy dev laptop only (26–31 % background); not on the UHD 620 laptop or macOS/Linux. More boards or busier sketches may drop below real time; next lever is lazy avr8js timers (ADR-040).
@@ -64,6 +67,7 @@ updated: 2026-12-17
 
 ## Branches / repos
 - https://github.com/M1cko25/Cirku (public). **SHA-256 object format**: a local `git init` must use `--object-format=sha256`.
-- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19), accounts and cloud 4.1–4.9 (PR #20), sign-out confirmation (PR #21), storage cleanup (PR #22).
+- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19), accounts and cloud 4.1–4.9 (PR #20), sign-out confirmation (PR #21), storage cleanup (PR #22), Phase 5 engine (PR #27, `phase-5/engine`).
 - `phase-4/sim-speed`: 4.0a sim speed (ADR-041), from `main` b9b9037 (`main` 1c6468c merged in), pushed; PR to `main` waiting for Mico.
 - `phase-4/sim-remeasure` (idle re-measure note, not merged) is superseded by `phase-4/sim-speed`'s numbers.
+- `phase-5/screens`: Phase 5 Stage B (screens, ADR-052) on top of `phase-5/engine`, `main` d043f9e merged in; worktree `orca/workspaces/Cirku/phase5-screens`; pushed, PR to `main` waiting for Mico.
