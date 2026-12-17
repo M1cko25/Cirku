@@ -9,6 +9,7 @@ import ReadOnlyBanner from '@/components/cloud/ReadOnlyBanner.vue'
 import ShareDialog from '@/components/cloud/ShareDialog.vue'
 import OpenFromCloudDialog from '@/components/cloud/OpenFromCloudDialog.vue'
 import VersionHistoryDialog from '@/components/cloud/VersionHistoryDialog.vue'
+import AssistantPanel from '@/components/assistant/AssistantPanel.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import CoreDownloadDialog from '@/components/layout/CoreDownloadDialog.vue'
@@ -225,7 +226,11 @@ watch(
         </main>
 
         <!-- Right Inspector (collapsible + resizable) -->
-        <template v-if="!editorStore.fullscreen && !editorStore.rightCollapsed">
+        <template
+          v-if="
+            !editorStore.fullscreen && (editorStore.assistantOpen || !editorStore.rightCollapsed)
+          "
+        >
           <ResizeHandle
             axis="horizontal"
             :direction="-1"
@@ -237,7 +242,8 @@ watch(
             class="flex h-full shrink-0 flex-col overflow-hidden"
             :style="{ width: `${editorStore.rightWidth}px` }"
           >
-            <InspectorPanel />
+            <AssistantPanel v-if="editorStore.assistantOpen" />
+            <InspectorPanel v-else />
           </div>
         </template>
 

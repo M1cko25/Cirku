@@ -65,6 +65,8 @@ export const useEditorStore = defineStore('editor', () => {
   /** Selected dashboard widget (its settings show in the dashboard's right pane). */
   const selectedDashboardWidgetId = ref<string | null>(null)
   const settingsOpen = ref(false)
+  /** The Assistant panel (step 6.3) replaces the Inspector on the right while open. */
+  const assistantOpen = ref(false)
   /** Which Settings tab is shown: Compilers (Phase 2) or Graphics (step 3.10). */
   const settingsSection = ref<SettingsSection>('compilers')
   const cameraHintDismissed = ref(false)
@@ -353,6 +355,10 @@ export const useEditorStore = defineStore('editor', () => {
     settingsOpen.value = open
   }
 
+  function toggleAssistant(open: boolean = !assistantOpen.value) {
+    assistantOpen.value = open
+  }
+
   function setSettingsSection(section: SettingsSection) {
     settingsSection.value = section
   }
@@ -537,6 +543,8 @@ export const useEditorStore = defineStore('editor', () => {
     selectedDashboardWidgetId,
     settingsOpen,
     settingsSection,
+    assistantOpen,
+    toggleAssistant,
     cameraHintDismissed,
     fps,
     diagnosticsOpen,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Loader2, Monitor } from '@lucide/vue'
+import { AI_VERSION_SUFFIX } from '@/stores/project'
+import { Loader2, Monitor, Sparkles } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import { Button } from '@/components/ui/button'
 import {
@@ -70,7 +71,12 @@ function formatDate(iso: string): string {
                 </span>
               </p>
               <p class="flex items-center gap-1 text-[11px] text-cirku-muted">
-                <Monitor class="size-3" /> {{ version.deviceName || 'Unknown PC' }} ·
+                <Sparkles
+                  v-if="version.deviceName?.endsWith(AI_VERSION_SUFFIX)"
+                  class="size-3 text-brand"
+                />
+                <Monitor v-else class="size-3" />
+                {{ version.deviceName || 'Unknown PC' }} ·
                 {{ formatBytes(version.sizeBytes) }}
               </p>
             </div>

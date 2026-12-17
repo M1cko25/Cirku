@@ -6,6 +6,14 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.2, 6.3, 6.4, 6.6 assistant
+- **Steps:** 6.2, 6.3, 6.4, 6.6 (UI sections A and B of [[AI Assistant and MCP v1]]). Branch `phase-6/assistant`.
+- **Changed:** Rust `commands/ai.rs` (KeyStore trait + keychain, model list, SSE stream relay, cancel; tests with a memory double) registered in `lib.rs`; `packages/ui` Platform `ai*` methods (desktop + mock); desktop `services/ai/*` (tools, steps, context, stream accumulator, turn loop, apply, message format, Tauri provider), `stores/aiSettings.ts`, `stores/assistant.ts`, `components/assistant/*`, Settings → AI tab, Assistant item in the left rail (replaces Inspector), `types/assistant.ts`; `stores/project.ts` + `cloudSync.ts` + `VersionHistoryDialog.vue` (AI edit marker). ADR-058, ADR-059.
+- **Checked:** eslint, prettier, vue-tsc; vitest for `services/ai`, `stores`, `components/layout`, `projectHost`, `packages/ui` (77 + 1 passing; new: streaming, Suggest card, one-step apply/undo, read-only refusal, real ERC warning fed back). **Not run:** `cargo check/test` (this worktree has no arduino-cli sidecar, so the build script stops; the Rust is unverified — Andrei please run `cargo test --lib ai`), full suite, builds, the app.
+- **Not done:** section C (custom parts, 6.8) and D (Connect an AI, 6.5) — buttons say "Coming soon"; never tried against the real Anthropic API or in the app; Terminal chip has no own data; finished streams stay in `AiState.cancels` until the app closes (tiny); chat is not saved with the project; no per-step "Apply selected" dependency check (a failed batch changes nothing and shows the error).
+- **Verify in the app:** Settings → AI: paste key, Save, "Connected · …", pick model, Remove key. Assistant: Explain "Why isn't my LED blinking?"; Suggest "Add an LED on D13 of my Uno" → Apply all → Ctrl+Z removes all of it; wire an LED with no resistor to see the warning and the model's fix.
+
+---
 ## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.0 Uno speed
 - **Steps:** 6.0. Branch `phase-6/uno-speed`.
 - **Changed:** `packages/emulators/src/esp32/halGuest.ts` (UART count cache), `pi/python/cirkuCore.ts` + `net.ts` (pin and MQTT poll caches, `_horizon_ns`); new `apps/desktop/src/sim/boardSpeed.perf.test.ts` and `tools/perf/board-speed.mjs`; ADR-057, plan 6.0 ticked.

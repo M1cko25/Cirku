@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Antenna, Box, Cpu, Sun } from '@lucide/vue'
+import { Antenna, Box, Cpu, Sparkles, Sun } from '@lucide/vue'
 import { useEditorStore } from '@/stores/editor'
 import type { LeftTab } from '@/types/layout'
 
@@ -39,6 +39,23 @@ function isActive(tab: LeftTab): boolean {
       <span class="text-[9.5px] font-semibold uppercase tracking-wider leading-none">
         {{ item.label }}
       </span>
+    </button>
+    <button
+      type="button"
+      data-testid="rail-assistant"
+      :aria-pressed="editorStore.assistantOpen"
+      :class="[
+        'flex w-11.5 flex-col items-center justify-center gap-1 rounded-lg py-2 transition-colors',
+        editorStore.assistantOpen
+          ? 'bg-brand-subtle text-brand'
+          : 'text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
+      ]"
+      @click="editorStore.toggleAssistant()"
+    >
+      <Sparkles class="size-4.5" :stroke-width="1.8" />
+      <span class="text-[9.5px] font-semibold uppercase tracking-wider leading-none"
+        >Assistant</span
+      >
     </button>
   </nav>
 </template>

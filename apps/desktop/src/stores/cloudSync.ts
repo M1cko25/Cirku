@@ -38,7 +38,7 @@ import {
 } from '@/services/projectFileService'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectFilesStore } from '@/stores/projectFiles'
-import { useProjectStore } from '@/stores/project'
+import { AI_VERSION_SUFFIX, useProjectStore } from '@/stores/project'
 import { useToastsStore } from '@/stores/toasts'
 
 /** Cloud icon state next to "Saved" (Accounts and Cloud v1, section B). */
@@ -311,7 +311,9 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
           localId: document.id,
           title: document.name,
           document: cloudDoc,
-          deviceName: await getDeviceName(platform),
+          deviceName:
+            (await getDeviceName(platform)) +
+            (projectStore.aiEditedSinceSync ? AI_VERSION_SUFFIX : ''),
           baseVersionId: entry.baseVersionId ?? null,
           force,
           remixedFromSlug: entry.projectId ? undefined : entry.remixedFromSlug,
@@ -340,6 +342,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
         remixedFromSlug: undefined,
       })
       if (projectStore.project.id === document.id) {
+        projectStore.aiEditedSinceSync = false
         syncState.value = 'synced'
         const saved = savedEditCounts.get(document)
         if (saved !== undefined) {
