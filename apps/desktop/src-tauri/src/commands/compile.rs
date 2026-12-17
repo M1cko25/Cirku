@@ -6,6 +6,8 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_shell::ShellExt;
 
+use super::esp32_hal::{compile_esp32_hal_sketch, is_esp32_hal_fqbn};
+
 pub const TOOLCHAIN_PROGRESS_EVENT: &str = "toolchain://progress";
 
 const ADDITIONAL_BOARD_URLS: &[&str] = &[
@@ -174,6 +176,8 @@ pub struct CompileSketchResult {
     pub hex: Option<String>,
     /// Base64 of the .uf2 image (RP2040 boards, which do not run Intel HEX; ADR-044).
     pub uf2_base64: Option<String>,
+    /// Base64 of the WebAssembly module (ESP32 DevKit in HAL mode; ADR-046).
+    pub wasm_base64: Option<String>,
     pub size_bytes: Option<u64>,
     pub diagnostics: Vec<CompileDiagnostic>,
     pub stdout: String,
@@ -335,7 +339,7 @@ fn parse_single_gcc_line(line: &str, default_file: &str) -> Option<CompileDiagno
     })
 }
 
-fn extract_basename(path_str: &str, fallback: &str) -> String {
+pub(crate) fn extract_basename(path_str: &str, fallback: &str) -> String {
     let trimmed = path_str.trim();
     if trimmed.is_empty() {
         return fallback.to_string();
@@ -368,7 +372,7 @@ fn find_bundled_arduino_data(app: &AppHandle) -> Option<PathBuf> {
 /// Drop the Windows extended-length prefix (`\\?\C:\...`, `\\?\UNC\server\...`). Tauri's
 /// `resource_dir()` returns it in release builds; arduino-cli accepts it but passes it on to gcc
 /// as `-I\\?\...`, which gcc cannot read, so bundled libraries (`DHT.h`) were "not found".
-fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+pub(crate) fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     let text = path.to_string_lossy();
     if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
         return PathBuf::from(format!(r"\\{rest}"));
@@ -631,6 +635,10 @@ pub async fn compile_arduino_sketch(
 ) -> Result<CompileSketchResult, String> {
     let started = Instant::now();
     let fqbn = validate_fqbn(&request.fqbn)?;
+    if is_esp32_hal_fqbn(&fqbn) {
+        // The bundled Zig builds the sketch against the Cirku HAL; arduino-cli is not involved.
+        return compile_esp32_hal_sketch(app, request.source, request.sketch_name).await;
+    }
     let sketch_file = request
         .sketch_name
         .as_deref()
@@ -671,6 +679,7 @@ pub async fn compile_arduino_sketch(
                     duration_ms: started.elapsed().as_millis() as u64,
                     hex: None,
                     uf2_base64: Some(encode_base64(&uf2)),
+                    wasm_base64: None,
                     size_bytes: Some((uf2.len() / 512 * 256) as u64),
                     diagnostics: Vec::new(),
                     stdout: String::new(),
@@ -690,6 +699,7 @@ pub async fn compile_arduino_sketch(
                     duration_ms: started.elapsed().as_millis() as u64,
                     hex: Some(hex),
                     uf2_base64: None,
+                    wasm_base64: None,
                     size_bytes: Some(size_bytes),
                     diagnostics: Vec::new(),
                     stdout: String::new(),
@@ -787,6 +797,7 @@ pub async fn compile_arduino_sketch(
             duration_ms: started.elapsed().as_millis() as u64,
             hex: None,
             uf2_base64: Some(encode_base64(&uf2)),
+            wasm_base64: None,
             // Each 512-byte UF2 block carries 256 payload bytes.
             size_bytes: Some((uf2.len() / 512 * 256) as u64),
             diagnostics,
@@ -807,6 +818,7 @@ pub async fn compile_arduino_sketch(
             duration_ms: started.elapsed().as_millis() as u64,
             hex: Some(hex),
             uf2_base64: None,
+            wasm_base64: None,
             size_bytes: Some(size_bytes),
             diagnostics,
             stdout: stdout_str,
@@ -836,6 +848,7 @@ pub async fn compile_arduino_sketch(
         duration_ms: started.elapsed().as_millis() as u64,
         hex: None,
         uf2_base64: None,
+        wasm_base64: None,
         size_bytes: None,
         diagnostics,
         stdout: stdout_str,

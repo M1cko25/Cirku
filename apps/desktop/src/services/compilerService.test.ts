@@ -4,7 +4,9 @@ import { createMockPlatform } from '@cirku/ui'
 import {
   compileArduinoSketch,
   createSketchCompileCache,
+  decodeWasmFirmware,
   DEFAULT_BLINK_SKETCH,
+  ESP32_HAL_FQBN,
   formatCompileSummary,
   hashSketchSource,
   parseCompilerDiagnostics,
@@ -116,5 +118,102 @@ describe('compilerService', () => {
     expect(valid.ok).toBe(true)
     const bad = validateUploadedHex('not a hex file')
     expect(bad.ok).toBe(false)
+  })
+
+  it('carries an ESP32 HAL build as wasm:<base64> firmware and caches it', async () => {
+    const platform = createMockPlatform()
+    const wasm = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
+    const spy = vi.spyOn(platform, 'compileSketch').mockResolvedValue({
+      success: true,
+      cached: false,
+      durationMs: 900,
+      hex: null,
+      wasmBase64: btoa(String.fromCharCode(...wasm)),
+      sizeBytes: wasm.length,
+      diagnostics: [],
+      stdout: '',
+      stderr: '',
+    })
+    const cache = createSketchCompileCache()
+    const first = await compileArduinoSketch({
+      platform,
+      fqbn: ESP32_HAL_FQBN,
+      source: 'void setup() {}\nvoid loop() {}\n',
+      sketchName: 'esp.ino',
+      cache,
+    })
+    expect(spy).toHaveBeenCalledWith({
+      fqbn: ESP32_HAL_FQBN,
+      source: 'void setup() {}\nvoid loop() {}\n',
+      sketchName: 'esp.ino',
+    })
+    expect(first.hex?.startsWith('wasm:')).toBe(true)
+    expect(first.wasmBase64).toBeNull()
+    expect(decodeWasmFirmware(first.hex!)).toEqual(wasm)
+
+    const second = await compileArduinoSketch({
+      platform,
+      fqbn: ESP32_HAL_FQBN,
+      source: 'void setup() {}\nvoid loop() {}\n',
+      cache,
+    })
+    expect(second.cached).toBe(true)
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('parses clang diagnostics from ESP32 HAL builds', async () => {
+    const stderr = [
+      "esp.ino:12:5: error: use of undeclared identifier 'foo'",
+      '   12 |     foo();',
+      '      |     ^',
+      "esp.ino:3:7: warning: unused variable 'x' [-Wunused-variable]",
+      'WiFi.h:40:3: note: candidate function not viable',
+      'error: sub-compilation of libc++ failed',
+    ].join('\n')
+    const platform = createMockPlatform()
+    vi.spyOn(platform, 'compileSketch').mockResolvedValue({
+      success: false,
+      cached: false,
+      durationMs: 300,
+      hex: null,
+      sizeBytes: null,
+      diagnostics: [],
+      stdout: '',
+      stderr,
+    })
+    const result = await compileArduinoSketch({
+      platform,
+      fqbn: ESP32_HAL_FQBN,
+      source: 'void setup() {}',
+      sketchName: 'esp.ino',
+    })
+    expect(result.diagnostics).toEqual([
+      {
+        file: 'esp.ino',
+        line: 12,
+        column: 5,
+        severity: 'error',
+        message: "use of undeclared identifier 'foo'",
+      },
+      {
+        file: 'esp.ino',
+        line: 3,
+        column: 7,
+        severity: 'warning',
+        message: "unused variable 'x' [-Wunused-variable]",
+      },
+    ])
+  })
+
+  it('reports that ESP32 HAL builds need the desktop app in mock mode', async () => {
+    const result = await compileArduinoSketch({
+      platform: createMockPlatform(),
+      fqbn: ESP32_HAL_FQBN,
+      source: 'void setup() {}\nvoid loop() {}\n',
+      sketchName: 'esp.ino',
+    })
+    expect(result.success).toBe(false)
+    expect(result.hex).toBeNull()
+    expect(result.diagnostics[0]?.message).toMatch(/needs the desktop app/)
   })
 })

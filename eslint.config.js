@@ -10,6 +10,8 @@ export default defineConfigWithVueTs(
       '**/target/**',
       '**/coverage/**',
       'apps/desktop/src-tauri/**',
+      // Toolchain downloads and unpacked archives (prefetch-toolchains.mjs), git-ignored
+      'apps/desktop/build/**',
       'assets-src/**',
       'tools/**',
       'vault/**',

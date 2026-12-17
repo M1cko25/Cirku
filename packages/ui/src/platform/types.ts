@@ -69,6 +69,8 @@ export interface CompileSketchResult {
   hex: string | null
   /** Base64 .uf2 image for RP2040 boards (they have no Intel HEX output; ADR-044). */
   uf2Base64?: string | null
+  /** Base64 WebAssembly module for the ESP32 DevKit in HAL mode (bundled Zig; ADR-046). */
+  wasmBase64?: string | null
   sizeBytes: number | null
   diagnostics: CompileDiagnostic[]
   stdout: string

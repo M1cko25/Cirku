@@ -4,16 +4,40 @@
 //   node packages/esp32-hal/build.mjs <sketch.ino> -o <out.wasm> [--cc "<compiler command>"]
 //
 // The compiler is a clang that targets wasm32-wasi with a WASI sysroot. By default this runs
-// `zig c++` (Zig bundles clang, wasm-ld and wasi-libc); set CIRKU_WASM_CXX or pass --cc to use
-// another one, e.g. wasi-sdk's `clang++ --sysroot=<wasi-sysroot>`.
+// `zig c++` (Zig bundles clang, wasm-ld and wasi-libc): the Zig bundled with the desktop app
+// (`apps/desktop/src-tauri/resources/zig`, filled by `npm run prefetch:toolchains`) when present,
+// otherwise `zig` from PATH. CIRKU_ZIG may name a zig executable (the path may contain spaces);
+// CIRKU_WASM_CXX or --cc (split on spaces) selects another compiler, e.g. wasi-sdk's
+// `clang++ --sysroot=<wasi-sysroot>`. The desktop app runs the same steps in Rust
+// (`apps/desktop/src-tauri/src/commands/esp32_hal.rs`); keep the two in step.
 // SPDX-License-Identifier: GPL-3.0-only
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HAL = dirname(fileURLToPath(import.meta.url))
+const BUNDLED_ZIG = join(
+  HAL,
+  '..',
+  '..',
+  'apps',
+  'desktop',
+  'src-tauri',
+  'resources',
+  'zig',
+  process.platform === 'win32' ? 'zig.exe' : 'zig',
+)
+
+/** The compiler as `[executable, ...leading args]`. */
+export function resolveCompiler(cc) {
+  const custom = cc ?? process.env.CIRKU_WASM_CXX
+  if (custom) return custom.split(' ').filter(Boolean)
+  if (process.env.CIRKU_ZIG) return [process.env.CIRKU_ZIG, 'c++']
+  if (existsSync(BUNDLED_ZIG)) return [BUNDLED_ZIG, 'c++']
+  return ['zig', 'c++']
+}
 
 /**
  * Arduino's builder adds prototypes for functions defined in the sketch so they can be used
@@ -42,7 +66,15 @@ export function addPrototypes(source) {
   return { head, prototypes, tail, tailLine: at + 1 }
 }
 
-export function buildSketch(sketchPath, outPath, cc) {
+/**
+ * @param {string} sketchPath
+ * @param {string} outPath
+ * @param {string} [cc] compiler command (see resolveCompiler)
+ * @param {{ halDir?: string, env?: NodeJS.ProcessEnv, stdio?: import('node:child_process').StdioOptions }} [options]
+ *   `halDir`: a copy of this package's `include` + `src` (e.g. the bundled resource copy)
+ */
+export function buildSketch(sketchPath, outPath, cc, options = {}) {
+  const halDir = options.halDir ?? HAL
   const source = readFileSync(sketchPath, 'utf8')
   const name = basename(sketchPath)
   const { head, prototypes, tail, tailLine } = addPrototypes(source)
@@ -60,7 +92,7 @@ export function buildSketch(sketchPath, outPath, cc) {
         tail,
       ].join('\n'),
     )
-    const command = (cc ?? process.env.CIRKU_WASM_CXX ?? 'zig c++').split(' ').filter(Boolean)
+    const command = resolveCompiler(cc)
     const zig = basename(command[0]).startsWith('zig')
     const args = [
       ...command.slice(1),
@@ -74,15 +106,15 @@ export function buildSketch(sketchPath, outPath, cc) {
       '-Wall',
       '-Wno-unused-function',
       '-I',
-      join(HAL, 'include'),
-      join(HAL, 'src', 'cirku_hal.cpp'),
+      join(halDir, 'include'),
+      join(halDir, 'src', 'cirku_hal.cpp'),
       cpp,
       '-Wl,--strip-all',
       '-o',
       outPath,
     ]
     mkdirSync(dirname(resolve(outPath)), { recursive: true })
-    execFileSync(command[0], args, { stdio: 'inherit' })
+    execFileSync(command[0], args, { stdio: options.stdio ?? 'inherit', env: options.env })
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
