@@ -23,6 +23,9 @@ import type {
   ViewportTool,
 } from '@/types/layout'
 
+/** What the right half of the Split view shows. */
+export type SplitRightPane = 'breadboard' | 'dashboard'
+
 export const useEditorStore = defineStore('editor', () => {
   const initial = loadLayoutPreferences()
 
@@ -57,6 +60,10 @@ export const useEditorStore = defineStore('editor', () => {
   const fullscreen = ref(false)
   const activeTool = ref<ViewportTool>('select')
   const viewMode = ref<ViewMode>('3d')
+  /** What the right half of Split shows (Network and Dashboard v1 D). */
+  const splitRight = ref<SplitRightPane>('breadboard')
+  /** Selected dashboard widget (its settings show in the dashboard's right pane). */
+  const selectedDashboardWidgetId = ref<string | null>(null)
   const settingsOpen = ref(false)
   /** Which Settings tab is shown: Compilers (Phase 2) or Graphics (step 3.10). */
   const settingsSection = ref<SettingsSection>('compilers')
@@ -326,6 +333,20 @@ export const useEditorStore = defineStore('editor', () => {
     viewMode.value = mode
   }
 
+  function setSplitRight(pane: SplitRightPane) {
+    splitRight.value = pane
+  }
+
+  function selectDashboardWidget(id: string | null) {
+    selectedDashboardWidgetId.value = id
+    // A selected part/wire would otherwise also react to Delete.
+    if (id !== null) {
+      selectedPartId.value = null
+      selectedWireId.value = null
+      selectedModelId.value = null
+    }
+  }
+
   /** Open or close Settings; pass a section to jump to it (the fps readout opens Graphics). */
   function setSettingsOpen(open: boolean, section?: SettingsSection) {
     if (section) settingsSection.value = section
@@ -512,6 +533,8 @@ export const useEditorStore = defineStore('editor', () => {
     fullscreen,
     activeTool,
     viewMode,
+    splitRight,
+    selectedDashboardWidgetId,
     settingsOpen,
     settingsSection,
     cameraHintDismissed,
@@ -558,6 +581,8 @@ export const useEditorStore = defineStore('editor', () => {
     setErcProblems,
     setActiveTool,
     setViewMode,
+    setSplitRight,
+    selectDashboardWidget,
     setSettingsOpen,
     togglePartVisibility,
     isPartHidden,

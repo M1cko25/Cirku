@@ -89,6 +89,16 @@ function uartPinsOf(mcu: string): readonly (readonly [number, string, string])[]
   return UART_PINS[mcu] ?? UART_PINS.avr!
 }
 
+/** Board pins that can be read as inputs (bus pins like a Pi's GPIO2/SDA are GPIOs too). */
+const GPIO_PIN_TYPES: ReadonlySet<string> = new Set([
+  'digital',
+  'analog',
+  'i2c',
+  'spi',
+  'uart',
+  'pwm',
+])
+
 /** Part id of the Wi-Fi router (an access point in the network model, ADR-042). */
 export const WIFI_ROUTER_PART_ID = 'wifi_router'
 
@@ -626,7 +636,7 @@ export class SimSessionCore {
       const manifest = this.#catalog.get(board.partId)
       if (!manifest) continue
       for (const pin of manifest.pins) {
-        if (pin.type !== 'digital' && pin.type !== 'analog') continue
+        if (!GPIO_PIN_TYPES.has(pin.type)) continue
         const key = makePinKey(board.id, pin.id)
         const netId = solved.pinToNetId.get(key)
         const net = netId ? solved.netById.get(netId) : undefined

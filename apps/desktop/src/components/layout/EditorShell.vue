@@ -23,6 +23,7 @@ import TopBar from '@/components/layout/TopBar.vue'
 import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
 import ModelSetupScreen from '@/components/models/ModelSetupScreen.vue'
 import PartBuilderScreen from '@/components/parts/PartBuilderScreen.vue'
+import NetworkPanel from '@/components/network/NetworkPanel.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
 import ScenePanel from '@/components/scene/ScenePanel.vue'
 import ViewportContainer from '@/components/scene/ViewportContainer.vue'
@@ -205,6 +206,7 @@ watch(
           >
             <PartsPanel v-if="editorStore.activeLeftTab === 'parts'" />
             <ScenePanel v-else-if="editorStore.activeLeftTab === 'scene'" />
+            <NetworkPanel v-else-if="editorStore.activeLeftTab === 'network'" />
             <WorldPanel v-else />
           </div>
           <ResizeHandle

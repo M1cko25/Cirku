@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Box, Cpu, Sun } from '@lucide/vue'
+import { Antenna, Box, Cpu, Sun } from '@lucide/vue'
 import { useEditorStore } from '@/stores/editor'
 import type { LeftTab } from '@/types/layout'
 
@@ -9,6 +9,7 @@ const items: { id: LeftTab; label: string; icon: typeof Cpu }[] = [
   { id: 'parts', label: 'Parts', icon: Cpu },
   { id: 'scene', label: 'Scene', icon: Box },
   { id: 'world', label: 'World', icon: Sun },
+  { id: 'network', label: 'Network', icon: Antenna },
 ]
 
 function isActive(tab: LeftTab): boolean {
