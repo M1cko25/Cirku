@@ -34,6 +34,13 @@ Run the [[start-session]] skill. In short:
 - Tests: Vitest next to code (`*.test.ts`); sim features need a headless test; UI flows get Playwright later.
 - Rust (Tauri): commands in `src-tauri/src/commands/`, return `Result<T, String>`, permissions in `capabilities/`.
 
+## Orca bot roles (from Phase 6)
+Decided by Mico 2026-12-17 ("lets make the work of joshua easier, let Andrei bot do the tests and builds, implement that after phase 5"), because the coding bot used up a large part of Mico’s Claude Pro limits in Phase 5. Applies from Phase 6 on; Phase 5 finishes as it started.
+- **Joshua writes code.** It implements a step, runs only the quick checks for the files it touched (`npm run lint`, `npm run typecheck`, and the test files for the changed package), commits and pushes, then hands over. It does not run the full test suite, the app build, installers or long perf runs.
+- **Andrei tests and builds.** After each push it checks out the branch and runs the full checks (`npm ci`, lint, typecheck, `format:check`, `npm test`, `cargo check`, `test:rls` when Supabase changed, `test:perf` and headless exit-gate tests when they apply, and the desktop build when asked). It reports pass/fail with the failing test names and the relevant log lines only, never whole logs. It does not change code; failures go back to Joshua.
+- **The orchestrating Claude** briefs Joshua, hands the branch to Andrei, passes failures back, reviews, and reports to Mico.
+- **Keep it cheap:** start a fresh Orca chat for each stage of work instead of continuing a long one; prefer Sonnet for routine coding and testing, Opus only for hard design or debugging; keep reports short.
+
 ## Before you stop
 Always run [[end-session-handoff]] — even if you're cut off mid-step, leave the state written down.
 If you are about to hit a usage limit, stop coding and do the handoff first.

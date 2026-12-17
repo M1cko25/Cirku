@@ -177,6 +177,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
   - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051). The live dashboard comes with Stage B (5.6).
 
 ## Phase 6 — AI
+From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent Guide#Orca bot roles (from Phase 6)]]).
 - [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.
 - [ ] 6.2 `ai-proxy` Edge Function: Claude by default (current model id from the Anthropic docs), streaming, per-user metering into `ai_usage`, plan limits; bring-your-own-key setting calls the provider from the app.
 - [ ] 6.3 Assistant panel: Explain mode (context = selection, wiring, serial, terminal, compile errors) and Suggest mode (proposed command list shown as a diff to accept).
