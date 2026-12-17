@@ -144,7 +144,8 @@ pub fn zig_compile_args(hal_dir: &Path, sketch_cpp: &Path, out_wasm: &Path) -> V
 }
 
 /// Bundled resource `name` (`esp32-hal`) in the app's resource dir, or in
-/// `src-tauri/resources/` during development.
+/// `src-tauri/resources/` during development. The ESP32 HAL is bundled straight from
+/// `packages/esp32-hal` (no copy step), so in development it is read from there.
 fn find_resource_dir(app: &AppHandle, name: &str, marker: &str) -> Option<PathBuf> {
     if let Ok(res_dir) = app.path().resource_dir() {
         let candidate = strip_verbatim_prefix(res_dir.join(name));
@@ -152,10 +153,13 @@ fn find_resource_dir(app: &AppHandle, name: &str, marker: &str) -> Option<PathBu
             return Some(candidate);
         }
     }
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("resources")
-        .join(name);
-    dev.join(marker).is_file().then_some(dev)
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dev = manifest.join("resources").join(name);
+    if dev.join(marker).is_file() {
+        return Some(dev);
+    }
+    let package = manifest.join("../../../packages").join(name);
+    package.join(marker).is_file().then_some(package)
 }
 
 /// SHA-256 over everything that decides the output: compiler version, HAL sources, sketch.
@@ -228,7 +232,7 @@ pub async fn compile_esp32_hal_sketch(
         .unwrap_or_else(|| "sketch.ino".to_string());
 
     let hal_dir = find_resource_dir(&app, "esp32-hal", "src/cirku_hal.cpp").ok_or(
-        "The ESP32 HAL sources are missing from the app. Run `node apps/desktop/scripts/prefetch-toolchains.mjs --only=hal`.",
+        "The ESP32 HAL sources are missing from the app (expected in packages/esp32-hal). Reinstall Cirku, or check out the full repository.",
     )?;
     let zig_root = toolchain_dirs::zig_root(&app)?;
     let pin = zig_toolchain::zig_pin()?;
@@ -419,7 +423,7 @@ mod tests {
     fn bundled_zig_builds_the_hal_fixture() {
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let zig = manifest.join("resources").join("zig").join(ZIG_BINARY);
-        let hal = manifest.join("resources").join("esp32-hal");
+        let hal = manifest.join("../../../packages/esp32-hal");
         let fixtures = manifest.join("../../../packages/emulators/src/fixtures/esp32");
         let source = fs::read_to_string(fixtures.join("hal-mqtt/hal-mqtt.ino")).unwrap();
         let expected = fs::read(fixtures.join("hal-mqtt.wasm")).unwrap();

@@ -13,7 +13,6 @@ apps/desktop/src-tauri/binaries/
 apps/desktop/src-tauri/resources/arduino-data/
 # Trimmed Zig (ESP32 HAL compiler) and the HAL copy, filled by prefetch-toolchains.mjs
 apps/desktop/src-tauri/resources/zig/
-apps/desktop/src-tauri/resources/esp32-hal/
 apps/desktop/build/
 
 # Environment and secrets (only .env.example is committed)

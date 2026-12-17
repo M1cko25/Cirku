@@ -34,7 +34,8 @@
     "resources": {
       "resources/arduino-data/": "arduino-data/",
       "resources/arduino-libraries/": "arduino-libraries/",
-      "resources/esp32-hal/": "esp32-hal/"
+      "../../../packages/esp32-hal/include/": "esp32-hal/include/",
+      "../../../packages/esp32-hal/src/": "esp32-hal/src/"
     },
     "icon": [
       "icons/32x32.png",
