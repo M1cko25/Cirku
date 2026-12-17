@@ -13,7 +13,7 @@ import type {
 import {
   compileArduinoSketch,
   createSketchCompileCache,
-  DEFAULT_BLINK_SKETCH,
+  defaultSketchFor,
   getArduinoBoardSpec,
   hashSketchSource,
   isArduinoBoardPartId,
@@ -102,18 +102,18 @@ export const useCompilerStore = defineStore('compiler', () => {
     content: string
   } {
     const mainFile = getSketchFilePath(part)
-    projectStore.ensureDeviceSketch(part.id, 'arduino', mainFile, DEFAULT_BLINK_SKETCH)
+    projectStore.ensureDeviceSketch(part.id, 'arduino', mainFile, defaultSketchFor(part.partId))
     const file = projectStore.project.files.find((f) => f.path === mainFile)
     return {
       path: mainFile,
-      content: file?.content ?? DEFAULT_BLINK_SKETCH,
+      content: file?.content ?? defaultSketchFor(part.partId),
     }
   }
 
   function getBoardSource(part: Pick<PartInstance, 'id' | 'partId'>): string {
     const mainFile = getSketchFilePath(part)
     const file = projectStore.project.files.find((f) => f.path === mainFile)
-    return file?.content ?? DEFAULT_BLINK_SKETCH
+    return file?.content ?? defaultSketchFor(part.partId)
   }
 
   function updateBoardSource(part: Pick<PartInstance, 'id' | 'partId'>, content: string) {

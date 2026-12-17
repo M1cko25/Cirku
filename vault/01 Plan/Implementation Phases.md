@@ -178,6 +178,8 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
   - done 2026-12-17: sockets, paho-mqtt, requests over the network model; ESP32 ↔ Pi MQTT gate passes.
 - [x] 5.11 Pi 4 and Pi 5 part definitions on the wave 5 models (40-pin header map, 3.3 V logic, ERC for 5 V on GPIO); headless test: gpiozero LED blink and button.
   - done 2026-12-17: Pi 4/5 pin maps, ERC for 5 V on GPIO; gpiozero blink + button test.
+- [x] 5.12 ESP8266 code support (Mico approved 2026-12-17): `esp8266_nodemcu` and `esp01` get board specs and run sketches on the same HAL guest as the ESP32 (behavioural), with NodeMCU/ESP-01 pin maps, a 10-bit ADC on A0, `ESP8266WiFi.h` / `ESP8266HTTPClient.h`, Wi-Fi station, and an active-LOW Blink default sketch.
+  - done 2026-12-17 (`phase-5/esp8266`, ADR-054): headless tests compile and run a NodeMCU blink on D1 and an ESP-01 MQTT publish (skipped without Zig).
 
 **Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
   - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051).

@@ -29,10 +29,10 @@ export type SimWorldInput = WorldProjectInput
 
 /**
  * `rp2040` runs a .uf2 image on rp2040js; the AVR MCUs run Intel HEX on avr8js (ADR-044);
- * `esp32-hal` runs a sketch compiled to WebAssembly against the Cirku HAL and `pi` runs Python
+ * `esp32-hal` and `esp8266-hal` run a sketch compiled to WebAssembly against the Cirku HAL and `pi` runs Python
  * on Pyodide, both as guest boards in their own worker (ADR-045..047).
  */
-export type SimBoardMcu = SupportedMcu | 'rp2040' | 'esp32-hal' | 'pi'
+export type SimBoardMcu = SupportedMcu | 'rp2040' | 'esp32-hal' | 'esp8266-hal' | 'pi'
 
 export interface SimBoardConfig {
   readonly id: string
@@ -42,7 +42,7 @@ export interface SimBoardConfig {
   readonly hex: string
   /** UF2 firmware (RP2040 boards); `hex` is ignored when set. */
   readonly uf2?: Uint8Array
-  /** HAL sketch compiled to WebAssembly (`esp32-hal`). */
+  /** HAL sketch compiled to WebAssembly (`esp32-hal`, `esp8266-hal`). */
   readonly wasm?: Uint8Array
   /** `main.py` (`pi`) and other files of the Pi, by absolute path. */
   readonly python?: string

@@ -50,3 +50,8 @@ export { runGuest, type GuestRuntimeDeps } from './guest/runGuest'
 export { PI_GPIO_PINS, PI_SITE_PACKAGES, PI_TIER1_PROFILE } from './pi/piProfile'
 export { CIRKU_PY_LIB, CIRKU_PYTHON_MODULES } from './pi/python'
 export { ESP32_HAL_PINS, ESP32_HAL_PROFILE } from './esp32/esp32Profile'
+export {
+  ESP8266_HAL_PINS,
+  ESP8266_HAL_PROFILE,
+  ESP8266_NODEMCU_PINS,
+} from './esp8266/esp8266Profile'

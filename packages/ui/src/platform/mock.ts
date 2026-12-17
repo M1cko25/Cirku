@@ -13,6 +13,8 @@ import type {
 
 /** `ESP32_HAL_FQBN` in apps/desktop compilerService.ts (the ESP32 DevKit in HAL mode). */
 const MOCK_ESP32_HAL_FQBN = 'cirku:esp32hal:devkit'
+/** `ESP8266_HAL_FQBN` in compilerService.ts (NodeMCU and ESP-01). */
+const MOCK_ESP8266_HAL_FQBN = 'cirku:esp8266hal:nodemcu'
 
 export interface MockPlatformOptions extends Partial<Platform> {
   /** Initial virtual project files for tests or dev:web sessions. */
@@ -292,7 +294,7 @@ export function createMockPlatform(options: MockPlatformOptions = {}): Platform 
     async compileSketch(request: CompileSketchRequest): Promise<CompileSketchResult> {
       const diagnostics: CompileDiagnostic[] = []
       const sketchFile = request.sketchName ?? 'sketch.ino'
-      if (request.fqbn === MOCK_ESP32_HAL_FQBN) {
+      if (request.fqbn === MOCK_ESP32_HAL_FQBN || request.fqbn === MOCK_ESP8266_HAL_FQBN) {
         // The ESP32 HAL compiler (Zig) runs in the desktop app only (ADR-046, ADR-052).
         const message = 'ESP32 HAL compile needs the desktop app (it downloads the compiler).'
         return {

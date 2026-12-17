@@ -3,6 +3,7 @@ import {
   AvrPartRuntimeBridge,
   createAvrSimDevice,
   ESP32_HAL_PROFILE,
+  ESP8266_HAL_PROFILE,
   GuestEmulator,
   PI_TIER1_PROFILE,
   Rp2040Emulator,
@@ -82,6 +83,7 @@ const UART_PINS: Readonly<Record<string, readonly (readonly [number, string, str
     [0, 'TX0', 'RX0'],
     [2, 'TX2', 'RX2'],
   ],
+  'esp8266-hal': [[0, 'TX', 'RX']],
   pi: [[1, 'GPIO14', 'GPIO15']],
 }
 
@@ -102,7 +104,7 @@ const GPIO_PIN_TYPES: ReadonlySet<string> = new Set([
 /** Part id of the Wi-Fi router (an access point in the network model, ADR-042). */
 export const WIFI_ROUTER_PART_ID = 'wifi_router'
 
-const GUEST_MCUS = new Set(['esp32-hal', 'pi'])
+const GUEST_MCUS = new Set(['esp32-hal', 'esp8266-hal', 'pi'])
 
 /** Network side of a session: present when the project has a router or a Wi-Fi guest board. */
 export interface SimNetwork {
@@ -122,6 +124,8 @@ interface BoardRuntime {
   readonly id: string
   readonly partId: string
   readonly emulator: McuEmulator
+  /** The on-board LED lights when its pin is LOW (ESP8266: GPIO2). */
+  readonly ledActiveLow?: boolean
   /** Pin of the on-board LED (`D13` on Arduino boards, `GP25` on the Pico). */
   readonly ledPin: string
 }
@@ -241,7 +245,8 @@ export class SimSessionCore {
         id: board.id,
         partId: board.partId,
         emulator,
-        ledPin: board.mcu === 'rp2040' ? 'GP25' : board.mcu === 'esp32-hal' ? 'D2' : 'D13',
+        ledPin: ledPinOf(board.mcu),
+        ledActiveLow: board.mcu === 'esp8266-hal',
       })
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
@@ -466,6 +471,11 @@ export class SimSessionCore {
       if (d13) {
         if (typeof d13.pwmDuty === 'number') l13 = d13.pwmDuty
         else if (d13.mode === 'output_high') l13 = 1
+        // Active LOW: lit while the pin is driven low (an input or floating pin leaves it off).
+        if (board.ledActiveLow) {
+          if (typeof d13.pwmDuty === 'number') l13 = 1 - d13.pwmDuty
+          else l13 = d13.mode === 'output_low' ? 1 : 0
+        }
       }
       boardLeds[board.id] = {
         power: true,
@@ -739,13 +749,20 @@ export class SimSessionCore {
   }
 }
 
+function ledPinOf(mcu: string): string {
+  if (mcu === 'rp2040') return 'GP25'
+  if (mcu === 'esp32-hal') return 'D2'
+  if (mcu === 'esp8266-hal') return 'GPIO2'
+  return 'D13'
+}
+
 function createBoardEmulator(
   board: SimSessionConfig['boards'][number],
   options: SimSessionCoreOptions,
   network: SimNetwork | null,
   config: SimSessionConfig,
 ): McuEmulator {
-  if (board.mcu === 'esp32-hal' || board.mcu === 'pi') {
+  if (board.mcu === 'esp32-hal' || board.mcu === 'esp8266-hal' || board.mcu === 'pi') {
     if (!options.guestLauncher) throw new Error(`Board ${board.id} needs a guest worker launcher`)
     const part = config.parts.find((p) => p.id === board.id)
     const position = (part?.transform.position ?? [0, 0, 0]) as [number, number, number]
@@ -765,8 +782,12 @@ function createBoardEmulator(
     if (program === undefined) throw new Error(`Board ${board.id} (ESP32 HAL) has no WebAssembly`)
     return new GuestEmulator({
       deviceId: board.id,
-      kind: isPi ? 'pi' : 'esp32-hal',
-      profile: isPi ? PI_TIER1_PROFILE : ESP32_HAL_PROFILE,
+      kind: isPi ? 'pi' : board.mcu,
+      profile: isPi
+        ? PI_TIER1_PROFILE
+        : board.mcu === 'esp8266-hal'
+          ? ESP8266_HAL_PROFILE
+          : ESP32_HAL_PROFILE,
       program,
       files: board.files,
       launcher: options.guestLauncher,

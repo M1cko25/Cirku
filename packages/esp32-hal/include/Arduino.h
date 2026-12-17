@@ -58,6 +58,29 @@ typedef uint16_t word;
 #define degrees(rad) ((rad) * RAD_TO_DEG)
 #define sq(x) ((x) * (x))
 
+#ifdef CIRKU_ESP8266
+// ESP8266 (NodeMCU / ESP-01), built with -DCIRKU_ESP8266: sketches use the NodeMCU labels or raw
+// GPIO numbers. The built-in LED is GPIO2 (D4), active LOW. The ADC is 10 bit on A0.
+#define PWMRANGE 1023
+#define ADC_BITS_DEFAULT 10
+#define ESP_CHIP_MODEL "ESP8266EX (Cirku)"
+#define ESP_CPU_MHZ 80
+#define ESP_FREE_HEAP 40000
+#define ESP_HEAP_SIZE 81920
+#ifdef __cplusplus
+static const uint8_t D0 = 16, D1 = 5, D2 = 4, D3 = 0, D4 = 2, D5 = 14, D6 = 12, D7 = 13, D8 = 15;
+static const uint8_t RX = 3, TX = 1, SDA = 4, SCL = 5, A0 = 17;
+static const uint8_t SD2 = 9, SD3 = 10;
+#endif
+#else
+#define PWMRANGE 255
+#define ADC_BITS_DEFAULT 12
+#define ESP_CHIP_MODEL "ESP32-D0WD (Cirku)"
+#define ESP_CPU_MHZ 240
+#define ESP_FREE_HEAP 280000
+#define ESP_HEAP_SIZE 327680
+#endif
+
 #ifdef __cplusplus
 template <class T, class U> constexpr auto min(const T &a, const U &b) -> decltype(a < b ? a : b) {
   return b < a ? b : a;
@@ -109,11 +132,13 @@ void loop(void);
 #include "IPAddress.h"
 
 struct EspClass {
-  uint32_t getFreeHeap() { return 280000; }
-  uint32_t getHeapSize() { return 327680; }
-  uint32_t getCpuFreqMHz() { return 240; }
-  const char *getChipModel() { return "ESP32-D0WD (Cirku)"; }
+  uint32_t getFreeHeap() { return ESP_FREE_HEAP; }
+  uint32_t getHeapSize() { return ESP_HEAP_SIZE; }
+  uint32_t getCpuFreqMHz() { return ESP_CPU_MHZ; }
+  const char *getChipModel() { return ESP_CHIP_MODEL; }
+  uint32_t getChipId() { return 0xC1B0; }
   void restart();
+  void reset() { restart(); }
 };
 extern EspClass ESP;
 #endif
