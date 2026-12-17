@@ -162,6 +162,16 @@ export {
   type ViewportZoneItem,
   type ZoneHandleDescriptor,
 } from './worldVisuals'
+export {
+  createNetworkOverlayGroup,
+  rangeForRssi,
+  roomFadeFactor,
+  signalColor,
+  type RoomBounds,
+  type ViewportNetworkLink,
+  type ViewportNetworkOverlay,
+  type ViewportNetworkRouter,
+} from './networkVisuals'
 export { default as CirkuViewport } from './CirkuViewport.vue'
 export { default as CirkuTestScene } from './CirkuTestScene.vue'
 export { default as ModelSetupViewport } from './ModelSetupViewport.vue'

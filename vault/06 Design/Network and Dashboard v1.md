@@ -60,3 +60,42 @@ Engine-only work (rp2040js, ESP32 HAL, network model, MQTT broker, Pyodide runti
 
 ## Out of scope for Phase 5
 - Real hardware bridges, Bluetooth, LoRa/Zigbee, cloud MQTT brokers outside the app.
+
+## As built (2026-12-17, branch `phase-5/screens`, ADR-052)
+Checked in the real desktop app (debug build, hidden window, driven over CDP) with the demo scene
+`apps/desktop/perf/phase5-demo.cirku` (written by `tools/demo/make-phase5-demo.mjs`): router, ESP32
+HAL gateway, Uno and Pico on serial wires, Pi 4 with a button and a relay, dashboard.
+
+| Screen | Screenshot |
+|---|---|
+| A. NETWORK panel + router inspector (SSID/password now editable) | ![[phase-5-network-panel.png]] |
+| A. Range rings (strong zone filled) and signal lines, Top view, router at 0 dBm | ![[phase-5-router-rings.png]] |
+| B. Network block in the ESP32 inspector, Disconnect switch | ![[phase-5-board-network-block.png]] |
+| C. Packet inspector tab "Network" | ![[phase-5-packet-inspector.png]] |
+| D. Dashboard live (gauge, value tile, switch ON from the Pi button, Pico line chart) | ![[phase-5-dashboard-live.png]] |
+| D. Split: 3D + dashboard | ![[phase-5-split-3d-dashboard.png]] |
+| E. Outage control (now for N s / at a time) | ![[phase-5-outage-control.png]] |
+| E. Outage active: 0 connected, devices offline | ![[phase-5-outage-active.png]] |
+| E. After the outage: WIFI rows (disconnect, join failed in red, reconnect) | ![[phase-5-outage-recovered.png]] |
+| F. Pi Python tab with file list | ![[phase-5-pi-code.png]] |
+| F. Terminal while running (`print()` output) | ![[phase-5-pi-terminal-running.png]] |
+| F. Terminal shell when stopped (`ls`, `help`) | ![[phase-5-pi-shell.png]] |
+| G. First ESP32 compile: download prompt for the ESP32 compiler (Zig, ~100 MB; ADR-052/053) | ![[phase-5-esp32-compiler-download.png]] |
+| G. Settings → Compilers: ESP32 compiler entry; the old arduino-cli ESP32 core is listed only while installed (Remove only) | ![[phase-5-settings-compilers.png]] |
+
+Differences from the text above (accepted for v1 by the coordinator, 2026-12-17):
+- **Outage** and **Publish…** open inline in the panel (an expanding block), not as popovers.
+- Range rings use the radio model (20 dBm: strong ≈ 12 m, weak ≈ 58 m). The camera's zoom-out limit
+  (≈ 4 m across) cannot show them whole at 20 dBm; the screenshot uses 0 dBm (≈ 2.5 m / 12 m).
+  Rings keep these real ranges but **fade to 20 % outside the room** (the floor footprint of the
+  visible imported room models, 0.5 m soft edge); without a room model they are not faded.
+  Covered by tests (`networkVisuals.test.ts`, `useNetworkOverlay.test.ts`), not screenshotted (the demo has no room model).
+- Changing Transmit power while running updates the rings but not the running radio (applies on next Run).
+- Dashboard widgets can overlap when dragged; no collision handling.
+- The shell has no pipes or redirection beyond `echo > / >>`; `input()` gets no keyboard input;
+  `pip install` ignores version pins (installs the newest pure-Python wheel).
+- Walls weakening the signal (E) is covered by headless tests (`network.test.ts`), not re-checked in the app.
+- ESP32 Compile needs the ESP32 compiler (Zig) downloaded once (dialog above); it is no longer in the installer.
+- The demo's 4-board scene (ESP32 + Uno + Pico + Pi) runs at **0.3–0.9×** real time in the app and
+  headless alike (Uno avr8js and a busy-polling ESP32 `loop()` on one sim thread); the 10-device
+  real-time gate (`npm run test:perf`) measured 2.96×.

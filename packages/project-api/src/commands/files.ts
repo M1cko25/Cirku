@@ -34,6 +34,35 @@ export const writeFile = defineCommand({
   },
 })
 
+export const renameFile = defineCommand({
+  name: 'rename_file',
+  description:
+    'Rename or move a source file (e.g. "pi-1/main.py" to "pi-1/app.py"). A device whose main file it was follows it.',
+  group: 'code',
+  mutates: true,
+  costly: false,
+  input: z.object({
+    from: z.string().min(1),
+    to: z.string().min(1),
+  }),
+  execute(project, { from, to }) {
+    if (!project.files.some((f) => f.path === from)) throw new CommandError(`No file "${from}".`)
+    if (from === to) throw new CommandError('The new name is the same as the old one.')
+    if (project.files.some((f) => f.path === to)) {
+      throw new CommandError(`A file "${to}" already exists.`)
+    }
+    return {
+      project: {
+        ...project,
+        files: project.files.map((f) => (f.path === from ? { ...f, path: to } : f)),
+        devices: project.devices.map((d) => (d.mainFile === from ? { ...d, mainFile: to } : d)),
+      },
+      output: { path: to },
+      inverse: { name: 'rename_file', input: { from: to, to: from } },
+    }
+  },
+})
+
 export const registerDevice = defineCommand({
   name: 'register_device',
   description:

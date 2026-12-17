@@ -1,5 +1,5 @@
 import type { CommandDef } from './command'
-import { registerDevice, unregisterDevice, writeFile } from './commands/files'
+import { registerDevice, renameFile, unregisterDevice, writeFile } from './commands/files'
 import { renameProject } from './commands/project'
 import {
   addPart,
@@ -11,6 +11,12 @@ import {
   setPartProperty,
   setPinLabel,
 } from './commands/parts'
+import {
+  addDashboardWidget,
+  moveDashboardWidget,
+  removeDashboardWidget,
+  updateDashboardWidget,
+} from './commands/dashboard'
 import { addModel, removeModel, updateModel } from './commands/models'
 import { addWire, removeWire, updateWire } from './commands/wires'
 import {
@@ -38,6 +44,7 @@ export const commands: readonly CommandDef[] = [
   updateWire,
   removeWire,
   writeFile,
+  renameFile,
   registerDevice,
   unregisterDevice,
   updateEnvironment,
@@ -50,6 +57,10 @@ export const commands: readonly CommandDef[] = [
   addModel,
   updateModel,
   removeModel,
+  addDashboardWidget,
+  updateDashboardWidget,
+  moveDashboardWidget,
+  removeDashboardWidget,
 ] as CommandDef[]
 
 export const registry: ReadonlyMap<string, CommandDef> = new Map(commands.map((c) => [c.name, c]))

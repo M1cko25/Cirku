@@ -32,11 +32,12 @@ const PART_TO_CORE_REQUIREMENT: Readonly<Record<string, BoardCoreRequirement>> =
     approxDownloadMb: 145,
     fqbn: 'arduino:avr:mega',
   },
+  // ESP32 sketches build against the Cirku HAL with Zig, downloaded on first use (ADR-052).
   esp32_devkit_v1: {
-    coreId: 'esp32:esp32',
+    coreId: 'cirku:zig',
     displayName: 'ESP32',
-    approxDownloadMb: 300,
-    fqbn: 'esp32:esp32:esp32',
+    approxDownloadMb: 100,
+    fqbn: 'cirku:esp32hal:devkit',
   },
   pico: {
     coreId: 'rp2040:rp2040',
@@ -57,9 +58,34 @@ export function getRequiredCoreForPart(partId: string): BoardCoreRequirement | n
   return PART_TO_CORE_REQUIREMENT[partId] ?? null
 }
 
-/** True for on-demand downloadable cores (ESP32, RP2040) that prompt the user on first use. */
+/** True for on-demand downloads (ESP32 compiler, RP2040 core) that prompt on first use. */
 export function isOnDemandBoardCore(coreId: BoardCoreId): boolean {
-  return coreId === 'esp32:esp32' || coreId === 'rp2040:rp2040'
+  return coreId === 'cirku:zig' || coreId === 'rp2040:rp2040'
+}
+
+/**
+ * Whether Settings → Compilers lists this entry. The arduino-cli ESP32 core is no longer used
+ * (ESP32 builds with Zig), so it only shows while installed, to let people remove it.
+ */
+export function isListedInSettings(core: Pick<InstalledCoreInfo, 'id' | 'installed'>): boolean {
+  return core.id !== 'esp32:esp32' || core.installed
+}
+
+/** Zig is pinned and the old ESP32 core is unused, so neither offers Update (only Remove). */
+export function canUpdate(coreId: BoardCoreId): boolean {
+  return coreId !== 'cirku:zig' && coreId !== 'esp32:esp32'
+}
+
+const CORE_NOT_INSTALLED = /^CORE_NOT_INSTALLED:([a-z0-9]+:[a-z0-9]+):\s*/
+
+/**
+ * The desktop compile command fails with `CORE_NOT_INSTALLED:<core id>: <text>` when a download
+ * is missing or was cut off. Returns the core id and the text without the prefix.
+ */
+export function parseMissingCoreError(message: string): { coreId: string; text: string } | null {
+  const match = CORE_NOT_INSTALLED.exec(message)
+  if (!match) return null
+  return { coreId: match[1]!, text: message.slice(match[0].length) }
 }
 
 /** Format the first-use download prompt copy per `Wiring and Running v1.md`. */

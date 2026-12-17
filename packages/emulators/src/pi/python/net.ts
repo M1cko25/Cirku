@@ -157,6 +157,8 @@ class Client:
         self._will = None
         self._handle = None
         self._connected = False
+        self._auto_reconnect = reconnect_on_failure
+        self._closed_by_user = False
         self._host = None
         self._port = 1883
         self._keepalive = 60
@@ -231,6 +233,7 @@ class Client:
         self._host, self._port, self._keepalive = host, port, keepalive
 
     def reconnect(self):
+        self._closed_by_user = False
         if not cirku.wait_network():
             raise OSError(101, 'Network is unreachable')
         if self._handle is None:
@@ -265,6 +268,7 @@ class Client:
             return MQTT_ERR_NO_CONN
         cirku.call('mqtt_disconnect', h=self._handle)
         self._connected = False
+        self._closed_by_user = True
         self._pending.append(('disconnect', 0))
         if not self._looping:
             self._dispatch()
@@ -394,11 +398,20 @@ class Client:
             self.reconnect()
         cirku.add_poller(self._service)
 
-        def keepalive():
+        def supervise():
+            # Like paho's loop thread: after a lost connection (not disconnect()), retry every
+            # second once Wi-Fi is back (reconnect_on_failure); on_connect fires again.
             while self._looping:
-                yield max(1.0, self._keepalive / 2.0)
+                if (self._auto_reconnect and not self._connected and not self._closed_by_user
+                        and self._handle is not None and not self._pending
+                        and cirku.wait_network(0)):
+                    try:
+                        self.reconnect()
+                    except OSError:
+                        pass
+                yield 1.0
 
-        self._ping_task = cirku.add_task(keepalive())
+        self._ping_task = cirku.add_task(supervise())
         self._service()
         return MQTT_ERR_SUCCESS
 

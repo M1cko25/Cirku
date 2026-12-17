@@ -154,7 +154,10 @@ export function hashSketchSource(fqbn: string, source: string): string {
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`
 }
 
-/** Parse GCC / avr-gcc stderr lines into structured Monaco diagnostics. */
+/**
+ * Parse GCC / avr-gcc / clang (ESP32 HAL builds) stderr lines into structured Monaco
+ * diagnostics. Clang's `note:` lines and source excerpts are skipped.
+ */
 export function parseCompilerDiagnostics(
   stderr: string,
   defaultFile = 'sketch.ino',
@@ -277,6 +280,11 @@ export async function compileArduinoSketch(options: {
 
   if (result.success && !result.hex && result.uf2Base64) {
     result = { ...result, hex: UF2_FIRMWARE_PREFIX + result.uf2Base64, uf2Base64: null }
+  }
+
+  // ESP32 HAL builds return WebAssembly; it travels in the `hex` slot as `wasm:<base64>`.
+  if (result.success && !result.hex && result.wasmBase64) {
+    result = { ...result, hex: WASM_FIRMWARE_PREFIX + result.wasmBase64, wasmBase64: null }
   }
 
   // In mock mode (`dev:web`), supply a real executable AVR fixture HEX so Blink & Serial run!

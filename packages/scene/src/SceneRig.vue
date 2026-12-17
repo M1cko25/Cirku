@@ -122,6 +122,7 @@ import {
   type ViewportZoneItem,
   type ZoneHandleDescriptor,
 } from './worldVisuals'
+import { createNetworkOverlayGroup, type ViewportNetworkOverlay } from './networkVisuals'
 
 const props = withDefaults(
   defineProps<{
@@ -131,6 +132,7 @@ const props = withDefaults(
     wires?: readonly ViewportWireItem[]
     models?: readonly ViewportSceneModelItem[]
     zones?: readonly ViewportZoneItem[]
+    network?: ViewportNetworkOverlay | null
     people?: readonly ViewportPersonItem[]
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
@@ -154,6 +156,7 @@ const props = withDefaults(
     wires: () => [],
     models: () => [],
     zones: () => [],
+    network: null,
     people: () => [],
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
@@ -243,6 +246,8 @@ ghostRoot.visible = false
 
 const zonesRoot = new Group()
 zonesRoot.name = 'cirku-zones-root'
+const networkRoot = new Group()
+networkRoot.name = 'cirku-network-root'
 
 const peopleRoot = new Group()
 peopleRoot.name = 'cirku-people-root'
@@ -734,6 +739,14 @@ function clearZonesVisuals() {
     disposeOwnedVisual(grp)
   }
   zoneGroups.clear()
+}
+
+function syncNetwork() {
+  for (const child of [...networkRoot.children]) {
+    networkRoot.remove(child)
+    if (child instanceof Group) disposeOwnedVisual(child)
+  }
+  if (props.network) networkRoot.add(createNetworkOverlayGroup(props.network))
 }
 
 function syncZones() {
@@ -2365,6 +2378,8 @@ onMounted(() => {
   scene.value.add(netPinsRoot)
   scene.value.add(ghostRoot)
   scene.value.add(zonesRoot)
+  scene.value.add(networkRoot)
+  syncNetwork()
   scene.value.add(peopleRoot)
   scene.value.add(personPathsRoot)
   scene.value.add(modelsRoot)
@@ -2503,6 +2518,12 @@ watch(
 watch(
   () => props.zones,
   () => syncZones(),
+  { deep: true },
+)
+
+watch(
+  () => props.network,
+  () => syncNetwork(),
   { deep: true },
 )
 
@@ -2804,6 +2825,7 @@ onBeforeUnmount(() => {
 
   clearZonesVisuals()
   scene.value.remove(zonesRoot)
+  scene.value.remove(networkRoot)
 
   clearPeopleVisuals()
   scene.value.remove(peopleRoot)

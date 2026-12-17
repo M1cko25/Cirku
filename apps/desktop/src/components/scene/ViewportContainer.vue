@@ -18,6 +18,7 @@ import {
   type ViewportZoneItem,
 } from '@cirku/scene'
 import Breadboard2DView from '@/components/scene/Breadboard2DView.vue'
+import DashboardView from '@/components/dashboard/DashboardView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
@@ -34,12 +35,14 @@ import {
   pickAutoWireColor,
 } from '@/services/wireService'
 import { setViewportCapture } from '@/services/viewportCapture'
-import { useEditorStore } from '@/stores/editor'
+import { useNetworkOverlay } from '@/composables/useNetworkOverlay'
+import { useEditorStore, type SplitRightPane } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 
 const projectStore = useProjectStore()
+const networkOverlay = useNetworkOverlay()
 const editorStore = useEditorStore()
 const simStore = useSimulationStore()
 const graphicsStore = useGraphicsStore()
@@ -59,6 +62,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => setViewportCapture(null))
 const isFileDragOver = ref(false)
+const splitRightOptions: readonly { value: SplitRightPane; label: string }[] = [
+  { value: 'breadboard', label: 'Breadboard' },
+  { value: 'dashboard', label: 'Dashboard' },
+]
 const projectedBadges = ref<ViewportProjectedBadge[]>([])
 
 const viewportParts = computed<ViewportPartItem[]>(() =>
@@ -503,6 +510,7 @@ watch(
         :wires="viewportWires"
         :models="viewportModels"
         :zones="viewportZones"
+        :network="networkOverlay"
         :people="viewportPeople"
         :day-night="viewportDayNight"
         :drawing-path-person-id="editorStore.drawingPathPersonId"
@@ -598,15 +606,57 @@ watch(
       </div>
     </div>
 
-    <!-- 2D Breadboard SVG Pane (shown in 'breadboard' and 'split' modes, ADR-013) -->
+    <!-- Right of Split: breadboard or dashboard (toggle in the pane header, 5.6) -->
     <div
-      v-if="editorStore.viewMode === 'breadboard' || editorStore.viewMode === 'split'"
-      :class="[
-        'relative min-h-0 min-w-0 flex-1 overflow-hidden',
-        editorStore.viewMode === 'split' ? 'border-l border-cirku-border' : '',
-      ]"
+      v-if="editorStore.viewMode === 'split'"
+      data-testid="split-right-pane"
+      class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-l border-cirku-border"
+    >
+      <div
+        class="flex h-8 shrink-0 items-center justify-end border-b border-cirku-border bg-cirku-panel px-2"
+      >
+        <div
+          role="group"
+          aria-label="Split right side"
+          class="inline-flex h-6 items-center rounded-md bg-cirku-subtle p-0.5"
+        >
+          <button
+            v-for="opt in splitRightOptions"
+            :key="opt.value"
+            type="button"
+            :aria-pressed="editorStore.splitRight === opt.value"
+            :class="[
+              'h-5 rounded px-2 text-[11px] font-medium transition-colors',
+              editorStore.splitRight === opt.value
+                ? 'bg-cirku-panel text-cirku-text shadow-2xs'
+                : 'text-cirku-muted hover:text-cirku-text',
+            ]"
+            @click="editorStore.setSplitRight(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+      <div class="relative min-h-0 flex-1 overflow-hidden">
+        <DashboardView v-if="editorStore.splitRight === 'dashboard'" compact />
+        <Breadboard2DView v-else />
+      </div>
+    </div>
+
+    <!-- 2D Breadboard SVG Pane (ADR-013) -->
+    <div
+      v-if="editorStore.viewMode === 'breadboard'"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
     >
       <Breadboard2DView />
+    </div>
+
+    <!-- Dashboard (Network and Dashboard v1 D, 5.6) -->
+    <div
+      v-if="editorStore.viewMode === 'dashboard'"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+    >
+      <DashboardView />
     </div>
 
     <!-- Drag-and-drop 3D model overlay (World and Custom Parts v1 C) -->
@@ -639,6 +689,7 @@ watch(
 
     <!-- Bottom-left counts chip -->
     <div
+      v-if="editorStore.viewMode !== 'dashboard'"
       class="pointer-events-none absolute bottom-3 left-3 z-10 rounded-lg border border-cirku-border bg-cirku-panel/95 px-2.5 py-1 text-xs font-medium text-cirku-muted shadow-sm backdrop-blur-xs select-none"
     >
       {{ countsLabel }}
@@ -646,6 +697,7 @@ watch(
 
     <!-- Bottom-centre hint + floating toolbar -->
     <div
+      v-if="editorStore.viewMode !== 'dashboard'"
       class="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-2"
     >
       <ViewportHintBar v-if="editorStore.viewMode !== 'breadboard'" />

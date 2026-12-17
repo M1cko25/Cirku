@@ -32,6 +32,7 @@ import {
   type ViewportPersonItem,
   type ViewportZoneItem,
 } from './worldVisuals'
+import type { ViewportNetworkOverlay } from './networkVisuals'
 
 const props = withDefaults(
   defineProps<{
@@ -41,6 +42,8 @@ const props = withDefaults(
     wires?: readonly ViewportWireItem[]
     models?: readonly ViewportSceneModelItem[]
     zones?: readonly ViewportZoneItem[]
+    /** Wi-Fi range rings and signal lines (Phase 5). */
+    network?: ViewportNetworkOverlay | null
     people?: readonly ViewportPersonItem[]
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
@@ -67,6 +70,7 @@ const props = withDefaults(
     wires: () => [],
     models: () => [],
     zones: () => [],
+    network: null,
     people: () => [],
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
@@ -176,6 +180,7 @@ defineExpose({
         :wires="wires"
         :models="models"
         :zones="zones"
+        :network="network"
         :people="people"
         :day-night="dayNight"
         :drawing-path-person-id="drawingPathPersonId"

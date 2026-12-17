@@ -26,6 +26,7 @@ const viewModeOptions: readonly { value: ViewMode; label: string }[] = [
   { value: '3d', label: '3D' },
   { value: 'breadboard', label: 'Breadboard' },
   { value: 'split', label: 'Split' },
+  { value: 'dashboard', label: 'Dashboard' },
 ]
 
 function onSpeedChange(event: Event) {
@@ -247,7 +248,7 @@ watch(
       </div>
     </div>
 
-    <!-- Right: 3D / Breadboard / Split view switch (2.4) + Undo and Redo -->
+    <!-- Right: 3D / Breadboard / Split / Dashboard view switch (2.4, 5.6) + Undo and Redo -->
     <div class="flex items-center gap-2">
       <div
         role="group"

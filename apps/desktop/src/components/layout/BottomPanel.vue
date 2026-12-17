@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import {
   AlertCircle,
   AlertTriangle,
@@ -16,6 +16,10 @@ import { usePlatform } from '@cirku/ui'
 import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
 import SerialMonitorPanel from '@/components/code/SerialMonitorPanel.vue'
 import SerialPlotterPanel from '@/components/code/SerialPlotterPanel.vue'
+import PiCodePanel from '@/components/code/PiCodePanel.vue'
+import PacketInspectorPanel from '@/components/packets/PacketInspectorPanel.vue'
+import PiTerminalPanel from '@/components/terminal/PiTerminalPanel.vue'
+import { createPiTerminalHost } from '@/components/terminal/piTerminalHost'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import {
   DropdownMenu,
@@ -28,6 +32,7 @@ import {
   formatCompileSummary,
   getArduinoBoardSpec,
 } from '@/services/compilerService'
+import { DEFAULT_PI_MAIN, isPiPartId, piMainFile } from '@/services/piFiles'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -40,7 +45,55 @@ const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
 
-const activeBoard = computed(() => compilerStore.resolvedActiveBoard)
+/** Raspberry Pis in the scene (Python, no compile; Network and Dashboard v1, section F). */
+const piBoards = computed(() => projectStore.project.parts.filter((p) => isPiPartId(p.partId)))
+
+/** Every board with code: Arduino-family boards, then Pis. */
+const codeBoards = computed(() => [...compilerStore.arduinoBoards, ...piBoards.value])
+
+const activeCodeBoard = computed(() => {
+  const id = compilerStore.activeBoardId
+  return codeBoards.value.find((b) => b.id === id) ?? codeBoards.value[0] ?? null
+})
+
+/** The active board when it is a Pi. */
+const activePi = computed(() =>
+  activeCodeBoard.value && isPiPartId(activeCodeBoard.value.partId) ? activeCodeBoard.value : null,
+)
+
+/** The active board when it is an Arduino-family board (compile, upload .hex, diagnostics). */
+const activeBoard = computed(() => (activePi.value ? null : compilerStore.resolvedActiveBoard))
+
+const terminalHost = createPiTerminalHost({ projectStore, simStore, platform })
+onBeforeUnmount(() => terminalHost.dispose())
+
+const terminalSession = computed(() =>
+  activePi.value ? terminalHost.session(activePi.value.id) : null,
+)
+
+// Every Pi gets its main.py the first time it is seen.
+watch(
+  piBoards,
+  (pis) => {
+    for (const pi of pis) {
+      projectStore.ensureDeviceSketch(pi.id, 'python', piMainFile(pi.id), DEFAULT_PI_MAIN)
+    }
+  },
+  { immediate: true },
+)
+
+// Selecting a Pi in the scene makes it the active code board (its Code and Terminal tabs).
+watch(
+  () => editorStore.selectedPartId,
+  (id) => {
+    const part = id ? piBoards.value.find((p) => p.id === id) : undefined
+    if (part) compilerStore.selectBoard(part.id)
+  },
+)
+
+const piLabel = computed(() =>
+  activePi.value?.partId === 'pi5' ? 'Python · Pi 5 (behavioural)' : 'Python · Pi 4 (behavioural)',
+)
 
 const activeBoardSpec = computed(() =>
   activeBoard.value ? getArduinoBoardSpec(activeBoard.value.partId) : null,
@@ -78,9 +131,11 @@ const compileHasError = computed(() =>
 )
 
 const tabs = computed<{ id: BottomTab; label: string }[]>(() => [
-  { id: 'code', label: activeSketchName.value },
+  { id: 'code', label: activePi.value ? 'main.py' : activeSketchName.value },
   { id: 'serial', label: 'Serial monitor' },
   { id: 'plotter', label: 'Plotter' },
+  { id: 'network', label: 'Network' },
+  ...(activePi.value ? [{ id: 'terminal' as const, label: 'Terminal' }] : []),
   { id: 'problems', label: 'Problems' },
 ])
 
@@ -172,16 +227,19 @@ function onProblemClick(problem: EditorProblem) {
           : 'border-b border-cirku-border',
       ]"
     >
-      <div class="flex h-full min-w-0 items-center gap-1" role="tablist">
+      <div
+        class="flex h-full min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+        role="tablist"
+      >
         <!-- Multi-board picker dropdown when > 1 programmable board is in the scene -->
         <select
-          v-if="compilerStore.arduinoBoards.length > 1"
-          :value="activeBoard?.id ?? ''"
+          v-if="codeBoards.length > 1"
+          :value="activeCodeBoard?.id ?? ''"
           aria-label="Active board for code and serial"
           class="mr-1 h-6 rounded border border-cirku-border bg-cirku-subtle/80 px-1.5 text-[11px] font-medium text-cirku-text outline-none focus:border-brand"
           @change="onBoardSelect"
         >
-          <option v-for="b in compilerStore.arduinoBoards" :key="b.id" :value="b.id">
+          <option v-for="b in codeBoards" :key="b.id" :value="b.id">
             {{ b.name }}
           </option>
         </select>
@@ -223,8 +281,9 @@ function onProblemClick(problem: EditorProblem) {
       <div class="flex shrink-0 items-center gap-2">
         <template v-if="activeBoard">
           <span
+            :title="compileStatusLabel"
             :class="[
-              'hidden text-[11px] sm:inline',
+              'hidden max-w-52 truncate text-[11px] xl:inline',
               compileHasError ? 'font-medium text-status-error' : 'text-cirku-muted',
             ]"
           >
@@ -266,6 +325,13 @@ function onProblemClick(problem: EditorProblem) {
             </DropdownMenuContent>
           </DropdownMenu>
         </template>
+        <span
+          v-else-if="activePi"
+          class="hidden max-w-52 truncate rounded-full bg-cirku-subtle px-2 py-0.5 text-[11px] text-cirku-muted xl:inline"
+          title="Raspberry Pi programs run as Python (Pyodide) with behavioural GPIO; no compile step"
+        >
+          {{ piLabel }}
+        </span>
 
         <button
           type="button"
@@ -306,11 +372,13 @@ function onProblemClick(problem: EditorProblem) {
     <div v-if="!editorStore.bottomCollapsed" class="min-h-0 flex-1 overflow-hidden">
       <!-- Code tab (+ side-by-side Serial monitor per 04-running-serial.png) -->
       <div v-if="editorStore.activeBottomTab === 'code'" class="flex h-full min-h-0">
-        <div v-if="!activeBoard" class="flex h-full w-full items-center justify-center p-4">
+        <PiCodePanel v-if="activePi" :pi-id="activePi.id" class="w-full" />
+
+        <div v-else-if="!activeBoard" class="flex h-full w-full items-center justify-center p-4">
           <div class="flex flex-col items-center gap-1.5 text-center text-cirku-muted">
             <Code2 class="size-4.5 opacity-60" />
             <p class="text-xs">
-              Place an Uno, Nano, Pro Mini, or Mega 2560 to write Arduino C++ code
+              Place an Arduino board to write C++ code, or a Raspberry Pi to write Python
             </p>
           </div>
         </div>
@@ -332,10 +400,28 @@ function onProblemClick(problem: EditorProblem) {
       </div>
 
       <!-- Dedicated Serial monitor tab -->
-      <SerialMonitorPanel v-else-if="editorStore.activeBottomTab === 'serial'" />
+      <SerialMonitorPanel
+        v-else-if="editorStore.activeBottomTab === 'serial'"
+        :board-id="activeCodeBoard?.id ?? null"
+      />
 
       <!-- Serial Plotter tab -->
       <SerialPlotterPanel v-else-if="editorStore.activeBottomTab === 'plotter'" />
+
+      <!-- Network packet inspector tab -->
+      <PacketInspectorPanel v-else-if="editorStore.activeBottomTab === 'network'" />
+
+      <!-- Raspberry Pi Terminal tab -->
+      <template v-else-if="editorStore.activeBottomTab === 'terminal'">
+        <PiTerminalPanel
+          v-if="activePi && terminalSession"
+          :session="terminalSession"
+          :board-name="activePi.name"
+        />
+        <div v-else class="flex h-full items-center justify-center p-4 text-xs text-cirku-muted">
+          Select a Raspberry Pi to open its terminal
+        </div>
+      </template>
 
       <!-- Problems tab -->
       <div v-else class="h-full overflow-y-auto">

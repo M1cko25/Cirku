@@ -96,14 +96,24 @@ function gateConfig(): SimSessionConfig {
     part('pi-1', 'pi4b', [-1.5, 0.8, -1]),
     part('btn-1', 'button_6x6', [-1.2, 0.8, -1.2]),
     part('relay-1', 'relay_1ch', [-1.8, 0.8, -1.2]),
+    part('bb-1', 'breadboard_170', [2.4, 0, 1.3]),
+    part('r-top', 'resistor', [1.8, 0.8, 1.2], { resistance: 1000 }),
+    part('r-bottom', 'resistor', [1.8, 0.8, 1.4], { resistance: 2000 }),
   ]
   const wires = [
-    // Uno TX -> ESP32 RX2, common ground.
-    wire('uno-1', 'D1', 'esp-1', 'RX2'),
-    wire('uno-1', 'GND', 'esp-1', 'GND'),
+    // Uno TX (5 V) -> 1 kΩ -> ESP32 RX2 (3.3 V) -> 2 kΩ -> ground: a divider, common ground.
+    // Divider on a breadboard: one wire end per pin/hole, rows a-e of a column are one strip.
+    wire('uno-1', 'D1', 'bb-1', 'a3'),
+    wire('r-top', '1', 'bb-1', 'b3'),
+    wire('r-top', '2', 'bb-1', 'b8'),
+    wire('esp-1', 'RX2', 'bb-1', 'a8'),
+    wire('r-bottom', '1', 'bb-1', 'c8'),
+    wire('r-bottom', '2', 'bb-1', 'b13'),
+    wire('esp-1', 'GND_1', 'bb-1', 'a13'),
+    wire('uno-1', 'GND_1', 'esp-1', 'GND_2'),
     // Pico UART0 TX (GP0) -> Pi RXD (GPIO15), common ground.
     wire('pico-1', 'GP0', 'pi-1', 'GPIO15'),
-    wire('pico-1', 'GND', 'pi-1', 'GND_2'),
+    wire('pico-1', 'GND_1', 'pi-1', 'GND_2'),
     // Button between GPIO2 (pull-up) and ground.
     wire('pi-1', 'GPIO2', 'btn-1', '1'),
     wire('btn-1', '3', 'pi-1', 'GND_1'),
@@ -150,8 +160,10 @@ function lastValue(core: SimSessionCore, topic: string): string | undefined {
 }
 
 describe('Phase 5 exit gate (headless)', () => {
-  it('ESP32 HAL + Pico + Uno publish over MQTT; a Pi 4 reads a button, drives a relay, forwards MQTT', () => {
+  it('ESP32 HAL + Pico + Uno publish over MQTT; a Pi 4 reads a button, drives a relay, forwards MQTT', async () => {
     const core = new SimSessionCore(gateConfig(), { guestLauncher: createNodeGuestLauncher() })
+    // Boot the guests the way the sim worker does (a browser cannot start a worker while blocked).
+    await core.bootGuests()
     cores.push(core)
     const serial: Record<string, string> = {}
     let visuals: Record<string, unknown> = {}

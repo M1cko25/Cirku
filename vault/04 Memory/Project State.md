@@ -7,28 +7,25 @@ updated: 2026-12-17
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 5 — Networked IoT and Linux boards, Stage A (engine, no screens)** on branch `phase-5/engine` (pushed). Steps 5.1, 5.3, 5.4, 5.8, 5.10, 5.11 done; 5.2 done except the compiler sidecar. **Headless Phase 5 exit gate passes** (ADR-051). Mico approved [[Network and Dashboard v1]] on 2026-12-17 ("yup good"); Stage B (screens) is in progress on `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
+**Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
 
 ## Last session
-2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage A** on `phase-5/engine`. ADR-044 to ADR-047, ADR-050, ADR-051.
-- **Pico (5.1):** rp2040js 1.4.4 behind a shared `McuEmulator` interface, Cirku clean-room boot ROM (the official one is not GPL-compatible), `.uf2` from arduino-cli; arduino-pico 3.9.5 pinned (~210 MB on first use). Headless Blink passes.
-- **Network (5.3, 5.4):** seeded `NetworkModel`, `MqttBroker`, `HttpMockServer` in sim-core; new `wifi_router` part (category `network`, 3D model) becomes an access point in `SimSessionCore`.
-- **Guest boards (ADR-045):** ESP32 HAL and Pi run in their own worker in lockstep with the simulation over a SharedArrayBuffer.
-- **ESP32 HAL (5.2):** `packages/esp32-hal` (Arduino/WiFi/PubSubClient/HTTPClient/Wire in C++) compiled to wasm32-wasi; runtime `esp32/halGuest.ts`. Fixture `hal-mqtt.wasm` built with a scratch Zig.
-- **Pi Tier 1 (5.8, 5.10, 5.11):** Pyodide 314.0.8 bundled (13.4 MB, served from `/pyodide/` by a Vite plugin), RPi.GPIO / gpiozero / smbus / spidev / serial / socket / paho-mqtt / requests shims; Pi 4/5 ERC.
-- **Gates (headless, `apps/desktop/src/sim/simSessionCore.network.test.ts`):** ESP32 sketch ↔ Pi paho-mqtt through the broker over the network model; 10-board networked scene (5 ESP32, 3 Pi, 2 Pico) at **1.23–1.25×** real time on the 12-thread dev laptop (`npm run test:perf`). Pico Blink and gpiozero blink + button in their own tests.
-- **Exit gate (headless, `simSessionCore.gate.test.ts`):** an ESP32 HAL gateway, a Pico and an Uno publish sensor data over MQTT (the Uno over a serial wire to the ESP32's RX2, the Pico to the Pi's GPIO15); a Pi 4 gpiozero script reads a button, drives a relay module and forwards MQTT; a publish from the app (what a dashboard switch sends) switches the relay through the Pi. The live dashboard itself is a Stage B screen.
+2026-12-17 — Claude (Opus 5.5), Orca worker: **Zig on first use, interrupted downloads, short paths** on `phase-5/screens` (coordinator brief after Mico's PC shut down mid-download). ADR-052 updated (no longer provisional), ADR-053 new.
+- **Zig (the ESP32 compiler) is downloaded on first use**, not bundled: `commands/zig_toolchain.rs` (pins from `toolchains.json`, ureq + OS TLS, HTTP Range resume, sha256, trimmed zip / tar.xz unpack, `ZIG_KEEP` moved from the prefetch script). Settings → Compilers "ESP32 compiler (Zig 0.17.1)" (`cirku:zig`, ~100 MB, Remove only). First ESP32 compile opens the download dialog. `resources/zig` dropped from the bundle; `prefetch --only=zig` is a dev tool now. The old `esp32:esp32` core shows only while installed (Remove, no Update).
+- **Cut-off installs** (ADR-053): Zig staging + `.cirku-complete` stamp written last; arduino-cli cores get a `.cirku-installing-…` marker and need `platform.txt` + `boards.txt`; leftovers are uninstalled/deleted on the next check and the download is offered again. Compile checks first and opens the dialog (also on a `CORE_NOT_INSTALLED:` error from Rust). The bundled AVR copy writes its meta last.
+- **Short paths on Windows:** arduino data `%LOCALAPPDATA%\Cirku\ad` (moved once from the app data folder), builds `%LOCALAPPDATA%\Cirku\b\<16 hex>`, Zig `%LOCALAPPDATA%\Cirku\zig`. Outside the app's identifier folder but in the user's own local app data; nothing system-wide.
+- **Rings** fade to 20 % outside the room (imported room models' footprint).
+- **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Mico: answer the Stage A questions below, review `phase-5/engine`.
-2. Mico: approve or change [[Network and Dashboard v1]]; then Stage B (5.5–5.7, 5.9, network/router/dashboard/terminal UI).
-3. Then: the ESP32 compiler sidecar per Mico's choice in `prefetch-toolchains.mjs` / toolchain manager, and Compile for `esp32-hal` boards.
+1. Mico: review `phase-5/screens` (open a PR to `main`). In Settings → Compilers, Mico can remove the old "ESP32 Boards" core (7.47 GB on this PC).
+2. Phase 6, starting with 6.0 Uno speed, per [[Implementation Phases]].
 
-## Stage A questions for Mico
-- ESP32 compiler: Zig 0.17.1 (100 MB Windows download, on first use) or trimmed wasi-sdk (674 MB full on Windows), or bundle Zig in the installer (ADR-046)?
-- SharedArrayBuffer in the app needs cross-origin isolation (COOP/COEP) in the Tauri webview; OK to add the headers (checked headless in Node only so far)?
-- arduino-pico pinned at 3.9.5 (ADR-044): OK, or newest?
-- Router SSID/password editing: text fields in the properties panel now, or wait for the Network screens?
+## Settled for Phase 5 (coordinator, 2026-12-17)
+- Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
+- Accepted limits for v1: `pip install` ignores version pins; `input()` gets no keyboard input on a Pi; the shell has no pipes; Outage and Publish open inline; dashboard widgets may overlap.
+- Rings keep real-world ranges and fade outside the room (done).
+- Uno speed is a Phase 6 start item (6.0).
 
 ## Mico's setup for the cloud project (from [[Accounts and Cloud v1]], ADR-033 to ADR-038)
 - **Supabase dashboard → Authentication → URL Configuration:** add `cirku://auth-callback` to Redirect URLs.
@@ -49,11 +46,13 @@ updated: 2026-12-17
 - macOS/Linux 50-part perf checks (1.8) and OS installer double-click `.cirku` (1.6).
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.
 
-## Known gaps (Phase 5 Stage A)
-- AVR boards cost ~0.9 s wall per simulated second each (avr8js); a scene with 3+ Unos/Nanos falls below real time. Not in the 10-device gate (ADR-050).
-- Guest boards need SharedArrayBuffer: the app's webview must be cross-origin isolated (not done; Vite build works, not run in the Tauri app).
-- ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS; Compile does not build HAL sketches yet (no compiler bundled).
-- Router has no LEDs/behaviour beyond being an access point.
+## Known gaps (Phase 5)
+- AVR boards cost ~0.9 s wall per simulated second each (avr8js); busy-polling ESP32 `loop()`s cost a host round trip per 1 ms slice. The demo (ESP32 + Uno + Pico + Pi) runs at 0.3–0.9×.
+- `%LOCALAPPDATA%\Cirku` (Windows toolchains) is not removed by the uninstaller yet (7.6).
+- First ESP32 compile needs internet once (≈ 100 MB) and ≈ 45 s for Zig's cache.
+- Changing a router's Transmit power while running moves the rings but not the running radio (next Run).
+- ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS. Router has no LEDs.
+- Walls weakening Wi-Fi checked headless only.
 
 ## Known gaps (Phase 4)
 - Sim speed measured on the busy dev laptop only (26–31 % background); not on the UHD 620 laptop or macOS/Linux. More boards or busier sketches may drop below real time; next lever is lazy avr8js timers (ADR-040).
@@ -64,6 +63,7 @@ updated: 2026-12-17
 
 ## Branches / repos
 - https://github.com/M1cko25/Cirku (public). **SHA-256 object format**: a local `git init` must use `--object-format=sha256`.
-- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19), accounts and cloud 4.1–4.9 (PR #20), sign-out confirmation (PR #21), storage cleanup (PR #22).
+- Merged into `main`: Phase 0 (PR #1), Phase 1 (PRs #3, #4, #5, #7, #8), Phase 2 (PRs #10, #11, #15), Phase 3 plan (PR #13), Phase 3 (PR #14), bench supply (PR #17), power input fix (PR #18), Phase 4 plan (13d0f6d), sim worker 4.0a/4.0b (PR #19), accounts and cloud 4.1–4.9 (PR #20), sign-out confirmation (PR #21), storage cleanup (PR #22), Phase 5 engine (PR #27, `phase-5/engine`).
 - `phase-4/sim-speed`: 4.0a sim speed (ADR-041), from `main` b9b9037 (`main` 1c6468c merged in), pushed; PR to `main` waiting for Mico.
 - `phase-4/sim-remeasure` (idle re-measure note, not merged) is superseded by `phase-4/sim-speed`'s numbers.
+- `phase-5/screens`: Phase 5 Stage B (screens, ADR-052) on top of `phase-5/engine`, `main` d043f9e merged in; worktree `orca/workspaces/Cirku/phase5-screens`; pushed, PR to `main` waiting for Mico.

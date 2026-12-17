@@ -7,25 +7,36 @@ import {
   type SerialOutputLine,
 } from '@/services/serialBuffer'
 import { useCompilerStore } from '@/stores/compiler'
+import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 
 const props = withDefaults(
   defineProps<{
     compact?: boolean
+    /** Show this board (e.g. a Raspberry Pi) instead of the active Arduino board. */
+    boardId?: string | null
   }>(),
   {
     compact: false,
+    boardId: null,
   },
 )
 
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
+const projectStore = useProjectStore()
 
 const txDraft = ref('')
 const outputEl = ref<HTMLElement | null>(null)
 const userScrolledUp = ref(false)
 
-const activeBoard = computed(() => compilerStore.resolvedActiveBoard)
+const activeBoard = computed(() => {
+  if (props.boardId) {
+    const part = projectStore.project.parts.find((p) => p.id === props.boardId)
+    if (part) return part
+  }
+  return compilerStore.resolvedActiveBoard
+})
 
 const lines = computed<readonly SerialOutputLine[]>(() => {
   const board = activeBoard.value
