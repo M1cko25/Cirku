@@ -416,7 +416,7 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - Language label "Arduino C++ · ESP8266 (HAL, behavioural)"; no other UI change.
 - **Consequences:** same limits as the ESP32 HAL (no PWM, `attachInterrupt`, TLS, SoftwareSerial; `Serial1` is not modelled on the ESP8266 TX-only UART). Only one UART; `ESP.restart()` does not restart. Tests: `esp8266Profile.test.ts`, `compilerService.test.ts`, `esp8266Hal.test.ts` (compiles with Zig and runs a NodeMCU blink on D1 and an ESP-01 MQTT publish; skipped when no Zig is found), Rust `esp8266_builds_define_cirku_esp8266`.
 
-## ADR-055 — Project API: every editor action is a typed command, with a runner and a host (step 6.1)
+## ADR-056 — Project API: every editor action is a typed command, with a runner and a host (step 6.1)
 - **Date:** 2026-12-17 · **Status:** accepted · **Decided by:** Claude (Sonnet 5.5), Orca worker "Joshua" (engine only, no UI)
 - **Context:** `packages/project-api` already had pure, undoable document commands (parts, wires, files, devices, world, models, dashboard) used by the UI. The plan's table (Architecture › AI integration) also lists run, observe, code and test actions, which act on the running app, not the document.
 - **Decision:**

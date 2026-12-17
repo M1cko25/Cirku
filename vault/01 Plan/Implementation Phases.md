@@ -188,7 +188,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
 ## Phase 6 — AI
 From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent Guide#Orca bot roles (from Phase 6)]]).
 - [ ] 6.0 **Start item: Uno speed.** Scenes with Unos and a busy ESP32 loop run below real time (Phase 5 demo 0.3–0.9×). Make avr8js cheaper (lazy timers / idle-cycle skipping, ADR-040) and cut the per-slice host round trip for busy-polling ESP32 `loop()`s; target: the Phase 5 demo at ≥ 1×.
-- [x] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too. (Engine only, ADR-055; branch `phase-6/project-api`.)
+- [x] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too. (Engine only, ADR-056; branch `phase-6/project-api`.)
 - [ ] 6.2 `ai-proxy` Edge Function: Claude by default (current model id from the Anthropic docs), streaming, per-user metering into `ai_usage`, plan limits; bring-your-own-key setting calls the provider from the app.
 - [ ] 6.3 Assistant panel: Explain mode (context = selection, wiring, serial, terminal, compile errors) and Suggest mode (proposed command list shown as a diff to accept).
 - [ ] 6.4 Electrical rule checks run on every AI change; warnings fed back to the model.

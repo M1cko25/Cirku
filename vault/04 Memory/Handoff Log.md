@@ -8,7 +8,7 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 ---
 ## 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 6.1 Project API commands
 - **Steps:** 6.1 (engine only). Branch `phase-6/project-api`.
-- **Changed:** `packages/project-api/src`: `command.ts` (output, readOnly, host commands, Author), `host.ts` (ProjectHost), `runner.ts`, `changes.ts`, `jsonSchema.ts`, `outputs.ts`, `registry.ts`, `api.ts` (author, history, changes), `commands/{inspect,assist,batch,host}.ts`, tests. Desktop: `services/projectHost.ts` (+test), `stores/project.ts` (`createRunner`). ADR-055, plan 6.1 ticked.
+- **Changed:** `packages/project-api/src`: `command.ts` (output, readOnly, host commands, Author), `host.ts` (ProjectHost), `runner.ts`, `changes.ts`, `jsonSchema.ts`, `outputs.ts`, `registry.ts`, `api.ts` (author, history, changes), `commands/{inspect,assist,batch,host}.ts`, tests. Desktop: `services/projectHost.ts` (+test), `stores/project.ts` (`createRunner`). ADR-056, plan 6.1 ticked.
 - **Checked:** project-api tests (57) and typecheck; desktop typecheck; the two touched desktop test files; eslint and prettier on touched files. Not run: full suite, builds (Andrei).
 - **Not done:** `run_scenario`; Run/Compile buttons not moved onto the runner (dialog flows); `read_terminal` for Pi uses the serial buffer; cloud versions have no author yet (6.6); adapter's compile/start/screenshot not exercised in the running app; no assistant panel, AI settings or MCP server (wait for Mico).
 - **Verify:** `npx vitest run` in `packages/project-api` (blink built through commands); `listCommandSchemas()` for the tool list.
