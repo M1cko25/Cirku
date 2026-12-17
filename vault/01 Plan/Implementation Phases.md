@@ -174,6 +174,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
   - done 2026-12-17: Pi 4/5 pin maps, ERC for 5 V on GPIO; gpiozero blink + button test.
 
 **Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
+  - headless part passes 2026-12-17 (`simSessionCore.gate.test.ts`, `npm run test:perf`; ADR-051). The live dashboard comes with Stage B (5.6).
 
 ## Phase 6 — AI
 - [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.
