@@ -1202,6 +1202,15 @@ mod tests {
     }
 
     #[test]
+    fn maps_fqbns_to_their_core_and_shortens_build_hashes() {
+        assert_eq!(core_for_fqbn("rp2040:rp2040:rpipico").unwrap().id, "rp2040:rp2040");
+        assert!(core_for_fqbn("arduino:avr:uno").unwrap().bundled);
+        assert!(core_for_fqbn("cirku:esp32hal:devkit").is_none());
+        assert!(missing_core_error("cirku:zig", "Zig").starts_with("CORE_NOT_INSTALLED:cirku:zig:"));
+        assert_eq!(short_hash(&"a".repeat(64)).len(), 16);
+    }
+
+    #[test]
     fn validates_known_core_ids_strictly() {
         assert_eq!(validate_core_id("arduino:avr").unwrap().vendor, "arduino");
         assert_eq!(validate_core_id("esp32:esp32").unwrap().approx_download_mb, 300);
