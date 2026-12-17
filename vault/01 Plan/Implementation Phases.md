@@ -186,6 +186,7 @@ Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Net
   - **passes in the app 2026-12-17** (`phase-5/screens`, demo `apps/desktop/perf/phase5-demo.cirku`): ESP32 HAL, Uno (serial wire through a divider) and Pico (serial to the Pi) publish to a live dashboard; the Pi button switches the relay and the dashboard switch shows it; 10-device gate 2.96× (`npm run test:perf`). The 4-board demo itself runs at 0.3–0.9× (Uno + busy ESP32 loop on one thread). The Pico firmware in that run was the prebuilt fixture; since ADR-053 (short paths) the Pico also compiles in the app on this machine (27.7 s).
 
 ## Phase 6 — AI
+Started 2026-12-17 (Mico: "now next phase"). UI for 6.2–6.8 is described in [[AI Assistant and MCP v1]] (needs Mico’s approval before coding).
 From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent Guide#Orca bot roles (from Phase 6)]]).
 - [ ] 6.0 **Start item: Uno speed.** Scenes with Unos and a busy ESP32 loop run below real time (Phase 5 demo 0.3–0.9×). Make avr8js cheaper (lazy timers / idle-cycle skipping, ADR-040) and cut the per-slice host round trip for busy-polling ESP32 `loop()`s; target: the Phase 5 demo at ≥ 1×.
 - [ ] 6.1 `project-api`: formalise every editor action as a typed command (zod input/output) from the [[Architecture#AI integration|command table]]; the UI uses it too.
