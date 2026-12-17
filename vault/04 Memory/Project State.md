@@ -1,38 +1,33 @@
 ---
 tags: [memory, state]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # Project State
 
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 4 — Supabase backend.** All steps done: 4.0a (web worker PR #19, sim speed on `phase-4/sim-speed`, ADR-041), 4.0b (PR #19), 4.1–4.9 accounts and cloud (PR #20), sign-out confirmation (PR #21), storage cleanup (PR #22, deployed to Supabase), part re-upload (PR #24, ADR-040). See [[Implementation Phases#Phase 4 — Supabase backend]].
-Cirku is **desktop-only** (Tauri app for Windows, macOS, Linux), same stack ([[Decisions]] ADR-008), **npm workspaces** (ADR-011).
+**Phase 5 — Networked IoT and Linux boards, Stage A (engine, no screens)** on branch `phase-5/engine` (pushed). Steps 5.1, 5.3, 5.4, 5.8, 5.10, 5.11 done; 5.2 done except the compiler sidecar. Stage B (5.5–5.7, 5.9 and every Phase 5 screen) waits for Mico to approve [[Network and Dashboard v1]] (branch `phase-5/plan`). Phase 4 is complete (PRs #19–#25).
 
 ## Last session
-2026-12-16 — Claude (Opus 5.5), Orca worker: **4.0a sim speed** on `phase-4/sim-speed` (Mico chose "optimise first, WASM plan if it falls short"). Target met, no WASM plan needed.
-- World project (50 parts, Uno + PIR + DHT22, plus a Mega and a Nano running Blink): **1.00× real time** in the release app, was 0.55× in the same session; ~1.19× max (headroom). High 92 / 136 fps while running (≥ 60). Node benchmark 2.32× vs `origin/main`. Numbers: [[Perf Check 50 Parts#Step 4.0a follow-up: sim speed, avr8js optimised (2026-12-16)]]; decision ADR-041.
-- Changes: generated table-decoded avr8js instruction loop (`tools/avr/gen-fast-instruction.mjs`), tick only when due, session core and part bridge skip unchanged work. Outputs identical (opcode-level, firmware-level and golden whole-snapshot tests).
-- **Bug fixed on the way:** every ATmega2560 (Mega) sketch was boot-looping (data space 0x100 bytes too small). Mega Blink now blinks.
-- New: `tools/perf/sim-bench.mjs` (repeatable Node benchmark, `--baseline <checkout>` / `--ab` / `--digest`), fixtures with the app's compiled perf sketch and Blink hexes.
-
-Earlier the same day: Claude (Opus 5.5), Orca worker: **updating an uploaded part** on `phase-4/part-reupload`, ADR-040.
-- An edited cloud part shows an orange **Changed** badge; its visibility menu has **Upload new version** on top (approved design, [[Accounts and Cloud v1]] section D). Changed = the local package's SHA-256 differs from the uploaded one.
-- Each version is its own file `parts/<uid>/<part_id>/<sha256>.cirkupart`; the old one is removed by storage cleanup once no row refers to it. Projects and share links keep their embedded copy.
-- 36 RLS/integration tests pass on the local stack (5 new); checked in the app (frontend in headless Edge against the local stack), screenshot `06 Design/assets/phase-4-part-reupload.png`. Nothing deployed.
-- **To deploy (Mico), after storage cleanup's list below:** `npx supabase db push` (adds migration `20261216200000_part_reupload.sql`), then a new app build. No Edge Function changes.
-
-Earlier, 2026-12-16 — Claude (Opus 5.5), Orca worker: **storage cleanup** (no UI) on `phase-4/storage-cleanup`, ADR-039.
-- Deleted projects', versions', models' and parts' files are queued by triggers and removed by the new `storage-cleanup` Edge Function (Storage API), only when nothing of the owner still refers to them; queued files stop counting in Settings → Account at once.
-- `share` now signs only the owner's files. 31 RLS/integration tests pass on the local stack; nothing deployed.
-- **To deploy (Mico):** `npx supabase db push` (migration `20261216190000_storage_cleanup.sql`), `npx supabase functions deploy storage-cleanup --no-verify-jwt`, `npx supabase functions deploy share --no-verify-jwt`, then a new app build. Optional: a schedule POSTing to `/functions/v1/storage-cleanup` with the secret key.
+2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage A** on `phase-5/engine`. ADR-044 to ADR-048.
+- **Pico (5.1):** rp2040js 1.4.4 behind a shared `McuEmulator` interface, Cirku clean-room boot ROM (the official one is not GPL-compatible), `.uf2` from arduino-cli; arduino-pico 3.9.5 pinned (~210 MB on first use). Headless Blink passes.
+- **Network (5.3, 5.4):** seeded `NetworkModel`, `MqttBroker`, `HttpMockServer` in sim-core; new `wifi_router` part (category `network`, 3D model) becomes an access point in `SimSessionCore`.
+- **Guest boards (ADR-045):** ESP32 HAL and Pi run in their own worker in lockstep with the simulation over a SharedArrayBuffer.
+- **ESP32 HAL (5.2):** `packages/esp32-hal` (Arduino/WiFi/PubSubClient/HTTPClient/Wire in C++) compiled to wasm32-wasi; runtime `esp32/halGuest.ts`. Fixture `hal-mqtt.wasm` built with a scratch Zig.
+- **Pi Tier 1 (5.8, 5.10, 5.11):** Pyodide 314.0.8 bundled (13.4 MB, served from `/pyodide/` by a Vite plugin), RPi.GPIO / gpiozero / smbus / spidev / serial / socket / paho-mqtt / requests shims; Pi 4/5 ERC.
+- **Gates (headless, `apps/desktop/src/sim/simSessionCore.network.test.ts`):** ESP32 sketch ↔ Pi paho-mqtt through the broker over the network model; 10-board networked scene (5 ESP32, 3 Pi, 2 Pico) at **1.23–1.25×** real time on the 12-thread dev laptop (`npm run test:perf`). Pico Blink and gpiozero blink + button in their own tests.
 
 ## Next step
-1. Mico: merge `phase-4/sim-speed` (PR #25).
-2. Mico: deploy part re-upload if not done yet: `npx supabase db push` (migration `20261216200000_part_reupload.sql`), then a new app build.
-3. Mico: the cloud setup list below (only needed to use accounts outside the local stack).
-4. Then Phase 5 per [[Implementation Phases]].
+1. Mico: answer the Stage A questions below, review `phase-5/engine`.
+2. Mico: approve or change [[Network and Dashboard v1]]; then Stage B (5.5–5.7, 5.9, network/router/dashboard/terminal UI).
+3. Then: the ESP32 compiler sidecar per Mico's choice in `prefetch-toolchains.mjs` / toolchain manager, and Compile for `esp32-hal` boards.
+
+## Stage A questions for Mico
+- ESP32 compiler: Zig 0.17.1 (100 MB Windows download, on first use) or trimmed wasi-sdk (674 MB full on Windows), or bundle Zig in the installer (ADR-046)?
+- SharedArrayBuffer in the app needs cross-origin isolation (COOP/COEP) in the Tauri webview; OK to add the headers (checked headless in Node only so far)?
+- arduino-pico pinned at 3.9.5 (ADR-044): OK, or newest?
+- Router SSID/password editing: text fields in the properties panel now, or wait for the Network screens?
 
 ## Mico's setup for the cloud project (from [[Accounts and Cloud v1]], ADR-033 to ADR-038)
 - **Supabase dashboard → Authentication → URL Configuration:** add `cirku://auth-callback` to Redirect URLs.
@@ -52,6 +47,12 @@ Earlier, 2026-12-16 — Claude (Opus 5.5), Orca worker: **storage cleanup** (no 
 - GitHub settings: `main` protection, secret scanning + push protection (0.1).
 - macOS/Linux 50-part perf checks (1.8) and OS installer double-click `.cirku` (1.6).
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.
+
+## Known gaps (Phase 5 Stage A)
+- AVR boards cost ~0.9 s wall per simulated second each (avr8js); a scene with 3+ Unos/Nanos falls below real time. Not in the 10-device gate (ADR-048).
+- Guest boards need SharedArrayBuffer: the app's webview must be cross-origin isolated (not done; Vite build works, not run in the Tauri app).
+- ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS; Compile does not build HAL sketches yet (no compiler bundled).
+- Router has no LEDs/behaviour beyond being an access point.
 
 ## Known gaps (Phase 4)
 - Sim speed measured on the busy dev laptop only (26–31 % background); not on the UHD 620 laptop or macOS/Linux. More boards or busier sketches may drop below real time; next lever is lazy avr8js timers (ADR-040).

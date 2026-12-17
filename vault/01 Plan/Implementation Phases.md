@@ -154,17 +154,24 @@ total stays about the same (29–36 weeks for one developer).
 
 ## Phase 5 — Networked IoT and Linux boards
 Started 2026-12-17 (Mico: "go phase 5"). UI for 5.3–5.11 is described in [[Network and Dashboard v1]] (needs Mico’s approval before coding).
-- [ ] 5.1 Pico support: rp2040js worker, .uf2 loading, same GPIO/UART/I2C interfaces; RP2040 core in the toolchain manager.
+- [x] 5.1 Pico support: rp2040js worker, .uf2 loading, same GPIO/UART/I2C interfaces; RP2040 core in the toolchain manager.
+  - done 2026-12-17 (branch `phase-5/engine`): rp2040js 1.4.4 with a clean-room boot ROM, `.uf2` from arduino-cli (arduino-pico 3.9.5 pinned, ~210 MB on first use), headless Blink. ADR-044.
 - [ ] 5.2 ESP32 HAL mode: Cirku HAL library (WiFi, PubSubClient-style MQTT, HTTPClient, GPIO, analogRead) compiled locally to WASM with a bundled clang (wasi-sdk) sidecar; label "behavioural".
-- [ ] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).
-- [ ] 5.4 Built-in MQTT broker in a worker (topics, QoS 0/1, retained); HTTP endpoint mock.
+  - partial 2026-12-17 (`phase-5/engine`): HAL (`packages/esp32-hal`), WASM guest runtime and the MQTT gate done (ADR-046). Left: the compiler sidecar (Zig vs wasi-sdk, waiting for Mico) and wiring Compile to it.
+- [x] 5.3 Network model: access points, association, IP, TCP/UDP events; latency, loss, bandwidth; RSSI from 3D distance and wall materials (Rapier line-of-sight).
+  - done 2026-12-17: `NetworkModel` in sim-core (ADR-042); Wi-Fi router part (ADR-048).
+- [x] 5.4 Built-in MQTT broker in a worker (topics, QoS 0/1, retained); HTTP endpoint mock.
+  - done 2026-12-17: `MqttBroker`, `HttpMockServer` (ADR-043).
 - [ ] 5.5 Packet inspector panel (each MQTT publish / HTTP call with timing).
 - [ ] 5.6 Dashboard builder: gauge, line chart, switch, value tile bound to MQTT topics; saved in the project.
 - [ ] 5.7 Network faults: drop a link, outage events, move a node behind a wall and watch it disconnect.
-- [ ] 5.8 **Pi script level runtime:** Pyodide in a worker per Pi (bundled with the app, no download); Cirku modules for `RPi.GPIO`, `gpiozero`, `smbus`/`smbus2`, `spidev`, `serial` driving sim-core pins and buses; label "behavioural". See [[Linux Board Simulation]] (Tier 1).
+- [x] 5.8 **Pi script level runtime:** Pyodide in a worker per Pi (bundled with the app, no download); Cirku modules for `RPi.GPIO`, `gpiozero`, `smbus`/`smbus2`, `spidev`, `serial` driving sim-core pins and buses; label "behavioural". See [[Linux Board Simulation]] (Tier 1).
+  - done 2026-12-17 (engine): Pyodide 314.0.8 bundled (13.4 MB), Python shims (ADR-047). Terminal UI waits for the screens.
 - [ ] 5.9 Pretend Pi shell: xterm.js terminal with a small shell (`ls`, `cd`, `cat`, `mkdir`, editor, `python3`, `pip` for pure-Python wheels via micropip), virtual file system per Pi saved in the project.
-- [ ] 5.10 Pi networking: sockets, `paho-mqtt` and `requests` routed through the Cirku network model, so a Pi gateway joins MQTT scenes.
-- [ ] 5.11 Pi 4 and Pi 5 part definitions on the wave 5 models (40-pin header map, 3.3 V logic, ERC for 5 V on GPIO); headless test: gpiozero LED blink and button.
+- [x] 5.10 Pi networking: sockets, `paho-mqtt` and `requests` routed through the Cirku network model, so a Pi gateway joins MQTT scenes.
+  - done 2026-12-17: sockets, paho-mqtt, requests over the network model; ESP32 ↔ Pi MQTT gate passes.
+- [x] 5.11 Pi 4 and Pi 5 part definitions on the wave 5 models (40-pin header map, 3.3 V logic, ERC for 5 V on GPIO); headless test: gpiozero LED blink and button.
+  - done 2026-12-17: Pi 4/5 pin maps, ERC for 5 V on GPIO; gpiozero blink + button test.
 
 **Exit gate:** 3–4 devices (ESP32 HAL + Pico + Uno) in a room publish sensor data over MQTT to a live dashboard; a Pi 4 running a gpiozero script reads a button, drives a relay and forwards MQTT; a 10-device scene runs at real time.
 
