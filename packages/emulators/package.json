@@ -18,7 +18,8 @@
     "@cirku/project-format": "*",
     "@cirku/sim-core": "*",
     "avr8js": "^0.21.1",
-    "comlink": "^4.4.2"
+    "comlink": "^4.4.2",
+    "rp2040js": "^1.4.4"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

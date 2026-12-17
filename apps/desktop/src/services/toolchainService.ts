@@ -41,13 +41,13 @@ const PART_TO_CORE_REQUIREMENT: Readonly<Record<string, BoardCoreRequirement>> =
   pico: {
     coreId: 'rp2040:rp2040',
     displayName: 'RP2040',
-    approxDownloadMb: 220,
+    approxDownloadMb: 210,
     fqbn: 'rp2040:rp2040:rpipico',
   },
   pico_w: {
     coreId: 'rp2040:rp2040',
     displayName: 'RP2040',
-    approxDownloadMb: 220,
+    approxDownloadMb: 210,
     fqbn: 'rp2040:rp2040:rpipicow',
   },
 }

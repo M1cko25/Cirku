@@ -14,7 +14,12 @@ import {
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
 import { BuzzerAudioController } from '@/services/buzzerAudio'
-import { getArduinoBoardSpec, isArduinoBoardPartId } from '@/services/compilerService'
+import {
+  decodeUf2Firmware,
+  getArduinoBoardSpec,
+  isArduinoBoardPartId,
+  isUf2Firmware,
+} from '@/services/compilerService'
 import {
   encodeSerialTx,
   formatSimTime,
@@ -537,6 +542,17 @@ export const useSimulationStore = defineStore('simulation', () => {
       const spec = getArduinoBoardSpec(board.partId)
       const hex = hexByBoardId.get(board.id)
       if (!spec || !hex) continue
+      if (spec.mcu === 'rp2040') {
+        if (!isUf2Firmware(hex)) continue
+        boardConfigs.push({
+          id: board.id,
+          partId: board.partId,
+          mcu: spec.mcu,
+          hex: '',
+          uf2: decodeUf2Firmware(hex),
+        })
+        continue
+      }
       boardConfigs.push({ id: board.id, partId: board.partId, mcu: spec.mcu, hex })
     }
 

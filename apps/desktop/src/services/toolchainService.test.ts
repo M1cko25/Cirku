@@ -23,7 +23,7 @@ describe('toolchainService', () => {
     )
     const rp = getRequiredCoreForPart('pico')!
     expect(formatMissingCorePrompt(rp)).toBe(
-      "The RP2040 compiler isn't installed yet (about 220 MB). Download now?",
+      "The RP2040 compiler isn't installed yet (about 210 MB). Download now?",
     )
   })
 

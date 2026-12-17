@@ -2,14 +2,14 @@ import {
   BLINK_ATMEGA328P_HEX,
   parseIntelHexInto,
   SERIAL_HELLO_ATMEGA328P_HEX,
-  type SupportedMcu,
 } from '@cirku/emulators'
 import type { CompileDiagnostic, CompileSketchResult, Platform } from '@cirku/ui'
+import type { SimBoardMcu } from '@/sim/simTypes'
 
 export interface ArduinoBoardSpec {
   readonly partId: string
   readonly fqbn: string
-  readonly mcu: SupportedMcu
+  readonly mcu: SimBoardMcu
   readonly label: string
   readonly languageLabel: string
 }
@@ -44,6 +44,32 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
     label: 'Mega 2560',
     languageLabel: 'Arduino C++ · Mega 2560',
   },
+  // Step 5.1: arduino-pico core (installed on first use), .uf2 firmware on rp2040js (ADR-044).
+  pico: {
+    partId: 'pico',
+    fqbn: 'rp2040:rp2040:rpipico',
+    mcu: 'rp2040',
+    label: 'Pico',
+    languageLabel: 'Arduino C++ · Pico',
+  },
+}
+
+/**
+ * RP2040 builds produce a .uf2 image, not Intel HEX. The build state keeps one opaque firmware
+ * string per board, so a .uf2 travels as `uf2:<base64>` in the `hex` slot (ADR-044).
+ */
+export const UF2_FIRMWARE_PREFIX = 'uf2:'
+
+export function isUf2Firmware(firmware: string): boolean {
+  return firmware.startsWith(UF2_FIRMWARE_PREFIX)
+}
+
+export function decodeUf2Firmware(firmware: string): Uint8Array {
+  if (!isUf2Firmware(firmware)) throw new Error('Firmware is not a .uf2 image')
+  const binary = atob(firmware.slice(UF2_FIRMWARE_PREFIX.length))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 /**
@@ -216,6 +242,10 @@ export async function compileArduinoSketch(options: {
     if (parsed.length > 0) {
       result = { ...result, diagnostics: parsed }
     }
+  }
+
+  if (result.success && !result.hex && result.uf2Base64) {
+    result = { ...result, hex: UF2_FIRMWARE_PREFIX + result.uf2Base64, uf2Base64: null }
   }
 
   // In mock mode (`dev:web`), supply a real executable AVR fixture HEX so Blink & Serial run!

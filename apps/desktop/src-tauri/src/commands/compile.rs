@@ -51,6 +51,8 @@ pub struct KnownCoreSpec {
     pub name: &'static str,
     pub bundled: bool,
     pub approx_download_mb: u32,
+    /// Exact core version installed on first use (`None` = latest from the index).
+    pub pinned_version: Option<&'static str>,
 }
 
 const KNOWN_CORES: &[KnownCoreSpec] = &[
@@ -61,6 +63,7 @@ const KNOWN_CORES: &[KnownCoreSpec] = &[
         name: "Arduino AVR Boards",
         bundled: true,
         approx_download_mb: 145,
+        pinned_version: None,
     },
     KnownCoreSpec {
         id: "esp32:esp32",
@@ -69,6 +72,7 @@ const KNOWN_CORES: &[KnownCoreSpec] = &[
         name: "ESP32 Boards",
         bundled: false,
         approx_download_mb: 300,
+        pinned_version: None,
     },
     KnownCoreSpec {
         id: "rp2040:rp2040",
@@ -76,7 +80,10 @@ const KNOWN_CORES: &[KnownCoreSpec] = &[
         arch: "rp2040",
         name: "Raspberry Pi Pico / RP2040",
         bundled: false,
-        approx_download_mb: 220,
+        // 3.9.5 is the last arduino-pico release without the RP2350 RISC-V toolchain (ADR-044):
+        // ~210 MB download, ~710 MB installed.
+        approx_download_mb: 210,
+        pinned_version: Some("3.9.5"),
     },
 ];
 
@@ -165,6 +172,8 @@ pub struct CompileSketchResult {
     pub cached: bool,
     pub duration_ms: u64,
     pub hex: Option<String>,
+    /// Base64 of the .uf2 image (RP2040 boards, which do not run Intel HEX; ADR-044).
+    pub uf2_base64: Option<String>,
     pub size_bytes: Option<u64>,
     pub diagnostics: Vec<CompileDiagnostic>,
     pub stdout: String,
@@ -205,6 +214,26 @@ pub fn validate_fqbn(fqbn: &str) -> Result<String, String> {
         }
     }
     Ok(trimmed.to_string())
+}
+
+/// True for FQBNs whose firmware is a .uf2 image (Raspberry Pi Pico family).
+pub fn fqbn_outputs_uf2(fqbn: &str) -> bool {
+    fqbn.starts_with("rp2040:")
+}
+
+/// Standard base64 (RFC 4648, with padding).
+pub fn encode_base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] as char } else { '=' });
+    }
+    out
 }
 
 /// Compute a deterministic SHA-256 hex digest for build caching.
@@ -630,8 +659,28 @@ pub async fn compile_arduino_sketch(
         .map_err(|e| format!("Unable to resolve app cache dir: {e}"))?;
     let build_root = app_cache.join("builds").join(&source_hash);
     let cached_hex_path = build_root.join("cached.hex");
+    let cached_uf2_path = build_root.join("cached.uf2");
+    let wants_uf2 = fqbn_outputs_uf2(&fqbn);
 
-    if cached_hex_path.is_file() {
+    if wants_uf2 && cached_uf2_path.is_file() {
+        if let Ok(uf2) = fs::read(&cached_uf2_path) {
+            if !uf2.is_empty() {
+                return Ok(CompileSketchResult {
+                    success: true,
+                    cached: true,
+                    duration_ms: started.elapsed().as_millis() as u64,
+                    hex: None,
+                    uf2_base64: Some(encode_base64(&uf2)),
+                    size_bytes: Some((uf2.len() / 512 * 256) as u64),
+                    diagnostics: Vec::new(),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                });
+            }
+        }
+    }
+
+    if !wants_uf2 && cached_hex_path.is_file() {
         if let Ok(hex) = fs::read_to_string(&cached_hex_path) {
             if !hex.trim().is_empty() {
                 let size_bytes = count_intel_hex_bytes(&hex);
@@ -640,6 +689,7 @@ pub async fn compile_arduino_sketch(
                     cached: true,
                     duration_ms: started.elapsed().as_millis() as u64,
                     hex: Some(hex),
+                    uf2_base64: None,
                     size_bytes: Some(size_bytes),
                     diagnostics: Vec::new(),
                     stdout: String::new(),
@@ -725,6 +775,26 @@ pub async fn compile_arduino_sketch(
 
     let mut diagnostics = parse_gcc_diagnostics(&combined_err, &sketch_file);
 
+    if output.status.success() && wants_uf2 {
+        let uf2_path = build_out.join(format!("{sketch_file}.uf2"));
+        let uf2 = fs::read(&uf2_path).map_err(|e| {
+            format!("Compile succeeded but UF2 file was not found at {}: {e}", uf2_path.display())
+        })?;
+        let _ = fs::write(&cached_uf2_path, &uf2);
+        return Ok(CompileSketchResult {
+            success: true,
+            cached: false,
+            duration_ms: started.elapsed().as_millis() as u64,
+            hex: None,
+            uf2_base64: Some(encode_base64(&uf2)),
+            // Each 512-byte UF2 block carries 256 payload bytes.
+            size_bytes: Some((uf2.len() / 512 * 256) as u64),
+            diagnostics,
+            stdout: stdout_str,
+            stderr: combined_err,
+        });
+    }
+
     if output.status.success() {
         let hex_path = build_out.join(format!("{sketch_file}.hex"));
         let hex = fs::read_to_string(&hex_path)
@@ -736,6 +806,7 @@ pub async fn compile_arduino_sketch(
             cached: false,
             duration_ms: started.elapsed().as_millis() as u64,
             hex: Some(hex),
+            uf2_base64: None,
             size_bytes: Some(size_bytes),
             diagnostics,
             stdout: stdout_str,
@@ -764,6 +835,7 @@ pub async fn compile_arduino_sketch(
         cached: false,
         duration_ms: started.elapsed().as_millis() as u64,
         hex: None,
+        uf2_base64: None,
         size_bytes: None,
         diagnostics,
         stdout: stdout_str,
@@ -841,6 +913,10 @@ pub async fn install_board_core(
         },
     );
 
+    let core_ref = match spec.pinned_version {
+        Some(version) => format!("{}@{version}", spec.id),
+        None => spec.id.to_string(),
+    };
     let install_out = app
         .shell()
         .sidecar("arduino-cli")
@@ -850,7 +926,7 @@ pub async fn install_board_core(
             &cfg_path.to_string_lossy(),
             "core",
             "install",
-            spec.id,
+            &core_ref,
         ])
         .output()
         .await
@@ -977,6 +1053,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn base64_matches_rfc4648_vectors() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
+        assert_eq!(encode_base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(encode_base64(&[0xff, 0xfe, 0x00]), "//4A");
+    }
+
+    #[test]
+    fn only_rp2040_fqbns_output_uf2() {
+        assert!(fqbn_outputs_uf2("rp2040:rp2040:rpipico"));
+        assert!(!fqbn_outputs_uf2("arduino:avr:uno"));
+        assert!(!fqbn_outputs_uf2("esp32:esp32:esp32"));
+    }
+
+    #[test]
     fn strips_windows_verbatim_prefix() {
         assert_eq!(
             strip_verbatim_prefix(PathBuf::from(
@@ -1051,7 +1144,7 @@ mod tests {
     fn validates_known_core_ids_strictly() {
         assert_eq!(validate_core_id("arduino:avr").unwrap().vendor, "arduino");
         assert_eq!(validate_core_id("esp32:esp32").unwrap().approx_download_mb, 300);
-        assert_eq!(validate_core_id("rp2040:rp2040").unwrap().approx_download_mb, 220);
+        assert_eq!(validate_core_id("rp2040:rp2040").unwrap().approx_download_mb, 210);
         assert!(validate_core_id("arduino:avr --all").is_err());
         assert!(validate_core_id("evil:core").is_err());
     }

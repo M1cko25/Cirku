@@ -27,11 +27,17 @@ export interface SimBoardLedState {
 /** The parts of a project the world simulation reads (environment, people, room colliders). */
 export type SimWorldInput = WorldProjectInput
 
+/** `rp2040` runs a .uf2 image on rp2040js; the AVR MCUs run Intel HEX on avr8js (ADR-044). */
+export type SimBoardMcu = SupportedMcu | 'rp2040'
+
 export interface SimBoardConfig {
   readonly id: string
   readonly partId: string
-  readonly mcu: SupportedMcu
+  readonly mcu: SimBoardMcu
+  /** Intel HEX firmware (AVR boards). */
   readonly hex: string
+  /** UF2 firmware (RP2040 boards); `hex` is ignored when set. */
+  readonly uf2?: Uint8Array
 }
 
 export interface SimSessionConfig {

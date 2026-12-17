@@ -67,6 +67,8 @@ export interface CompileSketchResult {
   cached: boolean
   durationMs: number
   hex: string | null
+  /** Base64 .uf2 image for RP2040 boards (they have no Intel HEX output; ADR-044). */
+  uf2Base64?: string | null
   sizeBytes: number | null
   diagnostics: CompileDiagnostic[]
   stdout: string

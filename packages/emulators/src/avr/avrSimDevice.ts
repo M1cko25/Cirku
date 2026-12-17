@@ -1,6 +1,6 @@
 import type { Remote } from 'comlink'
 import type { SimDevice, SimSliceContext } from '@cirku/sim-core'
-import type { AvrEmulator } from './AvrEmulator'
+import type { McuEmulator } from '../mcu'
 import type { AvrWorkerApi } from '../worker/avrWorkerApi'
 
 export interface AvrSimDeviceOptions {
@@ -11,11 +11,11 @@ export interface AvrSimDeviceOptions {
 }
 
 /**
- * Synchronous SimDevice adapter wrapping a direct AvrEmulator instance.
+ * Synchronous SimDevice adapter wrapping a direct emulator (AVR or RP2040, any `McuEmulator`).
  * Works with both `SimScheduler.stepSliceSync()` and `SimScheduler.stepSlice()`.
  */
 export function createAvrSimDevice(
-  emulator: AvrEmulator,
+  emulator: McuEmulator,
   options: AvrSimDeviceOptions = {},
 ): SimDevice {
   return {

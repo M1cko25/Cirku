@@ -2,7 +2,9 @@ import {
   AvrEmulator,
   AvrPartRuntimeBridge,
   createAvrSimDevice,
+  Rp2040Emulator,
   type AvrCoreLoop,
+  type McuEmulator,
 } from '@cirku/emulators'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
@@ -63,7 +65,9 @@ interface PinStateRecord {
 interface BoardRuntime {
   readonly id: string
   readonly partId: string
-  readonly emulator: AvrEmulator
+  readonly emulator: McuEmulator
+  /** Pin of the on-board LED (`D13` on Arduino boards, `GP25` on the Pico). */
+  readonly ledPin: string
 }
 
 /** Stable text for change detection; typed arrays (OLED frame buffers) become a short hash. */
@@ -150,14 +154,14 @@ export class SimSessionCore {
     const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
 
     for (const board of config.boards) {
-      const emulator = new AvrEmulator({
-        mcu: board.mcu,
-        deviceId: board.id,
-        core: options.avrCore,
-      })
-      emulator.loadHex(board.hex)
+      const emulator = createBoardEmulator(board, options)
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
-      this.#boards.push({ id: board.id, partId: board.partId, emulator })
+      this.#boards.push({
+        id: board.id,
+        partId: board.partId,
+        emulator,
+        ledPin: board.mcu === 'rp2040' ? 'GP25' : 'D13',
+      })
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
       const bridge = new AvrPartRuntimeBridge({
@@ -264,7 +268,7 @@ export class SimSessionCore {
 
     const boardLeds: Record<string, SimBoardLedState> = {}
     for (const board of this.#boards) {
-      const d13 = this.#pinStates.get(makePinKey(board.id, 'D13'))
+      const d13 = this.#pinStates.get(makePinKey(board.id, board.ledPin))
       let l13 = 0
       if (d13) {
         if (typeof d13.pwmDuty === 'number') l13 = d13.pwmDuty
@@ -423,12 +427,11 @@ export class SimSessionCore {
         const net = netId ? solved.netById.get(netId) : undefined
 
         // 1. Analog channel voltage (A0..A15) from a potentiometer / divider or a driven net
-        const analogMatch = /^A(\d+)$/.exec(pin.id)
-        if (analogMatch && netId) {
-          const channel = Number.parseInt(analogMatch[1]!, 10)
+        const channel = board.emulator.getAdcChannelForPin(pin.id)
+        if (channel !== null && netId) {
           const analogV = solved.analogNetVoltages.get(netId) ?? net?.voltage ?? null
           if (analogV !== null) {
-            const adcKey = `${board.id}:A${channel}`
+            const adcKey = `${board.id}:adc${channel}`
             const prevV = this.#lastAdcSent.get(adcKey)
             if (prevV === undefined || Math.abs(prevV - analogV) > 0.005) {
               this.#lastAdcSent.set(adcKey, analogV)
@@ -497,4 +500,19 @@ export class SimSessionCore {
     }
     return readings
   }
+}
+
+function createBoardEmulator(
+  board: SimSessionConfig['boards'][number],
+  options: SimSessionCoreOptions,
+): McuEmulator {
+  if (board.mcu === 'rp2040') {
+    const emulator = new Rp2040Emulator({ deviceId: board.id })
+    if (!board.uf2) throw new Error(`Board ${board.id} (RP2040) has no .uf2 firmware`)
+    emulator.loadUf2(board.uf2)
+    return emulator
+  }
+  const emulator = new AvrEmulator({ mcu: board.mcu, deviceId: board.id, core: options.avrCore })
+  emulator.loadHex(board.hex)
+  return emulator
 }
