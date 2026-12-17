@@ -10,6 +10,7 @@ export const PART_CATEGORIES = [
   'drivers',
   'input',
   'lights',
+  'network',
   'power',
   'prototyping',
   'sensors',

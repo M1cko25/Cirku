@@ -1,0 +1,18 @@
+{
+  "id": "wifi_router",
+  "name": "Wi-Fi router",
+  "category": "network",
+  "fidelity": "behavioural",
+  "properties": {
+    "ssid": "Cirku",
+    "password": "",
+    "channel": 6,
+    "tx_power_dbm": 20,
+    "enabled": true
+  },
+  "pins": [],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

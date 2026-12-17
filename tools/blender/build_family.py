@@ -21,6 +21,7 @@ import bpy  # noqa: E402
 from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact_switch, to_package, wire_end  # noqa: E402,E501
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
+from cirku_parts import network  # noqa: E402
 from cirku_parts.boards import devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
@@ -120,6 +121,8 @@ REGISTRY = {
     # wave 5
     "pi4b": (pi.build_pi4, dict(tex_dir=TEX)),
     "pi5": (pi.build_pi5, dict(tex_dir=TEX)),
+    # phase 5 props
+    "wifi_router": (network.build_router, dict(tex_dir=TEX)),
 }
 
 
@@ -138,7 +141,7 @@ def write_part_json(path, part_id, meta):
     data["pins"] = meta["pins"]  # generated: pin ids must match the model
     data["model"] = "model.glb"
     data["thumbnail"] = "thumbnail.png"
-    data.setdefault("symbol", "symbol.svg")
+    data.setdefault("symbol", meta.get("symbol", "symbol.svg"))  # props without a schematic symbol pass None
     data.setdefault("datasheet", None)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)

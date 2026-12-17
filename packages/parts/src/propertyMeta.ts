@@ -75,6 +75,13 @@ export type PropertyKind = PropertyMeta['kind']
  * Unknown keys automatically fall back to a plain read-only row via `getPropertyMeta`.
  */
 export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
+  // --- Wi-Fi router (network, ADR-042). SSID and password are text; editing comes with the
+  // NETWORK panel (Network and Dashboard v1), shown read-only until then.
+  ssid: { kind: 'read-only', label: 'Network name (SSID)' },
+  password: { kind: 'read-only', label: 'Password' },
+  channel: { kind: 'number', label: 'Channel', unit: '', min: 1, max: 13, integer: true },
+  tx_power_dbm: { kind: 'number', label: 'Transmit power', unit: 'dBm', min: 0, max: 30 },
+  enabled: { kind: 'boolean', label: 'Powered on' },
   // --- Color ---
   color: {
     kind: 'color',
