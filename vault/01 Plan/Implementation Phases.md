@@ -228,3 +228,16 @@ Added by Mico 2026-12-17 ("stick to adding the 'use my own Supabase' option. Mak
 - [ ] 10.7 Tests: setup on a fresh local Supabase stack from the bundle; RLS tests (4.8) run against it; a second "foreign" stack proves links from another server open read-only.
 
 **Exit gate:** a user with a new free Supabase account connects Cirku to it, sets up the database from the app in under 10 minutes, signs in, syncs a project and opens a share link on a second PC.
+
+## Phase 11 — Cirku parts marketplace (website)
+Added by Mico 2026-12-17 ("the app is free and have use my own supabase feature. but we have a website, where the components from other users can upload there, the app can connect to our website and that website is the one that makes money for us. The components can be sell, bought, or share for free by users"; "lets put it in phase 11"). After launch (Phase 7), once there are users. [[Decisions]] ADR-049.
+- [ ] 11.1 **Website and accounts:** a marketplace site (its own repo, not the GPL app repo) with creator and buyer accounts, part pages (3D preview, pins, photos, licence, price or Free, ratings), search and categories.
+- [ ] 11.2 **Upload and review:** creators upload a `.cirkupart` (Part SDK v1 schema check, model size/poly limits, behaviour runs in the sandbox); every part is reviewed before it goes live (broken models, copied or branded designs, malware in behaviour scripts); report button and takedown process.
+- [ ] 11.3 **Licences:** each part has a clear licence chosen at upload (free: CC0 / CC BY / CC BY-SA; paid: a Cirku standard paid-asset licence). Paid parts and their files never go into the GPL app repo; the app downloads them into the user's data folder.
+- [ ] 11.4 **Payments through a merchant of record** (Lemon Squeezy or Paddle, decided at 11.4): checkout, VAT/sales tax, refunds and creator payouts handled by them; Cirku takes a share of each sale (to decide: 15–30 %). No card data in Cirku.
+- [ ] 11.5 **In the app:** a "Marketplace" tab in the Parts panel: browse, search, preview in 3D, "Get" (free) or "Buy" (opens the website checkout in the browser), then the part appears in My parts; owned parts re-download on another PC after signing in to the marketplace. UI: describe for Mico's approval first (ADR-015).
+- [ ] 11.6 **Publish from the app:** a "Publish to marketplace…" action on a custom part (from the Phase 3 part builder), sending the creator to the website to finish the listing (price, licence, photos).
+- [ ] 11.7 **Starter catalogue:** the in-house part models published as free parts at launch so the store is not empty.
+- [ ] 11.8 Legal and operations: terms for creators and buyers, privacy policy, DMCA/takedown contact, creator payout terms; moderation queue tooling; backups.
+
+**Exit gate:** a creator publishes a paid part and a free part from Cirku; another user on a different PC finds both in the app's Marketplace tab, gets the free one, buys the paid one (test mode) and uses both in a project; the creator sees the sale minus Cirku's share.
