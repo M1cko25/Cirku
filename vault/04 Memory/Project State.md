@@ -10,7 +10,7 @@ updated: 2026-12-17
 **Phase 5 — Networked IoT and Linux boards, Stage A (engine, no screens)** on branch `phase-5/engine` (pushed). Steps 5.1, 5.3, 5.4, 5.8, 5.10, 5.11 done; 5.2 done except the compiler sidecar. Stage B (5.5–5.7, 5.9 and every Phase 5 screen) waits for Mico to approve [[Network and Dashboard v1]] (branch `phase-5/plan`). Phase 4 is complete (PRs #19–#25).
 
 ## Last session
-2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage A** on `phase-5/engine`. ADR-044 to ADR-048.
+2026-12-17 — Claude (Opus 5.5), Orca worker: **Phase 5 Stage A** on `phase-5/engine`. ADR-044 to ADR-047 and ADR-050.
 - **Pico (5.1):** rp2040js 1.4.4 behind a shared `McuEmulator` interface, Cirku clean-room boot ROM (the official one is not GPL-compatible), `.uf2` from arduino-cli; arduino-pico 3.9.5 pinned (~210 MB on first use). Headless Blink passes.
 - **Network (5.3, 5.4):** seeded `NetworkModel`, `MqttBroker`, `HttpMockServer` in sim-core; new `wifi_router` part (category `network`, 3D model) becomes an access point in `SimSessionCore`.
 - **Guest boards (ADR-045):** ESP32 HAL and Pi run in their own worker in lockstep with the simulation over a SharedArrayBuffer.
@@ -49,7 +49,7 @@ updated: 2026-12-17
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.
 
 ## Known gaps (Phase 5 Stage A)
-- AVR boards cost ~0.9 s wall per simulated second each (avr8js); a scene with 3+ Unos/Nanos falls below real time. Not in the 10-device gate (ADR-048).
+- AVR boards cost ~0.9 s wall per simulated second each (avr8js); a scene with 3+ Unos/Nanos falls below real time. Not in the 10-device gate (ADR-050).
 - Guest boards need SharedArrayBuffer: the app's webview must be cross-origin isolated (not done; Vite build works, not run in the Tauri app).
 - ESP32 HAL: no PWM/LEDC, `attachInterrupt`, FreeRTOS, BLE or TLS; Compile does not build HAL sketches yet (no compiler bundled).
 - Router has no LEDs/behaviour beyond being an access point.
