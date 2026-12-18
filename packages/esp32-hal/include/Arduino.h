@@ -43,6 +43,12 @@ typedef uint16_t word;
 #define DEG_TO_RAD 0.017453292519943295769236907684886
 #define RAD_TO_DEG 57.295779513082320876798154814105
 
+#ifndef ARDUINO
+#define ARDUINO 10819
+#endif
+#ifdef __cplusplus
+class __FlashStringHelper; // F("x") is a plain `const char*` here; libraries only name the type
+#endif
 #define F(s) (s)
 #define PSTR(s) (s)
 #define PROGMEM
@@ -58,6 +64,18 @@ typedef uint16_t word;
 #define degrees(rad) ((rad) * RAD_TO_DEG)
 #define sq(x) ((x) * (x))
 
+// Port registers for libraries with a fast-pin path (Adafruit BusIO software SPI): there are no
+// registers in the simulation, so these point at one scratch word.
+#ifdef __cplusplus
+typedef volatile uint32_t PortReg;
+typedef uint32_t PortMask;
+inline volatile uint32_t cirku_scratch_port;
+#define digitalPinToPort(pin) (0)
+#define digitalPinToBitMask(pin) (1UL << ((pin) & 31))
+#define portOutputRegister(port) (&cirku_scratch_port)
+#define portInputRegister(port) (&cirku_scratch_port)
+#endif
+
 #ifdef CIRKU_ESP8266
 // ESP8266 (NodeMCU / ESP-01), built with -DCIRKU_ESP8266: sketches use the NodeMCU labels or raw
 // GPIO numbers. The built-in LED is GPIO2 (D4), active LOW. The ADC is 10 bit on A0.
@@ -65,6 +83,8 @@ typedef uint16_t word;
 #define ADC_BITS_DEFAULT 10
 #define ESP_CHIP_MODEL "ESP8266EX (Cirku)"
 #define ESP_CPU_MHZ 80
+// ESP8266 core call that libraries (Adafruit GFX) sprinkle into long loops: nothing to yield to here.
+#define optimistic_yield(us) ((void)0)
 #define ESP_FREE_HEAP 40000
 #define ESP_HEAP_SIZE 81920
 #ifdef __cplusplus

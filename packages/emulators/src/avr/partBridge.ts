@@ -18,6 +18,7 @@ import {
   deriveSeed,
   makePinKey,
   solveCircuit,
+  type BenchSupplySettings,
   type NetSolverResult,
   type PinContact,
   type PinDriveInput,
@@ -35,6 +36,15 @@ const IMMEDIATE_PULSE_PART_IDS = new Set([
   'seg7_4digit_tm1637',
 ])
 
+/** What the user changes while running; the bridge solves with the same inputs as the session. */
+export interface BridgeUserInputs {
+  /** Bumped by the owner whenever one of the three fields below changes. */
+  readonly version: number
+  readonly pressedButtons: ReadonlySet<string>
+  readonly potRatios: Readonly<Record<string, number>>
+  readonly benchSupplies: Readonly<Record<string, Partial<BenchSupplySettings>>>
+}
+
 export interface AvrPartRuntimeBridgeOptions {
   /** Any emulated MCU (AVR, RP2040, ...; ADR-044). */
   readonly emulator: McuEmulator
@@ -50,6 +60,8 @@ export interface AvrPartRuntimeBridgeOptions {
   readonly registry?: PartBehaviourRegistry
   /** Base RNG seed for deterministic per-part PRNG streams (default: 1). */
   readonly seed?: number
+  /** Live buttons, pots and bench supplies (default: none, so parts see the manifest defaults). */
+  readonly userInputs?: () => BridgeUserInputs
 }
 
 interface ManagedPart {
@@ -92,6 +104,13 @@ export class AvrPartRuntimeBridge {
   readonly #managedById = new Map<string, ManagedPart>()
   readonly #unsubscribers: Array<() => void> = []
 
+  readonly #userInputs: (() => BridgeUserInputs) | null
+  readonly #aliasCache = new Map<string, readonly string[]>()
+  /** Hardware PWM of the board's pins (duty and carrier frequency), set by the owner of the bus. */
+  readonly #boardPwm = new Map<string, { duty: number; frequencyHz: number }>()
+  /** Bumped when a part's dynamic contacts or pin drives change (the owner's solve is stale). */
+  #dynamicVersion = 0
+
   #lastSolved!: NetSolverResult
   /** Inputs of the last solve; the solver is pure, so equal inputs skip the solve (most slices). */
   #lastSolveKey: string | null = null
@@ -112,6 +131,7 @@ export class AvrPartRuntimeBridge {
     this.#catalog = options.catalog
     this.#world = options.world ?? EMPTY_WORLD_CONTEXT
     this.#seed = (options.seed ?? 1) >>> 0
+    this.#userInputs = options.userInputs ?? null
     this.#baseContacts =
       options.contacts ??
       computeBreadboardContacts(
@@ -226,6 +246,7 @@ export class AvrPartRuntimeBridge {
             pinId,
             mode: drive.mode,
             voltage: drive.voltage,
+            pwmDuty: drive.pwmDuty,
           })
           if (drive.mode === 'output_high' || drive.mode === 'output_low') {
             const high = drive.mode === 'output_high'
@@ -236,6 +257,7 @@ export class AvrPartRuntimeBridge {
           }
         }
       }
+      if (!drivesEqual(entry.lastPinDrives, nextDrives)) this.#dynamicVersion++
       entry.lastPinDrives = nextDrives
 
       // Apply analog voltages to connected MCU ADC channels
@@ -256,6 +278,7 @@ export class AvrPartRuntimeBridge {
       if (!contactsEqual(entry.lastBridges, nextBridges)) {
         entry.lastBridges = nextBridges
         bridgesChanged = true
+        this.#dynamicVersion++
       }
     }
 
@@ -305,6 +328,33 @@ export class AvrPartRuntimeBridge {
 
   getLastCircuitResult(): NetSolverResult {
     return this.#lastSolved
+  }
+
+  /** Hardware PWM seen on a board pin (`pwm:change` on the bus); `duty` 0 ends it. */
+  setBoardPwm(pinId: string, duty: number, frequencyHz = 0): void {
+    const prev = this.#boardPwm.get(pinId)
+    if (prev && prev.duty === duty && prev.frequencyHz === frequencyHz) return
+    this.#boardPwm.set(pinId, { duty, frequencyHz })
+    this.#boardKey = null
+  }
+
+  /** Contacts closed by parts right now (relay COM-NO, transistor C-E, ...). */
+  getDynamicContacts(): readonly PinContact[] {
+    const out: PinContact[] = []
+    for (const entry of this.#managed) out.push(...entry.lastBridges)
+    return out
+  }
+
+  /** Voltages parts drive onto their own pins right now (L298N outputs, ...). */
+  getPartPinDrives(): readonly PinDriveInput[] {
+    const out: PinDriveInput[] = []
+    for (const entry of this.#managed) out.push(...entry.lastPinDrives)
+    return out
+  }
+
+  /** Changes whenever `getDynamicContacts()` or `getPartPinDrives()` changed. */
+  get dynamicVersion(): number {
+    return this.#dynamicVersion
   }
 
   #attachEmulatorHooks(): void {
@@ -389,14 +439,39 @@ export class AvrPartRuntimeBridge {
     }
   }
 
+  /** Manifest pin ids of the board that the emulator treats as the same pin (cached). */
+  #boardAliases(canonical: string): readonly string[] {
+    let list: readonly string[] | undefined = this.#aliasCache.get(canonical)
+    if (!list) {
+      const found: string[] = []
+      const boardPart = this.#parts.find((p) => p.id === this.#boardId)
+      const manifest = boardPart ? this.#catalog.get(boardPart.partId) : undefined
+      for (const pin of manifest?.pins ?? []) {
+        if (pin.id !== canonical && this.#emulator.resolvePinAlias(pin.id) === canonical) {
+          found.push(pin.id)
+        }
+      }
+      list = found
+      this.#aliasCache.set(canonical, list)
+    }
+    return list
+  }
+
   #solveAndIndex(): void {
     const contacts: PinContact[] = [...this.#baseContacts]
     const pinDrivers: PinDriveInput[] = []
 
     for (const [pinId, mode] of this.#boardPinModes) {
-      pinDrivers.push({ partInstanceId: this.#boardId, pinId, mode })
+      const pwmDuty = this.#boardPwm.get(pinId)?.duty
+      pinDrivers.push({ partInstanceId: this.#boardId, pinId, mode, pwmDuty })
+      // The part's own pin names for it (an ESP8266's `GPIO5` is the part's `D1`): the circuit is
+      // wired to those, so the drive has to be there too.
+      for (const alias of this.#boardAliases(pinId)) {
+        pinDrivers.push({ partInstanceId: this.#boardId, pinId: alias, mode, pwmDuty })
+      }
     }
 
+    const boardDriverCount = pinDrivers.length
     for (const entry of this.#managed) {
       for (const b of entry.lastBridges) contacts.push(b)
       for (const d of entry.lastPinDrives) pinDrivers.push(d)
@@ -408,13 +483,14 @@ export class AvrPartRuntimeBridge {
     if (boardKey === null) {
       boardKey = ''
       for (const [pinId, mode] of this.#boardPinModes)
-        boardKey += `${this.#boardId}|${pinId}|${mode}|;`
+        boardKey += `${this.#boardId}|${pinId}|${mode}|${this.#boardPwm.get(pinId)?.duty ?? ''};`
       this.#boardKey = boardKey
     }
-    let key = boardKey
-    for (let i = this.#boardPinModes.size; i < pinDrivers.length; i++) {
+    const user = this.#userInputs?.()
+    let key = `${user?.version ?? 0}~${boardKey}`
+    for (let i = boardDriverCount; i < pinDrivers.length; i++) {
       const d = pinDrivers[i]!
-      key += `${d.partInstanceId}|${d.pinId}|${d.mode}|${d.voltage ?? ''};`
+      key += `${d.partInstanceId}|${d.pinId}|${d.mode}|${d.voltage ?? ''}|${d.pwmDuty ?? ''};`
     }
     key += '#'
     for (let i = this.#baseContacts.length; i < contacts.length; i++) {
@@ -430,6 +506,9 @@ export class AvrPartRuntimeBridge {
       contacts,
       catalog: this.#catalog,
       pinDrivers,
+      pressedButtons: user?.pressedButtons,
+      potRatios: user?.potRatios,
+      benchSupplies: user?.benchSupplies,
     })
 
     // Rebuild fast boardPin <-> partPin lookup maps from solved nets
@@ -500,11 +579,19 @@ export class AvrPartRuntimeBridge {
         net.voltage === null || net.level === 'floating'
           ? this.#lastSolved.getPinResistiveDrive(entry.part.id, p.id)
           : null
+      let frequencyHz: number | undefined
+      if (pwmDriver && this.#boardPwm.size > 0) {
+        for (const bp of this.#partPinToBoardPins.get(makePinKey(entry.part.id, p.id)) ?? []) {
+          const f = this.#boardPwm.get(bp)?.frequencyHz
+          if (f) frequencyHz = f
+        }
+      }
       pins[p.id] = {
         level: net.level,
         digital: net.digitalValue,
         voltage: net.voltage,
         pwmDuty: pwmDriver?.pwmDuty,
+        frequencyHz,
         resistive: drive
           ? {
               voltage: drive.voltage,
@@ -518,6 +605,24 @@ export class AvrPartRuntimeBridge {
     entry.pinsSolved = this.#lastSolved
     return pins
   }
+}
+
+function drivesEqual(a: readonly PinDriveInput[], b: readonly PinDriveInput[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i]!
+    const y = b[i]!
+    if (
+      x.partInstanceId !== y.partInstanceId ||
+      x.pinId !== y.pinId ||
+      x.mode !== y.mode ||
+      x.voltage !== y.voltage ||
+      x.pwmDuty !== y.pwmDuty
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 function contactsEqual(a: readonly PinContact[], b: readonly PinContact[]): boolean {

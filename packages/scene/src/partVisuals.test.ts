@@ -152,8 +152,8 @@ describe('partVisuals', () => {
     ).toBe(true)
     expect(oledTextures).toHaveLength(1)
     const tex = oledTextures[0] as DataTexture
-    // Top-left (x=0, y=0) maps to flipped row 63, col 0
-    const topLeftOff = 63 * 128 * 4
+    // Top-left (x=0, y=0) is the first texture row (the screen's v = 0 edge is the header side)
+    const topLeftOff = 0
     expect((tex.image.data as Uint8Array)[topLeftOff]).toBeGreaterThan(180)
     // Neighbor (x=1, y=0) is dark
     expect((tex.image.data as Uint8Array)[topLeftOff + 4]).toBeLessThan(20)
@@ -230,8 +230,8 @@ describe('partVisuals — 7-segment, LCD, solenoid and motor', () => {
     }
     const { width, height, rgba } = lcdFrameRgba(state)
     expect([width, height]).toEqual([97, 22])
-    // pixel (x, y) from the top of the glass lives on flipped row (height - 1 - y)
-    const px = (x: number, y: number) => rgba[((height - 1 - y) * width + x) * 4]!
+    // pixel (x, y) from the top of the glass lives on texture row y
+    const px = (x: number, y: number) => rgba[(y * width + x) * 4]!
     // 'A' top row is 0b01110: x = 2..4 of the cell lit (bright), x = 1 unlit (blue background)
     expect(px(1 + 2, 1)).toBeGreaterThan(200)
     expect(px(1 + 0, 1)).toBeLessThan(80)
@@ -242,7 +242,7 @@ describe('partVisuals — 7-segment, LCD, solenoid and motor', () => {
     expect(dark.rgba[0]).toBeLessThan(60)
     // display off: no glyphs
     const off = lcdFrameRgba({ ...state, displayOn: false })
-    expect(off.rgba[((height - 1 - 1) * width + 3) * 4]).toBeLessThan(80)
+    expect(off.rgba[(1 * width + 3) * 4]).toBeLessThan(80)
   })
 
   it('writes the LCD image onto the screen mesh as a nearest-filtered DataTexture', () => {

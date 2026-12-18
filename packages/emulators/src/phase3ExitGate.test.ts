@@ -502,7 +502,7 @@ describe('Phase 3 Exit Gate — Vendored Adafruit Libraries & Headless Real-Sket
         gpl3Compatible: boolean
       }>
     }
-    expect(manifest.libraries).toHaveLength(10)
+    expect(manifest.libraries).toHaveLength(11)
     for (const lib of manifest.libraries) {
       expect(lib.gpl3Compatible).toBe(true)
       const dirPath = join(VENDORED_LIBS_DIR, lib.dir)

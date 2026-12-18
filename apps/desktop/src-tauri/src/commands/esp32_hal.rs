@@ -4,13 +4,15 @@
 //! `packages/esp32-hal/build.mjs` (prototype generation and flags); keep the two in step.
 
 use super::compile::{
-    encode_base64, extract_basename, missing_core_error, parse_gcc_diagnostics, short_hash,
-    strip_verbatim_prefix, CompileDiagnostic, CompileSketchResult,
+    encode_base64, extract_basename, find_bundled_arduino_libraries, missing_core_error,
+    parse_gcc_diagnostics, short_hash, strip_verbatim_prefix, CompileDiagnostic,
+    CompileSketchResult,
 };
 use super::toolchain_dirs;
 use super::zig_toolchain::{self, ZIG_CORE_ID};
 use regex::Regex;
 use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -122,12 +124,106 @@ pub fn assemble_sketch_cpp(source: &str, sketch_name: &str) -> String {
     parts.join("\n")
 }
 
+/// Bundled Arduino libraries a sketch uses: include dirs and the `.cpp` files to compile.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct LibraryBuild {
+    pub include_dirs: Vec<PathBuf>,
+    pub sources: Vec<PathBuf>,
+}
+
+fn included_headers(text: &str) -> Vec<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(r#"(?m)^\s*#\s*include\s*[<"]([^>"]+)[>"]"#).expect("valid include regex")
+    });
+    re.captures_iter(text)
+        .filter_map(|c| c.get(1))
+        .map(|m| m.as_str().rsplit('/').next().unwrap_or("").to_string())
+        .collect()
+}
+
+fn files_in(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+/// The bundled libraries (`arduino-libraries`) a HAL sketch uses: the libraries owning a header the
+/// sketch includes, then the ones their headers and same-named `.cpp` files include (as Arduino's
+/// builder finds them). Only the `X.cpp` whose `X.h` was reached is built. Same rules as
+/// `collectLibraries` in build.mjs; keep the two in step.
+pub fn collect_libraries(libs_dir: &Path, source: &str) -> LibraryBuild {
+    let mut by_header: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut lib_dirs: Vec<PathBuf> = fs::read_dir(libs_dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    lib_dirs.sort();
+    for lib in lib_dirs {
+        if !lib.join("library.properties").is_file() {
+            continue;
+        }
+        let src = lib.join("src");
+        let inc = if src.is_dir() { src } else { lib };
+        for file in files_in(&inc) {
+            let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if ext.eq_ignore_ascii_case("h") || ext.eq_ignore_ascii_case("hpp") {
+                let name = file
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                by_header.entry(name).or_insert_with(|| inc.clone());
+            }
+        }
+    }
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut used: BTreeSet<PathBuf> = BTreeSet::new();
+    let mut sources: BTreeSet<PathBuf> = BTreeSet::new();
+    let mut queue = included_headers(source);
+    while let Some(header) = queue.pop() {
+        let Some(inc) = by_header.get(&header) else {
+            continue;
+        };
+        if !seen.insert(header.clone()) {
+            continue;
+        }
+        used.insert(inc.clone());
+        let stem = header.rsplit_once('.').map(|(s, _)| s).unwrap_or(&header);
+        let cpp = inc.join(format!("{stem}.cpp"));
+        for file in [inc.join(&header), cpp.clone()] {
+            if let Ok(text) = fs::read_to_string(&file) {
+                queue.extend(included_headers(&text));
+            }
+        }
+        if cpp.is_file() {
+            sources.insert(cpp);
+        }
+    }
+    LibraryBuild {
+        include_dirs: used.into_iter().collect(),
+        sources: sources.into_iter().collect(),
+    }
+}
+
 /// Arguments for `zig <args>` (same flags as build.mjs).
 pub fn zig_compile_args(
     hal_dir: &Path,
     sketch_cpp: &Path,
     out_wasm: &Path,
     esp8266: bool,
+    libs: &LibraryBuild,
 ) -> Vec<String> {
     let p = |path: &Path| path.to_string_lossy().to_string();
     let mut args: Vec<String> = [
@@ -149,10 +245,26 @@ pub fn zig_compile_args(
     .collect();
     // `-I` above takes the next argument, so the include dir must follow it directly.
     args.push(p(&hal_dir.join("include")));
+    for dir in &libs.include_dirs {
+        args.push("-I".to_string());
+        args.push(p(dir));
+    }
     if esp8266 {
         args.push("-DCIRKU_ESP8266=1".to_string());
     }
+    // The macros the real cores define; libraries pick their code path from them.
+    let (chip, arch) = if esp8266 {
+        ("-DESP8266=1", "-DARDUINO_ARCH_ESP8266=1")
+    } else {
+        ("-DESP32=1", "-DARDUINO_ARCH_ESP32=1")
+    };
+    args.push(chip.to_string());
+    args.push(arch.to_string());
+    args.push("-DARDUINO=10819".to_string());
     args.push(p(&hal_dir.join("src").join("cirku_hal.cpp")));
+    for source in &libs.sources {
+        args.push(p(source));
+    }
     args.push(p(sketch_cpp));
     args.push("-Wl,--strip-all".to_string());
     args.push("-o".to_string());
@@ -186,8 +298,22 @@ fn hal_build_hash(
     hal_dir: &Path,
     sketch_name: &str,
     source: &str,
+    libs: &LibraryBuild,
 ) -> String {
     let mut hasher = Sha256::new();
+    for dir in &libs.include_dirs {
+        for file in files_in(dir) {
+            hasher.update(b"\0lib\0");
+            hasher.update(
+                file.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .as_bytes(),
+            );
+            hasher.update(b"\0");
+            hasher.update(fs::read(&file).unwrap_or_default());
+        }
+    }
     hasher.update(fqbn.as_bytes());
     hasher.update(b"\0zig ");
     hasher.update(zig_version.as_bytes());
@@ -269,7 +395,10 @@ pub async fn compile_esp32_hal_sketch(
     let zig_exe = zig_toolchain::zig_exe(&zig_root, &pin);
     let zig_version = pin.version.clone();
 
-    let hash = hal_build_hash(&fqbn, &zig_version, &hal_dir, &sketch_file, &source);
+    let libs = find_bundled_arduino_libraries(&app)
+        .map(|dir| collect_libraries(&dir, &source))
+        .unwrap_or_default();
+    let hash = hal_build_hash(&fqbn, &zig_version, &hal_dir, &sketch_file, &source, &libs);
     let build_root = toolchain_dirs::build_root(&app)?.join(short_hash(&hash));
     let cached_wasm_path = build_root.join("cached.wasm");
     if let Ok(wasm) = fs::read(&cached_wasm_path) {
@@ -297,7 +426,13 @@ pub async fn compile_esp32_hal_sketch(
     fs::write(&sketch_cpp, assemble_sketch_cpp(&source, &sketch_file))
         .map_err(|e| format!("Failed to write the sketch: {e}"))?;
 
-    let args = zig_compile_args(&hal_dir, &sketch_cpp, &out_wasm, is_esp8266_fqbn(&fqbn));
+    let args = zig_compile_args(
+        &hal_dir,
+        &sketch_cpp,
+        &out_wasm,
+        is_esp8266_fqbn(&fqbn),
+        &libs,
+    );
     let cwd = build_root.clone();
     let output = tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = Command::new(&zig_exe);
@@ -388,10 +523,15 @@ mod tests {
         assert!(!is_esp8266_fqbn(ESP32_HAL_FQBN));
         let hal = Path::new("/res/esp32-hal");
         let (cpp, wasm) = (Path::new("/b/sketch.cpp"), Path::new("/b/sketch.wasm"));
-        assert!(zig_compile_args(hal, cpp, wasm, true).contains(&"-DCIRKU_ESP8266=1".to_string()));
-        assert!(!zig_compile_args(hal, cpp, wasm, false).contains(&"-DCIRKU_ESP8266=1".to_string()));
+        let none = LibraryBuild::default();
+        let on = zig_compile_args(hal, cpp, wasm, true, &none);
+        let off = zig_compile_args(hal, cpp, wasm, false, &none);
+        assert!(on.contains(&"-DCIRKU_ESP8266=1".to_string()));
+        assert!(on.contains(&"-DESP8266=1".to_string()));
+        assert!(!off.contains(&"-DCIRKU_ESP8266=1".to_string()));
+        assert!(off.contains(&"-DESP32=1".to_string()));
         for esp8266 in [true, false] {
-            let args = zig_compile_args(hal, cpp, wasm, esp8266);
+            let args = zig_compile_args(hal, cpp, wasm, esp8266, &none);
             let i = args.iter().position(|a| a == "-I").unwrap();
             assert_eq!(args[i + 1], hal.join("include").to_string_lossy());
         }
@@ -434,20 +574,51 @@ mod tests {
             Path::new("/b/sketch.cpp"),
             Path::new("/b/sketch.wasm"),
             false,
+            &LibraryBuild::default(),
         );
         assert_eq!(&args[..3], &["c++", "-target", "wasm32-wasi"]);
         assert!(args.contains(&"-mexec-model=reactor".to_string()));
         assert!(args.contains(&"-fno-exceptions".to_string()));
         let inc = args.iter().position(|a| a == "-I").unwrap();
         assert_eq!(Path::new(&args[inc + 1]), hal.join("include"));
+        // The core macros follow the include dir; the HAL source and then the sketch follow them.
         assert_eq!(
-            Path::new(&args[inc + 2]),
+            &args[inc + 2..inc + 5],
+            &["-DESP32=1", "-DARDUINO_ARCH_ESP32=1", "-DARDUINO=10819"]
+        );
+        assert_eq!(
+            Path::new(&args[inc + 5]),
             hal.join("src").join("cirku_hal.cpp")
         );
-        assert_eq!(args[inc + 3], Path::new("/b/sketch.cpp").to_string_lossy());
+        assert_eq!(args[inc + 6], Path::new("/b/sketch.cpp").to_string_lossy());
         assert_eq!(
             &args[args.len() - 3..args.len() - 1],
             &["-Wl,--strip-all", "-o"]
+        );
+    }
+
+    #[test]
+    fn finds_the_bundled_libraries_a_sketch_reaches() {
+        let libs = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/arduino-libraries");
+        let found = collect_libraries(
+            &libs,
+            "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\nvoid setup() {}\n",
+        );
+        let names = |paths: &[PathBuf]| -> Vec<String> {
+            paths
+                .iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
+                .collect()
+        };
+        let sources = names(&found.sources);
+        assert!(sources.contains(&"Adafruit_SSD1306.cpp".to_string()));
+        assert!(sources.contains(&"Adafruit_GFX.cpp".to_string()));
+        assert!(sources.contains(&"Adafruit_I2CDevice.cpp".to_string()));
+        // The SPI TFT base class of GFX is never included, so it is not built.
+        assert!(!sources.contains(&"Adafruit_SPITFT.cpp".to_string()));
+        assert_eq!(
+            collect_libraries(&libs, "void setup() {}"),
+            LibraryBuild::default()
         );
     }
 
@@ -481,7 +652,13 @@ mod tests {
         let _ = fs::remove_file(&out);
         fs::write(&cpp, assemble_sketch_cpp(&source, "hal-mqtt.ino")).unwrap();
         let status = Command::new(zig)
-            .args(zig_compile_args(&hal, &cpp, &out, false))
+            .args(zig_compile_args(
+                &hal,
+                &cpp,
+                &out,
+                false,
+                &LibraryBuild::default(),
+            ))
             .env("ZIG_GLOBAL_CACHE_DIR", work.join("zig-cache"))
             .env("ZIG_LOCAL_CACHE_DIR", work.join("zig-cache"))
             .status()

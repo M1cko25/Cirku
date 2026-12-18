@@ -59,7 +59,8 @@ Root entry point for agents: `../AGENTS.md`.
 - [[3D Assets Wave 5]] — Pi 4 B and Pi 5 compatible Linux boards; 82 models total
 
 ## 07 Reports
-Created when the first report is saved. Rules: [[save-output-to-vault]].
+Rules: [[save-output-to-vault]]. (The first report went to `05 Reports/` because Mico asked for that name.)
+- [[Output Parts Audit 2026-12-18]] — every output part checked for simulation and 3D animation in the app path; what was fixed and what still does not work (ADR-067)
 
 ## Templates
 - [[Decision Template]], [[Handoff Template]]

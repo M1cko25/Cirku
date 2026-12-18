@@ -247,12 +247,24 @@ pub fn encode_base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
         out.push(ALPHABET[(n >> 18) as usize & 63] as char);
         out.push(ALPHABET[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -310,12 +322,24 @@ pub fn parse_gcc_diagnostics(text: &str, default_file: &str) -> Vec<CompileDiagn
 fn parse_single_gcc_line(line: &str, default_file: &str) -> Option<CompileDiagnostic> {
     // Match `...:<line>:<col>: <severity>: <message>` or `...:<line>: <severity>: <message>`
     let (prefix, severity, message) = if let Some(idx) = line.find(": fatal error: ") {
-        (&line[..idx], "error", line[idx + ": fatal error: ".len()..].trim())
+        (
+            &line[..idx],
+            "error",
+            line[idx + ": fatal error: ".len()..].trim(),
+        )
     } else if let Some(idx) = line.find(": error: ") {
-        (&line[..idx], "error", line[idx + ": error: ".len()..].trim())
+        (
+            &line[..idx],
+            "error",
+            line[idx + ": error: ".len()..].trim(),
+        )
     } else {
         let idx = line.find(": warning: ")?;
-        (&line[..idx], "warning", line[idx + ": warning: ".len()..].trim())
+        (
+            &line[..idx],
+            "warning",
+            line[idx + ": warning: ".len()..].trim(),
+        )
     };
 
     if message.is_empty() {
@@ -328,7 +352,10 @@ fn parse_single_gcc_line(line: &str, default_file: &str) -> Option<CompileDiagno
     let second = segments.next();
     let rest = segments.next();
 
-    let (file_raw, line_num, col_num) = match (last.parse::<u32>(), second.and_then(|s| s.parse::<u32>().ok())) {
+    let (file_raw, line_num, col_num) = match (
+        last.parse::<u32>(),
+        second.and_then(|s| s.parse::<u32>().ok()),
+    ) {
         (Ok(col), Some(ln)) => (rest.unwrap_or(default_file), ln, col),
         (Ok(ln), None) => {
             let file_part = match (second, rest) {
@@ -400,7 +427,7 @@ pub(crate) fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
 }
 
-fn find_bundled_arduino_libraries(app: &AppHandle) -> Option<PathBuf> {
+pub(crate) fn find_bundled_arduino_libraries(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(res_dir) = app.path().resource_dir() {
         let candidate = strip_verbatim_prefix(res_dir.join("arduino-libraries"));
         if candidate.is_dir() {
@@ -446,7 +473,8 @@ fn copy_dir_recursive_with_progress(
     app: &AppHandle,
 ) -> Result<(), String> {
     fs::create_dir_all(dst).map_err(|e| format!("Failed to create {}: {e}", dst.display()))?;
-    let entries = fs::read_dir(src).map_err(|e| format!("Failed to read {}: {e}", src.display()))?;
+    let entries =
+        fs::read_dir(src).map_err(|e| format!("Failed to read {}: {e}", src.display()))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("Directory entry error: {e}"))?;
         let src_path = entry.path();
@@ -505,8 +533,7 @@ fn write_arduino_cli_config(app: &AppHandle, data_dir: &Path) -> Result<PathBuf,
     let user_dir = toolchains_dir.join("arduino-user");
     let downloads_dir = app_cache.join("arduino-downloads");
 
-    fs::create_dir_all(&user_dir)
-        .map_err(|e| format!("Failed to create arduino-user dir: {e}"))?;
+    fs::create_dir_all(&user_dir).map_err(|e| format!("Failed to create arduino-user dir: {e}"))?;
     fs::create_dir_all(&downloads_dir)
         .map_err(|e| format!("Failed to create arduino-downloads dir: {e}"))?;
 
@@ -814,7 +841,10 @@ pub async fn compile_arduino_sketch(
     if output.status.success() && wants_uf2 {
         let uf2_path = build_out.join(format!("{sketch_file}.uf2"));
         let uf2 = fs::read(&uf2_path).map_err(|e| {
-            format!("Compile succeeded but UF2 file was not found at {}: {e}", uf2_path.display())
+            format!(
+                "Compile succeeded but UF2 file was not found at {}: {e}",
+                uf2_path.display()
+            )
         })?;
         let _ = fs::write(&cached_uf2_path, &uf2);
         return Ok(CompileSketchResult {
@@ -834,8 +864,12 @@ pub async fn compile_arduino_sketch(
 
     if output.status.success() {
         let hex_path = build_out.join(format!("{sketch_file}.hex"));
-        let hex = fs::read_to_string(&hex_path)
-            .map_err(|e| format!("Compile succeeded but HEX file was not found at {}: {e}", hex_path.display()))?;
+        let hex = fs::read_to_string(&hex_path).map_err(|e| {
+            format!(
+                "Compile succeeded but HEX file was not found at {}: {e}",
+                hex_path.display()
+            )
+        })?;
         let size_bytes = count_intel_hex_bytes(&hex);
         let _ = fs::write(&cached_hex_path, &hex);
         return Ok(CompileSketchResult {
@@ -905,7 +939,11 @@ fn emit_progress(app: &AppHandle, stage: &str, percent: u8, message: String) {
     );
 }
 
-async fn run_arduino_cli(app: &AppHandle, cfg_path: &Path, args: &[&str]) -> Result<(bool, String), String> {
+async fn run_arduino_cli(
+    app: &AppHandle,
+    cfg_path: &Path,
+    args: &[&str],
+) -> Result<(bool, String), String> {
     let cfg = cfg_path.to_string_lossy().to_string();
     let mut all: Vec<&str> = vec!["--config-file", &cfg];
     all.extend_from_slice(args);
@@ -958,7 +996,11 @@ fn inspect_zig_info(app: &AppHandle) -> Result<InstalledCoreInfo, String> {
         name: format!("ESP32 compiler (Zig {})", pin.version),
         version: installed.then(|| pin.version.clone()),
         installed,
-        size_bytes: if installed { compute_dir_size_bytes(&root) } else { 0 },
+        size_bytes: if installed {
+            compute_dir_size_bytes(&root)
+        } else {
+            0
+        },
         bundled: false,
         approx_download_mb: zig_toolchain::approx_download_mb(&pin),
     })
@@ -992,7 +1034,11 @@ async fn install_zig(app: AppHandle) -> Result<InstalledCoreInfo, String> {
         }
         let progress_app = handle.clone();
         zig_toolchain::install_zig(&root, &pin, &mut |percent, message| {
-            let stage = if percent >= 100 { "ready" } else { "downloading" };
+            let stage = if percent >= 100 {
+                "ready"
+            } else {
+                "downloading"
+            };
             emit_progress(&progress_app, stage, percent, message);
         })
         .map(|_| ())
@@ -1013,11 +1059,15 @@ pub async fn install_board_core(
     let spec = validate_core_id(&core_id)?;
     let _guard = InstallGuard::acquire(spec.id)?;
     let data_dir = resolve_arduino_data_dir(&app)?;
-    fs::create_dir_all(&data_dir)
-        .map_err(|e| format!("Failed to create arduino-data dir: {e}"))?;
+    fs::create_dir_all(&data_dir).map_err(|e| format!("Failed to create arduino-data dir: {e}"))?;
     let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
 
-    emit_progress(&app, "downloading", 10, format!("Updating board index for {}…", spec.name));
+    emit_progress(
+        &app,
+        "downloading",
+        10,
+        format!("Updating board index for {}…", spec.name),
+    );
     let (ok, msg) = run_arduino_cli(&app, &cfg_path, &["core", "update-index"]).await?;
     if !ok {
         return Err(format!("Failed to update board index: {msg}"));
@@ -1027,7 +1077,10 @@ pub async fn install_board_core(
         &app,
         "downloading",
         35,
-        format!("Downloading {} (~{} MB)…", spec.name, spec.approx_download_mb),
+        format!(
+            "Downloading {} (~{} MB)…",
+            spec.name, spec.approx_download_mb
+        ),
     );
     let core_ref = match spec.pinned_version {
         Some(version) => format!("{}@{version}", spec.id),
@@ -1070,7 +1123,12 @@ pub async fn update_board_core(
     let data_dir = resolve_arduino_data_dir(&app)?;
     let cfg_path = write_arduino_cli_config(&app, &data_dir)?;
 
-    emit_progress(&app, "downloading", 25, format!("Checking updates for {}…", spec.name));
+    emit_progress(
+        &app,
+        "downloading",
+        25,
+        format!("Checking updates for {}…", spec.name),
+    );
     let _ = run_arduino_cli(&app, &cfg_path, &["core", "update-index"]).await?;
     let marker = installing_marker(&data_dir, spec.vendor, spec.arch);
     fs::write(&marker, spec.id).map_err(|e| format!("Failed to start the update: {e}"))?;
@@ -1203,7 +1261,10 @@ mod tests {
 
     #[test]
     fn maps_fqbns_to_their_core_and_shortens_build_hashes() {
-        assert_eq!(core_for_fqbn("rp2040:rp2040:rpipico").unwrap().id, "rp2040:rp2040");
+        assert_eq!(
+            core_for_fqbn("rp2040:rp2040:rpipico").unwrap().id,
+            "rp2040:rp2040"
+        );
         assert!(core_for_fqbn("arduino:avr:uno").unwrap().bundled);
         assert!(core_for_fqbn("cirku:esp32hal:devkit").is_none());
         assert!(missing_core_error("cirku:zig", "Zig").starts_with("CORE_NOT_INSTALLED:cirku:zig:"));
@@ -1213,20 +1274,30 @@ mod tests {
     #[test]
     fn validates_known_core_ids_strictly() {
         assert_eq!(validate_core_id("arduino:avr").unwrap().vendor, "arduino");
-        assert_eq!(validate_core_id("esp32:esp32").unwrap().approx_download_mb, 300);
-        assert_eq!(validate_core_id("rp2040:rp2040").unwrap().approx_download_mb, 210);
+        assert_eq!(
+            validate_core_id("esp32:esp32").unwrap().approx_download_mb,
+            300
+        );
+        assert_eq!(
+            validate_core_id("rp2040:rp2040")
+                .unwrap()
+                .approx_download_mb,
+            210
+        );
         assert!(validate_core_id("arduino:avr --all").is_err());
         assert!(validate_core_id("evil:core").is_err());
     }
 
     #[test]
     fn inspects_installed_core_version_and_size() {
-        let tmp = std::env::temp_dir().join(format!(
-            "cirku-core-test-{}",
-            std::process::id()
-        ));
+        let tmp = std::env::temp_dir().join(format!("cirku-core-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
-        let ver_dir = tmp.join("packages").join("arduino").join("hardware").join("avr").join("1.8.6");
+        let ver_dir = tmp
+            .join("packages")
+            .join("arduino")
+            .join("hardware")
+            .join("avr")
+            .join("1.8.6");
         fs::create_dir_all(&ver_dir).unwrap();
         fs::write(ver_dir.join("boards.txt"), b"uno.name=Arduino Uno\n").unwrap();
         fs::write(ver_dir.join("platform.txt"), b"name=Arduino AVR Boards\n").unwrap();

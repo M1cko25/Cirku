@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  Box3,
   BoxGeometry,
   BufferGeometry,
   Color,
@@ -17,8 +18,10 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   NearestFilter,
+  type Object3D,
   PlaneGeometry,
   RGBAFormat,
+  RingGeometry,
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
@@ -155,7 +158,7 @@ export function applyLedGlow(
 ): void {
   const clamped = Math.min(1, Math.max(0, Number.isFinite(brightness) ? brightness : 0))
   const key = (ledColor ?? 'red').trim().toLowerCase()
-  const emissiveHex = LED_EMISSIVE_HEX[key] ?? '#ff3b30'
+  const emissiveHex = key.startsWith('#') ? key : (LED_EMISSIVE_HEX[key] ?? '#ff3b30')
 
   let lensCenterY = 0.0065
 
@@ -374,8 +377,9 @@ export function unpackOledFramebufferToRgba(
   for (let y = 0; y < height; y++) {
     const page = y >> 3
     const bit = y & 7
-    // Flip Y for glTF/WebGL UV orientation (y = 0 at top of OLED panel)
-    const dstRow = (height - 1 - y) * width
+    // The model's screen UVs follow the glTF convention (v = 0 on the header side, the top of the
+    // module), and a DataTexture puts its first row at v = 0: row 0 of the display goes first.
+    const dstRow = y * width
     for (let x = 0; x < width; x++) {
       const rawByte = framebuffer[page * width + x] ?? 0
       const rawBit = ((rawByte >> bit) & 1) !== 0
@@ -533,8 +537,9 @@ const LCD_UNLIT_PIXEL: readonly number[] = [28, 33, 31]
 
 /**
  * Pixel image of an HD44780 LCD: `cols * 6 + 1` by `rows * 10 + 2` RGBA bytes, row 0 at the TOP of
- * the glass flipped for the glTF UV layout (like the OLED texture). Shows glyphs, custom CGRAM
- * characters, the cursor underline and the blink block.
+ * the glass (first texture row, see the OLED). Shows glyphs, custom CGRAM
+ * characters, the cursor underline and the blink block. Row 0 is the first texture row (v = 0, the
+ * header side of the module, like the OLED).
  */
 export function lcdFrameRgba(
   state: ViewportLcdVisualState,
@@ -551,7 +556,7 @@ export function lcdFrameRgba(
 
   const put = (x: number, y: number, rgb: readonly number[]) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return
-    const o = ((height - 1 - y) * width + x) * 4
+    const o = (y * width + x) * 4
     rgba[o] = rgb[0]!
     rgba[o + 1] = rgb[1]!
     rgba[o + 2] = rgb[2]!
@@ -668,7 +673,7 @@ export const MOTOR_FULL_SPEED_RAD_PER_S = Math.PI * 6
  * Set the rotation of a spinning part's animated node: `anim_rotor` (fan, around Y), `anim_shaft`
  * (small motor, around X) or `anim_wheel` (TT motor wheel, around Z).
  */
-export function applyMotorAngle(root: Group, angleRad: number): boolean {
+export function applyMotorAngle(root: Group, angleRad: number, speed = 1): boolean {
   const rotor = root.getObjectByName('anim_rotor')
   if (rotor) {
     rotor.rotation.y = angleRad
@@ -676,6 +681,7 @@ export function applyMotorAngle(root: Group, angleRad: number): boolean {
   }
   const shaft = root.getObjectByName('anim_shaft')
   if (shaft) {
+    ensureShaftMarker(shaft)
     shaft.rotation.x = angleRad
     return true
   }
@@ -684,7 +690,132 @@ export function applyMotorAngle(root: Group, angleRad: number): boolean {
     wheel.rotation.z = angleRad
     return true
   }
+  // A pump has no moving node in its model: it hums (the body shakes a fraction of a millimetre).
+  const pump = root.getObjectByName('part_pump_mini') ? root.getObjectByName('body') : null
+  if (pump) {
+    if (typeof pump.userData.cirkuRestY !== 'number') pump.userData.cirkuRestY = pump.position.y
+    const rest = pump.userData.cirkuRestY as number
+    pump.position.y =
+      rest + (speed === 0 ? 0 : 0.0003 * Math.min(1, Math.abs(speed)) * Math.sin(angleRad * 9))
+    return true
+  }
   return false
+}
+
+/** Name of the flag added to a bare motor shaft so its rotation can be seen. */
+export const MOTOR_SHAFT_MARKER_NAME = 'cirku-shaft-marker'
+
+/** A 2 mm round shaft turning shows nothing: give it a small flat paddle (once). */
+function ensureShaftMarker(shaft: Object3D): void {
+  if (shaft.getObjectByName(MOTOR_SHAFT_MARKER_NAME)) return
+  const marker = new Mesh(
+    new BoxGeometry(0.005, 0.0075, 0.0008),
+    new MeshStandardMaterial({ color: '#f97316', roughness: 0.6 }),
+  )
+  marker.name = MOTOR_SHAFT_MARKER_NAME
+  marker.position.set(0.0045, 0.0045, 0)
+  marker.raycast = NOOP_RAYCAST
+  shaft.add(marker)
+}
+
+export const SOUND_RINGS_NAME = 'cirku-sound-rings'
+
+/**
+ * Buzzer feedback: while it sounds, three rings grow out of the top of the part and fade, faster
+ * for a higher pitch and brighter for a louder tone. `timeS` is a running clock (seconds).
+ */
+export function applySoundRings(
+  root: Group,
+  state: { active: boolean; volume: number; frequencyHz: number } | undefined,
+  timeS: number,
+): boolean {
+  let rings = root.getObjectByName(SOUND_RINGS_NAME) as Group | undefined
+  if (!state?.active) {
+    if (rings) rings.visible = false
+    return rings !== undefined
+  }
+  if (!rings) {
+    rings = new Group()
+    rings.name = SOUND_RINGS_NAME
+    const top = new Box3().setFromObject(root)
+    const cx = (top.min.x + top.max.x) / 2
+    const cz = (top.min.z + top.max.z) / 2
+    rings.position.set(cx, top.max.y + 0.002, cz)
+    for (let i = 0; i < 3; i++) {
+      const ring = new Mesh(
+        new RingGeometry(0.006, 0.0072, 32),
+        new MeshBasicMaterial({
+          color: '#fde68a',
+          transparent: true,
+          opacity: 0,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          side: DoubleSide,
+        }),
+      )
+      ring.rotation.x = -Math.PI / 2
+      ring.raycast = NOOP_RAYCAST
+      rings.add(ring)
+    }
+    root.add(rings)
+  }
+  rings.visible = true
+  const speed = 1.2 + Math.min(1, Math.max(0, state.frequencyHz / 4000)) * 1.8
+  const loud = 0.35 + 0.65 * Math.min(1, Math.max(0, state.volume))
+  rings.children.forEach((child, i) => {
+    const phase = (timeS * speed + i / 3) % 1
+    child.scale.setScalar(1 + phase * 2.4)
+    const mat = (child as Mesh).material as MeshBasicMaterial
+    mat.opacity = (1 - phase) * 0.7 * loud
+  })
+  return true
+}
+
+/**
+ * Light an RGB LED from its three die brightnesses (`[0, 1]` each): every `light_r` / `light_g` /
+ * `light_b` die glows in its own colour and the lens and halo take the mixed colour.
+ */
+export function applyRgbLed(
+  root: Group,
+  state: { r: number; g: number; b: number } | undefined,
+  clonedMaterials: Material[],
+): boolean {
+  const level = { r: state?.r ?? 0, g: state?.g ?? 0, b: state?.b ?? 0 }
+  const dieColor = { r: '#ff2a1a', g: '#22e05a', b: '#3b6cff' } as const
+  let matched = false
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const m = /^light_([rgb])$/.exec(obj.name)
+    if (!m) return
+    const ch = m[1] as 'r' | 'g' | 'b'
+    matched = true
+    const v = Math.min(1, Math.max(0, level[ch]))
+    const updateMat = (mat: Material): Material => {
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (v > 0.005) {
+          target.emissive.set(dieColor[ch])
+          target.emissiveIntensity = 0.6 + v * 3
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      return target
+    }
+    if (Array.isArray(obj.material)) obj.material = obj.material.map(updateMat)
+    else obj.material = updateMat(obj.material)
+  })
+  if (matched) {
+    const peak = Math.max(level.r, level.g, level.b)
+    const mix = (v: number) =>
+      Math.round(255 * (peak > 0 ? Math.min(1, v / peak) : 0))
+        .toString(16)
+        .padStart(2, '0')
+    applyLedGlow(root, `#${mix(level.r)}${mix(level.g)}${mix(level.b)}`, peak, clonedMaterials)
+  }
+  return matched
 }
 
 /** Update per-pixel RGB colours and emission on NeoPixel `light_px0..light_px{N-1}` meshes. */

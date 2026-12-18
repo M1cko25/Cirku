@@ -51,6 +51,8 @@ export {
   type Seg7VisualState,
   type SolenoidVisualState,
   type TransistorVisualState,
+  type RgbLedVisualState,
+  type DriverVisualState,
   type PartBehaviourInputs,
   type PartBehaviourInstance,
   type PartBehaviourModule,

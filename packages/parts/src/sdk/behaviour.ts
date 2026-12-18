@@ -161,6 +161,8 @@ export interface PartBehaviourInputs {
 export interface PinDriveOutput {
   readonly mode: BehaviourPinDriverMode
   readonly voltage?: number
+  /** Average duty in `[0, 1]` when the part switches the drive (an L298N output on a PWM enable). */
+  readonly pwmDuty?: number
 }
 
 /** Timed sub-slice pin pulse scheduled by a part (e.g. DHT22 40-bit frame or HC-SR04 ECHO pulse). */
@@ -278,6 +280,22 @@ export interface TransistorVisualState {
   readonly on: boolean
 }
 
+export interface RgbLedVisualState {
+  readonly kind: 'rgb'
+  /** Brightness of the red, green and blue die in `[0, 1]`. */
+  readonly r: number
+  readonly g: number
+  readonly b: number
+}
+
+export interface DriverVisualState {
+  readonly kind: 'driver'
+  /** Motor supply (VS) is on. */
+  readonly powered: boolean
+  readonly channelA: string
+  readonly channelB: string
+}
+
 export interface SensorVisualState {
   readonly kind: 'sensor'
   readonly readings: Readonly<Record<string, number | boolean | string | undefined>>
@@ -295,6 +313,8 @@ export type PartVisualState =
   | MotorVisualState
   | SolenoidVisualState
   | TransistorVisualState
+  | RgbLedVisualState
+  | DriverVisualState
   | SensorVisualState
 
 /** Outputs returned by `PartBehaviourInstance.step()` for one simulation slice. */
