@@ -1,8 +1,9 @@
 //! `cirku mcp`: MCP over stdio (one JSON message per line) relayed to the running Cirku app.
 //!
 //! When the app is not running (or has no token file) the bridge still completes the handshake and
-//! answers `tools/list` with one `cirku_status` tool, and every `tools/call` with "Open Cirku
-//! first", so the AI app can tell the user what to do. As soon as the app is up, the next message
+//! answers `tools/list` with the full tool list (`tools.json`, generated from the app's own list),
+//! and every `tools/call` with "Open Cirku first", so the AI app can tell the user what to do. The
+//! list must not depend on the app being up: Claude Desktop asks for it once at start-up. As soon as the app is up, the next message
 //! goes through; the bridge replays the client's `initialize` so the app knows who is calling.
 //! Nothing is written to stdout except MCP messages (logs go to stderr).
 
@@ -23,6 +24,13 @@ pub const NOT_RUNNING: &str =
 const BRIDGE_INIT_ID: &str = "cirku-bridge-init";
 const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_SERVER: &str = "io.modelcontextprotocol/serverInfo";
+/// The app's MCP tool list, written by `packages/project-api/src/mcpTools.test.ts`.
+const TOOLS_JSON: &str = include_str!("../tools.json");
+const STATUS_TOOL: &str = "cirku_status";
+
+fn offline_tools() -> Value {
+    serde_json::from_str(TOOLS_JSON).unwrap_or_else(|_| json!([]))
+}
 
 type Out = Arc<Mutex<Box<dyn Write + Send>>>;
 type Pending = Arc<Mutex<HashSet<String>>>;
@@ -277,17 +285,16 @@ fn local_reply(method: &str, params: Option<&Value>, id: &Value) -> Value {
             "instructions": NOT_RUNNING,
         }),
         "ping" => json!({}),
-        "tools/list" => json!({ "tools": [{
-            "name": "cirku_status",
-            "title": "Cirku status",
-            "description": "Cirku is not running. Call this to see what to do; it changes nothing.",
-            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-            "annotations": { "readOnlyHint": true },
-        }] }),
-        "tools/call" => json!({
-            "content": [{ "type": "text", "text": NOT_RUNNING }],
-            "isError": true,
-        }),
+        "tools/list" => json!({ "tools": offline_tools() }),
+        "tools/call" => {
+            // Asking for the status is not a failure: it answers the question.
+            let status =
+                params.and_then(|p| p.get("name")).and_then(Value::as_str) == Some(STATUS_TOOL);
+            json!({
+                "content": [{ "type": "text", "text": NOT_RUNNING }],
+                "isError": !status,
+            })
+        }
         _ => return error_reply(id, -32601, "Method not found", None),
     };
     if modern.is_some() {
