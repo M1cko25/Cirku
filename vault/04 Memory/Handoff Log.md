@@ -6,6 +6,14 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-18 — Copilot — CI format-check fix (PR #48)
+- **Steps:** Fix failing GitHub Actions job "Lint, typecheck, test" (run `50228997928`, job `154914263801`).
+- **Changed:** Prettier-only formatting in `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`; updated `Project State.md`.
+- **Left:** Actions should rerun on the pushed commit. No behavior changes.
+- **Gotchas:** CI passed lint; the job failed only at `prettier --check .`, which reported those two files.
+- **Verify:** `npm run format:check`, `npm run lint`, `npm run typecheck`, and targeted Vitest for `netSolver.test.ts`, `partVisuals.test.ts`, and `sensors.test.ts` (30 tests), all pass.
+
+---
 ## 2026-12-18 — Antigravity (Gemini 4 Neon) — input parts functionality (toggle switch & other inputs)
 - **Steps:** Fix toggle switch and all remaining input parts (`switch_toggle`, `switch_slide`, `dip_switch_4`, `keypad_4x4`, `touch_ttp223`, `ir_remote_21` + `ir_receiver_vs1838b`) end-to-end across circuit solver, runtime, 3D scene, 2D breadboard, and Inspector.
 - **Changed:**

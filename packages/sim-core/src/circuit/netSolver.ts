@@ -652,7 +652,12 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
                 'vout',
                 input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE,
               )
-        const dropoutV = getNumericProperty(part, manifest, 'dropout_v', DEFAULT_REGULATOR_DROPOUT_V)
+        const dropoutV = getNumericProperty(
+          part,
+          manifest,
+          'dropout_v',
+          DEFAULT_REGULATOR_DROPOUT_V,
+        )
         const out = evaluateRegulatorOutput(inputVoltage, setVoltage, dropoutV)
         const prev = regulatorDrive.get(part.id) ?? null
         const next = out.outputVoltage

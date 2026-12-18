@@ -10,6 +10,9 @@ updated: 2026-12-18
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-18 — Copilot: **fixed the failing CI format check on PR #48**. Prettier formatting only in `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`. `npm run format:check`, `npm run lint`, `npm run typecheck`, and the 30 targeted tests pass; Actions should rerun on the pushed commit.
+
+Before that:
 2026-12-18 — Antigravity (Gemini 4 Neon): **input parts functionality fixed** (toggle switch, slide switch, 4-way DIP switch, 4x4 keypad, TTP223 touch sensor, and 21-key NEC IR remote + VS1838B receiver). Added solver support in `packages/sim-core/src/circuit/netSolver.ts`, through-hole pin offsets in `packages/parts/src/breadboard.ts`, `irReceiverBehaviour` in `packages/parts/src/behaviours/irReceiver.ts`, runtime plumbing across `partBridge.ts` / `simSessionCore.ts` / `simWorkerApi.ts` / `simEngine.ts` / `stores/simulation.ts`, 3D animations and direct raycast interaction in `partVisuals.ts` / `SceneRig.vue` / `CirkuViewport.vue` / `ViewportContainer.vue`, and Inspector / 2D Breadboard controls. All workspace typechecks, `eslint .`, and unit tests (`netSolver`, `sensors`, `partVisuals`, `simSessionCore`) pass; not yet tried visually in the running app.
 
 Before that:
@@ -51,8 +54,9 @@ Before that:
 - **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Andrei: full checks on `fix/output-parts` (Mico: try the output parts, checklist in the 2026-12-18 [[Handoff Log]] entry) and on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
-2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]].
+1. Re-run Actions on PR #48 after the formatting fix; then continue the current Phase 7 priorities below.
+2. Andrei: full checks on `fix/output-parts` (Mico: try the output parts, checklist in the 2026-12-18 [[Handoff Log]] entry) and on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
+3. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]].
 
 ## Settled for Phase 5 (coordinator, 2026-12-17)
 - Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
@@ -100,3 +104,4 @@ Before that:
 - `phase-4/sim-speed`: 4.0a sim speed (ADR-041), from `main` b9b9037 (`main` 1c6468c merged in), pushed; PR to `main` waiting for Mico.
 - `phase-4/sim-remeasure` (idle re-measure note, not merged) is superseded by `phase-4/sim-speed`'s numbers.
 - `phase-5/screens`: Phase 5 Stage B (screens, ADR-052) on top of `phase-5/engine`, `main` d043f9e merged in; worktree `orca/workspaces/Cirku/phase5-screens`; pushed, PR to `main` waiting for Mico.
+- `phase-6/input-functions`: PR #48 input-parts functionality; formatting-only CI fix applied to `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`.

@@ -948,9 +948,7 @@ const KEYPAD_NODE_TO_KEY: Readonly<Record<string, string>> = {
 
 /** Depress pressed keys on a 4x4 membrane keypad (`ctrl_key_*`). */
 export function applyKeypadState(root: Group, pressedKeys: readonly string[]): void {
-  const pressedNodes = new Set(
-    pressedKeys.map((k) => KEYPAD_KEY_TO_NODE[k] ?? `ctrl_key_${k}`),
-  )
+  const pressedNodes = new Set(pressedKeys.map((k) => KEYPAD_KEY_TO_NODE[k] ?? `ctrl_key_${k}`))
   root.traverse((obj) => {
     if (!obj.name.startsWith('ctrl_key_')) return
     if (typeof obj.userData.cirkuRestY !== 'number') {
