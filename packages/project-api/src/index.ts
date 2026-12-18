@@ -37,6 +37,7 @@ export {
   listMcpTools,
   DEFAULT_RATE_LIMITS,
   MCP_VERSIONS,
+  STATUS_TOOL,
   type JsonRpcResponse,
   type McpActivity,
   type McpActivityStatus,

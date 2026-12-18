@@ -9,6 +9,7 @@ import {
   listCommandSchemas,
   listMcpTools,
   MCP_VERSIONS,
+  STATUS_TOOL,
   type AccessMode,
   type McpActivity,
 } from './index'
@@ -112,9 +113,9 @@ describe('tools/list', () => {
       description: string
     }[]
     const schemas = listCommandSchemas()
-    expect(tools.map((t) => t.name)).toEqual(schemas.map((s) => s.name))
+    expect(tools.map((t) => t.name)).toEqual([...schemas.map((s) => s.name), STATUS_TOOL])
     expect(tools.map((t) => t.name)).not.toContain('restore_part')
-    for (const t of tools) {
+    for (const t of tools.filter((x) => x.name !== STATUS_TOOL)) {
       const s = schemas.find((x) => x.name === t.name)!
       expect(t.inputSchema.type).toBe('object')
       expect(t.inputSchema).toMatchObject(s.inputSchema)

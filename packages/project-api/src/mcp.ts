@@ -128,9 +128,24 @@ function toTool(c: CommandJsonSchema): McpTool {
   }
 }
 
-/** The MCP tool list: every public project-api command, in registry order. */
+/**
+ * Always in the list, also while Cirku is closed: the bridge (`cirku mcp`) serves this same list
+ * from `src-tauri/mcp-link/tools.json` when the app is not running, because some AI apps (Claude
+ * Desktop) read the tool list once at start-up and never ask again.
+ */
+export const STATUS_TOOL = 'cirku_status'
+const statusTool: McpTool = {
+  name: STATUS_TOOL,
+  title: 'Cirku status',
+  description:
+    'Checks that the Cirku app is open and connected, and whether this connection may change the project. Changes nothing.',
+  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+}
+
+/** The MCP tool list: every public project-api command, in registry order, then `cirku_status`. */
 export function listMcpTools(): McpTool[] {
-  return listCommandSchemas().map(toTool)
+  return [...listCommandSchemas().map(toTool), statusTool]
 }
 
 export function createMcpHandler(options: McpHandlerOptions) {
@@ -209,6 +224,14 @@ export function createMcpHandler(options: McpHandlerOptions) {
   ): Promise<JsonRpcResponse> {
     const requested = typeof params.name === 'string' ? params.name : ''
     const name = commandAliases[requested] ?? requested
+    if (name === STATUS_TOOL) {
+      const text =
+        options.access() === 'read-write'
+          ? 'Cirku is open and connected. Access: read and write, so you can build and change the project open in the Cirku window.'
+          : 'Cirku is open and connected. Access: read only. To build or change the project, ask the user to choose "Read and write" in Cirku (Settings → AI → Connect an AI app).'
+      activity(conn, name, 'ok')
+      return reply(id, { content: [{ type: 'text', text }], isError: false }, modern)
+    }
     if (!byName.has(name)) return fail(id, -32602, `Unknown tool: ${requested || '(no name)'}`)
     const access = options.access()
     const client = clients.get(conn) ?? 'AI app'

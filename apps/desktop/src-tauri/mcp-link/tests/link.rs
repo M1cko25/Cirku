@@ -130,7 +130,16 @@ fn app_not_running_handshake_and_open_cirku_first() {
     assert_eq!(out[0]["result"]["protocolVersion"], "2025-06-18");
     assert_eq!(out[0]["result"]["serverInfo"]["name"], "cirku");
     assert!(out[0]["result"]["capabilities"]["tools"].is_object());
-    assert_eq!(out[1]["result"]["tools"][0]["name"], "cirku_status");
+    let tools = out[1]["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
+    assert!(
+        names.contains(&"cirku_status"),
+        "status tool offered while Cirku is closed"
+    );
+    assert!(
+        names.contains(&"get_project") && names.contains(&"compile"),
+        "full list while closed"
+    );
     assert_eq!(out[2]["result"]["isError"], true);
     assert!(out[2]["result"]["content"][0]["text"]
         .as_str()
