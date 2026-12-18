@@ -35,6 +35,12 @@ import {
 
 const PARTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../parts/src')
 
+/** CI checks out without Git LFS, so the .glb files there are text pointers: skip the model tests then. */
+const MODELS_PRESENT = !readFileSync(join(PARTS_DIR, 'actuators/fan_5v_40mm/model.glb'))
+  .subarray(0, 64)
+  .toString('utf8')
+  .startsWith('version https://git-lfs')
+
 interface Gltf {
   nodes: { name?: string; mesh?: number; translation?: number[]; children?: number[] }[]
   meshes: { primitives: { material?: number; attributes: Record<string, number> }[] }[]
@@ -126,7 +132,7 @@ const ANIMATED: readonly (readonly [string, readonly string[]])[] = [
   ['basic/rgb_led_cc', ['light_r', 'light_g', 'light_b']],
 ]
 
-describe('output part models carry the nodes the animations target', () => {
+describe.skipIf(!MODELS_PRESENT)('output part models carry the nodes the animations target', () => {
   it.each(ANIMATED)('%s has %j', (rel, names) => {
     const have = nodeNames(rel)
     for (const n of names) expect(have, `${rel} node ${n}`).toContain(n)
@@ -155,7 +161,7 @@ describe('output part models carry the nodes the animations target', () => {
   })
 })
 
-describe('animations act on the real models', () => {
+describe.skipIf(!MODELS_PRESENT)('animations act on the real models', () => {
   it('spins the fan, the 130 motor, the TT wheel and shakes the pump', () => {
     for (const rel of ['actuators/fan_5v_40mm', 'actuators/motor_130', 'actuators/tt_motor']) {
       const root = loadGlbTree(rel)
@@ -246,7 +252,7 @@ describe('animations act on the real models', () => {
   })
 })
 
-describe('screen orientation follows the model', () => {
+describe.skipIf(!MODELS_PRESENT)('screen orientation follows the model', () => {
   it.each(['displays/oled_096_i2c', 'displays/lcd_1602'])(
     '%s: texture row 0 (v = 0) is the header side, which is the top of the display',
     (rel) => {
