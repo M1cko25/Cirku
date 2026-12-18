@@ -181,6 +181,19 @@ export interface NetSolverResult {
   readonly regulators: readonly RegulatorEvaluation[]
   /** Helper to read the resolved net for a specific part pin. */
   getPinNet(partInstanceId: string, pinId: string): ResolvedNet | undefined
+  /**
+   * Nearest driven voltage seen from a part pin through series resistors (no-load estimate), or
+   * `null` when no driven net is reachable. A driven pin returns its own voltage at 0 Ω.
+   */
+  getPinResistiveDrive(partInstanceId: string, pinId: string): PinResistiveDriveResult | null
+}
+
+export interface PinResistiveDriveResult {
+  readonly voltage: number
+  readonly resistanceOhm: number
+  readonly pwmDuty: number
+  /** Net id of the driven net that sets the voltage. */
+  readonly sourceNetId: string
 }
 
 export type RegulatorMode = 'off' | 'dropout' | 'regulating'
@@ -1291,6 +1304,18 @@ function solvePass(
       getPinNet(partInstanceId: string, pinId: string) {
         const id = pinToNetId.get(makePinKey(partInstanceId, pinId))
         return id ? netById.get(id) : undefined
+      },
+      getPinResistiveDrive(partInstanceId: string, pinId: string) {
+        const id = pinToNetId.get(makePinKey(partInstanceId, pinId))
+        if (!id) return null
+        const path = findDrivenPath(id, netById, resistorAdj, pullupResistanceOhm, null)
+        if (!path) return null
+        return {
+          voltage: path.voltage,
+          resistanceOhm: path.totalResistanceOhm,
+          pwmDuty: path.pwmDuty,
+          sourceNetId: path.netId,
+        }
       },
     },
     supplyCurrents,

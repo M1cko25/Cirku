@@ -6,7 +6,7 @@
   "properties": {
     "common": "cathode",
     "digits": 1,
-    "vf": 2.0,
+    "vf": 2,
     "pin_numbers": {
       "e": 1,
       "d": 2,
@@ -36,8 +36,7 @@
     {
       "id": "COM1",
       "label": "COM1",
-      "type": "gnd",
-      "voltage": 0
+      "type": "passive"
     },
     {
       "id": "c",
@@ -66,8 +65,7 @@
     {
       "id": "COM2",
       "label": "COM2",
-      "type": "gnd",
-      "voltage": 0
+      "type": "passive"
     },
     {
       "id": "a",

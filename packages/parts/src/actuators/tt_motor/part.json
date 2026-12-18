@@ -4,11 +4,11 @@
   "category": "actuators",
   "fidelity": "behavioural",
   "properties": {
-    "v_nominal": 6.0,
+    "v_nominal": 6,
     "gear_ratio": 48,
     "rpm_no_load": 200,
     "wheel_d_mm": 65,
-    "stall_a": 1.0
+    "stall_a": 1
   },
   "pins": [
     {
@@ -20,8 +20,7 @@
     {
       "id": "negative",
       "label": "- (black)",
-      "type": "gnd",
-      "voltage": 0
+      "type": "passive"
     }
   ],
   "model": "model.glb",

@@ -36,7 +36,11 @@ import {
   type ViewportCameraRequest,
   type ViewportDraftWire,
   type ViewportNeoPixelVisualState,
+  type ViewportLcdVisualState,
+  type ViewportMotorVisualState,
   type ViewportOledVisualState,
+  type ViewportSeg7VisualState,
+  type ViewportSolenoidVisualState,
   type ViewportFloatingBadge,
   type ViewportPartItem,
   type ViewportPinHighlight,
@@ -99,7 +103,12 @@ import {
   applyLedGlow,
   applyLedLensTint,
   applyNeoPixelColors,
+  applyLcdScreen,
+  applyMotorAngle,
   applyOledScreen,
+  applySeg7Display,
+  applySolenoidLatch,
+  MOTOR_FULL_SPEED_RAD_PER_S,
   applyRelayVisual,
   applyServoAngle,
   applyPotKnobState,
@@ -300,6 +309,12 @@ interface PlacedPartEntry {
   servoAngleDeg?: number
   relayState?: ViewportRelayVisualState
   oledState?: ViewportOledVisualState
+  seg7State?: ViewportSeg7VisualState
+  lcdState?: ViewportLcdVisualState
+  motorState?: ViewportMotorVisualState
+  /** Accumulated rotor angle in radians (visual only; advanced every frame while spinning). */
+  motorAngle: number
+  solenoidState?: ViewportSolenoidVisualState
   neoPixelState?: ViewportNeoPixelVisualState
   pressed: boolean
   potRatio: number
@@ -1291,6 +1306,27 @@ function raycastWires(ndcX: number, ndcY: number): string | null {
   return null
 }
 
+/** Apply the 7-segment, LCD, solenoid and motor states of a part to its model. */
+function applyLiveStates(entry: PlacedPartEntry, content: Group): void {
+  if (entry.seg7State) applySeg7Display(content, entry.seg7State, entry.overrideMaterials)
+  if (entry.lcdState) {
+    applyLcdScreen(content, entry.lcdState, entry.overrideMaterials, entry.ownedTextures)
+  }
+  if (entry.solenoidState) applySolenoidLatch(content, entry.solenoidState.position)
+  if (entry.motorState) applyMotorAngle(content, entry.motorAngle)
+}
+
+/** Advance every spinning part's rotor by `dtS` seconds at its current speed. */
+function spinMotors(dtS: number): void {
+  if (dtS <= 0) return
+  for (const entry of partEntries.values()) {
+    const speed = entry.motorState?.speed ?? 0
+    if (speed === 0 || !entry.content || entry.contentOwned) continue
+    entry.motorAngle = (entry.motorAngle + speed * MOTOR_FULL_SPEED_RAD_PER_S * dtS) % (Math.PI * 2)
+    applyMotorAngle(entry.content, entry.motorAngle)
+  }
+}
+
 function setEntryContent(
   entry: PlacedPartEntry,
   content: Group,
@@ -1329,6 +1365,7 @@ function setEntryContent(
   if (!owned && entry.neoPixelState) {
     applyNeoPixelColors(content, entry.neoPixelState, entry.overrideMaterials)
   }
+  if (!owned) applyLiveStates(entry, content)
 
   if (!owned && isButtonPartId(entry.partId)) {
     applyButtonCapState(content, entry.pressed)
@@ -1404,6 +1441,11 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         servoAngleDeg: part.servoAngleDeg,
         relayState: part.relayState,
         oledState: part.oledState,
+        seg7State: part.seg7State,
+        lcdState: part.lcdState,
+        motorState: part.motorState,
+        motorAngle: 0,
+        solenoidState: part.solenoidState,
         neoPixelState: part.neoPixelState,
         pressed: part.pressed ?? false,
         potRatio: part.potRatio ?? 0.5,
@@ -1457,6 +1499,10 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         entry.servoAngleDeg = part.servoAngleDeg
         entry.relayState = part.relayState
         entry.oledState = part.oledState
+        entry.seg7State = part.seg7State
+        entry.lcdState = part.lcdState
+        entry.motorState = part.motorState
+        entry.solenoidState = part.solenoidState
         entry.neoPixelState = part.neoPixelState
         entry.benchSupply = part.benchSupply
         loadEntryModel(entry)
@@ -1516,6 +1562,17 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
             )
           }
         }
+        if (
+          entry.seg7State !== part.seg7State ||
+          entry.lcdState !== part.lcdState ||
+          entry.solenoidState !== part.solenoidState
+        ) {
+          entry.seg7State = part.seg7State
+          entry.lcdState = part.lcdState
+          entry.solenoidState = part.solenoidState
+          if (entry.content && !entry.contentOwned) applyLiveStates(entry, entry.content)
+        }
+        entry.motorState = part.motorState
         if (entry.neoPixelState !== part.neoPixelState) {
           entry.neoPixelState = part.neoPixelState
           if (entry.content && !entry.contentOwned) {
@@ -3056,8 +3113,12 @@ function projectFloatingBadges(cam: Object3D) {
   }
 }
 
+let lastSpinMs = performance.now()
+
 const { off } = onBeforeRender(() => {
   const now = performance.now()
+  spinMotors(Math.min(0.1, (now - lastSpinMs) / 1000))
+  lastSpinMs = now
   frameCount++
   updateFarDetailCulling(now)
   const elapsedMs = now - fpsWindowStart
