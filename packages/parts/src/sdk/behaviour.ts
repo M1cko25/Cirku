@@ -155,6 +155,12 @@ export interface PartBehaviourInputs {
   readonly world: WorldContext
   /** Deterministic per-instance PRNG. */
   readonly rng: BehaviourRng
+  /** Latest infrared remote command transmitted in the scene (for IR receivers such as VS1838B). */
+  readonly irSignal?: {
+    readonly seq: number
+    readonly address: number
+    readonly command: number
+  } | null
 }
 
 /** Digital drive asserted by a part onto one of its pins. */
@@ -348,6 +354,12 @@ export interface PartInitContext {
   readonly forward: SimVec3
   /** Deterministic per-instance PRNG. */
   readonly rng: BehaviourRng
+  /** Latest infrared remote command transmitted in the scene (for IR receivers such as VS1838B). */
+  readonly irSignal?: {
+    readonly seq: number
+    readonly address: number
+    readonly command: number
+  } | null
 }
 
 /** Live stateful instance of a part's deterministic simulation behaviour. */

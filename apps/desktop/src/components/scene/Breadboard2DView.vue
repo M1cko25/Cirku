@@ -293,6 +293,28 @@ function onPartPointerDown(layout: Part2DLayout, event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowPotUp)
       return
     }
+    if (layout.partId === 'switch_toggle' || layout.partId === 'switch_slide') {
+      void simStore.toggleSwitchPosition(layout.part.id)
+      editorStore.selectPart(layout.part.id)
+      return
+    }
+    if (layout.partId === 'touch_ttp223') {
+      const mode = layout.part.properties.mode ?? 'momentary'
+      if (mode === 'toggle') {
+        void simStore.toggleTouchActive(layout.part.id)
+      } else {
+        void simStore.setTouchActive(layout.part.id, true)
+        const release = () => {
+          window.removeEventListener('pointerup', release)
+          window.removeEventListener('pointercancel', release)
+          void simStore.setTouchActive(layout.part.id, false)
+        }
+        window.addEventListener('pointerup', release)
+        window.addEventListener('pointercancel', release)
+      }
+      editorStore.selectPart(layout.part.id)
+      return
+    }
   }
 
   // Single select as before; Shift adds and Ctrl removes (box select is 3D-only, ADR-063).
@@ -675,6 +697,92 @@ function resistorLabel(layout: Part2DLayout): string {
             :cx="pin.lx"
             :cy="pin.ly"
             r="0.75"
+            :fill="pinFillColor(pin, layout.part.id)"
+            class="cursor-pointer"
+            @pointerenter="onPinEnter(layout.part.id, pin.pinId, $event)"
+            @pointerleave="onPinLeave(layout.part.id, pin.pinId)"
+            @pointerdown="onPinClick(layout.part.id, pin.pinId, $event)"
+          />
+        </template>
+
+        <!-- SPDT Toggle / Slide switch 2D symbol -->
+        <template v-else-if="layout.partId === 'switch_toggle' || layout.partId === 'switch_slide'">
+          <rect
+            x="-5.8"
+            y="-2.4"
+            width="11.6"
+            height="4.8"
+            rx="0.9"
+            fill="#e4e4e7"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#52525b'"
+            stroke-width="0.45"
+          />
+          <rect
+            :x="simStore.getSwitchPosition(layout.part.id) === 0 ? -4.4 : 0.4"
+            y="-1.4"
+            width="4.0"
+            height="2.8"
+            rx="0.5"
+            :fill="simStore.getSwitchPosition(layout.part.id) === 1 ? '#e0501f' : '#27272a'"
+            class="cursor-pointer"
+          />
+          <circle
+            v-for="pin in layout.pins"
+            :key="pin.pinId"
+            :cx="pin.lx"
+            :cy="pin.ly"
+            r="0.7"
+            :fill="pinFillColor(pin, layout.part.id)"
+            class="cursor-pointer"
+            @pointerenter="onPinEnter(layout.part.id, pin.pinId, $event)"
+            @pointerleave="onPinLeave(layout.part.id, pin.pinId)"
+            @pointerdown="onPinClick(layout.part.id, pin.pinId, $event)"
+          />
+        </template>
+
+        <!-- 4-way DIP switch 2D symbol -->
+        <template v-else-if="layout.partId === 'dip_switch_4'">
+          <rect
+            x="-5.4"
+            y="-4.2"
+            width="10.8"
+            height="8.4"
+            rx="0.8"
+            fill="#dc2626"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#7f1d1d'"
+            stroke-width="0.45"
+          />
+          <g
+            v-for="(on, idx) in simStore.getDipState(layout.part.id)"
+            :key="idx"
+            class="cursor-pointer"
+            @pointerdown.stop="
+              simStore.isEditingLocked && void simStore.toggleDipSwitch(layout.part.id, idx)
+            "
+          >
+            <rect
+              :x="-4.4 + idx * 2.54"
+              y="-2.2"
+              width="1.4"
+              height="4.4"
+              rx="0.3"
+              fill="#450a0a"
+            />
+            <rect
+              :x="-4.3 + idx * 2.54"
+              :y="on ? -2.0 : 0.2"
+              width="1.2"
+              height="1.8"
+              rx="0.2"
+              :fill="on ? '#fafafa' : '#d4d4d8'"
+            />
+          </g>
+          <circle
+            v-for="pin in layout.pins"
+            :key="pin.pinId"
+            :cx="pin.lx"
+            :cy="pin.ly"
+            r="0.65"
             :fill="pinFillColor(pin, layout.part.id)"
             class="cursor-pointer"
             @pointerenter="onPinEnter(layout.part.id, pin.pinId, $event)"

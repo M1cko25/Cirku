@@ -109,6 +109,11 @@ const emit = defineEmits<{
   wireFinish: [pick: ViewportPinPick]
   buttonPress: [partInstanceId: string, pressed: boolean]
   potChange: [partInstanceId: string, ratio: number]
+  switchToggle: [partInstanceId: string]
+  dipToggle: [partInstanceId: string, index: number]
+  keypadPress: [partInstanceId: string, key: string, pressed: boolean]
+  touchInteract: [partInstanceId: string, pressed: boolean]
+  irKeyPress: [partInstanceId: string, key: string, pressed: boolean]
   benchSupplyKnob: [
     partInstanceId: string,
     control: 'voltage' | 'current',
@@ -220,6 +225,11 @@ defineExpose({
         @wire-finish="emit('wireFinish', $event)"
         @button-press="(id, pressed) => emit('buttonPress', id, pressed)"
         @pot-change="(id, ratio) => emit('potChange', id, ratio)"
+        @switch-toggle="emit('switchToggle', $event)"
+        @dip-toggle="(id, idx) => emit('dipToggle', id, idx)"
+        @keypad-press="(id, key, pressed) => emit('keypadPress', id, key, pressed)"
+        @touch-interact="(id, pressed) => emit('touchInteract', id, pressed)"
+        @ir-key-press="(id, key, pressed) => emit('irKeyPress', id, key, pressed)"
         @bench-supply-knob="
           (id, control, steps, fine) => emit('benchSupplyKnob', id, control, steps, fine)
         "

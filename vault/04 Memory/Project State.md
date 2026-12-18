@@ -10,6 +10,9 @@ updated: 2026-12-18
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-18 — Antigravity (Gemini 4 Neon): **input parts functionality fixed** (toggle switch, slide switch, 4-way DIP switch, 4x4 keypad, TTP223 touch sensor, and 21-key NEC IR remote + VS1838B receiver). Added solver support in `packages/sim-core/src/circuit/netSolver.ts`, through-hole pin offsets in `packages/parts/src/breadboard.ts`, `irReceiverBehaviour` in `packages/parts/src/behaviours/irReceiver.ts`, runtime plumbing across `partBridge.ts` / `simSessionCore.ts` / `simWorkerApi.ts` / `simEngine.ts` / `stores/simulation.ts`, 3D animations and direct raycast interaction in `partVisuals.ts` / `SceneRig.vue` / `CirkuViewport.vue` / `ViewportContainer.vue`, and Inspector / 2D Breadboard controls. All workspace typechecks, `eslint .`, and unit tests (`netSolver`, `sensors`, `partVisuals`, `simSessionCore`) pass; not yet tried visually in the running app.
+
+Before that:
 2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua": **output parts audit** ([[Output Parts Audit 2026-12-18]], ADR-067), branch `fix/output-parts-audit`. LEDs behind transistors/relays light, RGB LED and L298N behaviours, parts with no board work, OLED/LCD no longer upside down, NeoPixel ring (Uno) and Adafruit_SSD1306 on ESP32/ESP8266 compile and run, gear-motor shaft/pump/buzzer have 3D feedback. **Still not working:** NeoPixel on Pico and ESP, PWM on ESP32/RP2040/Pi. Lint, typecheck and touched tests pass; **not seen in the app; Rust (`esp32_hal.rs`, `compile.rs`) not compiled; full suite, builds and `cargo test --lib esp32_hal` are for Andrei.**
 
 Before that:

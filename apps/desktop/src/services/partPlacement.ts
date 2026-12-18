@@ -42,6 +42,12 @@ const BASE_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   button_12x12: 'Button',
   pot_rotary_10k: 'Potentiometer',
   pot_trimmer_10k: 'Trimmer',
+  switch_toggle: 'Toggle Switch',
+  switch_slide: 'Slide Switch',
+  dip_switch_4: 'DIP Switch',
+  touch_ttp223: 'Touch Sensor',
+  keypad_4x4: 'Keypad',
+  ir_remote_21: 'IR Remote',
 }
 
 /** Derive a concise base label for a part type (e.g. "LED", "DHT22", "Uno"). */

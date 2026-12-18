@@ -2,6 +2,7 @@ import { PartBehaviourRegistry, type PartBehaviourModule } from '../sdk'
 import { buzzerBehaviour } from './buzzer'
 import { dcMotorBehaviour } from './dcMotor'
 import { dhtBehaviour } from './dht'
+import { irReceiverBehaviour } from './irReceiver'
 import { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
 import { l298nBehaviour } from './l298n'
 import { ldrBehaviour } from './ldr'
@@ -22,6 +23,7 @@ export { buzzerBehaviour } from './buzzer'
 export { dcMotorBehaviour, voltageAcross } from './dcMotor'
 export { isSupplied, pinDrive, type PinDrive } from './electrical'
 export { Hd44780, lcdGlyphRows, lcdRowsText } from './hd44780'
+export { buildNecIrPulses, irReceiverBehaviour } from './irReceiver'
 export { l298nBehaviour } from './l298n'
 export { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
 export { rgbLedBehaviour } from './rgbLed'
@@ -59,6 +61,7 @@ export {
 
 export const BUILTIN_SENSOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   dhtBehaviour,
+  irReceiverBehaviour,
   ldrBehaviour,
   pirBehaviour,
   ultrasonicBehaviour,

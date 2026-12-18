@@ -64,6 +64,10 @@ export interface SimSessionConfig {
   readonly pressedButtons: readonly string[]
   readonly potRatios: Readonly<Record<string, number>>
   readonly benchSupplies: Readonly<Record<string, Partial<BenchSupplySettings>>>
+  readonly switchPositions?: Readonly<Record<string, 0 | 1>>
+  readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
+  readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
+  readonly touchedParts?: readonly string[]
 }
 
 export interface SimBadgeEvent {

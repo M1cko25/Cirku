@@ -91,6 +91,16 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       ...viewportLiveState(visual, simStore.isLive),
       pressed: simStore.pressedButtonIds.has(part.id),
       potRatio: simStore.getPotRatio(part.id),
+      switchPosition: simStore.getSwitchPosition(part.id),
+      dipState: simStore.getDipState(part.id),
+      pressedKeypadKeys: simStore.getPressedKeypadKeys(part.id),
+      touchLit:
+        part.partId === 'touch_ttp223' &&
+        simStore.isLive &&
+        simStore.touchedPartIds.has(part.id) &&
+        simStore.livePinReadingsByPartId[part.id]?.IO !== undefined &&
+        simStore.livePinReadingsByPartId[part.id]?.IO?.tone !== 'floating',
+      pressedIrKey: simStore.pressedIrKeyByPartId[part.id] ?? null,
       benchSupply: isBenchSupplyManifest(getEffectiveManifestCatalog().get(part.partId))
         ? buildBenchSupplyViewState(
             simStore.getBenchSupplySettings(part),
@@ -441,6 +451,46 @@ function onPotChange(partInstanceId: string, ratio: number) {
   void simStore.setPotRatio(partInstanceId, ratio)
 }
 
+function onSwitchToggle(partInstanceId: string) {
+  void simStore.toggleSwitchPosition(partInstanceId)
+}
+
+function onDipToggle(partInstanceId: string, index: number) {
+  void simStore.toggleDipSwitch(partInstanceId, index)
+}
+
+function onKeypadPress(partInstanceId: string, key: string, pressed: boolean) {
+  void simStore.setKeypadKeyPressed(partInstanceId, key, pressed)
+}
+
+function onTouchInteract(partInstanceId: string, pressed: boolean) {
+  const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+  const catalog = part ? getCatalogPart(part.partId) : undefined
+  const mode = part?.properties.mode ?? catalog?.properties.mode ?? 'momentary'
+  if (mode === 'toggle') {
+    if (pressed) void simStore.toggleTouchActive(partInstanceId)
+  } else {
+    void simStore.setTouchActive(partInstanceId, pressed)
+  }
+}
+
+function onIrKeyPress(partInstanceId: string, key: string, pressed: boolean) {
+  if (!pressed) {
+    void simStore.triggerIrRemoteKey(partInstanceId, null)
+    return
+  }
+  const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+  const catalog = part ? getCatalogPart(part.partId) : undefined
+  const address =
+    typeof part?.properties.address === 'number'
+      ? part.properties.address
+      : typeof catalog?.properties.address === 'number'
+        ? catalog.properties.address
+        : 0
+  const keys = catalog?.properties.keys as Record<string, number> | undefined
+  void simStore.triggerIrRemoteKey(partInstanceId, key, address, keys?.[key])
+}
+
 function onBenchSupplyKnob(
   partInstanceId: string,
   control: 'voltage' | 'current',
@@ -546,6 +596,11 @@ watch(
         @wire-finish="onWireFinish"
         @button-press="onButtonPress"
         @pot-change="onPotChange"
+        @switch-toggle="onSwitchToggle"
+        @dip-toggle="onDipToggle"
+        @keypad-press="onKeypadPress"
+        @touch-interact="onTouchInteract"
+        @ir-key-press="onIrKeyPress"
         @bench-supply-knob="onBenchSupplyKnob"
         @bench-supply-output-toggle="onBenchSupplyOutputToggle"
         @projected-badges="onProjectedBadges"

@@ -11,11 +11,19 @@ import {
   type Texture,
 } from 'three'
 import {
+  applyDipSwitchState,
+  applyIrRemoteState,
+  applyKeypadState,
   applyLcdScreen,
   applyLedLensTint,
   applyMotorAngle,
   applySeg7Display,
   applySolenoidLatch,
+  applySwitchLeverState,
+  applyTouchSensorState,
+  findDipSwitchIndex,
+  findIrRemoteKey,
+  findKeypadKey,
   lcdFrameRgba,
   applyNeoPixelColors,
   applyOledScreen,
@@ -309,5 +317,66 @@ describe('partVisuals — 7-segment, LCD, solenoid and motor', () => {
     applyMotorAngle(tt, 0.25)
     expect(wheel.rotation.z).toBeCloseTo(0.25)
     expect(applyMotorAngle(new Group(), 1)).toBe(false)
+  })
+
+  it('animates toggle, slide, DIP, keypad, touch and IR remote controls and resolves hit nodes', () => {
+    const toggle = new Group()
+    const lever = new Group()
+    lever.name = 'ctrl_lever'
+    toggle.add(lever)
+    applySwitchLeverState(toggle, 'switch_toggle', 0)
+    expect(lever.rotation.z).toBeCloseTo((20 * Math.PI) / 180)
+    applySwitchLeverState(toggle, 'switch_toggle', 1)
+    expect(lever.rotation.z).toBeCloseTo((-20 * Math.PI) / 180)
+
+    const slide = new Group()
+    const slider = new Group()
+    slider.name = 'ctrl_lever'
+    slide.add(slider)
+    applySwitchLeverState(slide, 'switch_slide', 0)
+    expect(slider.position.x).toBeCloseTo(-0.0018)
+    applySwitchLeverState(slide, 'switch_slide', 1)
+    expect(slider.position.x).toBeCloseTo(0.0018)
+
+    const dip = new Group()
+    const sw2 = new Group()
+    sw2.name = 'ctrl_sw2'
+    sw2.position.z = 0.0016
+    dip.add(sw2)
+    applyDipSwitchState(dip, [false, true, false, false])
+    expect(sw2.position.z).toBeCloseTo(-0.0016)
+    expect(findDipSwitchIndex(sw2)).toBe(1)
+
+    const keypad = new Group()
+    const kHash = new Group()
+    kHash.name = 'ctrl_key_hash'
+    kHash.position.y = 0.0008
+    keypad.add(kHash)
+    applyKeypadState(keypad, ['#'])
+    expect(kHash.position.y).toBeCloseTo(0.00035)
+    expect(findKeypadKey(kHash)).toBe('#')
+
+    const remote = new Group()
+    const kChPlus = new Group()
+    kChPlus.name = 'ctrl_key_ch_plus'
+    kChPlus.position.y = 0.0062
+    remote.add(kChPlus)
+    applyIrRemoteState(remote, 'CH+')
+    expect(kChPlus.position.y).toBeCloseTo(0.0057)
+    expect(findIrRemoteKey(kChPlus)).toBe('CH+')
+
+    const touch = new Group()
+    const led = new Mesh(
+      new BoxGeometry(0.002, 0.001, 0.002),
+      new MeshStandardMaterial({ name: 'M_Emit_out' }),
+    )
+    led.name = 'light_out'
+    touch.add(led)
+    const clones: Material[] = []
+    applyTouchSensorState(touch, true, clones)
+    expect((led.material as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1)
+    applyTouchSensorState(touch, false, clones)
+    expect((led.material as MeshStandardMaterial).emissiveIntensity).toBe(0)
+    for (const m of clones) m.dispose()
   })
 })

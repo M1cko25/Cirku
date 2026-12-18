@@ -19,6 +19,11 @@ export interface SimEngine {
   setButtonPressed(partInstanceId: string, pressed: boolean): Promise<void>
   setPotRatio(partInstanceId: string, ratio: number): Promise<void>
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): Promise<void>
+  setSwitchPosition(partInstanceId: string, position: 0 | 1): Promise<void>
+  setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void>
+  setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): Promise<void>
+  setTouchActive(partInstanceId: string, active: boolean): Promise<void>
+  triggerIrKey(address: number, command: number): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
   syncWorld(input: SimWorldInput): Promise<void>
   mqttPublish(topic: string, payload: string, qos: 0 | 1, retain: boolean): Promise<boolean>
@@ -122,6 +127,21 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setBenchSupply(partInstanceId, settings) {
       await waitApplied(await api.setBenchSupply(partInstanceId, settings))
+    },
+    async setSwitchPosition(partInstanceId, position) {
+      await waitApplied(await api.setSwitchPosition(partInstanceId, position))
+    },
+    async setDipSwitch(partInstanceId, index, on) {
+      await waitApplied(await api.setDipSwitch(partInstanceId, index, on))
+    },
+    async setKeypadKeyPressed(partInstanceId, key, pressed) {
+      await waitApplied(await api.setKeypadKeyPressed(partInstanceId, key, pressed))
+    },
+    async setTouchActive(partInstanceId, active) {
+      await waitApplied(await api.setTouchActive(partInstanceId, active))
+    },
+    async triggerIrKey(address, command) {
+      await waitApplied(await api.triggerIrKey(address, command))
     },
     async sendUart(boardId, bytes) {
       const seq = await api.sendUart(boardId, bytes)
