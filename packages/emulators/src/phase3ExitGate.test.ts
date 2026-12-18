@@ -17,6 +17,7 @@ import unoJson from '../../parts/src/boards/uno/part.json'
 import dht22Json from '../../parts/src/sensors/dht22/part.json'
 import pirJson from '../../parts/src/sensors/pir_hcsr501/part.json'
 import oledJson from '../../parts/src/displays/oled_096_i2c/part.json'
+import servoJson from '../../parts/src/actuators/servo_sg90/part.json'
 import { AvrEmulator, AvrPartRuntimeBridge, createAvrSimDevice } from './index'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -41,7 +42,7 @@ const ARDUINO_DATA_DIR = join(
 const BINARIES_DIR = join(REPO_ROOT, 'apps', 'desktop', 'src-tauri', 'binaries')
 
 const CATALOG: ReadonlyMap<string, PartManifest> = new Map<string, PartManifest>(
-  [unoJson, dht22Json, pirJson, oledJson].map((m) => [m.id, m as PartManifest]),
+  [unoJson, dht22Json, pirJson, oledJson, servoJson].map((m) => [m.id, m as PartManifest]),
 )
 
 function findLocalArduinoCli(): string | null {
@@ -329,6 +330,57 @@ function runSsd1306Scenario(hex: string, seed: number) {
   }
 }
 
+/** Uno + SG90 servo on D9: the horn angle sampled at the given sim times (ms). */
+function runServoScenario(hex: string, sampleMs: number[]) {
+  const parts: PartInstance[] = [
+    makePart('uno-1', 'uno', 'Uno 1'),
+    makePart('servo-1', 'servo_sg90', 'Servo 1'),
+  ]
+  const wire = (id: string, a: string, b: string): Wire => ({
+    id,
+    from: { partInstanceId: 'uno-1', pinId: a },
+    to: { partInstanceId: 'servo-1', pinId: b },
+    color: '#2563eb',
+    bends: [],
+  })
+  const wires: Wire[] = [
+    wire('w1', '5V', 'VCC'),
+    wire('w2', 'GND_1', 'GND'),
+    wire('w3', 'D9', 'SIG'),
+  ]
+
+  const scheduler = new SimScheduler({ seed: 7, sliceNs: 1_000_000n })
+  const emu = new AvrEmulator({ mcu: 'atmega328p', deviceId: 'uno-1' })
+  emu.loadHex(hex)
+  const bridge = new AvrPartRuntimeBridge({
+    emulator: emu,
+    boardPartInstanceId: 'uno-1',
+    parts,
+    wires,
+    catalog: CATALOG,
+    seed: 7,
+  })
+  const bytes: number[] = []
+  scheduler.bus.on('uart:tx', (ev) => bytes.push(ev.byte))
+  scheduler.registerDevice(createAvrSimDevice(emu))
+  scheduler.registerAfterSliceHook({
+    id: 'servo-bridge',
+    onAfterSlice(ctx) {
+      bridge.afterSlice(ctx.endNs, ctx.durationNs)
+    },
+  })
+  const angles: number[] = []
+  let doneMs = 0
+  for (const ms of sampleMs) {
+    scheduler.runForSync(BigInt(ms - doneMs) * 1_000_000n)
+    doneMs = ms
+    const v = bridge.getVisualState('servo-1') as { angleDeg?: number } | undefined
+    angles.push(v?.angleDeg ?? Number.NaN)
+  }
+  bridge.dispose()
+  return { angles, serialText: Buffer.from(bytes).toString('utf8') }
+}
+
 describe('Phase 3 Exit Gate — Vendored Adafruit Libraries & Headless Real-Sketch Simulation', () => {
   it('vendors all 5 GPL-3.0-compatible Adafruit libraries with manifests and license files', () => {
     const manifestPath = join(VENDORED_LIBS_DIR, 'VENDORED_LIBRARIES.json')
@@ -343,7 +395,7 @@ describe('Phase 3 Exit Gate — Vendored Adafruit Libraries & Headless Real-Sket
         gpl3Compatible: boolean
       }>
     }
-    expect(manifest.libraries).toHaveLength(5)
+    expect(manifest.libraries).toHaveLength(8)
     for (const lib of manifest.libraries) {
       expect(lib.gpl3Compatible).toBe(true)
       const dirPath = join(VENDORED_LIBS_DIR, lib.dir)
@@ -420,4 +472,19 @@ describe('Phase 3 Exit Gate — Vendored Adafruit Libraries & Headless Real-Sket
     // 384 pixels from fillRect + "CIRKU" text glyphs -> well over 440 lit pixels
     expect(countLitOledPixels(runA.oledVisual.framebuffer)).toBeGreaterThan(440)
   }, 30_000)
+  it.skipIf(!findLocalArduinoCli())(
+    'compiles the bundled Servo, LiquidCrystal and Stepper libraries offline and the servo follows servo.write()',
+    () => {
+      const { hex, compiledLiveOffline } = compileSketchOfflineOrFallback('servo-lcd-stepper-uno')
+      expect(compiledLiveOffline).toBe(true)
+      // write(0) at ~0 s, write(90) at ~0.5 s, write(180) at ~1.0 s
+      const { angles, serialText } = runServoScenario(hex, [450, 950, 1450])
+      expect(serialText).toContain('READY')
+      expect(serialText).toContain('ANGLE=90')
+      expect(angles[0]).toBeLessThan(10)
+      expect(Math.abs(angles[1]! - 90)).toBeLessThan(10)
+      expect(angles[2]).toBeGreaterThan(170)
+    },
+    60_000,
+  )
 })
