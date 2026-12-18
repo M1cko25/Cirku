@@ -17,6 +17,7 @@ import {
   Unlock,
 } from '@lucide/vue'
 import type { PartInstance, SceneModel } from '@cirku/project-format'
+import { selectModeFromModifiers } from '@cirku/scene'
 import { getCatalogPart } from '@/services/partsCatalog'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -46,6 +47,12 @@ function iconForPart(part: PartInstance) {
     default:
       return Box
   }
+}
+
+function onPartRowClick(id: string, event: MouseEvent) {
+  const mode = selectModeFromModifiers(event)
+  if (mode === 'replace') editorStore.selectPart(id)
+  else editorStore.updatePartSelection([id], mode)
 }
 
 function focusPart(part: PartInstance) {
@@ -203,15 +210,15 @@ function deleteModel(model: SceneModel) {
           <li v-for="part in parts" :key="part.id">
             <div
               role="option"
-              :aria-selected="editorStore.selectedPartId === part.id"
+              :aria-selected="editorStore.isPartSelected(part.id)"
               :class="[
                 'group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
-                editorStore.selectedPartId === part.id
+                editorStore.isPartSelected(part.id)
                   ? 'bg-brand-subtle font-medium text-brand'
                   : 'text-cirku-text hover:bg-cirku-subtle',
                 editorStore.isPartHidden(part.id) && 'opacity-50',
               ]"
-              @click="editorStore.selectPart(part.id)"
+              @click="onPartRowClick(part.id, $event)"
               @dblclick="focusPart(part)"
             >
               <component :is="iconForPart(part)" class="size-3.5 shrink-0 opacity-80" />

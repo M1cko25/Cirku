@@ -2,7 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { Maximize2 } from '@lucide/vue'
 import type { PinRef } from '@cirku/project-format'
-import { BREADBOARD_HOLE_TOP_Y, LED_LENS_APPEARANCE, type Vec3 } from '@cirku/scene'
+import {
+  BREADBOARD_HOLE_TOP_Y,
+  LED_LENS_APPEARANCE,
+  selectModeFromModifiers,
+  type Vec3,
+} from '@cirku/scene'
 import {
   buildPart2DLayout,
   buildRoundedWireSvgPath,
@@ -290,7 +295,10 @@ function onPartPointerDown(layout: Part2DLayout, event: PointerEvent) {
     }
   }
 
-  editorStore.selectPart(layout.part.id)
+  // Single select as before; Shift adds and Ctrl removes (box select is 3D-only, ADR-063).
+  const mode = selectModeFromModifiers(event)
+  if (mode === 'replace') editorStore.selectPart(layout.part.id)
+  else editorStore.updatePartSelection([layout.part.id], mode)
 }
 
 function onWireClick(wireId: string, event: MouseEvent) {
@@ -460,8 +468,8 @@ function resistorLabel(layout: Part2DLayout): string {
             :height="layout.heightMm"
             rx="2"
             fill="#faf8f3"
-            :stroke="editorStore.selectedPartId === layout.part.id ? '#e0501f' : '#d4d4d8'"
-            :stroke-width="editorStore.selectedPartId === layout.part.id ? 0.9 : 0.45"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#d4d4d8'"
+            :stroke-width="editorStore.isPartSelected(layout.part.id) ? 0.9 : 0.45"
           />
           <!-- Center DIP trough -->
           <rect
@@ -550,8 +558,8 @@ function resistorLabel(layout: Part2DLayout): string {
             cy="0"
             :r="layout.partId === 'led_5mm' ? 2.6 : 1.8"
             :fill="ledHexForPart(layout)"
-            :stroke="editorStore.selectedPartId === layout.part.id ? '#e0501f' : '#27272a'"
-            :stroke-width="editorStore.selectedPartId === layout.part.id ? 0.7 : 0.35"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#27272a'"
+            :stroke-width="editorStore.isPartSelected(layout.part.id) ? 0.7 : 0.35"
           />
           <circle
             v-for="pin in layout.pins"
@@ -577,7 +585,7 @@ function resistorLabel(layout: Part2DLayout): string {
             height="2.6"
             rx="0.9"
             fill="#e5c89b"
-            :stroke="editorStore.selectedPartId === layout.part.id ? '#e0501f' : '#8c6d46'"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#8c6d46'"
             stroke-width="0.4"
           />
           <text
@@ -613,7 +621,7 @@ function resistorLabel(layout: Part2DLayout): string {
             height="7"
             rx="0.8"
             fill="#e4e4e7"
-            :stroke="editorStore.selectedPartId === layout.part.id ? '#e0501f' : '#52525b'"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#52525b'"
             stroke-width="0.45"
           />
           <circle
@@ -646,7 +654,7 @@ function resistorLabel(layout: Part2DLayout): string {
             cy="0"
             r="5.5"
             fill="#f4f4f5"
-            :stroke="editorStore.selectedPartId === layout.part.id ? '#e0501f' : '#52525b'"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#52525b'"
             stroke-width="0.5"
           />
           <g :transform="`rotate(${(simStore.getPotRatio(layout.part.id) - 0.5) * 270})`">
@@ -684,8 +692,8 @@ function resistorLabel(layout: Part2DLayout): string {
             :height="layout.heightMm"
             rx="1.8"
             :fill="layout.partId === 'uno' || layout.partId === 'mega2560' ? '#0f766e' : '#334155'"
-            :stroke="editorStore.selectedPartId === layout.part.id ? '#e0501f' : '#1e293b'"
-            :stroke-width="editorStore.selectedPartId === layout.part.id ? 1.0 : 0.5"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#1e293b'"
+            :stroke-width="editorStore.isPartSelected(layout.part.id) ? 1.0 : 0.5"
           />
           <!-- USB connector silhouette on left edge for Uno -->
           <rect

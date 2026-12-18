@@ -93,3 +93,77 @@ describe('editor store', () => {
     expect(editor.problems).toHaveLength(0)
   })
 })
+
+describe('editor store selection set (Viewport Tools v1)', () => {
+  beforeEach(() => {
+    localStorage.removeItem(LAYOUT_STORAGE_KEY)
+    setActivePinia(createPinia())
+  })
+
+  it('selectPart selects one part and selectedPartId follows the active part', () => {
+    const editor = useEditorStore()
+    editor.selectPart('a')
+    expect(editor.selectedPartIds).toEqual(['a'])
+    expect(editor.selectedPartId).toBe('a')
+    editor.selectPart(null)
+    expect(editor.selectedPartIds).toEqual([])
+    expect(editor.selectedPartId).toBeNull()
+  })
+
+  it('adds, removes and toggles; the last added part becomes active', () => {
+    const editor = useEditorStore()
+    editor.selectPart('a')
+    editor.addPartToSelection('b')
+    editor.addPartToSelection('c')
+    expect(editor.selectedPartIds).toEqual(['a', 'b', 'c'])
+    expect(editor.activePartId).toBe('c')
+
+    editor.removePartFromSelection('c')
+    expect(editor.selectedPartIds).toEqual(['a', 'b'])
+    expect(editor.activePartId).toBe('b')
+
+    editor.togglePartSelection('a')
+    expect(editor.selectedPartIds).toEqual(['b'])
+    editor.togglePartSelection('a')
+    expect(editor.selectedPartIds).toEqual(['b', 'a'])
+    expect(editor.isPartSelected('a')).toBe(true)
+    expect(editor.isPartSelected('zzz')).toBe(false)
+  })
+
+  it('select all keeps the active part when it is in the list; clear empties both', () => {
+    const editor = useEditorStore()
+    editor.selectPart('b')
+    editor.selectAllParts(['a', 'b', 'c'])
+    expect(editor.selectedPartIds).toEqual(['a', 'b', 'c'])
+    expect(editor.activePartId).toBe('b')
+
+    editor.clearPartSelection()
+    expect(editor.selectedPartIds).toEqual([])
+    expect(editor.activePartId).toBeNull()
+  })
+
+  it('updatePartSelection applies a box result with the Shift / Ctrl / plain modes', () => {
+    const editor = useEditorStore()
+    editor.setPartSelection(['a', 'b'])
+    editor.updatePartSelection(['c', 'd'], 'add')
+    expect(editor.selectedPartIds).toEqual(['a', 'b', 'c', 'd'])
+    editor.updatePartSelection(['a', 'd'], 'remove')
+    expect(editor.selectedPartIds).toEqual(['b', 'c'])
+    expect(editor.activePartId).toBe('c')
+    editor.updatePartSelection(['z'], 'replace')
+    expect(editor.selectedPartIds).toEqual(['z'])
+    editor.updatePartSelection([], 'replace')
+    expect(editor.selectedPartIds).toEqual([])
+  })
+
+  it('selecting a wire, model or dashboard widget clears the part selection', () => {
+    const editor = useEditorStore()
+    editor.setPartSelection(['a', 'b'])
+    editor.selectWire('w1')
+    expect(editor.selectedPartIds).toEqual([])
+    editor.setPartSelection(['a', 'b'])
+    expect(editor.selectedWireId).toBeNull()
+    editor.selectModel('m1')
+    expect(editor.selectedPartIds).toEqual([])
+  })
+})

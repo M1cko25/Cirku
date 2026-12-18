@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 # Project State
 
@@ -10,6 +10,9 @@ updated: 2026-12-17
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua": **[[Viewport Tools v1]] built** (approved by Mico), ADR-063/064/065, branch `feat/viewport-tools`. Hand/Select/Move/Rotate/Wire bar with shortcuts, drag-box multi-select, group move/rotate as one undo, multi-select Inspector (align, distribute, group position), Delete / Ctrl+D / Ctrl+C / Ctrl+V on the whole selection, "AI" rail label. Lint, typecheck and the touched tests pass; **not tried in the app, full suite not run (Andrei).** 2D Breadboard keeps single select (Shift/Ctrl+click only). Home view is the Home key now. Details in [[Handoff Log]].
+
+Before that:
 2026-12-17 — Claude (Opus 5.5), thread Claude (coordinator of the Orca bots): ran Phase 6 end to end with the new roles (Joshua codes in fresh Sonnet chats, Andrei runs the full tests); fixed the ESP8266 `-I`/`-D` compile bug and the Connect an AI dialog (text wrap; "Open file location" finds the Microsoft Store build of Claude Desktop under `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, and shows errors). Wrote [[Viewport Tools v1]] (Blender-style Hand/Select/Move/Rotate tools, box multi-select, "AI" rail label) on branch `plan/viewport-tools`; **Mico will review it tomorrow, do not build before Mico approves.**
 
 Before that:
@@ -39,7 +42,7 @@ Before that:
 - **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Mico: approve [[Viewport Tools v1]] (branch `plan/viewport-tools`, not merged yet). Then Joshua builds it (fresh Sonnet chat), Andrei tests, Claude checks it in the app.
+1. Andrei: full checks on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
 2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]].
 
 ## Settled for Phase 5 (coordinator, 2026-12-17)

@@ -49,7 +49,7 @@ export const useAssistantStore = defineStore('assistant', () => {
   const activeChips = computed<ContextChipId[]>(() => {
     if (chips.value) return chips.value
     const defaults: ContextChipId[] = []
-    if (editorStore.selectedPartId) defaults.push('selection')
+    if (editorStore.selectedPartIds.length > 0) defaults.push('selection')
     if (editorStore.problems.some((p) => p.severity === 'error')) defaults.push('compile')
     return defaults
   })
@@ -73,7 +73,9 @@ export const useAssistantStore = defineStore('assistant', () => {
   function snapshot(): ContextSnapshot {
     const project = projectStore.project
     const serialLines = Object.values(sim.serialLinesByBoardId).flat()
-    const selected = project.parts.filter((p) => p.id === editorStore.selectedPartId)
+    // The Selection chip sends every selected part (Viewport Tools v1).
+    const selectedIds = new Set(editorStore.selectedPartIds)
+    const selected = project.parts.filter((p) => selectedIds.has(p.id))
     const selectedDevice = project.devices.find(
       (d) => d.partInstanceId === editorStore.selectedPartId,
     )

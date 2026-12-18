@@ -1,7 +1,7 @@
 ---
 tags: [design, ui, phase-6-polish]
-status: draft, waiting for Mico's approval (ADR-015)
-updated: 2026-12-17
+status: approved by Mico 2026-12-18
+updated: 2026-12-18
 ---
 # Viewport Tools v1 (Blender-style tools and multi-select)
 
@@ -29,3 +29,6 @@ Tools, left to right, each with a key shortcut shown in its tooltip:
 
 ## D. Not in v1
 - Lasso select, select by type ("all LEDs"), and grouping parts into a named group.
+
+## Built (2026-12-18)
+Implemented as written; decisions in [[Decisions]] ADR-063 to ADR-065. Two small additions to check: the Home view moved to the **Home** key (H is Hand now), and the 2D Breadboard view keeps single select (Shift+click adds, Ctrl+click removes) without a drag box.

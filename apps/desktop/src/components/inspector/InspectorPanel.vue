@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { PanelRightClose } from '@lucide/vue'
 import ModelInspector from '@/components/inspector/ModelInspector.vue'
+import MultiSelectInspector from '@/components/inspector/MultiSelectInspector.vue'
 import PartInspector from '@/components/inspector/PartInspector.vue'
 import PlacingInspector from '@/components/inspector/PlacingInspector.vue'
 import ProjectSummary from '@/components/inspector/ProjectSummary.vue'
@@ -23,6 +24,11 @@ const selectedPart = computed(
   () => projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId) ?? null,
 )
 
+const selectedParts = computed(() => {
+  const ids = new Set(editorStore.selectedPartIds)
+  return projectStore.project.parts.filter((p) => ids.has(p.id))
+})
+
 const selectedWire = computed(
   () => projectStore.project.wires.find((w) => w.id === editorStore.selectedWireId) ?? null,
 )
@@ -37,6 +43,7 @@ const panelTitle = computed(() => {
   if (placingPart.value) return 'Placing Part'
   if (selectedWire.value) return 'Wire Inspector'
   if (selectedModel.value) return 'Model Inspector'
+  if (selectedParts.value.length > 1) return 'Selection'
   if (selectedPart.value) return 'Part Inspector'
   return 'Inspector'
 })
@@ -68,6 +75,7 @@ const panelTitle = computed(() => {
         :locked="simStore.isEditingLocked"
       />
       <ModelInspector v-else-if="selectedModel" :model="selectedModel" />
+      <MultiSelectInspector v-else-if="selectedParts.length > 1" :parts="selectedParts" />
       <PartInspector v-else-if="selectedPart" :part="selectedPart" />
       <ProjectSummary v-else />
     </div>

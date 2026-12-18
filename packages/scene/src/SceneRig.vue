@@ -8,10 +8,11 @@ import {
   type Material,
   Matrix3,
   MOUSE,
-  type Object3D,
+  Object3D,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
+  Quaternion,
   Raycaster,
   ShadowMaterial,
   type Texture,
@@ -47,6 +48,14 @@ import {
   type ViewportWireItem,
 } from './camera'
 import { SCENE_DEFAULTS } from './defaults'
+import {
+  boundsOfPoints,
+  boxSelectHits,
+  rectFromCorners,
+  selectModeFromModifiers,
+  type ScreenRect,
+  type SelectMode,
+} from './selectionMath'
 import { createMetricGridMaterial } from './gridMaterial'
 import {
   instantiateGhostModel,
@@ -137,6 +146,8 @@ const props = withDefaults(
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId: string | null
+    /** Every selected part (the active one is `selectedPartId`). */
+    selectedPartIds?: readonly string[]
     selectedWireId?: string | null
     selectedModelId?: string | null
     highlightedPin?: ViewportPinHighlight | null
@@ -160,6 +171,7 @@ const props = withDefaults(
     people: () => [],
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
+    selectedPartIds: () => [],
     selectedWireId: null,
     selectedModelId: null,
     highlightedPin: null,
@@ -179,6 +191,12 @@ const emit = defineEmits<{
   cameraChange: [pose: SceneCameraPose]
   cameraMoveStart: []
   selectPart: [id: string | null]
+  /** Click or box on parts with Shift (add) / Ctrl (remove) / nothing (replace). */
+  selectParts: [ids: string[], mode: SelectMode]
+  /** The selection box while dragging, in canvas pixels (`null` when finished). */
+  boxSelectRect: [rect: ScreenRect | null]
+  /** A Move/Rotate of several parts: ONE commit for all of them. */
+  partsTransformCommit: [items: { id: string; transform: PartTransform }[]]
   selectWire: [id: string | null]
   selectModel: [id: string | null]
   modelTransformCommit: [id: string, transform: PartTransform]
@@ -294,7 +312,7 @@ interface PlacedPartEntry {
   ownedTextures: Texture[]
   bounds: ModelBounds
   outline: LineSegments | null
-  outlineKind: 'selected' | 'hovered' | null
+  outlineKind: 'active' | 'selected' | 'hovered' | null
   loadToken: number
 }
 
@@ -321,6 +339,24 @@ let isGizmoDragging = false
 let gizmoStartTransform: PartTransform | null = null
 let gizmoTargetId: string | null = null
 
+/** Invisible pivot the gizmo attaches to when several parts are selected. */
+const groupPivot = new Object3D()
+groupPivot.userData.groupPivot = true
+interface GroupDragState {
+  pivotPos: Vector3
+  pivotQuat: Quaternion
+  items: { id: string; pos: Vector3; quat: Quaternion; transform: PartTransform }[]
+}
+let groupDrag: GroupDragState | null = null
+
+interface BoxDragState {
+  startClientX: number
+  startClientY: number
+  mode: SelectMode
+  active: boolean
+}
+let boxDrag: BoxDragState | null = null
+
 interface SurfaceSlideState {
   partId: string
   startClientX: number
@@ -329,6 +365,9 @@ interface SurfaceSlideState {
   startTransform: PartTransform
   offsetX: number
   offsetZ: number
+  mode: SelectMode
+  /** Every selected part when the dragged part belongs to a multi-selection. */
+  group?: { id: string; startTransform: PartTransform }[]
 }
 let surfaceSlide: SurfaceSlideState | null = null
 
@@ -378,7 +417,7 @@ interface PlacedSceneModelEntry {
   loadToken: number
 }
 const sceneModelEntries = new Map<string, PlacedSceneModelEntry>()
-let gizmoTargetKind: 'part' | 'model' | null = null
+let gizmoTargetKind: 'part' | 'model' | 'group' | null = null
 let activeButtonPressId: string | null = null
 let activePotDrag: {
   partId: string
@@ -559,6 +598,8 @@ function updateCursor() {
     }
   } else if (surfaceSlide?.moved || isGizmoDragging) {
     el.style.cursor = 'grabbing'
+  } else if (props.activeTool === 'hand') {
+    el.style.cursor = 'grab'
   } else if (hoveredPartId && !transformControls?.axis) {
     el.style.cursor = 'pointer'
   } else {
@@ -585,22 +626,33 @@ function clearEntryOutline(entry: PlacedPartEntry) {
   }
 }
 
+function isEntryInSelection(id: string): boolean {
+  return id === props.selectedPartId || props.selectedPartIds.includes(id)
+}
+
+/** Ids of every selected part (the active one alone when only `selectedPartId` is set). */
+function selectionIds(): string[] {
+  if (props.selectedPartIds.length > 0) return [...props.selectedPartIds]
+  return props.selectedPartId ? [props.selectedPartId] : []
+}
+
 function refreshEntryOutline(entry: PlacedPartEntry | undefined) {
   if (!entry) return
-  const desired: 'selected' | 'hovered' | null =
-    entry.id === props.selectedPartId
-      ? 'selected'
-      : entry.id === hoveredPartId && !props.placing
-        ? 'hovered'
-        : null
+  const desired: 'active' | 'selected' | 'hovered' | null = isEntryInSelection(entry.id)
+    ? entry.id === props.selectedPartId && props.selectedPartIds.length > 1
+      ? 'active'
+      : 'selected'
+    : entry.id === hoveredPartId && !props.placing
+      ? 'hovered'
+      : null
 
   if (entry.outlineKind === desired && entry.outline) return
   clearEntryOutline(entry)
   if (!desired) return
 
-  const color = desired === 'selected' ? '#e0501f' : '#71717a'
-  const opacity = desired === 'selected' ? 0.95 : 0.65
-  const pad = desired === 'selected' ? 0.0018 : 0.0012
+  const color = desired === 'active' ? '#ff8f5a' : desired === 'selected' ? '#e0501f' : '#71717a'
+  const opacity = desired === 'hovered' ? 0.65 : 0.95
+  const pad = desired === 'active' ? 0.0024 : desired === 'selected' ? 0.0018 : 0.0012
   const outline = createOutlineBox(entry.bounds, color, opacity, pad)
   entry.outline = outline
   entry.outlineKind = desired
@@ -1379,7 +1431,10 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
       entry.group.visible = part.visible
       const isActiveDragTarget =
         (isGizmoDragging && gizmoTargetId === part.id) ||
-        (surfaceSlide !== null && surfaceSlide.partId === part.id)
+        (groupDrag?.items.some((item) => item.id === part.id) ?? false) ||
+        (surfaceSlide !== null &&
+          (surfaceSlide.partId === part.id ||
+            (surfaceSlide.group?.some((item) => item.id === part.id) ?? false)))
       if (!isActiveDragTarget) {
         entry.group.position.set(
           part.position[0],
@@ -1741,6 +1796,7 @@ function syncTransformControls() {
   if (
     props.locked ||
     props.placing ||
+    props.activeTool === 'hand' ||
     props.activeTool === 'select' ||
     props.activeTool === 'wire'
   ) {
@@ -1748,8 +1804,26 @@ function syncTransformControls() {
     return
   }
 
-  let targetGroup: Group | null = null
-  if (props.selectedPartId) {
+  let targetGroup: Object3D | null = null
+  const selected = selectionIds()
+  if (selected.length > 1) {
+    const groups = selected
+      .map((id) => partEntries.get(id)?.group)
+      .filter((g): g is Group => Boolean(g?.visible))
+    if (groups.length > 1) {
+      // Keep the pivot where the user is dragging it.
+      if (!(isGizmoDragging && transformControls.object === groupPivot)) {
+        const centre = new Vector3()
+        for (const g of groups) centre.add(g.position)
+        centre.divideScalar(groups.length)
+        groupPivot.position.copy(centre)
+        groupPivot.quaternion.identity()
+      }
+      targetGroup = groupPivot
+    } else if (groups.length === 1) {
+      targetGroup = groups[0] ?? null
+    }
+  } else if (props.selectedPartId) {
     const entry = partEntries.get(props.selectedPartId)
     if (entry && entry.group.visible) targetGroup = entry.group
   } else if (props.selectedModelId) {
@@ -1833,6 +1907,9 @@ function startTween(targetPose: SceneCameraPose) {
   }
 }
 
+/** OrbitControls ignores a button mapped to a value that is not a MOUSE action. */
+const NO_MOUSE_ACTION = -1 as unknown as MOUSE
+
 function setupControls() {
   const cam = activeCamera.value
   if (!cam || controls) return
@@ -1844,9 +1921,11 @@ function setupControls() {
   nextControls.minDistance = 0.05
   nextControls.maxDistance = 20.0
   nextControls.maxPolarAngle = Math.PI * 0.495
+  // Viewport Tools v1: middle-drag orbits, right-drag pans, scroll zooms. Left-drag is set per
+  // press (Hand pans, Alt orbits, other tools use it for selection) in onCanvasPointerDown.
   nextControls.mouseButtons = {
-    LEFT: MOUSE.ROTATE,
-    MIDDLE: MOUSE.DOLLY,
+    LEFT: NO_MOUSE_ACTION,
+    MIDDLE: MOUSE.ROTATE,
     RIGHT: MOUSE.PAN,
   }
 
@@ -1914,6 +1993,32 @@ function setupControls() {
     updateCursor()
 
     const attached = tc.object
+    if (attached === groupPivot) {
+      if (dragging) {
+        isGizmoDragging = true
+        gizmoTargetKind = 'group'
+        gizmoTargetId = '__group__'
+        groupDrag = {
+          pivotPos: groupPivot.position.clone(),
+          pivotQuat: groupPivot.quaternion.clone(),
+          items: selectionIds().flatMap((id) => {
+            const entry = partEntries.get(id)
+            if (!entry) return []
+            return [
+              {
+                id,
+                pos: entry.group.position.clone(),
+                quat: entry.group.quaternion.clone(),
+                transform: readGroupTransform(entry.group),
+              },
+            ]
+          }),
+        }
+      } else {
+        finishGroupDrag()
+      }
+      return
+    }
     const partId =
       typeof attached?.userData.partInstanceId === 'string'
         ? attached.userData.partInstanceId
@@ -1959,6 +2064,10 @@ function setupControls() {
     if (!isGizmoDragging || !gizmoTargetId) return
     const attached = tc.object
     if (!attached) return
+    if (attached === groupPivot) {
+      applyGroupDrag()
+      return
+    }
     attached.position.y = clampAboveFloor(attached.position.y)
     if (gizmoTargetKind === 'part') {
       emit('partTransformPreview', gizmoTargetId, readGroupTransform(attached))
@@ -1967,11 +2076,160 @@ function setupControls() {
 
   transformControls = tc
   scene.value.add(helper)
+  scene.value.add(groupPivot)
   updateTransformSnap()
   syncTransformControls()
 }
 
+const tmpDelta = new Vector3()
+const tmpQuat = new Quaternion()
+
+/** Move/rotate every part of the group by what the pivot has moved/rotated since the drag began. */
+function applyGroupDrag() {
+  const drag = groupDrag
+  if (!drag) return
+  const dq = tmpQuat.copy(groupPivot.quaternion).multiply(drag.pivotQuat.clone().invert())
+  const dp = tmpDelta.copy(groupPivot.position).sub(drag.pivotPos)
+  for (const item of drag.items) {
+    const entry = partEntries.get(item.id)
+    if (!entry) continue
+    entry.group.position
+      .copy(item.pos)
+      .sub(drag.pivotPos)
+      .applyQuaternion(dq)
+      .add(drag.pivotPos)
+      .add(dp)
+    entry.group.position.y = clampAboveFloor(entry.group.position.y)
+    entry.group.quaternion.copy(dq).multiply(item.quat)
+  }
+  const active = props.selectedPartId ? partEntries.get(props.selectedPartId) : undefined
+  if (active && props.selectedPartId) {
+    emit('partTransformPreview', props.selectedPartId, readGroupTransform(active.group))
+  }
+}
+
+function finishGroupDrag() {
+  const drag = groupDrag
+  groupDrag = null
+  isGizmoDragging = false
+  gizmoTargetId = null
+  gizmoTargetKind = null
+  if (controls) controls.enabled = true
+  updateCursor()
+  if (drag) {
+    const changed: { id: string; transform: PartTransform }[] = []
+    for (const item of drag.items) {
+      const entry = partEntries.get(item.id)
+      if (!entry) continue
+      const finalTransform = readGroupTransform(entry.group)
+      if (!transformsEqual(item.transform, finalTransform)) {
+        changed.push({ id: item.id, transform: finalTransform })
+      }
+    }
+    if (changed.length > 0) emit('partsTransformCommit', changed)
+  }
+  emit('partTransformEnd')
+}
+
+/** Screen rectangle (canvas pixels) around a part's projected bounding box. */
+function projectedPartRect(entry: PlacedPartEntry): ScreenRect | null {
+  const cam = activeCamera.value
+  if (!cam || !entry.group.visible) return null
+  const el = renderer.domElement
+  const w = el.clientWidth
+  const h = el.clientHeight
+  if (w <= 0 || h <= 0) return null
+  entry.group.updateMatrixWorld(true)
+  const { min, max } = entry.bounds
+  const points: { x: number; y: number }[] = []
+  const corner = new Vector3()
+  for (const x of [min[0], max[0]]) {
+    for (const y of [min[1], max[1]]) {
+      for (const z of [min[2], max[2]]) {
+        corner.set(x, y, z).applyMatrix4(entry.group.matrixWorld).project(cam)
+        // Behind the camera: the projection is meaningless, skip the corner.
+        if (corner.z > 1) continue
+        points.push({ x: ((corner.x + 1) / 2) * w, y: ((1 - corner.y) / 2) * h })
+      }
+    }
+  }
+  return boundsOfPoints(points)
+}
+
+function finishBoxDrag(event: PointerEvent | null) {
+  window.removeEventListener('pointermove', onWindowBoxMove)
+  window.removeEventListener('pointerup', onWindowBoxUp)
+  window.removeEventListener('pointercancel', onWindowBoxCancel)
+  const drag = boxDrag
+  boxDrag = null
+  emit('boxSelectRect', null)
+  updateCursor()
+  if (!drag?.active || !event) return
+  const rect = renderer.domElement.getBoundingClientRect()
+  const box = rectFromCorners(
+    drag.startClientX - rect.left,
+    drag.startClientY - rect.top,
+    event.clientX - rect.left,
+    event.clientY - rect.top,
+  )
+  const items = [...partEntries.values()].map((entry) => ({
+    id: entry.id,
+    bounds: projectedPartRect(entry),
+  }))
+  emit('selectParts', boxSelectHits(box, items), drag.mode)
+}
+
+function onWindowBoxMove(event: PointerEvent) {
+  const drag = boxDrag
+  if (!drag) return
+  const dist = Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY)
+  if (!drag.active && dist >= CLICK_DRAG_THRESHOLD_PX) {
+    drag.active = true
+    pointerClick = null
+    setBoxCursor()
+  }
+  if (!drag.active) return
+  const rect = renderer.domElement.getBoundingClientRect()
+  emit(
+    'boxSelectRect',
+    rectFromCorners(
+      drag.startClientX - rect.left,
+      drag.startClientY - rect.top,
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+    ),
+  )
+}
+
+function onWindowBoxUp(event: PointerEvent) {
+  finishBoxDrag(event)
+}
+
+function onWindowBoxCancel() {
+  finishBoxDrag(null)
+}
+
+function setBoxCursor() {
+  renderer.domElement.style.cursor = 'crosshair'
+}
+
+/** Left button: Hand pans, Alt orbits, every other tool leaves it to selection and gizmos. */
+function applyLeftButtonMapping(event: PointerEvent) {
+  if (!controls || event.button !== 0) return
+  controls.mouseButtons.LEFT = event.altKey
+    ? MOUSE.ROTATE
+    : props.activeTool === 'hand' && !props.placing
+      ? MOUSE.PAN
+      : NO_MOUSE_ACTION
+}
+
 function onCanvasPointerDown(event: PointerEvent) {
+  applyLeftButtonMapping(event)
+  if (event.altKey || (event.button === 0 && props.activeTool === 'hand')) {
+    // Camera move only: no clicks, selection or box.
+    pointerClick = null
+    return
+  }
   if (props.placing) return
   if (transformControls?.axis || isGizmoDragging) return
 
@@ -2128,7 +2386,17 @@ function onCanvasPointerDown(event: PointerEvent) {
     if (entry) {
       const surfaceHit = raycastSurface(ndc.x, ndc.y, hitId)
       const startTransform = readGroupTransform(entry.group)
+      const selected = selectionIds()
+      const groupItems =
+        selected.length > 1 && selected.includes(hitId)
+          ? selected.flatMap((id) => {
+              const other = partEntries.get(id)
+              return other ? [{ id, startTransform: readGroupTransform(other.group) }] : []
+            })
+          : undefined
       surfaceSlide = {
+        group: groupItems,
+        mode: selectModeFromModifiers(event),
         partId: hitId,
         startClientX: event.clientX,
         startClientY: event.clientY,
@@ -2153,6 +2421,26 @@ function onCanvasPointerDown(event: PointerEvent) {
     hitWireId,
     hitPersonId,
     hitModelId,
+  }
+
+  // Dragging on empty space draws a selection box (Select, Move and Rotate tools).
+  if (
+    props.activeTool !== 'wire' &&
+    !hitId &&
+    !hitWireId &&
+    !hitPersonId &&
+    !hitModelId &&
+    !props.placing
+  ) {
+    boxDrag = {
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      mode: selectModeFromModifiers(event),
+      active: false,
+    }
+    window.addEventListener('pointermove', onWindowBoxMove)
+    window.addEventListener('pointerup', onWindowBoxUp)
+    window.addEventListener('pointercancel', onWindowBoxCancel)
   }
 }
 
@@ -2199,6 +2487,16 @@ function onWindowSlideMove(event: PointerEvent) {
     }
   }
   entry.group.position.set(snapped[0], snapped[1], snapped[2])
+  for (const item of surfaceSlide.group ?? []) {
+    if (item.id === surfaceSlide.partId) continue
+    const other = partEntries.get(item.id)
+    if (!other) continue
+    other.group.position.set(
+      item.startTransform.position[0] + snapped[0] - surfaceSlide.startTransform.position[0],
+      item.startTransform.position[1] + snapped[1] - surfaceSlide.startTransform.position[1],
+      item.startTransform.position[2] + snapped[2] - surfaceSlide.startTransform.position[2],
+    )
+  }
   emit('partTransformPreview', surfaceSlide.partId, readGroupTransform(entry.group))
 }
 
@@ -2229,7 +2527,23 @@ function onWindowSlideUp() {
 
   const entry = partEntries.get(slide.partId)
   if (!slide.moved) {
-    emit('selectPart', slide.partId)
+    if (slide.mode === 'replace') emit('selectPart', slide.partId)
+    else emit('selectParts', [slide.partId], slide.mode)
+    return
+  }
+  if (slide.group) {
+    const changed: { id: string; transform: PartTransform }[] = []
+    for (const item of slide.group) {
+      const other = partEntries.get(item.id)
+      if (!other) continue
+      other.group.position.y = clampAboveFloor(other.group.position.y)
+      const finalTransform = readGroupTransform(other.group)
+      if (!transformsEqual(item.startTransform, finalTransform)) {
+        changed.push({ id: item.id, transform: finalTransform })
+      }
+    }
+    if (changed.length > 0) emit('partsTransformCommit', changed)
+    emit('partTransformEnd')
     return
   }
   if (entry) {
@@ -2274,7 +2588,7 @@ function onCanvasPointerMove(event: PointerEvent) {
   if (hoveredWirePin) {
     setHoveredWirePin(null)
   }
-  setHoveredPart(raycastParts(ndc.x, ndc.y))
+  setHoveredPart(props.activeTool === 'hand' ? null : raycastParts(ndc.x, ndc.y))
 }
 
 function onCanvasPointerUp(event: PointerEvent) {
@@ -2323,16 +2637,21 @@ function onCanvasPointerUp(event: PointerEvent) {
     return
   }
 
+  const clickMode = selectModeFromModifiers(event)
   if (click.hitWireId) {
     emit('selectWire', click.hitWireId)
   } else if (click.hitPartId) {
-    emit('selectPart', click.hitPartId)
+    if (clickMode === 'replace') emit('selectPart', click.hitPartId)
+    else emit('selectParts', [click.hitPartId], clickMode)
+  } else if (clickMode !== 'replace') {
+    // Shift/Ctrl on empty space keeps the selection.
   } else if (click.hitPersonId) {
     emit('personSelect', click.hitPersonId)
   } else if (click.hitModelId) {
     emit('selectModel', click.hitModelId)
   } else if (
     props.selectedPartId !== null ||
+    props.selectedPartIds.length > 0 ||
     props.selectedWireId !== null ||
     props.selectedModelId !== null
   ) {
@@ -2432,12 +2751,12 @@ watch(
 )
 
 watch(
-  () => props.selectedPartId,
-  (nextId, prevId) => {
-    if (prevId) refreshEntryOutline(partEntries.get(prevId))
-    if (nextId) refreshEntryOutline(partEntries.get(nextId))
+  () => [props.selectedPartId, props.selectedPartIds] as const,
+  () => {
+    for (const entry of partEntries.values()) refreshEntryOutline(entry)
     syncTransformControls()
   },
+  { deep: true },
 )
 
 watch(

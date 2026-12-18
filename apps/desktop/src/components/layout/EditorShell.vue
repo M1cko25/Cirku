@@ -113,8 +113,11 @@ watch(
   () => projectStore.project.parts,
   (parts) => {
     const activeIds = new Set(parts.map((part) => part.id))
-    if (editorStore.selectedPartId && !activeIds.has(editorStore.selectedPartId)) {
-      editorStore.selectPart(null)
+    if (editorStore.selectedPartIds.some((id) => !activeIds.has(id))) {
+      editorStore.setPartSelection(
+        editorStore.selectedPartIds.filter((id) => activeIds.has(id)),
+        editorStore.selectedPartId,
+      )
     }
     editorStore.pruneProblemsForParts(activeIds)
     for (const part of parts) {

@@ -1,18 +1,19 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { usePlatform } from '@cirku/ui'
-import { createDuplicatePartPayload } from '@/services/partPlacement'
+import {
+  copySelection,
+  deleteSelection,
+  duplicateSelection,
+  pasteClipboard,
+} from '@/services/selectionCommands'
+import { isTypingTarget, resolveToolShortcut } from '@/services/shortcutGating'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import { useSimulationStore } from '@/stores/simulation'
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (target.isContentEditable) return true
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-}
+const isEditableTarget = isTypingTarget
 
 export function useEditorShortcuts() {
   const platform = usePlatform()
@@ -122,12 +123,12 @@ export function useEditorShortcuts() {
           editorStore.selectWire(null)
           return
         }
-        if (editorStore.selectedPartId !== null) {
+        if (editorStore.selectedPartIds.length > 0) {
           event.preventDefault()
-          editorStore.selectPart(null)
+          editorStore.clearPartSelection()
           return
         }
-        if (editorStore.activeTool === 'wire') {
+        if (editorStore.activeTool === 'wire' || editorStore.activeTool === 'hand') {
           event.preventDefault()
           editorStore.setActiveTool('select')
           return
@@ -166,67 +167,76 @@ export function useEditorShortcuts() {
       return
     }
 
-    // Duplicate selected part (Ctrl+D / Cmd+D), 2 cm to the side.
+    // Ctrl+A selects every part (the browser's own select-all is not wanted in the editor).
+    if (mod && !event.shiftKey && !event.altKey && key === 'a') {
+      event.preventDefault()
+      editorStore.selectAllParts(projectStore.project.parts.map((p) => p.id))
+      return
+    }
+
+    // Duplicate the selection (Ctrl+D / Cmd+D), 2 cm to the side, wires between the parts too.
     if (mod && !event.shiftKey && !event.altKey && key === 'd') {
       if (simStore.isEditingLocked) return
-      const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
-      if (selected) {
+      if (editorStore.selectedPartIds.length > 0) {
         event.preventDefault()
-        const payload = createDuplicatePartPayload({
-          source: selected,
-          existingParts: projectStore.project.parts,
-        })
-        projectStore.run('duplicate_part', payload)
-        editorStore.selectPart(payload.newId)
+        duplicateSelection(projectStore, editorStore)
       }
+      return
+    }
+
+    // Ctrl+C / Ctrl+V copy and paste the selection inside the app (one undo step).
+    if (mod && !event.shiftKey && !event.altKey && key === 'c') {
+      if (copySelection(projectStore, editorStore)) event.preventDefault()
+      return
+    }
+    if (mod && !event.shiftKey && !event.altKey && key === 'v') {
+      if (simStore.isEditingLocked) return
+      if (pasteClipboard(projectStore, editorStore)) event.preventDefault()
       return
     }
 
     if (mod || event.altKey) return
 
-    // F focuses the selected part; H goes to Home view (camera moves stay active while running!).
+    // F focuses the selection; Home goes to the Home view (camera moves stay active while running!).
     if (key === 'f') {
-      const selected = projectStore.project.parts.find((p) => p.id === editorStore.selectedPartId)
-      if (selected) {
+      const selected = projectStore.project.parts.filter((p) =>
+        editorStore.selectedPartIds.includes(p.id),
+      )
+      if (selected.length > 0) {
         event.preventDefault()
-        editorStore.requestCameraFocus([...selected.transform.position])
+        const n = selected.length
+        editorStore.requestCameraFocus([
+          selected.reduce((sum, p) => sum + p.transform.position[0], 0) / n,
+          selected.reduce((sum, p) => sum + p.transform.position[1], 0) / n,
+          selected.reduce((sum, p) => sum + p.transform.position[2], 0) / n,
+        ])
       }
       return
     }
 
-    if (key === 'h') {
+    if (event.key === 'Home') {
       event.preventDefault()
       editorStore.requestCameraHome()
       return
     }
 
-    // All remaining shortcuts mutate or switch editing tools — locked while running/paused.
+    // Tool shortcuts: H Hand, V Select, G Move, R Rotate (with a selection), W Wire. Hand and
+    // Select also work while running; the rest lock with the simulation.
+    const tool = resolveToolShortcut(event.key, {
+      typing: isEditableTarget(event.target),
+      mod,
+      alt: event.altKey,
+      locked: simStore.isEditingLocked,
+      hasSelection: editorStore.selectedPartIds.length > 0,
+    })
+    if (tool) {
+      event.preventDefault()
+      editorStore.setActiveTool(tool)
+      return
+    }
+
+    // All remaining shortcuts mutate — locked while running/paused.
     if (simStore.isEditingLocked) return
-
-    // Tool shortcuts: V Select, G Move, R Rotate (when a part is selected), W Wire.
-    if (key === 'v') {
-      event.preventDefault()
-      editorStore.setActiveTool('select')
-      return
-    }
-
-    if (key === 'g') {
-      event.preventDefault()
-      editorStore.setActiveTool('move')
-      return
-    }
-
-    if (key === 'r' && editorStore.selectedPartId !== null) {
-      event.preventDefault()
-      editorStore.setActiveTool('rotate')
-      return
-    }
-
-    if (key === 'w') {
-      event.preventDefault()
-      editorStore.setActiveTool('wire')
-      return
-    }
 
     if (event.key === 'Backspace' && editorStore.draftWire) {
       event.preventDefault()
@@ -242,11 +252,9 @@ export function useEditorShortcuts() {
         editorStore.selectWire(null)
         return
       }
-      if (editorStore.selectedPartId) {
+      if (editorStore.selectedPartIds.length > 0) {
         event.preventDefault()
-        const id = editorStore.selectedPartId
-        projectStore.run('remove_part', { id })
-        editorStore.selectPart(null)
+        deleteSelection(projectStore, editorStore)
         return
       }
       if (editorStore.selectedModelId) {

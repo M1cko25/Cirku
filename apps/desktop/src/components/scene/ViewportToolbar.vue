@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { MousePointer2, Move, RotateCw, Spline, Trash2, Undo2 } from '@lucide/vue'
+import { Hand, MousePointer2, Move, RotateCw, Spline, Trash2, Undo2 } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { deleteSelection } from '@/services/selectionCommands'
 import type { ViewportTool } from '@/types/layout'
 
 const props = withDefaults(
@@ -19,11 +20,20 @@ const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 
 const hasSelection = computed(
-  () => editorStore.selectedPartId !== null || editorStore.selectedWireId !== null,
+  () => editorStore.selectedPartIds.length > 0 || editorStore.selectedWireId !== null,
 )
 
+/** Hand and Select only look and pick, so they stay usable while the simulation runs. */
+function isToolLocked(tool: ViewportTool): boolean {
+  return props.locked && tool !== 'hand' && tool !== 'select'
+}
+
+function toolTooltip(tool: ViewportTool, label: string): string {
+  return isToolLocked(tool) ? 'Stop the simulation to edit' : label
+}
+
 function toolButtonClass(tool: ViewportTool): string {
-  if (props.locked) {
+  if (isToolLocked(tool)) {
     return 'inline-flex size-8 cursor-not-allowed items-center justify-center rounded-lg text-cirku-muted opacity-45'
   }
   return editorStore.activeTool === tool
@@ -32,7 +42,7 @@ function toolButtonClass(tool: ViewportTool): string {
 }
 
 function selectTool(tool: ViewportTool) {
-  if (props.locked) return
+  if (isToolLocked(tool)) return
   editorStore.setActiveTool(tool)
 }
 
@@ -44,10 +54,7 @@ function deleteSelected() {
     editorStore.selectWire(null)
     return
   }
-  if (!editorStore.selectedPartId) return
-  const id = editorStore.selectedPartId
-  projectStore.run('remove_part', { id })
-  editorStore.selectPart(null)
+  deleteSelection(projectStore, editorStore)
 }
 </script>
 
@@ -60,6 +67,24 @@ function deleteSelected() {
       locked ? 'opacity-80' : '',
     ]"
   >
+    <!-- Hand (H) -->
+    <Tooltip>
+      <TooltipTrigger as-child>
+        <span class="inline-flex">
+          <button
+            type="button"
+            aria-label="Hand"
+            :aria-pressed="editorStore.activeTool === 'hand'"
+            :class="toolButtonClass('hand')"
+            @click="selectTool('hand')"
+          >
+            <Hand class="size-4" />
+          </button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top"> Hand (H) </TooltipContent>
+    </Tooltip>
+
     <!-- Select (V) -->
     <Tooltip>
       <TooltipTrigger as-child>
@@ -67,8 +92,8 @@ function deleteSelected() {
           <button
             type="button"
             aria-label="Select"
-            :disabled="locked"
-            :aria-pressed="!locked && editorStore.activeTool === 'select'"
+            :disabled="isToolLocked('select')"
+            :aria-pressed="!isToolLocked('select') && editorStore.activeTool === 'select'"
             :class="toolButtonClass('select')"
             @click="selectTool('select')"
           >
@@ -77,7 +102,7 @@ function deleteSelected() {
         </span>
       </TooltipTrigger>
       <TooltipContent side="top">
-        {{ locked ? 'Stop the simulation to edit' : 'Select (V)' }}
+        {{ toolTooltip('select', 'Select (V)') }}
       </TooltipContent>
     </Tooltip>
 
@@ -88,8 +113,8 @@ function deleteSelected() {
           <button
             type="button"
             aria-label="Move"
-            :disabled="locked"
-            :aria-pressed="!locked && editorStore.activeTool === 'move'"
+            :disabled="isToolLocked('move')"
+            :aria-pressed="!isToolLocked('move') && editorStore.activeTool === 'move'"
             :class="toolButtonClass('move')"
             @click="selectTool('move')"
           >
@@ -98,7 +123,7 @@ function deleteSelected() {
         </span>
       </TooltipTrigger>
       <TooltipContent side="top">
-        {{ locked ? 'Stop the simulation to edit' : 'Move (G)' }}
+        {{ toolTooltip('move', 'Move (G)') }}
       </TooltipContent>
     </Tooltip>
 
@@ -109,8 +134,8 @@ function deleteSelected() {
           <button
             type="button"
             aria-label="Rotate"
-            :disabled="locked"
-            :aria-pressed="!locked && editorStore.activeTool === 'rotate'"
+            :disabled="isToolLocked('rotate')"
+            :aria-pressed="!isToolLocked('rotate') && editorStore.activeTool === 'rotate'"
             :class="toolButtonClass('rotate')"
             @click="selectTool('rotate')"
           >
@@ -119,7 +144,7 @@ function deleteSelected() {
         </span>
       </TooltipTrigger>
       <TooltipContent side="top">
-        {{ locked ? 'Stop the simulation to edit' : 'Rotate (R)' }}
+        {{ toolTooltip('rotate', 'Rotate (R)') }}
       </TooltipContent>
     </Tooltip>
 
@@ -130,8 +155,8 @@ function deleteSelected() {
           <button
             type="button"
             aria-label="Wire"
-            :disabled="locked"
-            :aria-pressed="!locked && editorStore.activeTool === 'wire'"
+            :disabled="isToolLocked('wire')"
+            :aria-pressed="!isToolLocked('wire') && editorStore.activeTool === 'wire'"
             :class="toolButtonClass('wire')"
             @click="selectTool('wire')"
           >
@@ -140,7 +165,7 @@ function deleteSelected() {
         </span>
       </TooltipTrigger>
       <TooltipContent side="top">
-        {{ locked ? 'Stop the simulation to edit' : 'Wire (W)' }}
+        {{ toolTooltip('wire', 'Wire (W)') }}
       </TooltipContent>
     </Tooltip>
 
