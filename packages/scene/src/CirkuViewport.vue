@@ -25,6 +25,7 @@ import type {
   ViewportWireItem,
 } from './camera'
 import type { PartTransform } from './placementMath'
+import type { ScreenRect, SelectMode } from './selectionMath'
 import type { ViewportSceneModelItem } from './modelSetupVisuals'
 import {
   computeDayNightLighting,
@@ -48,6 +49,7 @@ const props = withDefaults(
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId?: string | null
+    selectedPartIds?: readonly string[]
     selectedWireId?: string | null
     selectedModelId?: string | null
     highlightedPin?: ViewportPinHighlight | null
@@ -75,6 +77,7 @@ const props = withDefaults(
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedPartId: null,
+    selectedPartIds: () => [],
     selectedWireId: null,
     selectedModelId: null,
     highlightedPin: null,
@@ -94,6 +97,9 @@ const emit = defineEmits<{
   cameraChange: [pose: SceneCameraPose]
   cameraMoveStart: []
   selectPart: [id: string | null]
+  selectParts: [ids: string[], mode: SelectMode]
+  boxSelectRect: [rect: ScreenRect | null]
+  partsTransformCommit: [items: { id: string; transform: PartTransform }[]]
   selectWire: [id: string | null]
   selectModel: [id: string | null]
   modelTransformCommit: [id: string, transform: PartTransform]
@@ -185,6 +191,7 @@ defineExpose({
         :day-night="dayNight"
         :drawing-path-person-id="drawingPathPersonId"
         :selected-part-id="selectedPartId"
+        :selected-part-ids="selectedPartIds"
         :selected-wire-id="selectedWireId"
         :selected-model-id="selectedModelId"
         :highlighted-pin="highlightedPin"
@@ -201,6 +208,9 @@ defineExpose({
         @camera-change="emit('cameraChange', $event)"
         @camera-move-start="emit('cameraMoveStart')"
         @select-part="emit('selectPart', $event)"
+        @select-parts="(ids, mode) => emit('selectParts', ids, mode)"
+        @box-select-rect="emit('boxSelectRect', $event)"
+        @parts-transform-commit="emit('partsTransformCommit', $event)"
         @select-wire="emit('selectWire', $event)"
         @select-model="emit('selectModel', $event)"
         @model-transform-commit="(id, transform) => emit('modelTransformCommit', id, transform)"

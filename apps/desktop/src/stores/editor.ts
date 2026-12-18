@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { PinRef, Transform } from '@cirku/project-format'
-import { rotateYawStep, type Vec3 } from '@cirku/scene'
+import { combineSelection, rotateYawStep, type SelectMode, type Vec3 } from '@cirku/scene'
 import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
+import type { SelectionSnapshot } from '@/services/selectionActions'
 import type { PickedModelFile } from '@/services/modelImportService'
 import type {
   BottomTab,
@@ -38,7 +39,15 @@ export const useEditorStore = defineStore('editor', () => {
   const activeLeftTab = ref<LeftTab>(initial.activeLeftTab)
   const activeBottomTab = ref<BottomTab>(initial.activeBottomTab)
 
-  const selectedPartId = ref<string | null>(null)
+  /** Every selected part, in pick order (Viewport Tools v1, ADR-063). */
+  const selectedPartIds = ref<string[]>([])
+  /** The "active" part: last one picked; the Inspector and `selectedPartId` follow it. */
+  const activePartId = ref<string | null>(null)
+  /** The active part, so code written for a single selection keeps working. */
+  const selectedPartId = computed(() => activePartId.value)
+  /** Ctrl+C copy of parts and the wires between them (in-app, not the OS clipboard). */
+  const partClipboard = shallowRef<SelectionSnapshot | null>(null)
+  const partClipboardPastes = ref(0)
   const selectedWireId = ref<string | null>(null)
   const selectedModelId = ref<string | null>(null)
   const selectedZoneId = ref<string | null>(null)
@@ -157,25 +166,89 @@ export const useEditorStore = defineStore('editor', () => {
     persistLayout()
   }
 
-  function selectPart(id: string | null) {
-    selectedPartId.value = id
-    if (id !== null) {
+  function applyPartSelection(ids: string[], active: string | null) {
+    selectedPartIds.value = ids
+    activePartId.value = active
+    if (ids.length > 0) {
       selectedWireId.value = null
       selectedModelId.value = null
       highlightedNetId.value = null
     }
-    if (liveTransform.value && liveTransform.value.partId !== id) {
+    if (liveTransform.value && !ids.includes(liveTransform.value.partId)) {
       liveTransform.value = null
     }
-    if (hoveredPin.value && hoveredPin.value.partInstanceId !== id) {
+    if (hoveredPin.value && hoveredPin.value.partInstanceId !== active) {
       hoveredPin.value = null
     }
+  }
+
+  /** Select only this part (or clear with `null`). */
+  function selectPart(id: string | null) {
+    applyPartSelection(id === null ? [] : [id], id)
+  }
+
+  /** Replace the selection with `ids`; the active part is `active` or the last id. */
+  function setPartSelection(ids: readonly string[], active?: string | null) {
+    const unique = [...new Set(ids)]
+    const nextActive =
+      active !== undefined && active !== null && unique.includes(active)
+        ? active
+        : (unique[unique.length - 1] ?? null)
+    applyPartSelection(unique, nextActive)
+  }
+
+  /** Combine `ids` with the selection (add / remove / toggle / replace). */
+  function updatePartSelection(ids: readonly string[], mode: SelectMode) {
+    const next = combineSelection(selectedPartIds.value, ids, mode)
+    let active = activePartId.value
+    if (mode === 'add' || mode === 'toggle') {
+      const lastNew = [...ids]
+        .reverse()
+        .find((id) => next.includes(id) && !selectedPartIds.value.includes(id))
+      if (lastNew) active = lastNew
+    }
+    if (active === null || !next.includes(active)) active = next[next.length - 1] ?? null
+    applyPartSelection(next, active)
+  }
+
+  function addPartToSelection(id: string) {
+    updatePartSelection([id], 'add')
+  }
+
+  function removePartFromSelection(id: string) {
+    updatePartSelection([id], 'remove')
+  }
+
+  function togglePartSelection(id: string) {
+    updatePartSelection([id], 'toggle')
+  }
+
+  /** Select every id in `ids` (Ctrl+A); the active part stays if it is among them. */
+  function selectAllParts(ids: readonly string[]) {
+    setPartSelection(ids, activePartId.value)
+  }
+
+  function setPartClipboard(snapshot: SelectionSnapshot | null) {
+    partClipboard.value = snapshot
+    partClipboardPastes.value = 0
+  }
+
+  function notePartClipboardPasted() {
+    partClipboardPastes.value++
+  }
+
+  function clearPartSelection() {
+    applyPartSelection([], null)
+  }
+
+  function isPartSelected(id: string): boolean {
+    return selectedPartIds.value.includes(id)
   }
 
   function selectWire(id: string | null) {
     selectedWireId.value = id
     if (id !== null) {
-      selectedPartId.value = null
+      clearPartSelection()
       selectedModelId.value = null
       highlightedNetId.value = null
     }
@@ -184,7 +257,7 @@ export const useEditorStore = defineStore('editor', () => {
   function selectModel(id: string | null) {
     selectedModelId.value = id
     if (id !== null) {
-      selectedPartId.value = null
+      clearPartSelection()
       selectedWireId.value = null
       highlightedNetId.value = null
     }
@@ -343,7 +416,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedDashboardWidgetId.value = id
     // A selected part/wire would otherwise also react to Delete.
     if (id !== null) {
-      selectedPartId.value = null
+      clearPartSelection()
       selectedWireId.value = null
       selectedModelId.value = null
     }
@@ -524,6 +597,12 @@ export const useEditorStore = defineStore('editor', () => {
     activeLeftTab,
     activeBottomTab,
     selectedPartId,
+    selectedPartIds,
+    activePartId,
+    partClipboard,
+    partClipboardPastes,
+    setPartClipboard,
+    notePartClipboardPasted,
     selectedWireId,
     selectedModelId,
     selectedZoneId,
@@ -566,6 +645,14 @@ export const useEditorStore = defineStore('editor', () => {
     toggleBottomCollapsed,
     setBottomHeight,
     selectPart,
+    setPartSelection,
+    updatePartSelection,
+    addPartToSelection,
+    removePartFromSelection,
+    togglePartSelection,
+    selectAllParts,
+    clearPartSelection,
+    isPartSelected,
     selectWire,
     selectModel,
     openModelImport,

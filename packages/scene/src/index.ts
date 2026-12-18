@@ -200,3 +200,13 @@ export {
   type GraphicsLevel,
   type GraphicsProfile,
 } from './graphics'
+export {
+  boundsOfPoints,
+  boxSelectHits,
+  combineSelection,
+  rectFromCorners,
+  rectsIntersect,
+  selectModeFromModifiers,
+  type ScreenRect,
+  type SelectMode,
+} from './selectionMath'

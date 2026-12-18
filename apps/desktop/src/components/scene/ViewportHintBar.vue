@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hintForTool } from '@/components/scene/viewportHints'
 import { useEditorStore } from '@/stores/editor'
 
 const editorStore = useEditorStore()
@@ -15,7 +16,7 @@ const editorStore = useEditorStore()
       v-if="!editorStore.cameraHintDismissed"
       class="pointer-events-none rounded-full bg-cirku-inverse/90 px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-white shadow-sm select-none"
     >
-      Left-drag orbit · Right-drag pan · Scroll zoom · F focus
+      {{ hintForTool(editorStore.activeTool) }} · F focus
     </div>
   </Transition>
 </template>

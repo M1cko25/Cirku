@@ -5,6 +5,12 @@ import type { LeftTab } from '@/types/layout'
 
 const editorStore = useEditorStore()
 
+/** Every rail button has the same fixed width and centred text, so no label can spill over. */
+const BUTTON_CLASS =
+  'flex w-13 shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg py-2 transition-colors'
+const LABEL_CLASS =
+  'block w-full text-center text-[9.5px] leading-none font-semibold tracking-wide whitespace-nowrap uppercase'
+
 const items: { id: LeftTab; label: string; icon: typeof Cpu }[] = [
   { id: 'parts', label: 'Parts', icon: Cpu },
   { id: 'scene', label: 'Scene', icon: Box },
@@ -28,7 +34,7 @@ function isActive(tab: LeftTab): boolean {
       type="button"
       :aria-pressed="isActive(item.id)"
       :class="[
-        'flex w-11.5 flex-col items-center justify-center gap-1 rounded-lg py-2 transition-colors',
+        BUTTON_CLASS,
         isActive(item.id)
           ? 'bg-brand-subtle text-brand'
           : 'text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
@@ -36,16 +42,15 @@ function isActive(tab: LeftTab): boolean {
       @click="editorStore.selectLeftTab(item.id)"
     >
       <component :is="item.icon" class="size-4.5" :stroke-width="1.8" />
-      <span class="text-[9.5px] font-semibold uppercase tracking-wider leading-none">
-        {{ item.label }}
-      </span>
+      <span :class="LABEL_CLASS">{{ item.label }}</span>
     </button>
     <button
       type="button"
       data-testid="rail-assistant"
       :aria-pressed="editorStore.assistantOpen"
+      aria-label="Assistant"
       :class="[
-        'flex w-11.5 flex-col items-center justify-center gap-1 rounded-lg py-2 transition-colors',
+        BUTTON_CLASS,
         editorStore.assistantOpen
           ? 'bg-brand-subtle text-brand'
           : 'text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
@@ -53,9 +58,7 @@ function isActive(tab: LeftTab): boolean {
       @click="editorStore.toggleAssistant()"
     >
       <Sparkles class="size-4.5" :stroke-width="1.8" />
-      <span class="text-[9.5px] font-semibold uppercase tracking-wider leading-none"
-        >Assistant</span
-      >
+      <span :class="LABEL_CLASS">AI</span>
     </button>
   </nav>
 </template>

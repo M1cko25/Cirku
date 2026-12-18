@@ -14,7 +14,7 @@ export type ViewportCameraRequest =
   | { kind: 'focus'; target: Vec3; seq: number }
   | { kind: 'home'; seq: number }
 
-export type ViewportToolMode = 'select' | 'move' | 'rotate' | 'wire'
+export type ViewportToolMode = 'hand' | 'select' | 'move' | 'rotate' | 'wire'
 
 export type WireVisualStyle = 'curved' | 'straight' | 'bent'
 

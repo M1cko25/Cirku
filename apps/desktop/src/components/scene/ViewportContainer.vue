@@ -5,6 +5,8 @@ import {
   detectModelFormat,
   type PartTransform,
   type SceneCameraPose,
+  type ScreenRect,
+  type SelectMode,
   type Vec3,
   type ViewportDayNightState,
   type ViewportPartItem,
@@ -25,6 +27,7 @@ import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
+import { buildMoveSteps } from '@/services/selectionActions'
 import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   buildProjectNetsSummary,
@@ -373,6 +376,23 @@ function onPartTransformEnd() {
   editorStore.clearLiveTransform()
 }
 
+/** Move or Rotate of several parts: ONE batch, so one Ctrl+Z undoes the whole group. */
+function onPartsTransformCommit(items: { id: string; transform: PartTransform }[]) {
+  projectStore.run('batch', { steps: buildMoveSteps(items) })
+  editorStore.clearLiveTransform()
+}
+
+const boxRect = ref<ScreenRect | null>(null)
+
+function onBoxSelectRect(rect: ScreenRect | null) {
+  boxRect.value = rect
+}
+
+function onSelectParts(ids: string[], mode: SelectMode) {
+  // A box on empty space with nothing inside leaves the selection alone unless it replaces it.
+  editorStore.updatePartSelection(ids, mode)
+}
+
 function onPlacingPoseChange(pose: { position: Vec3; yawRad: number } | null) {
   editorStore.setPlacingLandingPose(pose)
 }
@@ -515,6 +535,7 @@ watch(
         :day-night="viewportDayNight"
         :drawing-path-person-id="editorStore.drawingPathPersonId"
         :selected-part-id="editorStore.selectedPartId"
+        :selected-part-ids="editorStore.selectedPartIds"
         :selected-wire-id="editorStore.selectedWireId"
         :selected-model-id="editorStore.selectedModelId"
         :highlighted-pin="editorStore.hoveredPin"
@@ -530,6 +551,9 @@ watch(
         @camera-change="onCameraChange"
         @camera-move-start="editorStore.dismissCameraHint()"
         @select-part="editorStore.selectPart"
+        @select-parts="onSelectParts"
+        @box-select-rect="onBoxSelectRect"
+        @parts-transform-commit="onPartsTransformCommit"
         @select-wire="editorStore.selectWire"
         @select-model="editorStore.selectModel"
         @model-transform-commit="onModelTransformCommit"
@@ -553,6 +577,19 @@ watch(
         @person-waypoint-move="onPersonWaypointMove"
         @person-waypoint-delete="onPersonWaypointDelete"
         @fps="onFps"
+      />
+
+      <!-- Selection box while dragging on empty space (Select tool) -->
+      <div
+        v-if="boxRect"
+        data-testid="selection-box"
+        class="pointer-events-none absolute z-20 border border-brand bg-brand/10"
+        :style="{
+          left: `${boxRect.x}px`,
+          top: `${boxRect.y}px`,
+          width: `${boxRect.width}px`,
+          height: `${boxRect.height}px`,
+        }"
       />
 
       <!-- Live floating pin change badges (2.5, 04-running-serial.png) -->
