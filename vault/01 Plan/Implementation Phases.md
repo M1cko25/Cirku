@@ -195,10 +195,12 @@ From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent G
 - [x] 6.4 Electrical rule checks run on every AI change; warnings fed back to the model. *Done 2026-12-17, ADR-059.*
 - [x] 6.5 **Local MCP server:** `cirku-mcp` sidecar (stdio) exposing Inspect, Build, Run, Observe tools, talking to the running app over a local socket with a per-session token; scoped to the open project; read-only vs read-write; rate limits on compile/run; "Connect an AI" screen with config for Claude Desktop and Claude Code. *Done 2026-12-17, ADR-060: `cirku mcp` (same exe, no window) + loopback socket with a per-session token; branch `phase-6/mcp`.*
 - [x] 6.6 Every AI action stored as a project version with author `ai`; one-click undo. *Done 2026-12-17, ADR-059 (cloud versions marked " · AI edit"; no column).*
-- [ ] 6.7 Eval: an outside AI builds the smart-room template from a one-paragraph prompt via MCP.
+- [x] 6.7 Eval: an outside AI builds the smart-room template from a one-paragraph prompt via MCP. (Mico tested an outside AI over MCP on 2026-12-17: "its good".)
 - [x] 6.8 Custom-part commands for the assistant and MCP: `get_part_spec_schema`, `create_custom_part`, `validate_custom_part`, `preview_custom_part`, `save_custom_part_local`, `upload_custom_part`. Eval: an AI makes a gizDuino from its datasheet and runs Blink on it. Done 2026-12-17 headless with a scripted fake model (ADR-061, ADR-062); not tried with a real model or datasheet.
 
 **Exit gate:** Explain + Suggest work in-app; Claude Desktop or Claude Code connected over local MCP builds and runs a working project.
+
+**Phase 6 closed 2026-12-17** (PRs 35–41). Follow-up UI polish: [[Viewport Tools v1]].
 
 ## Phase 7 — MVP polish and desktop launch
 - [ ] 7.1 Three templates: smart room, greenhouse, parking sensor (each with firmware, environment, dashboard); one uses a Pi gateway.

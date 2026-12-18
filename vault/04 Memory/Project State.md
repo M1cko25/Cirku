@@ -7,9 +7,12 @@ updated: 2026-12-17
 > Overwrite this page at the end of every session (see [[end-session-handoff]]).
 
 ## Current phase
-**Phase 5 — Networked IoT and Linux boards: all steps 5.1–5.11 done** on branch `phase-5/screens` (pushed; contains `phase-5/engine`, merged to `main` as PR #27). **The Phase 5 exit gate passes in the desktop app** (live dashboard) and headless. Waiting for Mico's review of `phase-5/screens`. Phase 4 is complete (PRs #19–#25).
+**Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-17 — Claude (Opus 5.5), thread Claude (coordinator of the Orca bots): ran Phase 6 end to end with the new roles (Joshua codes in fresh Sonnet chats, Andrei runs the full tests); fixed the ESP8266 `-I`/`-D` compile bug and the Connect an AI dialog (text wrap; "Open file location" finds the Microsoft Store build of Claude Desktop under `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, and shows errors). Wrote [[Viewport Tools v1]] (Blender-style Hand/Select/Move/Rotate tools, box multi-select, "AI" rail label) on branch `plan/viewport-tools`; **Mico will review it tomorrow, do not build before Mico approves.**
+
+Before that:
 2026-12-17 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 6 step 6.8 done** (AI-made custom parts + section C), ADR-061/062, branch `phase-6/ai-parts`. Six new project-api commands (`get_part_spec_schema`, `create_custom_part`, `validate_custom_part`, `preview_custom_part`, `save_custom_part_local`, `upload_custom_part`); headless PNG preview; assistant Suggest mode takes a dropped PDF datasheet, shows a turntable preview with pin labels on the card, Apply saves to My parts (Undo removes it); upload only opens My parts, the user clicks. Eval passes headless with a scripted model (gizDuino as an Uno twin, Blink toggles L13). Not tried in the app, with the real API or a real datasheet. Next in Phase 6: 6.7 (eval via MCP). Details in [[Handoff Log]].
 
 Before that:
@@ -36,8 +39,8 @@ Before that:
 - **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Mico: review `phase-5/screens` (open a PR to `main`). In Settings → Compilers, Mico can remove the old "ESP32 Boards" core (7.47 GB on this PC).
-2. Phase 6 per [[Implementation Phases]]: 6.0 done (`phase-6/uno-speed`); 6.1 on `phase-6/project-api`.
+1. Mico: approve [[Viewport Tools v1]] (branch `plan/viewport-tools`, not merged yet). Then Joshua builds it (fresh Sonnet chat), Andrei tests, Claude checks it in the app.
+2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]].
 
 ## Settled for Phase 5 (coordinator, 2026-12-17)
 - Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
