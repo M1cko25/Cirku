@@ -144,7 +144,12 @@ fn included_headers(text: &str) -> Vec<String> {
 
 fn files_in(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = fs::read_dir(dir)
-        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect()
+        })
         .unwrap_or_default();
     files.sort();
     files
@@ -157,7 +162,12 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
 pub fn collect_libraries(libs_dir: &Path, source: &str) -> LibraryBuild {
     let mut by_header: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut lib_dirs: Vec<PathBuf> = fs::read_dir(libs_dir)
-        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect()
+        })
         .unwrap_or_default();
     lib_dirs.sort();
     for lib in lib_dirs {
@@ -169,7 +179,11 @@ pub fn collect_libraries(libs_dir: &Path, source: &str) -> LibraryBuild {
         for file in files_in(&inc) {
             let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
             if ext.eq_ignore_ascii_case("h") || ext.eq_ignore_ascii_case("hpp") {
-                let name = file.file_name().unwrap_or_default().to_string_lossy().to_string();
+                let name = file
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 by_header.entry(name).or_insert_with(|| inc.clone());
             }
         }
@@ -179,7 +193,9 @@ pub fn collect_libraries(libs_dir: &Path, source: &str) -> LibraryBuild {
     let mut sources: BTreeSet<PathBuf> = BTreeSet::new();
     let mut queue = included_headers(source);
     while let Some(header) = queue.pop() {
-        let Some(inc) = by_header.get(&header) else { continue };
+        let Some(inc) = by_header.get(&header) else {
+            continue;
+        };
         if !seen.insert(header.clone()) {
             continue;
         }
@@ -288,7 +304,12 @@ fn hal_build_hash(
     for dir in &libs.include_dirs {
         for file in files_in(dir) {
             hasher.update(b"\0lib\0");
-            hasher.update(file.file_name().unwrap_or_default().to_string_lossy().as_bytes());
+            hasher.update(
+                file.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .as_bytes(),
+            );
             hasher.update(b"\0");
             hasher.update(fs::read(&file).unwrap_or_default());
         }
@@ -405,7 +426,13 @@ pub async fn compile_esp32_hal_sketch(
     fs::write(&sketch_cpp, assemble_sketch_cpp(&source, &sketch_file))
         .map_err(|e| format!("Failed to write the sketch: {e}"))?;
 
-    let args = zig_compile_args(&hal_dir, &sketch_cpp, &out_wasm, is_esp8266_fqbn(&fqbn), &libs);
+    let args = zig_compile_args(
+        &hal_dir,
+        &sketch_cpp,
+        &out_wasm,
+        is_esp8266_fqbn(&fqbn),
+        &libs,
+    );
     let cwd = build_root.clone();
     let output = tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = Command::new(&zig_exe);
@@ -589,7 +616,10 @@ mod tests {
         assert!(sources.contains(&"Adafruit_I2CDevice.cpp".to_string()));
         // The SPI TFT base class of GFX is never included, so it is not built.
         assert!(!sources.contains(&"Adafruit_SPITFT.cpp".to_string()));
-        assert_eq!(collect_libraries(&libs, "void setup() {}"), LibraryBuild::default());
+        assert_eq!(
+            collect_libraries(&libs, "void setup() {}"),
+            LibraryBuild::default()
+        );
     }
 
     #[test]
@@ -622,7 +652,13 @@ mod tests {
         let _ = fs::remove_file(&out);
         fs::write(&cpp, assemble_sketch_cpp(&source, "hal-mqtt.ino")).unwrap();
         let status = Command::new(zig)
-            .args(zig_compile_args(&hal, &cpp, &out, false, &LibraryBuild::default()))
+            .args(zig_compile_args(
+                &hal,
+                &cpp,
+                &out,
+                false,
+                &LibraryBuild::default(),
+            ))
             .env("ZIG_GLOBAL_CACHE_DIR", work.join("zig-cache"))
             .env("ZIG_LOCAL_CACHE_DIR", work.join("zig-cache"))
             .status()
