@@ -18,7 +18,12 @@ export {
   type AvrI2cSlaveHandler,
   type AvrPinCycleListener,
 } from './avr/AvrEmulator'
-export { AvrPartRuntimeBridge, type AvrPartRuntimeBridgeOptions } from './avr/partBridge'
+export {
+  AvrPartRuntimeBridge,
+  type AvrPartRuntimeBridgeOptions,
+  type BridgeUserInputs,
+} from './avr/partBridge'
+export { NullMcuEmulator } from './nullEmulator'
 export {
   createAvrSimDevice,
   createAvrWorkerSimDevice,

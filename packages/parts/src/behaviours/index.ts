@@ -3,11 +3,13 @@ import { buzzerBehaviour } from './buzzer'
 import { dcMotorBehaviour } from './dcMotor'
 import { dhtBehaviour } from './dht'
 import { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
+import { l298nBehaviour } from './l298n'
 import { ldrBehaviour } from './ldr'
 import { neoPixelBehaviour } from './neopixel'
 import { oledSsd1306Behaviour } from './oled'
 import { pirBehaviour } from './pir'
 import { relayBehaviour } from './relay'
+import { rgbLedBehaviour } from './rgbLed'
 import { seg7OneDigitBehaviour } from './seg7'
 import { servoBehaviour } from './servo'
 import { soilBehaviour } from './soil'
@@ -20,7 +22,9 @@ export { buzzerBehaviour } from './buzzer'
 export { dcMotorBehaviour, voltageAcross } from './dcMotor'
 export { isSupplied, pinDrive, type PinDrive } from './electrical'
 export { Hd44780, lcdGlyphRows, lcdRowsText } from './hd44780'
+export { l298nBehaviour } from './l298n'
 export { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
+export { rgbLedBehaviour } from './rgbLed'
 export { SEG7_SEGMENT_PINS, seg7OneDigitBehaviour } from './seg7'
 export { solenoidBehaviour } from './solenoid'
 export { Tm1637Decoder, tm1637Behaviour, type Tm1637State } from './tm1637'
@@ -75,6 +79,8 @@ export const BUILTIN_ACTUATOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   dcMotorBehaviour,
   bjtSwitchBehaviour,
   mosfetSwitchBehaviour,
+  l298nBehaviour,
+  rgbLedBehaviour,
 ]
 
 export const BUILTIN_PART_BEHAVIOURS: readonly PartBehaviourModule[] = [

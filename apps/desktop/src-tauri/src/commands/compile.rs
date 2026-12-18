@@ -400,7 +400,7 @@ pub(crate) fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
 }
 
-fn find_bundled_arduino_libraries(app: &AppHandle) -> Option<PathBuf> {
+pub(crate) fn find_bundled_arduino_libraries(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(res_dir) = app.path().resource_dir() {
         let candidate = strip_verbatim_prefix(res_dir.join("arduino-libraries"));
         if candidate.is_dir() {

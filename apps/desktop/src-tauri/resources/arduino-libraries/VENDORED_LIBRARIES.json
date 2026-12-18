@@ -103,6 +103,17 @@
       "url": "https://github.com/arduino-libraries/LiquidCrystal",
       "gpl3Compatible": true,
       "note": "Written for Cirku from the LGPL Arduino LiquidCrystal library with the API of the common LiquidCrystal_I2C; the popular upstream copies have no licence and are not bundled."
+    },
+    {
+      "dir": "Adafruit_NeoPixel",
+      "name": "Adafruit NeoPixel",
+      "version": "1.12.5",
+      "author": "Adafruit",
+      "license": "LGPL-3.0-only",
+      "licenseFile": "COPYING",
+      "url": "https://github.com/adafruit/Adafruit_NeoPixel",
+      "gpl3Compatible": true,
+      "note": "LGPL-3.0 can be used under GPL-3.0. 1.16.0 does not build on the bundled arduino-pico 3.9.5 core (needs a newer pico-sdk), 1.12.5 does. Added so NeoPixel sketches compile offline (output parts audit, ADR-067)."
     }
   ]
 }

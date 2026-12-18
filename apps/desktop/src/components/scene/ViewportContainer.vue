@@ -27,6 +27,7 @@ import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
+import { viewportLiveState } from '@/services/viewportVisuals'
 import { buildMoveSteps } from '@/services/selectionActions'
 import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
@@ -87,51 +88,7 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       ledColor: typeof rawColor === 'string' ? rawColor : undefined,
       ledBrightness: simStore.ledBrightnessByPartId[part.id] ?? 0,
       boardLeds: simStore.boardLedsByPartId[part.id],
-      servoAngleDeg: visual?.kind === 'servo' ? visual.angleDeg : undefined,
-      relayState:
-        visual?.kind === 'relay'
-          ? { powered: simStore.isLive, energized: visual.energized }
-          : undefined,
-      oledState:
-        visual?.kind === 'oled'
-          ? {
-              width: visual.width,
-              height: visual.height,
-              framebuffer: visual.framebuffer,
-              displayOn: visual.displayOn,
-              inverted: visual.inverted,
-            }
-          : undefined,
-      seg7State:
-        visual?.kind === 'seg7'
-          ? {
-              segments: visual.segments,
-              colon: visual.colon,
-              brightness: visual.brightness,
-              on: visual.on,
-            }
-          : undefined,
-      lcdState:
-        visual?.kind === 'lcd'
-          ? {
-              cols: visual.cols,
-              rows: visual.rows,
-              chars: visual.chars,
-              cgram: visual.cgram,
-              displayOn: visual.displayOn,
-              cursorOn: visual.cursorOn,
-              blinkOn: visual.blinkOn,
-              cursor: visual.cursor,
-              backlight: visual.backlight,
-              backlightColor: visual.backlightColor,
-            }
-          : undefined,
-      motorState: visual?.kind === 'motor' ? { speed: visual.speed } : undefined,
-      solenoidState: visual?.kind === 'solenoid' ? { position: visual.position } : undefined,
-      neoPixelState:
-        visual?.kind === 'neopixel'
-          ? { pixelsRgb: visual.pixelsRgb, pixelCount: visual.pixelCount }
-          : undefined,
+      ...viewportLiveState(visual, simStore.isLive),
       pressed: simStore.pressedButtonIds.has(part.id),
       potRatio: simStore.getPotRatio(part.id),
       benchSupply: isBenchSupplyManifest(getEffectiveManifestCatalog().get(part.partId))

@@ -3,9 +3,14 @@
 #pragma once
 #include <Arduino.h>
 
+#ifndef I2C_BUFFER_LENGTH
+#define I2C_BUFFER_LENGTH 128
+#endif
+
 class TwoWire : public Stream {
 public:
   bool begin(int sda = -1, int scl = -1, uint32_t frequency = 0) { return true; }
+  void end() {}
   void setClock(uint32_t) {}
   void beginTransmission(uint8_t address) {
     addr_ = address;

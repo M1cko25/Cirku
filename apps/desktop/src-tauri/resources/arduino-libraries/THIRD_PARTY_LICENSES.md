@@ -13,6 +13,7 @@ Cirku bundles the following open-source Arduino libraries for offline compilatio
 | LiquidCrystal | 1.0.7 | LGPL-2.1-or-later | https://github.com/arduino-libraries/LiquidCrystal |
 | Stepper | 1.1.3 | LGPL-2.1-or-later | https://github.com/arduino-libraries/Stepper |
 | TM1637 | 1.2.0 | LGPL-2.1-or-later (source headers; the LICENSE file is the LGPL-3.0 text) | https://github.com/avishorp/TM1637 |
+| Adafruit NeoPixel | 1.12.5 | LGPL-3.0-only | https://github.com/adafruit/Adafruit_NeoPixel |
 | LiquidCrystal_I2C (Cirku) | 1.1.4-cirku1 | LGPL-2.1-or-later | derived from https://github.com/arduino-libraries/LiquidCrystal |
 
 Each library subdirectory retains its original upstream `license.txt` / `LICENSE` file and `library.properties`. LiquidCrystal and Stepper ship no separate licence file; their licence text is in their `README.adoc` and source headers (LGPL-2.1 or later, which may be used under GPL-3.0).

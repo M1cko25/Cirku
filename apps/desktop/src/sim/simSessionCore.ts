@@ -5,6 +5,7 @@ import {
   ESP32_HAL_PROFILE,
   ESP8266_HAL_PROFILE,
   GuestEmulator,
+  NullMcuEmulator,
   PI_TIER1_PROFILE,
   Rp2040Emulator,
   type AvrCoreLoop,
@@ -166,6 +167,12 @@ export class SimSessionCore {
   /** Display names for network nodes (board / router part names) in the packet inspector. */
   readonly #nodeNames = new Map<string, string>()
   readonly #bridges: AvrPartRuntimeBridge[] = []
+  /** Board id each bridge belongs to (`null`: the board-less bridge). */
+  readonly #bridgeBoardIds: (string | null)[] = []
+  /** Sum of the bridges' `dynamicVersion`s at the last solve (relay / transistor / L298N changes). */
+  #bridgeVersionSeen = 0
+  /** Bumped when a button, pot or bench supply changes; the bridges solve with the same inputs. */
+  #userInputsVersion = 0
   readonly #pinStates = new Map<string, PinStateRecord>()
   readonly #partPinIdCache = new Map<string, readonly string[]>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
@@ -261,20 +268,61 @@ export class SimSessionCore {
         world: this.world,
         registry,
         seed: config.seed,
+        userInputs: this.#bridgeUserInputs,
       })
-      this.#bridges.push(bridge)
-      this.scheduler.registerAfterSliceHook({
-        id: `part-bridge-${board.id}`,
-        onAfterSlice(ctx) {
-          bridge.afterSlice(ctx.endNs, ctx.durationNs)
-        },
-      })
+      this.#addBridge(bridge, board.id)
+    }
+
+    // Parts that need no microcontroller (a battery or bench supply with a fan, motor, LED, relay or
+    // L298N) still react: they get a bridge on a board that is not there.
+    if (config.boards.length === 0 && hasInteractiveParts) {
+      this.#addBridge(
+        new AvrPartRuntimeBridge({
+          emulator: new NullMcuEmulator(),
+          boardPartInstanceId: NullMcuEmulator.DEVICE_ID,
+          parts: config.parts,
+          wires: config.wires,
+          catalog: this.#catalog,
+          contacts: config.contacts,
+          world: this.world,
+          registry,
+          seed: config.seed,
+          userInputs: this.#bridgeUserInputs,
+        }),
+        null,
+      )
     }
 
     this.#solved = this.#solve()
     this.#solvedVersion = this.#inputsVersion
     this.#syncExternalInputsToBoards(this.#solved)
     this.#buildUartLinks(config)
+  }
+
+  readonly #bridgeUserInputs = () => ({
+    version: this.#userInputsVersion,
+    pressedButtons: this.#pressedButtons,
+    potRatios: this.#potRatios,
+    benchSupplies: this.#benchSupplies,
+  })
+
+  #addBridge(bridge: AvrPartRuntimeBridge, boardId: string | null): void {
+    this.#bridges.push(bridge)
+    this.#bridgeBoardIds.push(boardId)
+    this.scheduler.registerAfterSliceHook({
+      id: `part-bridge-${boardId ?? 'none'}`,
+      onAfterSlice: (ctx) => {
+        bridge.afterSlice(ctx.endNs, ctx.durationNs)
+        // A relay, transistor or L298N changed what it connects or drives: the session's own solve
+        // (LEDs, pin readings, ADC feed) must include it too.
+        let version = 0
+        for (const b of this.#bridges) version += b.dynamicVersion
+        if (version !== this.#bridgeVersionSeen) {
+          this.#bridgeVersionSeen = version
+          this.#inputsVersion++
+        }
+      },
+    })
   }
 
   /** Board-to-board serial wires, from the first solve's nets (wiring is fixed while running). */
@@ -343,6 +391,7 @@ export class SimSessionCore {
 
   setButtonPressed(partInstanceId: string, pressed: boolean): void {
     this.#inputsVersion++
+    this.#userInputsVersion++
     if (pressed) this.#pressedButtons.add(partInstanceId)
     else this.#pressedButtons.delete(partInstanceId)
     this.recompute()
@@ -350,12 +399,14 @@ export class SimSessionCore {
 
   setPotRatio(partInstanceId: string, ratio: number): void {
     this.#inputsVersion++
+    this.#userInputsVersion++
     this.#potRatios = { ...this.#potRatios, [partInstanceId]: ratio }
     this.recompute()
   }
 
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): void {
     this.#inputsVersion++
+    this.#userInputsVersion++
     this.#benchSupplies = { ...this.#benchSupplies, [partInstanceId]: settings }
     this.recompute()
   }
@@ -633,6 +684,12 @@ export class SimSessionCore {
     })
     bus.on('pwm:change', (ev) => {
       this.#inputsVersion++
+      // The parts next to the board see the PWM too (motors, RGB LEDs, buzzers, transistor bases).
+      this.#bridges.forEach((bridge, i) => {
+        if (this.#bridgeBoardIds[i] === ev.deviceId) {
+          bridge.setBoardPwm(ev.pinId, ev.duty, ev.frequencyHz ?? 0)
+        }
+      })
       for (const pinId of this.#partPinIds(ev.deviceId, ev.pinId)) {
         const key = makePinKey(ev.deviceId, pinId)
         const prev = this.#pinStates.get(key)
@@ -676,10 +733,17 @@ export class SimSessionCore {
         pwmDuty: rec.pwmDuty,
       })
     }
+    // What the parts do to the circuit: a relay or a transistor closing a path, an L298N driving
+    // its outputs. Without them the LEDs behind a switch never light.
+    const contacts = [...this.#config.contacts]
+    for (const bridge of this.#bridges) {
+      contacts.push(...bridge.getDynamicContacts())
+      pinDrivers.push(...bridge.getPartPinDrives())
+    }
     return solveCircuit({
       parts: this.#config.parts,
       wires: this.#config.wires,
-      contacts: this.#config.contacts,
+      contacts,
       catalog: this.#catalog,
       pinDrivers,
       pressedButtons: this.#pressedButtons,

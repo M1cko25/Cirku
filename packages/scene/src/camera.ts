@@ -93,6 +93,20 @@ export interface ViewportMotorVisualState {
   speed: number
 }
 
+/** RGB LED die brightness in `[0, 1]` per colour. */
+export interface ViewportRgbVisualState {
+  r: number
+  g: number
+  b: number
+}
+
+/** Buzzer sounding state (rings above the part while it sounds). */
+export interface ViewportBuzzerVisualState {
+  active: boolean
+  volume: number
+  frequencyHz: number
+}
+
 /** Solenoid latch travel in `[0, 1]` (0 = extended, 1 = fully retracted). */
 export interface ViewportSolenoidVisualState {
   position: number
@@ -160,6 +174,10 @@ export interface ViewportPartItem {
   lcdState?: ViewportLcdVisualState
   /** Runtime fan / motor speed. */
   motorState?: ViewportMotorVisualState
+  /** Runtime RGB LED die brightness. */
+  rgbState?: ViewportRgbVisualState
+  /** Runtime buzzer state. */
+  buzzerState?: ViewportBuzzerVisualState
   /** Runtime solenoid latch position. */
   solenoidState?: ViewportSolenoidVisualState
   /** Runtime NeoPixel per-pixel RGB buffer. */

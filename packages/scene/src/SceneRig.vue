@@ -38,6 +38,8 @@ import {
   type ViewportNeoPixelVisualState,
   type ViewportLcdVisualState,
   type ViewportMotorVisualState,
+  type ViewportBuzzerVisualState,
+  type ViewportRgbVisualState,
   type ViewportOledVisualState,
   type ViewportSeg7VisualState,
   type ViewportSolenoidVisualState,
@@ -103,6 +105,8 @@ import {
   applyLedGlow,
   applyLedLensTint,
   applyNeoPixelColors,
+  applyRgbLed,
+  applySoundRings,
   applyLcdScreen,
   applyMotorAngle,
   applyOledScreen,
@@ -312,6 +316,8 @@ interface PlacedPartEntry {
   seg7State?: ViewportSeg7VisualState
   lcdState?: ViewportLcdVisualState
   motorState?: ViewportMotorVisualState
+  rgbState?: ViewportRgbVisualState
+  buzzerState?: ViewportBuzzerVisualState
   /** Accumulated rotor angle in radians (visual only; advanced every frame while spinning). */
   motorAngle: number
   solenoidState?: ViewportSolenoidVisualState
@@ -1313,17 +1319,22 @@ function applyLiveStates(entry: PlacedPartEntry, content: Group): void {
     applyLcdScreen(content, entry.lcdState, entry.overrideMaterials, entry.ownedTextures)
   }
   if (entry.solenoidState) applySolenoidLatch(content, entry.solenoidState.position)
-  if (entry.motorState) applyMotorAngle(content, entry.motorAngle)
+  if (entry.motorState) applyMotorAngle(content, entry.motorAngle, entry.motorState.speed)
+  if (entry.rgbState) applyRgbLed(content, entry.rgbState, entry.overrideMaterials)
 }
 
 /** Advance every spinning part's rotor by `dtS` seconds at its current speed. */
+let animClockS = 0
 function spinMotors(dtS: number): void {
   if (dtS <= 0) return
+  animClockS += dtS
   for (const entry of partEntries.values()) {
+    if (!entry.content || entry.contentOwned) continue
+    if (entry.buzzerState) applySoundRings(entry.content, entry.buzzerState, animClockS)
     const speed = entry.motorState?.speed ?? 0
-    if (speed === 0 || !entry.content || entry.contentOwned) continue
+    if (speed === 0) continue
     entry.motorAngle = (entry.motorAngle + speed * MOTOR_FULL_SPEED_RAD_PER_S * dtS) % (Math.PI * 2)
-    applyMotorAngle(entry.content, entry.motorAngle)
+    applyMotorAngle(entry.content, entry.motorAngle, speed)
   }
 }
 
@@ -1444,6 +1455,8 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         seg7State: part.seg7State,
         lcdState: part.lcdState,
         motorState: part.motorState,
+        rgbState: part.rgbState,
+        buzzerState: part.buzzerState,
         motorAngle: 0,
         solenoidState: part.solenoidState,
         neoPixelState: part.neoPixelState,
@@ -1573,6 +1586,20 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           if (entry.content && !entry.contentOwned) applyLiveStates(entry, entry.content)
         }
         entry.motorState = part.motorState
+        if (entry.buzzerState && !part.buzzerState && entry.content && !entry.contentOwned) {
+          applySoundRings(entry.content, undefined, 0) // the run ended: hide the rings
+        }
+        entry.buzzerState = part.buzzerState
+        if (
+          entry.rgbState?.r !== part.rgbState?.r ||
+          entry.rgbState?.g !== part.rgbState?.g ||
+          entry.rgbState?.b !== part.rgbState?.b
+        ) {
+          entry.rgbState = part.rgbState
+          if (entry.content && !entry.contentOwned) {
+            applyRgbLed(entry.content, part.rgbState, entry.overrideMaterials)
+          }
+        }
         if (entry.neoPixelState !== part.neoPixelState) {
           entry.neoPixelState = part.neoPixelState
           if (entry.content && !entry.contentOwned) {

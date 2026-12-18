@@ -14,7 +14,15 @@
 // (`apps/desktop/src-tauri/src/commands/esp32_hal.rs`); keep the two in step.
 // SPDX-License-Identifier: GPL-3.0-only
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,6 +38,17 @@ const BUNDLED_ZIG = join(
   'resources',
   'zig',
   process.platform === 'win32' ? 'zig.exe' : 'zig',
+)
+
+const BUNDLED_LIBRARIES = join(
+  HAL,
+  '..',
+  '..',
+  'apps',
+  'desktop',
+  'src-tauri',
+  'resources',
+  'arduino-libraries',
 )
 
 /** The compiler as `[executable, ...leading args]`. */
@@ -68,11 +87,65 @@ export function addPrototypes(source) {
   return { head, prototypes, tail, tailLine: at + 1 }
 }
 
+/** Header names a source text includes (`#include <X.h>` / `"X.h"`), without directories. */
+function includedHeaders(text) {
+  return [...text.matchAll(/^\s*#\s*include\s*[<"]([^>"]+)[>"]/gm)].map((m) => basename(m[1]))
+}
+
+/**
+ * Bundled Arduino libraries (`apps/desktop/src-tauri/resources/arduino-libraries`) a sketch uses:
+ * the libraries that own a header the sketch includes, then the ones their sources include, as
+ * Arduino's builder finds them. Returns the include dirs and the `.cpp` files to compile (the top
+ * level of each library's `src`, or of the library when it has no `src`), but only the `X.cpp`
+ * whose `X.h` was reached (the SPI TFT base class next to Adafruit GFX is never included by the
+ * SSD1306, so it is not built). Mirrors
+ * `collect_libraries` in esp32_hal.rs; keep the two in step.
+ */
+export function collectLibraries(source, librariesDir) {
+  if (!librariesDir || !existsSync(librariesDir)) return { includeDirs: [], sources: [] }
+  const byHeader = new Map()
+  const files = (dir) =>
+    readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => e.name)
+      .sort()
+  for (const lib of readdirSync(librariesDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort()) {
+    const root = join(librariesDir, lib)
+    if (!existsSync(join(root, 'library.properties'))) continue
+    const inc = existsSync(join(root, 'src')) ? join(root, 'src') : root
+    for (const f of files(inc)) if (/\.(h|hpp)$/i.test(f) && !byHeader.has(f)) byHeader.set(f, inc)
+  }
+  const seen = new Set()
+  const used = new Set()
+  const sources = []
+  const queue = includedHeaders(source)
+  while (queue.length > 0) {
+    const header = queue.pop()
+    const inc = byHeader.get(header)
+    if (!inc || seen.has(header)) continue
+    seen.add(header)
+    used.add(inc)
+    // The header and the .cpp of the same name are what the sketch reaches through this include.
+    const stem = header.replace(/\.(h|hpp)$/i, '')
+    const cpp = join(inc, `${stem}.cpp`)
+    for (const file of [join(inc, header), cpp]) {
+      if (existsSync(file)) queue.push(...includedHeaders(readFileSync(file, 'utf8')))
+    }
+    if (existsSync(cpp)) sources.push(cpp)
+  }
+  const includeDirs = [...used].sort()
+  sources.sort()
+  return { includeDirs, sources }
+}
+
 /**
  * @param {string} sketchPath
  * @param {string} outPath
  * @param {string} [cc] compiler command (see resolveCompiler)
- * @param {{ halDir?: string, esp8266?: boolean, env?: NodeJS.ProcessEnv, stdio?: import('node:child_process').StdioOptions }} [options]
+ * @param {{ halDir?: string, libraries?: string, esp8266?: boolean, env?: NodeJS.ProcessEnv, stdio?: import('node:child_process').StdioOptions }} [options]
  *   `halDir`: a copy of this package's `include` + `src` (e.g. the bundled resource copy)
  */
 export function buildSketch(sketchPath, outPath, cc, options = {}) {
@@ -94,6 +167,7 @@ export function buildSketch(sketchPath, outPath, cc, options = {}) {
         tail,
       ].join('\n'),
     )
+    const libs = collectLibraries(source, options.libraries ?? BUNDLED_LIBRARIES)
     const command = resolveCompiler(cc)
     const zig = basename(command[0]).startsWith('zig')
     const args = [
@@ -108,9 +182,16 @@ export function buildSketch(sketchPath, outPath, cc, options = {}) {
       '-Wall',
       '-Wno-unused-function',
       ...(options.esp8266 ? ['-DCIRKU_ESP8266=1'] : []),
+      // The macros the real cores define; libraries pick their code path from them.
+      ...(options.esp8266
+        ? ['-DESP8266=1', '-DARDUINO_ARCH_ESP8266=1']
+        : ['-DESP32=1', '-DARDUINO_ARCH_ESP32=1']),
+      '-DARDUINO=10819',
       '-I',
       join(halDir, 'include'),
+      ...libs.includeDirs.flatMap((dir) => ['-I', dir]),
       join(halDir, 'src', 'cirku_hal.cpp'),
+      ...libs.sources,
       cpp,
       '-Wl,--strip-all',
       '-o',
