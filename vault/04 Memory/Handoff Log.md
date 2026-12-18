@@ -6,6 +6,12 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-18 — Claude (Opus 5.5), thread Claude — Phase 7 UI description
+- **Steps:** design only (ADR-015), no code. Branch `design/phase-7-ui`.
+- **Changed:** [[Phase 7 UI v1]] for 7.9–7.13 and short notes for 7.1, 7.2, 7.3, 7.5; linked from [[00 Home]].
+- **Left:** Mico to approve or change it, and to choose crash reports/analytics opt-out (plan) or asked on first launch.
+
+---
 ## 2026-12-18 — Claude (Opus 5.5), thread Claude — Phase 7 additions and custom chips plan
 - **Steps:** plan only, no code. Branch `plan/phase-7-8-additions`, ADR-068.
 - **Changed:** [[Implementation Phases]] Phase 7 steps 7.9–7.13 (behaviour scripts live + AI tools, splash screen, animated-logo loading, wiring polish, Part Builder XYZ scroll/drag) and a Phase 8 "custom chips" item; committed Ken's [[Custom Chip Support]] research and linked it from [[00 Home]].
