@@ -6,6 +6,20 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-18 — Claude (Opus 5.5), thread Claude — Phase 7 additions and custom chips plan
+- **Steps:** plan only, no code. Branch `plan/phase-7-8-additions`, ADR-068.
+- **Changed:** [[Implementation Phases]] Phase 7 steps 7.9–7.13 (behaviour scripts live + AI tools, splash screen, animated-logo loading, wiring polish, Part Builder XYZ scroll/drag) and a Phase 8 "custom chips" item; committed Ken's [[Custom Chip Support]] research and linked it from [[00 Home]].
+- **Left:** UI steps need a written description approved by Mico before code. Chip plugin effort and speed are Ken's estimates.
+
+---
+## 2026-12-18 — Claude (Opus 5.5) via Orca bot Ken — custom chip support research
+- **Steps:** none from the phase plan (research only, no code).
+- **Changed:** Ken wrote [[Custom Chip Support]] (Mico asked whether users can add chips Cirku cannot emulate). Linked from [[00 Home]].
+- **Verdict:** possible with a "chip backend plugin" interface (WASM worker or sidecar), Renode (MIT) first, QEMU forks (GPL-2.0, out of process only) second; Wi-Fi/BLE and exotic peripherals stay limited. Effort estimate ~5–7 person-weeks for v1.
+- **Left:** planned in Phase 8 (ADR-068). Effort and speed figures are Ken's estimates, not checked.
+- **Verify:** open [[Custom Chip Support]]; sources at the bottom.
+
+---
 ## 2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua" — output parts audit
 - **Steps:** Mico's audit of every output part (simulation and 3D, on the app path). Branch `fix/output-parts-audit`. ADR-067. Report: [[Output Parts Audit 2026-12-18]].
 - **Changed:** `emulators/src/avr/partBridge.ts` (PWM, user inputs, aliases, dynamic contacts), new `nullEmulator.ts`; `apps/desktop/src/sim/simSessionCore.ts` (bridge contacts in the LED solve, boardless bridge, re-solve on input), new `services/viewportVisuals.ts` (used by `ViewportContainer.vue`); `packages/parts`: `behaviours/l298n.ts`, `rgbLed.ts`, SDK visual states `rgb`/`driver`; `packages/scene`: `partVisuals.ts` (screen flip, shaft marker, pump shake, sound rings, RGB), `SceneRig.vue`, `camera.ts`; `esp32-hal` (`build.mjs`, `Arduino.h`, `Wire.h`, new `pgmspace.h`, `SPI.h`) and the Rust mirror in `esp32_hal.rs`/`compile.rs`; `Adafruit_NeoPixel` 1.12.5 vendored; `tools/avr/build-fixture.mjs`; `audit-*` fixtures in `emulators/src/fixtures`; `simSessionCore.test.ts` golden digests re-baselined (only `pinReadings`).
