@@ -49,7 +49,7 @@ Before that:
 
 ## Next step
 1. Andrei: full checks on `fix/output-parts` (Mico: try the output parts, checklist in the 2026-12-18 [[Handoff Log]] entry) and on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
-2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]].
+2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]], now with 7.9–7.13 added by Mico 2026-12-18 (ADR-068): behaviour scripts live, splash screen, animated-logo loading, wiring polish, Part Builder XYZ scroll. UI steps start with a written description for Mico. Custom chips (STM32 Blue Pill first) are in Phase 8.
 
 ## Settled for Phase 5 (coordinator, 2026-12-17)
 - Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
