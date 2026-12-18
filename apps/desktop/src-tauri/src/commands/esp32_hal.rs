@@ -554,11 +554,16 @@ mod tests {
         assert!(args.contains(&"-fno-exceptions".to_string()));
         let inc = args.iter().position(|a| a == "-I").unwrap();
         assert_eq!(Path::new(&args[inc + 1]), hal.join("include"));
+        // The core macros follow the include dir; the HAL source and then the sketch follow them.
         assert_eq!(
-            Path::new(&args[inc + 2]),
+            &args[inc + 2..inc + 5],
+            &["-DESP32=1", "-DARDUINO_ARCH_ESP32=1", "-DARDUINO=10819"]
+        );
+        assert_eq!(
+            Path::new(&args[inc + 5]),
             hal.join("src").join("cirku_hal.cpp")
         );
-        assert_eq!(args[inc + 3], Path::new("/b/sketch.cpp").to_string_lossy());
+        assert_eq!(args[inc + 6], Path::new("/b/sketch.cpp").to_string_lossy());
         assert_eq!(
             &args[args.len() - 3..args.len() - 1],
             &["-Wl,--strip-all", "-o"]
