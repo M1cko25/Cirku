@@ -471,3 +471,29 @@ describe('solveCircuit — conflict and short-circuit diagnostics', () => {
     )
   })
 })
+
+describe('solveCircuit — resistive drive through series resistors', () => {
+  it('reports the driven voltage and total resistance seen from a floating pin', () => {
+    const parts = [
+      makePart('uno', 'uno'),
+      makePart('r1', 'resistor', { resistance: 330 }),
+      makePart('r2', 'resistor', { resistance: 470 }),
+      makePart('led', 'led_5mm'),
+    ]
+    const wires = [
+      makeWire('w1', 'uno', '5V', 'r1', '1'),
+      makeWire('w2', 'r1', '2', 'r2', '1'),
+      makeWire('w3', 'r2', '2', 'led', 'anode'),
+    ]
+    const result = solveCircuit({ parts, wires, catalog: TEST_CATALOG })
+    const drive = result.getPinResistiveDrive('led', 'anode')
+    expect(drive?.voltage).toBe(5)
+    expect(drive?.resistanceOhm).toBe(800)
+    expect(drive?.pwmDuty).toBe(1)
+    // a driven pin sees itself at 0 ohm
+    expect(result.getPinResistiveDrive('uno', '5V')).toMatchObject({ voltage: 5, resistanceOhm: 0 })
+    // nothing driven reachable from a lone pin
+    expect(result.getPinResistiveDrive('led', 'cathode')).toBeNull()
+    expect(result.getPinResistiveDrive('nobody', 'x')).toBeNull()
+  })
+})

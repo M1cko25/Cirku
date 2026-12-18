@@ -11,7 +11,12 @@ import {
   type Texture,
 } from 'three'
 import {
+  applyLcdScreen,
   applyLedLensTint,
+  applyMotorAngle,
+  applySeg7Display,
+  applySolenoidLatch,
+  lcdFrameRgba,
   applyNeoPixelColors,
   applyOledScreen,
   applyRelayVisual,
@@ -175,5 +180,134 @@ describe('partVisuals', () => {
     expect((px0.material as MeshStandardMaterial).emissive.b).toBeCloseTo(0, 3)
     expect((px1.material as MeshStandardMaterial).emissive.b).toBeCloseTo(1, 3)
     for (const m of npClones) m.dispose()
+  })
+})
+
+describe('partVisuals — 7-segment, LCD, solenoid and motor', () => {
+  it('lights only the masked segments and the colon', () => {
+    const root = new Group()
+    const mk = (name: string) => {
+      const mesh = new Mesh(
+        new BoxGeometry(0.001, 0.001, 0.001),
+        new MeshStandardMaterial({ name: 'M_Emit_x' }),
+      )
+      mesh.name = name
+      root.add(mesh)
+      return mesh
+    }
+    const a = mk('light_d0a')
+    const b = mk('light_d0b')
+    const dp = mk('light_d0dp')
+    const colon = mk('light_colon')
+    const clones: Material[] = []
+    const segments = new Uint8Array([0b10000001])
+    expect(applySeg7Display(root, { segments, colon: true, brightness: 1, on: true }, clones)).toBe(
+      true,
+    )
+    expect((a.material as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1)
+    expect((b.material as MeshStandardMaterial).emissiveIntensity).toBe(0)
+    expect((dp.material as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1)
+    expect((colon.material as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1)
+    applySeg7Display(root, { segments, colon: false, brightness: 1, on: false }, clones)
+    expect((a.material as MeshStandardMaterial).emissiveIntensity).toBe(0)
+    for (const m of clones) m.dispose()
+  })
+
+  it('draws LCD characters, the cursor and the backlight into the pixel image', () => {
+    const chars = new Uint8Array(32).fill(0x20)
+    chars[0] = 'A'.charCodeAt(0)
+    const state = {
+      cols: 16,
+      rows: 2,
+      chars,
+      cgram: new Uint8Array(64),
+      displayOn: true,
+      cursorOn: true,
+      blinkOn: false,
+      cursor: { col: 1, row: 0 },
+      backlight: true,
+      backlightColor: 'blue',
+    }
+    const { width, height, rgba } = lcdFrameRgba(state)
+    expect([width, height]).toEqual([97, 22])
+    // pixel (x, y) from the top of the glass lives on flipped row (height - 1 - y)
+    const px = (x: number, y: number) => rgba[((height - 1 - y) * width + x) * 4]!
+    // 'A' top row is 0b01110: x = 2..4 of the cell lit (bright), x = 1 unlit (blue background)
+    expect(px(1 + 2, 1)).toBeGreaterThan(200)
+    expect(px(1 + 0, 1)).toBeLessThan(80)
+    // cursor underline under column 1, row 7 of the cell
+    expect(px(1 + 6, 1 + 7)).toBeGreaterThan(200)
+    // backlight off darkens the whole glass
+    const dark = lcdFrameRgba({ ...state, backlight: false })
+    expect(dark.rgba[0]).toBeLessThan(60)
+    // display off: no glyphs
+    const off = lcdFrameRgba({ ...state, displayOn: false })
+    expect(off.rgba[((height - 1 - 1) * width + 3) * 4]).toBeLessThan(80)
+  })
+
+  it('writes the LCD image onto the screen mesh as a nearest-filtered DataTexture', () => {
+    const root = new Group()
+    const screen = new Mesh(
+      new BoxGeometry(0.06, 0.001, 0.015),
+      new MeshStandardMaterial({ name: 'M_Screen' }),
+    )
+    screen.name = 'screen'
+    root.add(screen)
+    const clones: Material[] = []
+    const textures: Texture[] = []
+    const state = {
+      cols: 16,
+      rows: 2,
+      chars: new Uint8Array(32).fill(0x41),
+      cgram: new Uint8Array(64),
+      displayOn: true,
+      cursorOn: false,
+      blinkOn: false,
+      cursor: null,
+      backlight: true,
+      backlightColor: 'green',
+    }
+    expect(applyLcdScreen(root, state, clones, textures)).toBe(true)
+    expect(textures).toHaveLength(1)
+    expect((textures[0] as DataTexture).image.width).toBe(97)
+    // a second update reuses the texture
+    expect(applyLcdScreen(root, { ...state, backlight: false }, clones, textures)).toBe(true)
+    expect(textures).toHaveLength(1)
+    for (const m of clones) m.dispose()
+    for (const tx of textures) tx.dispose()
+  })
+
+  it('slides the solenoid latch back 8 mm and spins the rotor, shaft and wheel nodes', () => {
+    const lock = new Group()
+    const latch = new Group()
+    latch.name = 'anim_latch'
+    latch.position.x = 0.027
+    lock.add(latch)
+    expect(applySolenoidLatch(lock, 1)).toBe(true)
+    expect(latch.position.x).toBeCloseTo(0.019, 6)
+    applySolenoidLatch(lock, 0)
+    expect(latch.position.x).toBeCloseTo(0.027, 6)
+
+    const fan = new Group()
+    const rotor = new Group()
+    rotor.name = 'anim_rotor'
+    fan.add(rotor)
+    expect(applyMotorAngle(fan, 1.5)).toBe(true)
+    expect(rotor.rotation.y).toBeCloseTo(1.5)
+
+    const motor = new Group()
+    const shaft = new Group()
+    shaft.name = 'anim_shaft'
+    motor.add(shaft)
+    applyMotorAngle(motor, 0.5)
+    expect(shaft.rotation.x).toBeCloseTo(0.5)
+
+    const tt = new Group()
+    const wheel = new Group()
+    wheel.name = 'anim_wheel'
+    tt.add(wheel)
+    applyMotorAngle(tt, 0.25)
+    expect(wheel.rotation.z).toBeCloseTo(0.25)
+    expect(applyMotorAngle(new Group(), 1)).toBe(false)
   })
 })

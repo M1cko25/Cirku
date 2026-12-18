@@ -66,6 +66,38 @@ export interface ViewportOledVisualState {
   inverted: boolean
 }
 
+/** 7-segment display: lit segments per digit (`bit 0 = a ... bit 6 = g, bit 7 = dp`), colon, brightness. */
+export interface ViewportSeg7VisualState {
+  segments: Uint8Array
+  colon: boolean
+  brightness: number
+  on: boolean
+}
+
+/** HD44780 character LCD: visible characters, custom glyphs, cursor and backlight. */
+export interface ViewportLcdVisualState {
+  cols: number
+  rows: number
+  chars: Uint8Array
+  cgram: Uint8Array
+  displayOn: boolean
+  cursorOn: boolean
+  blinkOn: boolean
+  cursor: { col: number; row: number } | null
+  backlight: boolean
+  backlightColor: string
+}
+
+/** Spinning part (fan, motor, wheel): speed as a signed fraction of the rated speed. */
+export interface ViewportMotorVisualState {
+  speed: number
+}
+
+/** Solenoid latch travel in `[0, 1]` (0 = extended, 1 = fully retracted). */
+export interface ViewportSolenoidVisualState {
+  position: number
+}
+
 export interface ViewportNeoPixelVisualState {
   pixelsRgb: Uint8Array
   pixelCount: number
@@ -122,6 +154,14 @@ export interface ViewportPartItem {
   relayState?: ViewportRelayVisualState
   /** Runtime SSD1306 OLED framebuffer state. */
   oledState?: ViewportOledVisualState
+  /** Runtime 7-segment display segments. */
+  seg7State?: ViewportSeg7VisualState
+  /** Runtime character LCD contents. */
+  lcdState?: ViewportLcdVisualState
+  /** Runtime fan / motor speed. */
+  motorState?: ViewportMotorVisualState
+  /** Runtime solenoid latch position. */
+  solenoidState?: ViewportSolenoidVisualState
   /** Runtime NeoPixel per-pixel RGB buffer. */
   neoPixelState?: ViewportNeoPixelVisualState
   /** Runtime tactile push-button pressed state. */

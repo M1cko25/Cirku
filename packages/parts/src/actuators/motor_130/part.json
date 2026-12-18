@@ -4,7 +4,7 @@
   "category": "actuators",
   "fidelity": "behavioural",
   "properties": {
-    "v_nominal": 3.0,
+    "v_nominal": 3,
     "rpm_no_load": 12000,
     "stall_a": 0.8
   },
@@ -18,8 +18,7 @@
     {
       "id": "negative",
       "label": "- (black)",
-      "type": "gnd",
-      "voltage": 0
+      "type": "passive"
     }
   ],
   "model": "model.glb",

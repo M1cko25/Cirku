@@ -94,6 +94,18 @@ export type PinLogicLevel = 'high' | 'low' | 'pullup_high' | 'floating' | 'confl
 
 export type BehaviourPinDriverMode = 'output_high' | 'output_low' | 'input' | 'input_pullup'
 
+/**
+ * Nearest driven voltage seen from a pin through series resistors (no-load estimate): the pin
+ * itself when its net is driven (`resistanceOhm: 0`), otherwise the driven net reached through the
+ * lowest-resistance resistor chain. Absent when no driven net can be reached.
+ */
+export interface PinResistiveDrive {
+  readonly voltage: number
+  readonly resistanceOhm: number
+  /** Hardware PWM duty of the driving pin in `[0, 1]` (`1` for a steady level). */
+  readonly pwmDuty: number
+}
+
 /** Electrical snapshot of one pin at the current simulation slice. */
 export interface PinElectricalState {
   readonly level: PinLogicLevel
@@ -105,6 +117,8 @@ export interface PinElectricalState {
   readonly pwmDuty?: number
   /** Optional PWM / tone frequency in Hz. */
   readonly frequencyHz?: number
+  /** Driven voltage reached through series resistors (base/segment resistors, backlight resistor). */
+  readonly resistive?: PinResistiveDrive
 }
 
 /** Sub-slice digital transition observed on a pin (used for 1-wire, ultrasonic TRIG, servo PWM, WS2812B). */
@@ -207,6 +221,63 @@ export interface NeoPixelVisualState {
   readonly pixelCount: number
 }
 
+export interface Seg7VisualState {
+  readonly kind: 'seg7'
+  /** Segment bit mask per digit, left to right: bit 0 = a ... bit 6 = g, bit 7 = dp (or the colon). */
+  readonly segments: Uint8Array
+  /** Colon lit (4-digit TM1637 modules: the dp bit of the second digit). */
+  readonly colon: boolean
+  /** Overall brightness in `[0, 1]` (TM1637 brightness 0..7, or the segment current ratio). */
+  readonly brightness: number
+  /** False when the module is unpowered or switched off. */
+  readonly on: boolean
+}
+
+export interface LcdVisualState {
+  readonly kind: 'lcd'
+  readonly cols: number
+  readonly rows: number
+  /** Visible character codes, row-major (`rows * cols`), after display shift. */
+  readonly chars: Uint8Array
+  /** Eight custom glyphs, 8 rows each (low 5 bits per row). */
+  readonly cgram: Uint8Array
+  readonly displayOn: boolean
+  readonly cursorOn: boolean
+  readonly blinkOn: boolean
+  /** Cursor position inside the visible window, or `null` when it is scrolled out. */
+  readonly cursor: { readonly col: number; readonly row: number } | null
+  readonly backlight: boolean
+  /** Backlight colour name from the part properties (`blue`, `green`, ...). */
+  readonly backlightColor: string
+}
+
+export interface MotorVisualState {
+  readonly kind: 'motor'
+  /** Shaft speed as a fraction of the rated speed in `[-1, 1]` (negative = reversed). */
+  readonly speed: number
+  /** Estimated shaft speed in revolutions per minute (signed). */
+  readonly rpm: number
+  /** Voltage across the motor in volts (signed). */
+  readonly volts: number
+  /** Current drawn in amps (estimate from the part properties). */
+  readonly currentA: number
+}
+
+export interface SolenoidVisualState {
+  readonly kind: 'solenoid'
+  /** True when the coil is energised and the latch is pulled in (door unlocked). */
+  readonly retracted: boolean
+  /** Latch travel in `[0, 1]` (0 = extended / locked, 1 = fully retracted). */
+  readonly position: number
+  readonly volts: number
+  readonly currentA: number
+}
+
+export interface TransistorVisualState {
+  readonly kind: 'transistor'
+  readonly on: boolean
+}
+
 export interface SensorVisualState {
   readonly kind: 'sensor'
   readonly readings: Readonly<Record<string, number | boolean | string | undefined>>
@@ -219,6 +290,11 @@ export type PartVisualState =
   | BuzzerVisualState
   | OledVisualState
   | NeoPixelVisualState
+  | Seg7VisualState
+  | LcdVisualState
+  | MotorVisualState
+  | SolenoidVisualState
+  | TransistorVisualState
   | SensorVisualState
 
 /** Outputs returned by `PartBehaviourInstance.step()` for one simulation slice. */

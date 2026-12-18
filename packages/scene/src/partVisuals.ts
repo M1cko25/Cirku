@@ -24,12 +24,15 @@ import {
   type Texture,
   UnsignedByteType,
 } from 'three'
+import { lcdGlyphRows } from '@cirku/parts/behaviours'
 import type {
   Vec3,
   ViewportBoardLedState,
+  ViewportLcdVisualState,
   ViewportNeoPixelVisualState,
   ViewportOledVisualState,
   ViewportRelayVisualState,
+  ViewportSeg7VisualState,
 } from './camera'
 import type { ModelBounds } from './modelCache'
 
@@ -460,6 +463,228 @@ export function applyOledScreen(
     mesh.material = updateMat(mesh.material)
   }
   return true
+}
+
+const SEG7_SEGMENT_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'] as const
+
+/**
+ * Light the `light_d<digit><segment>` meshes (and `light_colon`) of a 7-segment model from the
+ * segment masks. Segments glow red scaled by `brightness`; unlit ones go dark.
+ */
+export function applySeg7Display(
+  root: Group,
+  state: ViewportSeg7VisualState | undefined,
+  clonedMaterials: Material[],
+): boolean {
+  let matched = false
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    let lit: boolean
+    const seg = /^light_d(\d+)(a|b|c|d|e|f|g|dp)$/.exec(obj.name)
+    if (seg) {
+      const digit = Number(seg[1])
+      const bit = SEG7_SEGMENT_NAMES.indexOf(seg[2] as (typeof SEG7_SEGMENT_NAMES)[number])
+      lit = !!state?.on && (((state.segments[digit] ?? 0) >> bit) & 1) === 1
+    } else if (obj.name === 'light_colon') {
+      lit = !!state?.on && state.colon
+    } else {
+      return
+    }
+    matched = true
+    const level = lit ? 0.35 + 0.65 * Math.min(1, Math.max(0, state?.brightness ?? 1)) : 0
+    const updateMat = (mat: Material): Material => {
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (lit) {
+          target.emissive.set('#ff2a1a')
+          target.emissiveIntensity = 0.4 + level * 3
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      if (isColorMaterial(target)) {
+        target.color.set(lit ? '#ff6a55' : '#3a1512')
+        target.needsUpdate = true
+      }
+      return target
+    }
+    if (Array.isArray(obj.material)) obj.material = obj.material.map(updateMat)
+    else obj.material = updateMat(obj.material)
+  })
+  return matched
+}
+
+/** Texture pixels per character cell horizontally (5 + 1 gap) and vertically (8 + 2 gap). */
+const LCD_CELL_W = 6
+const LCD_CELL_H = 10
+
+const LCD_PALETTES: Readonly<
+  Record<string, { bg: readonly number[]; off: readonly number[]; on: readonly number[] }>
+> = {
+  blue: { bg: [36, 74, 200], off: [32, 66, 184], on: [236, 242, 255] },
+  green: { bg: [146, 186, 58], off: [132, 170, 50], on: [18, 38, 10] },
+  yellow: { bg: [196, 188, 56], off: [180, 172, 48], on: [20, 24, 8] },
+  white: { bg: [200, 204, 210], off: [186, 190, 196], on: [20, 24, 30] },
+}
+const LCD_UNLIT: readonly number[] = [34, 40, 38]
+const LCD_UNLIT_PIXEL: readonly number[] = [28, 33, 31]
+
+/**
+ * Pixel image of an HD44780 LCD: `cols * 6 + 1` by `rows * 10 + 2` RGBA bytes, row 0 at the TOP of
+ * the glass flipped for the glTF UV layout (like the OLED texture). Shows glyphs, custom CGRAM
+ * characters, the cursor underline and the blink block.
+ */
+export function lcdFrameRgba(
+  state: ViewportLcdVisualState,
+  target?: Uint8Array,
+): { width: number; height: number; rgba: Uint8Array } {
+  const width = state.cols * LCD_CELL_W + 1
+  const height = state.rows * LCD_CELL_H + 2
+  const rgba =
+    target && target.length === width * height * 4 ? target : new Uint8Array(width * height * 4)
+  const palette = LCD_PALETTES[state.backlightColor] ?? LCD_PALETTES.blue!
+  const bg = state.backlight ? palette.bg : LCD_UNLIT
+  const off = state.backlight ? palette.off : LCD_UNLIT_PIXEL
+  const on = state.backlight ? palette.on : LCD_UNLIT_PIXEL.map((v) => v + 14)
+
+  const put = (x: number, y: number, rgb: readonly number[]) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return
+    const o = ((height - 1 - y) * width + x) * 4
+    rgba[o] = rgb[0]!
+    rgba[o + 1] = rgb[1]!
+    rgba[o + 2] = rgb[2]!
+    rgba[o + 3] = 255
+  }
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) put(x, y, bg)
+  if (!state.displayOn) return { width, height, rgba }
+
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      const glyph = lcdGlyphRows(state.chars[r * state.cols + c] ?? 0x20, state.cgram)
+      const ox = 1 + c * LCD_CELL_W
+      const oy = 1 + r * LCD_CELL_H
+      for (let gy = 0; gy < 8; gy++) {
+        for (let gx = 0; gx < 5; gx++) {
+          put(ox + gx, oy + gy, ((glyph[gy]! >> (4 - gx)) & 1) === 1 ? on : off)
+        }
+      }
+    }
+  }
+  const cur = state.cursor
+  if (cur && cur.col < state.cols && cur.row < state.rows) {
+    const ox = 1 + cur.col * LCD_CELL_W
+    const oy = 1 + cur.row * LCD_CELL_H
+    if (state.blinkOn) {
+      for (let gy = 0; gy < 8; gy++) for (let gx = 0; gx < 5; gx++) put(ox + gx, oy + gy, on)
+    } else if (state.cursorOn) {
+      for (let gx = 0; gx < 5; gx++) put(ox + gx, oy + 7, on)
+    }
+  }
+  return { width, height, rgba }
+}
+
+/** Render an HD44780 LCD live onto the `screen` (`M_Screen`) mesh through a DataTexture. */
+export function applyLcdScreen(
+  root: Group,
+  state: ViewportLcdVisualState | undefined,
+  clonedMaterials: Material[],
+  ownedTextures: Texture[],
+): boolean {
+  let screenMesh: Mesh | null = null
+  root.traverse((obj) => {
+    if (screenMesh || !(obj instanceof Mesh) || !obj.material) return
+    if (
+      obj.name === OLED_SCREEN_MESH_NAME ||
+      (!Array.isArray(obj.material) && obj.material.name === OLED_SCREEN_MATERIAL_NAME)
+    ) {
+      screenMesh = obj
+    }
+  })
+  if (!screenMesh) return false
+
+  const mesh = screenMesh as Mesh
+  const effective: ViewportLcdVisualState = state ?? {
+    cols: 16,
+    rows: 2,
+    chars: new Uint8Array(32).fill(0x20),
+    cgram: new Uint8Array(64),
+    displayOn: false,
+    cursorOn: false,
+    blinkOn: false,
+    cursor: null,
+    backlight: false,
+    backlightColor: 'blue',
+  }
+  const frame = lcdFrameRgba(effective)
+  let tex = mesh.userData.cirkuLcdTexture as DataTexture | undefined
+  if (!tex || tex.image.width !== frame.width || tex.image.height !== frame.height) {
+    tex = new DataTexture(frame.rgba, frame.width, frame.height, RGBAFormat, UnsignedByteType)
+    tex.magFilter = NearestFilter
+    tex.minFilter = NearestFilter
+    tex.colorSpace = SRGBColorSpace
+    tex.generateMipmaps = false
+    mesh.userData.cirkuLcdTexture = tex
+    ownedTextures.push(tex)
+  } else {
+    ;(tex.image.data as Uint8Array).set(frame.rgba)
+  }
+  tex.needsUpdate = true
+
+  const updateMat = (mat: Material): Material => {
+    const target = cloneMaterialForOverride(mat, clonedMaterials)
+    if (target instanceof MeshStandardMaterial || target instanceof MeshBasicMaterial) {
+      target.map = tex
+      if (target instanceof MeshStandardMaterial) {
+        target.emissive.set('#ffffff')
+        target.emissiveMap = tex
+        target.emissiveIntensity = effective.backlight ? 0.9 : 0.04
+        target.roughness = 0.3
+      }
+      target.needsUpdate = true
+    }
+    return target
+  }
+  if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(updateMat)
+  else mesh.material = updateMat(mesh.material)
+  return true
+}
+
+/** Slide a solenoid's `anim_latch` along its +X axis: `position` 0 = extended, 1 = retracted by 8 mm. */
+export function applySolenoidLatch(root: Group, position: number | undefined): boolean {
+  const latch = root.getObjectByName('anim_latch')
+  if (!latch) return false
+  if (typeof latch.userData.cirkuRestX !== 'number') latch.userData.cirkuRestX = latch.position.x
+  const t = Math.min(1, Math.max(0, Number.isFinite(position) ? position! : 0))
+  latch.position.x = (latch.userData.cirkuRestX as number) - 0.008 * t
+  return true
+}
+
+/** Seen speed of a motor at its rated speed (rad/s): slow enough to read as spinning, not as a blur. */
+export const MOTOR_FULL_SPEED_RAD_PER_S = Math.PI * 6
+
+/**
+ * Set the rotation of a spinning part's animated node: `anim_rotor` (fan, around Y), `anim_shaft`
+ * (small motor, around X) or `anim_wheel` (TT motor wheel, around Z).
+ */
+export function applyMotorAngle(root: Group, angleRad: number): boolean {
+  const rotor = root.getObjectByName('anim_rotor')
+  if (rotor) {
+    rotor.rotation.y = angleRad
+    return true
+  }
+  const shaft = root.getObjectByName('anim_shaft')
+  if (shaft) {
+    shaft.rotation.x = angleRad
+    return true
+  }
+  const wheel = root.getObjectByName('anim_wheel')
+  if (wheel) {
+    wheel.rotation.z = angleRad
+    return true
+  }
+  return false
 }
 
 /** Update per-pixel RGB colours and emission on NeoPixel `light_px0..light_px{N-1}` meshes. */

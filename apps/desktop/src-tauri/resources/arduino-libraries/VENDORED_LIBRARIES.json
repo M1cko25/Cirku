@@ -81,6 +81,28 @@
       "licenseFile": "README.adoc",
       "url": "https://github.com/arduino-libraries/Stepper",
       "gpl3Compatible": true
+    },
+    {
+      "dir": "TM1637",
+      "name": "TM1637",
+      "version": "1.2.0",
+      "author": "Avishay Orpaz",
+      "license": "LGPL-2.1-or-later",
+      "licenseFile": "LICENSE",
+      "url": "https://github.com/avishorp/TM1637",
+      "gpl3Compatible": true,
+      "note": "Source headers say LGPL-2.1-or-later; the LICENSE file is the LGPL-3.0 text."
+    },
+    {
+      "dir": "LiquidCrystal_I2C",
+      "name": "LiquidCrystal_I2C (Cirku)",
+      "version": "1.1.4-cirku1",
+      "author": "Arduino, Cirku",
+      "license": "LGPL-2.1-or-later",
+      "licenseFile": "LICENSE.txt",
+      "url": "https://github.com/arduino-libraries/LiquidCrystal",
+      "gpl3Compatible": true,
+      "note": "Written for Cirku from the LGPL Arduino LiquidCrystal library with the API of the common LiquidCrystal_I2C; the popular upstream copies have no licence and are not bundled."
     }
   ]
 }

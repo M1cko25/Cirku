@@ -1,16 +1,30 @@
 import { PartBehaviourRegistry, type PartBehaviourModule } from '../sdk'
 import { buzzerBehaviour } from './buzzer'
+import { dcMotorBehaviour } from './dcMotor'
 import { dhtBehaviour } from './dht'
+import { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
 import { ldrBehaviour } from './ldr'
 import { neoPixelBehaviour } from './neopixel'
 import { oledSsd1306Behaviour } from './oled'
 import { pirBehaviour } from './pir'
 import { relayBehaviour } from './relay'
+import { seg7OneDigitBehaviour } from './seg7'
 import { servoBehaviour } from './servo'
 import { soilBehaviour } from './soil'
+import { solenoidBehaviour } from './solenoid'
+import { tm1637Behaviour } from './tm1637'
+import { bjtSwitchBehaviour, mosfetSwitchBehaviour } from './transistor'
 import { ultrasonicBehaviour } from './ultrasonic'
 
 export { buzzerBehaviour } from './buzzer'
+export { dcMotorBehaviour, voltageAcross } from './dcMotor'
+export { isSupplied, pinDrive, type PinDrive } from './electrical'
+export { Hd44780, lcdGlyphRows, lcdRowsText } from './hd44780'
+export { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
+export { SEG7_SEGMENT_PINS, seg7OneDigitBehaviour } from './seg7'
+export { solenoidBehaviour } from './solenoid'
+export { Tm1637Decoder, tm1637Behaviour, type Tm1637State } from './tm1637'
+export { bjtSwitchBehaviour, mosfetSwitchBehaviour } from './transistor'
 export {
   buildDhtResponsePulses,
   decodeDht22Frame,
@@ -26,20 +40,11 @@ export {
   WS2812_RESET_LATCH_NS,
   type NeoPixelColorOrder,
 } from './neopixel'
-export {
-  countLitOledPixels,
-  getOledPixel,
-  oledSsd1306Behaviour,
-  parseI2cAddress,
-} from './oled'
+export { countLitOledPixels, getOledPixel, oledSsd1306Behaviour, parseI2cAddress } from './oled'
 export { pirBehaviour } from './pir'
 export { relayBehaviour } from './relay'
 export { pulseUsToServoAngleDeg, servoBehaviour } from './servo'
-export {
-  computeSoilMoistureVoltage,
-  computeSoilProbeResistanceOhm,
-  soilBehaviour,
-} from './soil'
+export { computeSoilMoistureVoltage, computeSoilProbeResistanceOhm, soilBehaviour } from './soil'
 export {
   distanceToEchoPulseNs,
   echoPulseUsToDistanceM,
@@ -62,6 +67,14 @@ export const BUILTIN_ACTUATOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   buzzerBehaviour,
   oledSsd1306Behaviour,
   neoPixelBehaviour,
+  seg7OneDigitBehaviour,
+  tm1637Behaviour,
+  lcd1602Behaviour,
+  lcd1602I2cBehaviour,
+  solenoidBehaviour,
+  dcMotorBehaviour,
+  bjtSwitchBehaviour,
+  mosfetSwitchBehaviour,
 ]
 
 export const BUILTIN_PART_BEHAVIOURS: readonly PartBehaviourModule[] = [

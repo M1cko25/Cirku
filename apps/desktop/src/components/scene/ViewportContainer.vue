@@ -102,6 +102,32 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
               inverted: visual.inverted,
             }
           : undefined,
+      seg7State:
+        visual?.kind === 'seg7'
+          ? {
+              segments: visual.segments,
+              colon: visual.colon,
+              brightness: visual.brightness,
+              on: visual.on,
+            }
+          : undefined,
+      lcdState:
+        visual?.kind === 'lcd'
+          ? {
+              cols: visual.cols,
+              rows: visual.rows,
+              chars: visual.chars,
+              cgram: visual.cgram,
+              displayOn: visual.displayOn,
+              cursorOn: visual.cursorOn,
+              blinkOn: visual.blinkOn,
+              cursor: visual.cursor,
+              backlight: visual.backlight,
+              backlightColor: visual.backlightColor,
+            }
+          : undefined,
+      motorState: visual?.kind === 'motor' ? { speed: visual.speed } : undefined,
+      solenoidState: visual?.kind === 'solenoid' ? { position: visual.position } : undefined,
       neoPixelState:
         visual?.kind === 'neopixel'
           ? { pixelsRgb: visual.pixelsRgb, pixelCount: visual.pixelCount }

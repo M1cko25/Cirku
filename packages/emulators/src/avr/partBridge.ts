@@ -27,7 +27,13 @@ import {
 import type { McuEmulator } from '../mcu'
 
 /** Part IDs that emit cycle-accurate sub-slice pulses in response to MCU pin edges. */
-const IMMEDIATE_PULSE_PART_IDS = new Set(['dht22', 'dht11', 'ultrasonic_hcsr04'])
+const IMMEDIATE_PULSE_PART_IDS = new Set([
+  'dht22',
+  'dht11',
+  'ultrasonic_hcsr04',
+  // TM1637 pulls DIO low for the ACK bit right after the 8th clock, mid-slice.
+  'seg7_4digit_tm1637',
+])
 
 export interface AvrPartRuntimeBridgeOptions {
   /** Any emulated MCU (AVR, RP2040, ...; ADR-044). */
@@ -486,14 +492,26 @@ export class AvrPartRuntimeBridge {
       const net = this.#lastSolved.getPinNet(entry.part.id, p.id)
       if (!net) {
         pins[p.id] = { level: 'floating', digital: null, voltage: null }
-      } else {
-        const pwmDriver = net.drivers.find((d) => typeof d.pwmDuty === 'number')
-        pins[p.id] = {
-          level: net.level,
-          digital: net.digitalValue,
-          voltage: net.voltage,
-          pwmDuty: pwmDriver?.pwmDuty,
-        }
+        continue
+      }
+      const pwmDriver = net.drivers.find((d) => typeof d.pwmDuty === 'number')
+      // Undriven nets: look through series resistors (transistor base, segment, backlight).
+      const drive =
+        net.voltage === null || net.level === 'floating'
+          ? this.#lastSolved.getPinResistiveDrive(entry.part.id, p.id)
+          : null
+      pins[p.id] = {
+        level: net.level,
+        digital: net.digitalValue,
+        voltage: net.voltage,
+        pwmDuty: pwmDriver?.pwmDuty,
+        resistive: drive
+          ? {
+              voltage: drive.voltage,
+              resistanceOhm: drive.resistanceOhm,
+              pwmDuty: drive.pwmDuty,
+            }
+          : undefined,
       }
     }
     entry.pins = pins
