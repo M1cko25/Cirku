@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { IDENTITY_TRANSFORM, type PartInstance, type Wire } from '@cirku/project-format'
+import {
+  IDENTITY_TRANSFORM,
+  createEmptyProject,
+  type PartInstance,
+  type Wire,
+} from '@cirku/project-format'
 import { BREADBOARD_HOLE_TOP_Y, snapPartToBreadboards } from '@cirku/scene'
 import {
   buildOccupancyProblems,
@@ -7,6 +12,7 @@ import {
   formatPinHoverTooltip,
   getWirePinInteractionState,
   pickAutoWireColor,
+  solveProjectNets,
   WIRE_OCCUPIED_TOOLTIP,
 } from './wireService'
 
@@ -211,5 +217,15 @@ describe('wireService', () => {
     expect(problems[0]!.partInstanceId).toBe('bb-1')
     expect(problems[0]!.wireId).toBe('w1')
     expect(problems[0]!.message).toContain('a5')
+  })
+})
+
+describe('solveProjectNets cache (7.12)', () => {
+  it('solves once per edit and again when parts or wires are replaced', () => {
+    const project = createEmptyProject({ id: 'p', name: 'p', now: '2026-12-19T00:00:00.000Z' })
+    const a = solveProjectNets(project)
+    expect(solveProjectNets(project)).toBe(a)
+    expect(solveProjectNets({ parts: project.parts, wires: project.wires })).toBe(a)
+    expect(solveProjectNets({ parts: [...project.parts], wires: project.wires })).not.toBe(a)
   })
 })

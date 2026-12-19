@@ -243,6 +243,19 @@ export function findNearestHoleLocal(
   return best
 }
 
+/** Legs should be at least this deep in the holes when a part is seated (7.12). */
+export const PIN_SEAT_DEPTH_M = 0.002
+
+/**
+ * How far to lower a part so its pins sit in the holes: parts whose legs hang well below the origin
+ * (LEDs, resistors: 6 mm) are already seated; parts with flush or short pins sink a little.
+ */
+export function pinSeatDropM(pins: readonly LocalPinOffset[]): number {
+  if (pins.length === 0) return 0
+  const shortestLeg = -Math.max(...pins.map((p) => p.y))
+  return Math.max(0, PIN_SEAT_DEPTH_M - Math.max(0, shortestLeg))
+}
+
 /**
  * Attempt to snap a through-hole part onto the nearest breadboard beneath `worldPosition`.
  * Returns the snapped world position + matched `(pinId -> holeId)` contacts, or `null` if the
@@ -255,6 +268,8 @@ export function snapPartToBreadboards(options: {
   breadboards: readonly PlacedBreadboardRef[]
   localPins?: readonly LocalPinOffset[]
   holeAlignToleranceM?: number
+  /** Search radius around the cursor in metres; the scene derives it from ~12 screen pixels. */
+  magnetRadiusM?: number
 }): BreadboardSnapMatch | null {
   if (isBreadboardPartId(options.partId)) return null
   const pins = options.localPins ?? KNOWN_THROUGH_HOLE_PINS[options.partId]
@@ -288,7 +303,7 @@ export function snapPartToBreadboards(options: {
 
     // Gather candidate holes for pin[0] ordered by distance to its unsnapped location.
     const candidates: { hole: BreadboardHole; distSq: number }[] = []
-    const searchRadiusSq = (BREADBOARD_PITCH_M * 3) ** 2
+    const searchRadiusSq = (options.magnetRadiusM ?? BREADBOARD_PITCH_M * 3) ** 2
     for (const hole of grid.holes) {
       const ddx = hole.x - targetAnchorX
       const ddz = hole.z - targetAnchorZ
@@ -325,7 +340,7 @@ export function snapPartToBreadboards(options: {
           breadboardId: bb.id,
           snappedPosition: [
             roundM(bb.position[0] + wx),
-            roundM(bb.position[1] + grid.holeTopY),
+            roundM(bb.position[1] + grid.holeTopY - pinSeatDropM(pins)),
             roundM(bb.position[2] + wz),
           ],
           contacts,
@@ -334,6 +349,76 @@ export function snapPartToBreadboards(options: {
     }
   }
 
+  return null
+}
+
+export type BreadboardSnapExplanation =
+  | { readonly state: 'ok'; readonly match: BreadboardSnapMatch; readonly reason: string }
+  | { readonly state: 'warn'; readonly match: BreadboardSnapMatch | null; readonly reason: string }
+
+/** Strip a hole belongs to: rows a–e and f–j of one column are separate strips. */
+function stripOfHole(holeId: string): string | null {
+  const m = /^([a-j])(\d+)$/.exec(holeId)
+  return m ? `${'abcde'.includes(m[1]!) ? 'top' : 'bottom'}${m[2]}` : null
+}
+
+/**
+ * Like `snapPartToBreadboards`, but says what the user should see (7.12): green when every pin
+ * lines up with a hole, amber with the reason when two pins would share a strip or when only some
+ * pins line up. `null` when the part is not over a breadboard (or is not a through-hole part).
+ */
+export function explainBreadboardSnap(
+  options: Parameters<typeof snapPartToBreadboards>[0],
+): BreadboardSnapExplanation | null {
+  const pins = options.localPins ?? KNOWN_THROUGH_HOLE_PINS[options.partId]
+  if (!pins || !isThroughHolePinSet(pins) || isBreadboardPartId(options.partId)) return null
+  const match = snapPartToBreadboards(options)
+  if (match) {
+    const byStrip = new Map<string, string[]>()
+    for (const c of match.contacts) {
+      const strip = stripOfHole(c.holeId)
+      if (!strip) continue
+      byStrip.set(strip, [...(byStrip.get(strip) ?? []), c.pinId])
+    }
+    for (const [strip, pinIds] of byStrip) {
+      if (pinIds.length > 1) {
+        return {
+          state: 'warn',
+          match,
+          reason: `Pins ${pinIds.join(' and ')} would share strip ${strip.replace(/^(top|bottom)/, '')} (${strip.startsWith('top') ? 'a–e' : 'f–j'}) and short`,
+        }
+      }
+    }
+    return { state: 'ok', match, reason: `Snaps to ${match.contacts.length} holes` }
+  }
+  for (const bb of options.breadboards) {
+    const grid = getBreadboardGrid(bb.partId)
+    if (!grid) continue
+    const bbYaw = yawRadFromQuat(bb.rotation)
+    const [lx, lz] = rotateXZ(
+      options.worldPosition[0] - bb.position[0],
+      options.worldPosition[2] - bb.position[2],
+      -bbYaw,
+    )
+    if (Math.abs(lx) > grid.halfWidth + 0.006 || Math.abs(lz) > grid.halfDepth + 0.006) continue
+    const relYaw = options.yawRad - bbYaw
+    const tol = options.holeAlignToleranceM ?? 0.0008
+    const rotated = pins.map((p) => ({ pinId: p.pinId, r: rotateXZ(p.x, p.z, relYaw) }))
+    const first = rotated[0]!
+    const anchor = findNearestHoleLocal(grid, lx + first.r[0], lz + first.r[1], 0.004)
+    if (!anchor) continue
+    const ox = anchor.x - first.r[0]
+    const oz = anchor.z - first.r[1]
+    const off = rotated
+      .filter((p) => !findNearestHoleLocal(grid, ox + p.r[0], oz + p.r[1], tol))
+      .map((p) => p.pinId)
+    if (off.length === 0) continue
+    return {
+      state: 'warn',
+      match: null,
+      reason: `${off.length === 1 ? 'Pin' : 'Pins'} ${off.join(', ')} not over a hole: move or rotate the part`,
+    }
+  }
   return null
 }
 

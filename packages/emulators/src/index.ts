@@ -60,3 +60,9 @@ export {
   ESP8266_HAL_PROFILE,
   ESP8266_NODEMCU_PINS,
 } from './esp8266/esp8266Profile'
+export {
+  createGuestChannelBuffer,
+  GuestChannelClient,
+  GuestChannelHost,
+  type GuestMessage,
+} from './guest/channel'

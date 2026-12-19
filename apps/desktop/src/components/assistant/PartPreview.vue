@@ -14,6 +14,8 @@ const HEIGHT = 176
 const MAX_LABELLED_PINS = 40
 
 const canvas = ref<HTMLCanvasElement | null>(null)
+const showScript = ref(false)
+const scriptLines = computed(() => (props.draft.behaviourScript ?? '').split('\n').length)
 const yaw = ref(30)
 const pins = ref<PreviewPin[]>([])
 const geometry = computed(() => buildSpecGeometry(props.draft.spec))
@@ -85,5 +87,27 @@ watch(() => props.draft, start)
       {{ draft.name }} · {{ sizeText }} · {{ draft.pins.length }} pins
       <span v-if="!labelsShown">(too many to label)</span>
     </figcaption>
+    <div
+      v-if="draft.behaviourScript !== undefined"
+      class="mt-1 text-[10.5px] text-cirku-muted"
+      data-testid="script-note"
+    >
+      Includes a behaviour script ({{ scriptLines }} lines) ·
+      <span :class="draft.scriptTest?.ok ? 'text-emerald-600' : 'text-red-600'">{{
+        draft.scriptTest?.ok
+          ? 'Test passed'
+          : draft.scriptTest
+            ? `Test failed: ${draft.scriptTest.message}`
+            : 'Not tested'
+      }}</span>
+      · AI-made, unverified until you save it yourself ·
+      <button type="button" class="cursor-pointer underline" @click="showScript = !showScript">
+        {{ showScript ? 'Hide script' : 'View script' }}
+      </button>
+      <pre
+        v-if="showScript"
+        class="mt-1 max-h-40 overflow-auto rounded border border-cirku-border bg-cirku-subtle p-2 font-mono text-[10px] text-cirku-text"
+        >{{ draft.behaviourScript }}</pre>
+    </div>
   </figure>
 </template>

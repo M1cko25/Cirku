@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk B (7.9 scripts live, 7.12 wiring polish)
+- **Steps:** 7.9 done, 7.12 partly. Branch `phase-7/wiring-scripts`, ADR-071. [[Phase 7 UI v1]] set to approved.
+- **Changed:** `apps/desktop/src/sim/scriptHost.ts` (+ test) runs custom-part scripts live; `custom/script.ts` in `@cirku/parts`; `behaviourSandbox.ts` (seeded random, simulated clock, line numbers, pin summary); Part Builder Script section; `create_custom_part` `script` + `testBehaviourScript` on `ProjectHost`; assistant card note; `wiringFeel.ts`, `explainBreadboardSnap`, Alt, snap chip, `solveProjectNets` cache.
+- **Checked:** lint, typecheck, `scriptHost`, `behaviourSandbox`, `wiringFeel`, `breadboardSnap`, `wireService`, `customParts` (project-api), parts, stores, scene/assistant component tests.
+- **Left / for Andrei:** full suite + `cargo check` not run. For Mico, try in the app: Part Builder → Behaviour → Script → Test; run a project with that part and break the script (throw) to see the red "Script stopped" badge; drag a LED onto a breadboard (green chip, rotate it 90° for the amber short chip); hold Alt while dragging. Not done: 120 ms slide-in animation, female-header snapping, glow on the target hole; the per-move solve in a wire drag was not found (only duplicate solves per edit removed).
+
+---
 ## 2026-12-19 — Claude (Opus 5.5), thread Claude — crash reports and analytics consent
 - **Steps:** plan only, no code. Branch `plan/telemetry-consent`, ADR-069.
 - **Changed:** step 7.5 in [[Implementation Phases]] and section F of [[Phase 7 UI v1]]: crash reports and usage stats are asked on first launch (both off), not on by default.

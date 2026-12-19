@@ -29,7 +29,12 @@ module.exports = {
 
 describe('behaviour script sandbox', () => {
   it('passes a well-behaved deterministic script', () => {
-    expect(runSource(GOOD, ['OUT', 'AO', 'GND'])).toEqual([{ ok: true }])
+    const [r] = runSource(GOOD, ['OUT', 'AO', 'GND'])
+    expect(r).toMatchObject({ ok: true })
+    expect(r).toHaveProperty('summary.drives', [
+      { pin: 'OUT', value: 'output_low' },
+      { pin: 'AO', value: '1.5 V' },
+    ])
   })
 
   it('rejects scripts that drive unknown pins', () => {
@@ -50,7 +55,28 @@ describe('behaviour script sandbox', () => {
       `module.exports = { create() { if (typeof fetch !== 'undefined' || typeof XMLHttpRequest !== 'undefined' || typeof self !== 'undefined') throw new Error('net visible'); return { step() {} } } }`,
       ['A'],
     )
-    expect(r).toEqual({ ok: true })
+    expect(r).toMatchObject({ ok: true })
+  })
+
+  it('allows seeded Math.random', () => {
+    const [r] = runSource(
+      `module.exports = { create() { return { step(i) { return { analogVoltages: { A: Math.random() * 5 } } } } } }`,
+      ['A'],
+    )
+    expect(r).toMatchObject({ ok: true })
+  })
+
+  it('reads: lists the pins the script read and tells the line of an error', () => {
+    const [ok] = runSource(
+      `module.exports = { create() { return { step(i) { return { pinDrives: { O: { mode: i.pins.S.digital ? 'output_high' : 'output_low' } } } } } } }`,
+      ['S', 'O'],
+    )
+    expect(ok).toHaveProperty('summary.reads', ['S'])
+    const [bad] = runSource(
+      `module.exports = { create() {\n  return { step() {\n    throw new Error('oops')\n  } }\n} }`,
+      ['S'],
+    )
+    expect(bad).toEqual({ ok: false, message: 'oops (line 3)' })
   })
 
   it('reports a missing create()', () => {

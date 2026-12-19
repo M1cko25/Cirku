@@ -10,6 +10,9 @@ updated: 2026-12-18
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk B: 7.9 behaviour scripts live + 7.12 wiring polish (partly)**, ADR-071, branch `phase-7/wiring-scripts`. Scripts of custom parts run in the simulation in locked-down per-part-type workers (100 ms step limit, seeded, simulated clock, "Script stopped" badge), Part Builder always offers Script (Monaco + Test + pins table), `create_custom_part` takes a `script` that is test-run before save. Wiring: 12 px screen magnet, Alt = no snapping, green/amber snap chip with reason, flush pins sink 2 mm, one cached net solve per edit. Lint, typecheck and the touched tests pass (scriptHost runs the real worker source in Node threads); **not seen in the app, the blob worker in WebView2 is untried, full suite/builds for Andrei.** Not done in 7.12: 120 ms slide-in, female-header snapping. See [[Handoff Log]].
+
+Before that:
 2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua": **output parts audit** ([[Output Parts Audit 2026-12-18]], ADR-067), branch `fix/output-parts-audit`. LEDs behind transistors/relays light, RGB LED and L298N behaviours, parts with no board work, OLED/LCD no longer upside down, NeoPixel ring (Uno) and Adafruit_SSD1306 on ESP32/ESP8266 compile and run, gear-motor shaft/pump/buzzer have 3D feedback. **Still not working:** NeoPixel on Pico and ESP, PWM on ESP32/RP2040/Pi. Lint, typecheck and touched tests pass; **not seen in the app; Rust (`esp32_hal.rs`, `compile.rs`) not compiled; full suite, builds and `cargo test --lib esp32_hal` are for Andrei.**
 
 Before that:
@@ -71,7 +74,7 @@ Before that:
 - Regulator choice to confirm: below dropout the output **follows IN − dropout** instead of switching off.
 - Bench supply choices from 3.11 still open: wheel step sizes, running changes kept on Stop, amber OUTPUT light, no badge when off.
 - **UHD 620 + 8 GB target not measured** (needs a real low-end laptop).
-- **Script behaviours** in custom parts are still inert (ADR-026).
+- ~~Script behaviours inert~~ now live (ADR-071), untried in the app.
 - GitHub settings: `main` protection, secret scanning + push protection (0.1).
 - macOS/Linux 50-part perf checks (1.8) and OS installer double-click `.cirku` (1.6).
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.

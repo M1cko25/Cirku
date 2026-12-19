@@ -2,7 +2,7 @@
 tags: [design, ui, phase-7]
 updated: 2026-12-18
 author: Claude (Opus 5.5)
-status: draft, waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-19 (ADR-015)
 ---
 # Phase 7 UI v1
 

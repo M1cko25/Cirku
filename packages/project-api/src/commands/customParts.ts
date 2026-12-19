@@ -33,6 +33,15 @@ const reportSchema = z.object({
   valid: z.boolean(),
   errors: z.array(z.string()),
   warnings: z.array(z.string()),
+  script: z
+    .object({
+      lines: z.number().int(),
+      test: z.enum(['passed', 'failed', 'untested']),
+      message: z.string().optional(),
+      reads: z.array(z.string()),
+      drives: z.array(z.object({ pin: z.string(), value: z.string() })),
+    })
+    .optional(),
   next: z.string(),
 })
 type Report = z.infer<typeof reportSchema>
@@ -47,6 +56,17 @@ function draftOrThrow(host: ProjectHost, id: string): CustomPartDraftData {
   return draft
 }
 
+function scriptReport(draft: CustomPartDraftData): NonNullable<Report['script']> {
+  const t = draft.scriptTest
+  return {
+    lines: (draft.behaviourScript ?? '').split('\n').length,
+    test: t ? (t.ok ? 'passed' : 'failed') : 'untested',
+    ...(t && !t.ok ? { message: t.message } : {}),
+    reads: t?.ok ? t.reads : [],
+    drives: t?.ok ? t.drives : [],
+  }
+}
+
 function report(host: ProjectHost, draft: CustomPartDraftData): Report {
   const v = validateCustomPartDraft(draft, host.partLibrary())
   return {
@@ -54,6 +74,7 @@ function report(host: ProjectHost, draft: CustomPartDraftData): Report {
     name: draft.name,
     category: draft.category,
     behaviour: describeBehaviour(draft.behaviour),
+    ...(draft.behaviourScript !== undefined ? { script: scriptReport(draft) } : {}),
     pins: draft.pins.map((p) => ({
       id: p.id,
       label: p.label,
@@ -92,15 +113,25 @@ export const getPartSpecSchema = defineHostCommand({
 export const createCustomPart = defineHostCommand({
   name: 'create_custom_part',
   description:
-    'Make a custom part (a board, sensor or module the library lacks) from a spec: checks it and keeps it as a draft for this session. Nothing is saved yet. Returns partId, the pins, and any errors to fix; calling again with the same name replaces the draft. For a board, set basedOn to the MCU twin (e.g. "uno" for a gizDuino) so sketches compile and run on it.',
+    'Make a custom part (a board, sensor or module the library lacks) from a spec: checks it and keeps it as a draft for this session. Nothing is saved yet. Returns partId, the pins, and any errors to fix; calling again with the same name replaces the draft. To give it a live behaviour you can pass `script` (JavaScript, sandboxed, test-run here; fix any error it reports and call again). For a board, set basedOn to the MCU twin (e.g. "uno" for a gizDuino) so sketches compile and run on it.',
   group: 'build',
   ...draftBase,
   input: customPartInputSchema,
   output: reportSchema,
-  execute(host, input) {
+  async execute(host, input) {
     const made = createCustomPartDraft(input, host.partLibrary())
     if (!made.ok) {
       throw new CommandError(`The part can't be created:\n- ${made.errors.join('\n- ')}`)
+    }
+    // A script is test-run in the sandbox before it can be saved; a failure is reported, not thrown.
+    if (made.draft.behaviourScript !== undefined) {
+      const result = await host.testBehaviourScript(
+        made.draft.behaviourScript,
+        made.draft.pins.map((p) => p.id),
+      )
+      made.draft.scriptTest = result.ok
+        ? { ok: true, reads: [...result.reads], drives: result.drives.map((d) => ({ ...d })) }
+        : { ok: false, message: result.message }
     }
     host.putCustomPartDraft(made.draft)
     return report(host, made.draft)

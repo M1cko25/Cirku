@@ -4,7 +4,7 @@ import type * as MonacoApi from 'monaco-editor/editor.js'
 import type { CompileDiagnostic } from '@cirku/ui'
 import { loadMonaco } from './monacoLoader'
 
-export type CodeLanguage = 'cpp' | 'python'
+export type CodeLanguage = 'cpp' | 'python' | 'javascript'
 
 const props = withDefaults(
   defineProps<{
@@ -212,7 +212,13 @@ onBeforeUnmount(() => {
       :value="modelValue"
       :readonly="readOnly"
       spellcheck="false"
-      :aria-label="language === 'python' ? 'Python code editor' : 'Arduino sketch code editor'"
+      :aria-label="
+        language === 'python'
+          ? 'Python code editor'
+          : language === 'javascript'
+            ? 'Behaviour script editor'
+            : 'Arduino sketch code editor'
+      "
       class="h-full w-full resize-none border-0 bg-cirku-panel p-3 font-mono text-xs leading-5 text-cirku-text outline-none"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />

@@ -62,7 +62,19 @@ export type SimSpeed = 0.25 | 0.5 | 1 | 2 | 4
 export const SIM_SPEED_OPTIONS: readonly SimSpeed[] = [0.25, 0.5, 1, 2, 4]
 
 interface TimedFloatingBadge extends ViewportFloatingBadge {
+  /** `Infinity` for a badge that stays ("Script stopped"). */
   readonly expiresAtMs: number
+}
+
+function toFloatingBadge({
+  id,
+  partInstanceId,
+  pinId,
+  text,
+  tone,
+  title,
+}: TimedFloatingBadge): ViewportFloatingBadge {
+  return { id, partInstanceId, pinId, text, tone, title }
 }
 
 const BADGE_TTL_MS = 1600
@@ -277,10 +289,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     partInstanceId: string,
     pinId: string,
     text: string,
-    tone: 'high' | 'low' | 'info',
+    tone: ViewportFloatingBadge['tone'],
+    options: { persistent?: boolean; title?: string; id?: string } = {},
   ) {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
-    const id = `${partInstanceId}:${pinId}`
+    const id = options.id ?? `${partInstanceId}:${pinId}`
     activeBadges = activeBadges.filter((b) => b.id !== id && b.expiresAtMs > now)
     activeBadges.push({
       id,
@@ -288,20 +301,32 @@ export const useSimulationStore = defineStore('simulation', () => {
       pinId,
       text,
       tone,
-      expiresAtMs: now + BADGE_TTL_MS,
+      title: options.title,
+      expiresAtMs: options.persistent ? Infinity : now + BADGE_TTL_MS,
     })
-    if (activeBadges.length > MAX_FLOATING_BADGES) {
-      activeBadges = activeBadges.slice(activeBadges.length - MAX_FLOATING_BADGES)
+    const transient = activeBadges.filter((b) => b.expiresAtMs !== Infinity)
+    if (transient.length > MAX_FLOATING_BADGES) {
+      const drop = new Set(transient.slice(0, transient.length - MAX_FLOATING_BADGES))
+      activeBadges = activeBadges.filter((b) => !drop.has(b))
     }
-    floatingBadges.value = activeBadges.map(
-      ({ id: bid, partInstanceId: pid, pinId: pin, text: t, tone: tn }) => ({
-        id: bid,
-        partInstanceId: pid,
-        pinId: pin,
-        text: t,
-        tone: tn,
-      }),
-    )
+    floatingBadges.value = activeBadges.map(toFloatingBadge)
+  }
+
+  /** A behaviour script that threw or ran too long keeps a red badge on its part (7.9). */
+  function showScriptStoppedBadges(visuals: Record<string, PartVisualState>) {
+    for (const [partInstanceId, vis] of Object.entries(visuals)) {
+      if (vis.kind !== 'script') continue
+      const id = `${partInstanceId}:script`
+      if (activeBadges.some((b) => b.id === id)) continue
+      const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+      const pinId = part ? getEffectiveManifestCatalog().get(part.partId)?.pins[0]?.id : undefined
+      if (!pinId) continue
+      pushFloatingBadge(partInstanceId, pinId, 'Script stopped', 'error', {
+        persistent: true,
+        title: vis.reason,
+        id,
+      })
+    }
   }
 
   function pruneExpiredBadges() {
@@ -310,13 +335,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     const next = activeBadges.filter((b) => b.expiresAtMs > now)
     if (next.length !== activeBadges.length) {
       activeBadges = next
-      floatingBadges.value = activeBadges.map(({ id, partInstanceId, pinId, text, tone }) => ({
-        id,
-        partInstanceId,
-        pinId,
-        text,
-        tone,
-      }))
+      floatingBadges.value = activeBadges.map(toFloatingBadge)
     }
   }
 
@@ -358,6 +377,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (snap.pinReadings) livePinReadingsByPartId.value = snap.pinReadings
     if (snap.visuals) {
       partVisualByPartId.value = snap.visuals
+      showScriptStoppedBadges(snap.visuals)
       // Drive optional Web Audio tone for the first active buzzer (safely no-ops in headless Node)
       let activeBuzzerFreq = 0
       let activeBuzzerVol = 0
@@ -525,7 +545,11 @@ export const useSimulationStore = defineStore('simulation', () => {
       manifests: plain(manifests),
       boards,
       customBehaviours: plain(
-        useCustomPartsStore().packages.map((pkg) => ({ manifest: pkg.manifest, meta: pkg.meta })),
+        useCustomPartsStore().packages.map((pkg) => ({
+          manifest: pkg.manifest,
+          meta: pkg.meta,
+          behaviourScript: pkg.behaviourScript,
+        })),
       ),
       world: worldInputFromProject(project),
       pressedButtons: [],

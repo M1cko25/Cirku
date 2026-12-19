@@ -20,6 +20,7 @@ import { evaluateCircuitErc } from '@/services/ercService'
 import { captureViewportThumbnail } from '@/services/viewportCapture'
 import { getEffectiveManifestCatalog, listCatalogParts } from '@/services/partsCatalog'
 import { useCompilerStore } from '@/stores/compiler'
+import { testBehaviourScript } from '@/services/behaviourSandbox'
 import { useNetworkStore } from '@/stores/network'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore, type SimSpeed } from '@/stores/simulation'
@@ -89,6 +90,16 @@ export function createProjectHost(platform: Platform): ProjectHost {
     partLibrary: () => getEffectiveManifestCatalog(),
     getCustomPartDraft: (partId) => useCustomPartDraftsStore().get(partId),
     putCustomPartDraft: (draft) => useCustomPartDraftsStore().put(draft),
+    async testBehaviourScript(script, pinIds) {
+      const r = await testBehaviourScript(script, pinIds)
+      return r.ok
+        ? {
+            ok: true,
+            reads: [...(r.summary?.reads ?? [])],
+            drives: [...(r.summary?.drives ?? [])].map((d) => ({ ...d })),
+          }
+        : { ok: false, message: r.message }
+    },
     async saveCustomPartLocal(draft) {
       const customParts = useCustomPartsStore()
       const { glbBytes, geometry } = await buildPartSpecInWorker(draft.spec)
