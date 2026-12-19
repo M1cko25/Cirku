@@ -178,7 +178,10 @@ impl Bridge {
         if !ok {
             return None;
         }
+        // Clear the handshake timeout on the clone the relay reads from too: on Windows the
+        // clone keeps its own timeout, and any answer slower than 3 s (a compile) dropped the link.
         stream.set_read_timeout(None).ok()?;
+        reader.get_ref().set_read_timeout(None).ok()?;
 
         // Tell the app who the client is, if the client already initialised against the fallback.
         if let Some(params) = &self.init_params {
