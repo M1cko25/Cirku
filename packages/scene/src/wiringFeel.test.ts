@@ -177,17 +177,24 @@ describe('slide-in and hole glow (7.12)', () => {
     expect(snapHoleWorldPositions(null, [bb as never])).toEqual([])
   })
 
-  it('the hole plane matches the breadboard model top, so a 2 mm sink stays inside the holes', () => {
-    const glb = readFileSync(
-      new URL('../../parts/src/prototyping/breadboard_830/model.glb', import.meta.url),
-    )
-    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()) as {
-      accessors: { type: string; max?: number[] }[]
-    }
-    const topY = Math.max(
-      ...json.accessors.filter((a) => a.type === 'VEC3' && a.max).map((a) => a.max![1]!),
-    )
-    expect(topY).toBeCloseTo(BREADBOARD_HOLE_TOP_Y, 4)
-    expect(PIN_SEAT_DEPTH_M).toBeLessThan(topY)
-  })
+  // CI checks out without Git LFS, so the .glb is a text pointer there: skip instead of failing.
+  const breadboardGlb = readFileSync(
+    new URL('../../parts/src/prototyping/breadboard_830/model.glb', import.meta.url),
+  )
+  const glbIsLfsPointer = breadboardGlb.subarray(0, 4).toString() !== 'glTF'
+
+  it.skipIf(glbIsLfsPointer)(
+    'the hole plane matches the breadboard model top, so a 2 mm sink stays inside the holes',
+    () => {
+      const glb = breadboardGlb
+      const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()) as {
+        accessors: { type: string; max?: number[] }[]
+      }
+      const topY = Math.max(
+        ...json.accessors.filter((a) => a.type === 'VEC3' && a.max).map((a) => a.max![1]!),
+      )
+      expect(topY).toBeCloseTo(BREADBOARD_HOLE_TOP_Y, 4)
+      expect(PIN_SEAT_DEPTH_M).toBeLessThan(topY)
+    },
+  )
 })
