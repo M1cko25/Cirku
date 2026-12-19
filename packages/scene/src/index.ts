@@ -135,11 +135,23 @@ export {
   type ViewportSurfaceMaterial,
 } from './modelSetupVisuals'
 export {
+  SNAP_MAGNET_PX,
+  SNAP_OFF_PX,
+  magnetRadiusM,
+  metresPerPixel,
+  pinPickRadiusPx,
+  snapPreviewOf,
+  type SnapPreview,
+} from './wiringFeel'
+export {
   BREADBOARD_GRIDS,
   BREADBOARD_HOLE_TOP_Y,
   BREADBOARD_PITCH_M,
   breadboardHoleToWorld,
   computeBreadboardContacts,
+  explainBreadboardSnap,
+  PIN_SEAT_DEPTH_M,
+  pinSeatDropM,
   findNearestHoleLocal,
   getBreadboardGrid,
   isBreadboardPartId,
@@ -151,6 +163,7 @@ export {
   type BreadboardGridSpec,
   type BreadboardHole,
   type BreadboardPinContact,
+  type BreadboardSnapExplanation,
   type BreadboardSnapMatch,
   type LocalPinOffset,
   type PartTransformSummary,

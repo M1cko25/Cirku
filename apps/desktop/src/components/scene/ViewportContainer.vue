@@ -16,6 +16,7 @@ import {
   type ViewportPlacingSpec,
   type ViewportSceneModelItem,
   type ViewportProjectedBadge,
+  type SnapPreview,
   type ViewportWireItem,
   type ViewportZoneItem,
 } from '@cirku/scene'
@@ -380,6 +381,13 @@ function onPlacingPoseChange(pose: { position: Vec3; yawRad: number } | null) {
   editorStore.setPlacingLandingPose(pose)
 }
 
+/** Green/amber hint while a part is placed or slid near a breadboard (7.12). */
+const snapPreview = ref<SnapPreview | null>(null)
+
+function onSnapPreview(preview: SnapPreview | null) {
+  snapPreview.value = preview
+}
+
 function onPinHover(pick: ViewportPinPick | null) {
   editorStore.setHoveredWirePin(pick)
 }
@@ -541,6 +549,7 @@ watch(
         @select-model="editorStore.selectModel"
         @model-transform-commit="onModelTransformCommit"
         @pin-hover="onPinHover"
+        @snap-preview="onSnapPreview"
         @wire-start="onWireStart"
         @wire-add-bend="onWireAddBend"
         @wire-finish="onWireFinish"
@@ -580,16 +589,32 @@ watch(
         v-for="badge in projectedBadges"
         :key="badge.id"
         :style="{ left: `${badge.screenX}px`, top: `${badge.screenY}px` }"
+        :title="badge.title"
         :class="[
-          'pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap shadow-sm select-none',
+          'absolute z-20 -translate-x-1/2 -translate-y-full rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap shadow-sm select-none',
+          badge.title ? 'pointer-events-auto' : 'pointer-events-none',
           badge.tone === 'high'
             ? 'bg-status-run text-white'
             : badge.tone === 'info'
               ? 'bg-status-info text-white'
-              : 'bg-cirku-inverse/90 text-white',
+              : badge.tone === 'error'
+                ? 'bg-red-600 text-white'
+                : 'bg-cirku-inverse/90 text-white',
         ]"
       >
         {{ badge.text }}
+      </div>
+
+      <!-- Snap preview: green = will snap, amber = would short or pins off (7.12) -->
+      <div
+        v-if="snapPreview"
+        :class="[
+          'pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 rounded-md px-2.5 py-1 text-xs font-medium text-white shadow-sm select-none',
+          snapPreview.tone === 'ok' ? 'bg-status-run' : 'bg-amber-600',
+        ]"
+        data-testid="snap-preview"
+      >
+        {{ snapPreview.text }}
       </div>
 
       <!-- Walking-person path drawing hint badge -->

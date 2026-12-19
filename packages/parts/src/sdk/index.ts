@@ -65,6 +65,7 @@ export {
   type RelayVisualState,
   type ScheduledPinPulse,
   type SensorVisualState,
+  type ScriptVisualState,
   type ServoVisualState,
   type SimQuat,
   type SimVec3,

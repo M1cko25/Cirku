@@ -7,6 +7,7 @@ import {
   customPartMetaSchema,
   type CustomPartBehaviour,
   type CustomPartPackage,
+  STARTER_BEHAVIOUR_SCRIPT,
   type ScriptCheckState,
 } from '@cirku/parts/custom'
 import { partManifestSchema } from '@cirku/parts/sdk'
@@ -19,7 +20,7 @@ import {
   runModelImportInWorker,
 } from '@cirku/scene'
 import type { Platform } from '@cirku/ui'
-import { testBehaviourScript } from '@/services/behaviourSandbox'
+import { describeSandboxPass, testBehaviourScript } from '@/services/behaviourSandbox'
 import {
   behaviourDefaultProperties,
   draftFromPackage,
@@ -227,12 +228,18 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     scriptCheck.value = { status: 'running' }
     scriptTimer = setTimeout(() => {
       const current = draft.value
-      if (!current?.behaviourScript) return
+      if (!current) return
+      if (!current.behaviourScript) {
+        scriptCheck.value = { status: 'failed', message: 'the script is empty' }
+        return
+      }
       const script = current.behaviourScript
       const pins = current.pins.map((p) => p.id)
       void testBehaviourScript(script, pins).then((r) => {
         if (draft.value?.behaviourScript !== script) return
-        scriptCheck.value = r.ok ? { status: 'passed' } : { status: 'failed', message: r.message }
+        scriptCheck.value = r.ok
+          ? { status: 'passed', summary: r.summary }
+          : { status: 'failed', message: r.message }
       })
     }, delayMs)
   }
@@ -431,8 +438,32 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     if (!d) return
     d.behaviour = behaviour
     d.properties = behaviourDefaultProperties(behaviour, partCatalog)
+    // "Script" is always offered: start from the starter when there is none yet.
+    if (behaviour.kind === 'script' && !d.behaviourScript)
+      d.behaviourScript = STARTER_BEHAVIOUR_SCRIPT
     scheduleScriptCheck(0)
   }
+
+  function setBehaviourScript(script: string) {
+    const d = draft.value
+    if (!d) return
+    d.behaviourScript = script
+    scheduleScriptCheck()
+  }
+
+  /** The Test button: run the sandbox test now. */
+  function testScriptNow() {
+    scheduleScriptCheck(0)
+  }
+
+  /** One line for the result under the box ("Passed: drives OUT, reads SIG"). */
+  const scriptResultLine = computed(() => {
+    const c = scriptCheck.value
+    if (c.status === 'running') return 'Testing the script in the sandbox…'
+    if (c.status === 'passed') return describeSandboxPass(c.summary)
+    if (c.status === 'failed') return c.message
+    return ''
+  })
 
   /** "Use my own .glb": normalise it in the import worker, then open pin placement. */
   async function useOwnGlb(bytes: Uint8Array, fileName: string): Promise<string | null> {
@@ -543,6 +574,9 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     startPlacingPin,
     placePinAt,
     setBehaviour,
+    setBehaviourScript,
+    testScriptNow,
+    scriptResultLine,
     useOwnGlb,
     save,
     beginGesture,

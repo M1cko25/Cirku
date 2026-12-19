@@ -301,6 +301,13 @@ export interface SensorVisualState {
   readonly readings: Readonly<Record<string, number | boolean | string | undefined>>
 }
 
+/** Shown on a custom part whose behaviour script threw or ran too long (step 7.9). */
+export interface ScriptVisualState {
+  readonly kind: 'script'
+  readonly status: 'stopped'
+  readonly reason: string
+}
+
 export type PartVisualState =
   | LedVisualState
   | ServoVisualState
@@ -316,6 +323,7 @@ export type PartVisualState =
   | RgbLedVisualState
   | DriverVisualState
   | SensorVisualState
+  | ScriptVisualState
 
 /** Outputs returned by `PartBehaviourInstance.step()` for one simulation slice. */
 export interface PartBehaviourOutputs {

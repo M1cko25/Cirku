@@ -285,3 +285,64 @@ describe('save and upload', () => {
     ).rejects.toThrow(/Invalid input/)
   })
 })
+
+describe('create_custom_part with a behaviour script (7.9)', () => {
+  const SCRIPT = `module.exports = { create() { return { step() { return { pinDrives: { D13: { mode: 'output_high' } } } } } } }`
+
+  it('test-runs the script, keeps the part unverified and saves the script only after it passed', async () => {
+    const { host, runner, customParts } = setup()
+    const seen: { script: string; pins: readonly string[] }[] = []
+    host.testBehaviourScript = async (script, pins) => {
+      seen.push({ script, pins })
+      return { ok: true, reads: [], drives: [{ pin: 'D13', value: 'output_high' }] }
+    }
+    const input = { ...(gizduino() as Record<string, unknown>), basedOn: undefined }
+    const first = (await call(runner, 'create_custom_part', { ...input, script: SCRIPT })) as {
+      pins: { id: string; voltage?: number }[]
+    }
+    // a script part has no twin to copy voltages from: give every pin without one a level
+    const pins = first.pins
+      .filter((p) => p.voltage === undefined)
+      .map((p) => ({ id: p.id, voltage: 5 }))
+    const made = (await call(runner, 'create_custom_part', { ...input, pins, script: SCRIPT })) as {
+      partId: string
+      valid: boolean
+      errors: string[]
+      script: { test: string; lines: number; drives: { pin: string }[] }
+    }
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen[0]!.pins).toContain('D13')
+    expect(made.script).toMatchObject({ test: 'passed', lines: 1 })
+    expect(made.script.drives).toEqual([{ pin: 'D13', value: 'output_high' }])
+    expect(made.errors.join(' ')).not.toMatch(/script/i)
+    await call(runner, 'save_custom_part_local', { partId: made.partId })
+    const pkg = customParts.saved.get(made.partId)!
+    expect(pkg.behaviourScript).toBe(SCRIPT)
+    expect(pkg.meta).toMatchObject({ origin: 'ai', verified: false, behaviour: { kind: 'script' } })
+  })
+
+  it('blocks saving when the script fails its test and says why', async () => {
+    const { runner, host } = setup()
+    host.testBehaviourScript = async () => ({ ok: false, message: 'oops (line 3)' })
+    const input = { ...(gizduino() as Record<string, unknown>), basedOn: undefined }
+    const made = (await call(runner, 'create_custom_part', { ...input, script: SCRIPT })) as {
+      partId: string
+      valid: boolean
+      errors: string[]
+      script: { test: string; message: string }
+    }
+    expect(made.valid).toBe(false)
+    expect(made.script).toMatchObject({ test: 'failed', message: 'oops (line 3)' })
+    expect(made.errors.join(' ')).toContain('oops (line 3)')
+    await expect(call(runner, 'save_custom_part_local', { partId: made.partId })).rejects.toThrow(
+      /can't be saved/,
+    )
+  })
+
+  it('refuses a script together with basedOn', async () => {
+    const { runner } = setup()
+    await expect(
+      call(runner, 'create_custom_part', { ...(gizduino() as object), script: SCRIPT }),
+    ).rejects.toThrow(/only one of basedOn, template or script/)
+  })
+})

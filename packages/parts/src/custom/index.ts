@@ -4,8 +4,20 @@ import {
   BEHAVIOUR_TEMPLATE_PROPERTIES,
 } from '../behaviours/templates'
 import type { PartBehaviourRegistry } from '../sdk/behaviour'
+import { createScriptBehaviour, type ScriptRunner } from './script'
 import type { CustomPartPackage } from './package'
 
+export {
+  createScriptBehaviour,
+  sanitiseScriptOutput,
+  SCRIPT_STEP_NS,
+  STARTER_BEHAVIOUR_SCRIPT,
+  type ScriptHandle,
+  type ScriptInstanceInit,
+  type ScriptRunner,
+  type ScriptStepInput,
+  type ScriptStepOutput,
+} from './script'
 export {
   buildDraftManifest,
   checkCustomPartDraft,
@@ -37,11 +49,13 @@ export {
 /**
  * Register behaviours for custom parts on top of the library registry:
  * "based on" reuses the base part's module, templates build a small module.
- * Script behaviours are not run in the live simulation yet (see ADR-026).
+ * Script behaviours run through `scriptRunner` (the sim worker's locked-down script workers,
+ * ADR-071); without a runner they stay inert.
  */
 export function registerCustomPartBehaviours(
   registry: PartBehaviourRegistry,
-  parts: Iterable<Pick<CustomPartPackage, 'manifest' | 'meta'>>,
+  parts: Iterable<Pick<CustomPartPackage, 'manifest' | 'meta'> & { behaviourScript?: string | null }>,
+  scriptRunner?: ScriptRunner,
 ): void {
   for (const part of parts) {
     const id = part.manifest.id
@@ -52,6 +66,8 @@ export function registerCustomPartBehaviours(
       if (base) registry.register(createAliasBehaviour(base, b.partId, id))
     } else if (b.kind === 'template') {
       registry.register(createTemplateBehaviour(b.template, id))
+    } else if (b.kind === 'script' && scriptRunner && part.behaviourScript) {
+      registry.register(createScriptBehaviour(id, scriptRunner))
     }
   }
 }

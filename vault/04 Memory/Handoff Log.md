@@ -6,6 +6,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk B (7.9 scripts live, 7.12 wiring polish)
+- **Steps:** 7.9 done, 7.12 partly. Branch `phase-7/wiring-scripts`, ADR-071. [[Phase 7 UI v1]] set to approved.
+- **Changed:** `apps/desktop/src/sim/scriptHost.ts` (+ test) runs custom-part scripts live; `custom/script.ts` in `@cirku/parts`; `behaviourSandbox.ts` (seeded random, simulated clock, line numbers, pin summary); Part Builder Script section; `create_custom_part` `script` + `testBehaviourScript` on `ProjectHost`; assistant card note; `wiringFeel.ts`, `explainBreadboardSnap`, Alt, snap chip, `solveProjectNets` cache.
+- **Checked:** lint, typecheck, `scriptHost`, `behaviourSandbox`, `wiringFeel`, `breadboardSnap`, `wireService`, `customParts` (project-api), parts, stores, scene/assistant component tests.
+- **Left / for Andrei:** full suite + `cargo check` not run. For Mico, try in the app: Part Builder → Behaviour → Script → Test; run a project with that part and break the script (throw) to see the red "Script stopped" badge; drag a LED onto a breadboard (green chip, rotate it 90° for the amber short chip); hold Alt while dragging. Not done: 120 ms slide-in animation, female-header snapping, glow on the target hole; the per-move solve in a wire drag was not found (only duplicate solves per edit removed).
+
+---
 ## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk A (7.10, 7.11, 7.13)
 - **Steps:** 7.10 splash, 7.11 logo loader, 7.13 Part Builder scroll/drag fields, as in [[Phase 7 UI v1]] A, B, D (now approved). ADR-070. Branch `phase-7/splash-loading-fields`.
 - **Changed:** Rust `commands/splash.rs` + `lib.rs` + `tauri.conf.json` (main window hidden); `public/splash.html|js`; `services/startup.ts`, `main.ts`; `components/brand/CirkuLoader.vue` and `ProjectLoadingOverlay.vue` replacing spinners; `services/numberScrub.ts`, `composables/useNumberScrub.ts`, undo in `stores/partBuilder.ts`, outline in `PartBuilderViewport.vue`. Tests: numberScrub, useNumberScrub, partBuilderUndo, startup, CirkuLoader. Lint, typecheck and these tests pass.

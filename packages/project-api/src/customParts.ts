@@ -16,6 +16,7 @@ import {
   type CustomPartBehaviour,
   type CustomPartDraft,
   type CustomPartPackage,
+  type ScriptCheckState,
 } from '@cirku/parts/custom'
 import { PART_PIN_TYPES, partManifestSchema } from '@cirku/parts/sdk'
 import {
@@ -55,8 +56,20 @@ export interface CustomPartDraftData {
   spec: PartSpec
   pins: CustomPartDraftPin[]
   behaviour: CustomPartBehaviour
+  /** JavaScript of a script behaviour (7.9); the draft cannot be saved until `scriptTest` passed. */
+  behaviourScript?: string
+  scriptTest?: ScriptTestResult
   properties: Record<string, unknown>
 }
+
+/** Result of test-running a draft's script in the sandbox (same test as the Part Builder's Test). */
+export type ScriptTestResult =
+  | {
+      ok: true
+      reads: string[]
+      drives: { pin: string; value: string }[]
+    }
+  | { ok: false; message: string }
 
 export const customPartInputSchema = z.object({
   name: z.string().min(1).max(60).describe('Part name shown in the parts list, e.g. "gizDuino".'),
@@ -98,6 +111,13 @@ export const customPartInputSchema = z.object({
     .enum(BEHAVIOUR_TEMPLATES)
     .optional()
     .describe('A small built-in behaviour (digital or analog output) instead of basedOn.'),
+  script: z
+    .string()
+    .max(64 * 1024)
+    .optional()
+    .describe(
+      'JavaScript behaviour instead of basedOn/template: `module.exports = { create(ctx) { return { step(inputs) { return { pinDrives: { OUT: { mode: "output_high" } }, analogVoltages: { AO: 1.2 } } }, reset() {} } } }`. inputs = { timeMs, dtMs, pins: { ID: { digital, voltage, level } }, environment }. It runs in a sandbox (no network, no storage, no real time; Math.random is seeded), about every 5 ms of simulated time, and is test-run before the part can be saved. Pin ids must be pins of the part.',
+    ),
 })
 export type CustomPartInput = z.infer<typeof customPartInputSchema>
 
@@ -181,8 +201,8 @@ export function createCustomPartDraft(
   const spec = parsed.spec
 
   let behaviour: CustomPartBehaviour = { kind: 'none' }
-  if (input.basedOn && input.template) {
-    errors.push('Use either basedOn or template, not both.')
+  if ([input.basedOn, input.template, input.script].filter(Boolean).length > 1) {
+    errors.push('Use only one of basedOn, template or script.')
   } else if (input.basedOn) {
     const choices = listBasedOnChoices(library)
     if (!choices.includes(input.basedOn)) {
@@ -194,6 +214,8 @@ export function createCustomPartDraft(
     }
   } else if (input.template) {
     behaviour = { kind: 'template', template: input.template }
+  } else if (input.script?.trim()) {
+    behaviour = { kind: 'script' }
   }
 
   const specPins = [...new Set(listSpecPinIds(spec))]
@@ -244,6 +266,7 @@ export function createCustomPartDraft(
       spec,
       pins,
       behaviour,
+      ...(behaviour.kind === 'script' ? { behaviourScript: input.script } : {}),
       properties,
     },
   }
@@ -255,6 +278,15 @@ function isUrl(text: string): boolean {
   } catch {
     return false
   }
+}
+
+/** The draft's script test as the checklist's state (untested scripts block Save). */
+function scriptState(draft: CustomPartDraftData): ScriptCheckState {
+  const t = draft.scriptTest
+  if (!t) return { status: 'none' }
+  return t.ok
+    ? { status: 'passed', summary: { reads: t.reads, drives: t.drives } }
+    : { status: 'failed', message: t.message }
 }
 
 /** The shape the Part Builder's checklist checks (the same rules gate "Save"). */
@@ -341,7 +373,10 @@ export function validateCustomPartDraft(
   }
 
   // Generic checklist lines (the same list the Part Builder shows), minus the ones we word better.
-  for (const issue of checkCustomPartDraft(draftToCheckInput(draft), { library: others })) {
+  for (const issue of checkCustomPartDraft(draftToCheckInput(draft), {
+    library: others,
+    script: scriptState(draft),
+  })) {
     if (/pins? (has|have) no voltage|pins? (isn't|aren't) on a header|is used twice/.test(issue)) {
       continue
     }
@@ -497,7 +532,7 @@ export function draftToPackage(
     }),
     modelGlb: extra.modelGlb,
     thumbnailPng: extra.thumbnailPng,
-    behaviourScript: null,
+    behaviourScript: draft.behaviour.kind === 'script' ? (draft.behaviourScript ?? null) : null,
     sourceMd: buildSourceMd({
       name: draft.name,
       datasheet: draft.datasheet || null,

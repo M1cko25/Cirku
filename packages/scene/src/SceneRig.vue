@@ -82,12 +82,13 @@ import {
   getBreadboardGrid,
   isBreadboardPartId,
   KNOWN_THROUGH_HOLE_PINS,
+  explainBreadboardSnap,
   rotateXZ,
-  snapPartToBreadboards,
   yawRadFromQuat,
   type LocalPinOffset,
   type PlacedBreadboardRef,
 } from './breadboardSnap'
+import { magnetRadiusM, pinPickRadiusPx, snapPreviewOf, type SnapPreview } from './wiringFeel'
 import {
   clampAboveFloor,
   estimateStandInSize,
@@ -214,6 +215,8 @@ const emit = defineEmits<{
   selectModel: [id: string | null]
   modelTransformCommit: [id: string, transform: PartTransform]
   pinHover: [pick: ViewportPinPick | null]
+  /** Green/amber snap hint while placing or sliding a part (7.12); `null` clears it. */
+  snapPreview: [preview: SnapPreview | null]
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
   wireFinish: [pick: ViewportPinPick]
@@ -354,6 +357,7 @@ let resizeObserver: ResizeObserver | null = null
 let activePreset: SceneCameraPreset = props.camera.preset
 let isApplyingExternalPose = false
 let shiftHeld = false
+let altHeld = false
 let hoveredPartId: string | null = null
 
 let isGizmoDragging = false
@@ -1200,7 +1204,8 @@ function pickPinAtPointer(clientX: number, clientY: number): ViewportPinPick | n
   const ndcX = (relX / rect.width) * 2 - 1
   const ndcY = -(relY / rect.height) * 2 + 1
 
-  const MAX_SCREEN_PX = 18
+  // Magnet range is measured on screen (about 12 px); Alt turns snapping off (7.12).
+  const MAX_SCREEN_PX = pinPickRadiusPx(altHeld)
   let best: (ViewportPinPick & { score: number }) | null = null
   const proj = new Vector3()
 
@@ -1817,6 +1822,27 @@ function clientToNdc(clientX: number, clientY: number): { x: number; y: number }
   }
 }
 
+/** Magnet radius (about 12 screen pixels) at a world point, for the breadboard snap search. */
+function magnetRadiusAt(point: Vec3): number {
+  const cam = activeCamera.value as PerspectiveCamera | null
+  if (!cam || !('fov' in cam)) return magnetRadiusM(1, 50, 0)
+  const rect = renderer.domElement.getBoundingClientRect()
+  const d = Math.hypot(
+    cam.position.x - point[0],
+    cam.position.y - point[1],
+    cam.position.z - point[2],
+  )
+  return magnetRadiusM(d, cam.fov, rect.height)
+}
+
+let lastSnapPreviewKey = ''
+function publishSnapPreview(preview: SnapPreview | null) {
+  const key = preview ? `${preview.tone}:${preview.text}` : ''
+  if (key === lastSnapPreviewKey) return
+  lastSnapPreviewKey = key
+  emit('snapPreview', preview)
+}
+
 function updateGhostPose() {
   const spec = props.placing
   if (!spec || !spec.pointer) {
@@ -1841,18 +1867,24 @@ function updateGhostPose() {
     return
   }
 
-  let snapped = snapPlacementPosition(hit, props.gridSnapM, spec.freeSnap)
-  if (!spec.freeSnap) {
-    const bbSnap = snapPartToBreadboards({
+  const freePlace = spec.freeSnap || altHeld
+  let snapped = snapPlacementPosition(hit, props.gridSnapM, freePlace)
+  if (!freePlace) {
+    const snapOptions = {
       partId: spec.partId,
       worldPosition: hit,
       yawRad: spec.rotationY,
       breadboards: getPlacedBreadboards(),
       localPins: ghostLocalPins.length > 0 ? ghostLocalPins : undefined,
-    })
-    if (bbSnap) {
-      snapped = bbSnap.snappedPosition
+      magnetRadiusM: magnetRadiusAt(hit),
     }
+    const explained = explainBreadboardSnap(snapOptions)
+    publishSnapPreview(snapPreviewOf(explained))
+    if (explained?.match) {
+      snapped = explained.match.snappedPosition
+    }
+  } else {
+    publishSnapPreview(null)
   }
   ghostRoot.position.set(snapped[0], snapped[1], snapped[2])
   ghostRoot.rotation.set(0, spec.rotationY, 0)
@@ -2556,19 +2588,23 @@ function onWindowSlideMove(event: PointerEvent) {
     surfaceHit[1],
     surfaceHit[2] + surfaceSlide.offsetZ,
   ]
-  const freeSnap = event.shiftKey || shiftHeld
+  const freeSnap = event.shiftKey || shiftHeld || event.altKey || altHeld
   let snapped = snapPlacementPosition(rawPos, props.gridSnapM, freeSnap)
   if (!freeSnap) {
-    const bbSnap = snapPartToBreadboards({
+    const explained = explainBreadboardSnap({
       partId: entry.partId,
       worldPosition: rawPos,
       yawRad: yawRadFromQuat(readGroupTransform(entry.group).rotation),
       breadboards: getPlacedBreadboards(entry.id),
       localPins: entry.localPins.length > 0 ? entry.localPins : undefined,
+      magnetRadiusM: magnetRadiusAt(rawPos),
     })
-    if (bbSnap) {
-      snapped = bbSnap.snappedPosition
+    publishSnapPreview(snapPreviewOf(explained))
+    if (explained?.match) {
+      snapped = explained.match.snappedPosition
     }
+  } else {
+    publishSnapPreview(null)
   }
   entry.group.position.set(snapped[0], snapped[1], snapped[2])
   for (const item of surfaceSlide.group ?? []) {
@@ -2585,6 +2621,7 @@ function onWindowSlideMove(event: PointerEvent) {
 }
 
 function onWindowSlideUp() {
+  publishSnapPreview(null)
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)
@@ -2751,6 +2788,10 @@ function onCanvasPointerLeave() {
 }
 
 function onWindowKeyChange(event: KeyboardEvent) {
+  if (event.key === 'Alt') {
+    altHeld = event.type === 'keydown'
+    return
+  }
   if (event.key !== 'Shift') return
   const next = event.type === 'keydown'
   if (shiftHeld !== next) {
@@ -2760,6 +2801,7 @@ function onWindowKeyChange(event: KeyboardEvent) {
 }
 
 function onWindowBlur() {
+  altHeld = false
   if (shiftHeld) {
     shiftHeld = false
     updateTransformSnap()
@@ -3129,6 +3171,7 @@ function projectFloatingBadges(cam: Object3D) {
       id: badge.id,
       text: badge.text,
       tone: badge.tone,
+      title: badge.title,
       screenX: sx,
       screenY: sy,
     })

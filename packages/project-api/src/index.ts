@@ -56,6 +56,7 @@ export {
   type CustomPartDraftData,
   type CustomPartInput,
   type DraftValidation,
+  type ScriptTestResult,
 } from './customParts'
 export { createMemoryCustomPartsHost } from './customPartsMemory'
 export {
