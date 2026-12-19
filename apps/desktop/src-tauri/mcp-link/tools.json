@@ -633,6 +633,20 @@
             "minItems": 3,
             "maxItems": 3
           }
+        },
+        "endA": {
+          "type": "string",
+          "enum": [
+            "male",
+            "female"
+          ]
+        },
+        "endB": {
+          "type": "string",
+          "enum": [
+            "male",
+            "female"
+          ]
         }
       },
       "required": [
@@ -710,7 +724,7 @@
   {
     "name": "update_wire",
     "title": "update wire",
-    "description": "Update visual properties or label of an existing wire (color, style, netName, bends, bends3d). (Changes the project.)",
+    "description": "Update visual properties or label of an existing wire (color, style, netName, bends, bends3d, endA, endB). (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -731,6 +745,34 @@
                 "curved",
                 "straight",
                 "bent"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endA": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "male",
+                "female"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "endB": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "male",
+                "female"
               ]
             },
             {

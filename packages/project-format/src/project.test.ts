@@ -86,3 +86,22 @@ describe('project format v1', () => {
     }
   })
 })
+
+describe('jumper wire end types (Jumper Wires v1)', () => {
+  it('round-trips optional endA/endB and still opens wires that have none', () => {
+    const p = sampleProject()
+    const plain = parseProject(serializeProject(p))
+    expect(plain).toEqual({ ok: true, project: p })
+    expect(p.wires[0]).not.toHaveProperty('endA')
+
+    p.wires[0] = { ...p.wires[0]!, endA: 'female', endB: 'male' }
+    const back = parseProject(serializeProject(p))
+    expect(back).toEqual({ ok: true, project: p })
+  })
+
+  it('rejects an unknown end type', () => {
+    const p = sampleProject()
+    const bad = { ...p, wires: [{ ...p.wires[0]!, endA: 'pin' as never }] }
+    expect(() => serializeProject(bad)).toThrow()
+  })
+})

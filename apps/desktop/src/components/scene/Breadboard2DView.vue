@@ -13,6 +13,7 @@ import {
   buildRoundedWireSvgPath,
   computeAutoFitViewBox,
   resolve2DPinCoords,
+  wireEndMarkers2D,
   type Part2DLayout,
   type Pin2DLayout,
   type SvgViewBox,
@@ -97,6 +98,7 @@ const renderedWires = computed(() =>
       return {
         wire,
         path: buildRoundedWireSvgPath(start, end, bendsMm),
+        ends: wireEndMarkers2D(start, end, bendsMm),
         selected: wire.id === editorStore.selectedWireId,
         highlighted: highlightedWireIdSet.value.has(wire.id),
       }
@@ -884,6 +886,21 @@ function resistorLabel(layout: Part2DLayout): string {
             stroke-linejoin="round"
             class="cursor-pointer"
             @click="onWireClick(item.wire.id, $event)"
+          />
+          <!-- Dupont housings at both ends (Jumper Wires v1) -->
+          <rect
+            v-for="(m, i) in item.ends"
+            :key="i"
+            x="-1.8"
+            y="-0.9"
+            width="3.6"
+            height="1.8"
+            rx="0.3"
+            fill="#1c1c1f"
+            :stroke="item.selected ? '#e0501f' : '#52525b'"
+            stroke-width="0.25"
+            :transform="`translate(${m.x} ${m.y}) rotate(${m.angleDeg})`"
+            class="pointer-events-none"
           />
         </g>
 

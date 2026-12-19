@@ -41,7 +41,17 @@ export const WIRE_COLOR_SWATCHES: readonly WireColorSwatch[] = [
   { id: 'white', label: 'White', hex: '#f4f4f5' },
 ]
 
-const SIGNAL_CYCLE_HEX = ['#eab308', '#2563eb', '#16a34a', '#f97316'] as const
+/** Common jumper colours after red/black (Jumper Wires v1): yellow, green, blue, white, orange, purple, grey, brown. */
+export const SIGNAL_CYCLE_HEX = [
+  '#eab308',
+  '#16a34a',
+  '#2563eb',
+  '#f4f4f5',
+  '#f97316',
+  '#9333ea',
+  '#71717a',
+  '#92400e',
+] as const
 
 const POWER_PIN_RE = /^(5V|3V3|3\.3V|VCC|VIN|VDD|ICSP_5V|5V_\d+|.*_pos_\d+)$/i
 const GND_PIN_RE = /^(GND|GND_\d+|ICSP_GND|VSS|.*_neg_\d+)$/i
@@ -64,7 +74,7 @@ function classifyPinRole(
  * Pick the default wire colour per Wiring and Running v1:
  * - Red for 5V/3V3/power pins or positive rails
  * - Black for GND pins or negative rails
- * - Otherwise cycles through yellow / blue / green / orange
+ * - Otherwise cycles through the other eight common jumper colours
  */
 export function pickAutoWireColor(options: {
   from: PinRef

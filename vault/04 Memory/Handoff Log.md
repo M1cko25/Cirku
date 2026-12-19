@@ -1,6 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Jumper Wires v1
+- **Steps:** [[Jumper Wires v1]] (approved by Mico) built. Branch `feat/jumper-wires`, ADR-072.
+- **Changed:** `packages/scene/src/wireGeometry.ts` (`createWireBatch`, `computeJumperEnd`, `buildJumperPath`, `defaultWireEndType`, `resolveWireHit`), `SceneRig.vue` (one wire batch, rebuilt on graphics change), `camera.ts`; `project-format` `endA`/`endB` on wires; `update_wire` + regenerated `mcp-link/tools.json`; `WireInspector.vue` Ends toggles; `Breadboard2DView.vue` + `wireEndMarkers2D`; `wireService.ts` 10-colour cycle. Tests: wireGeometry, project round-trip, wireService. Lint, typecheck, prettier and those tests pass. sim-core untouched.
+- **Left / for Andrei:** full suite, `cargo check` not run. **Not seen in the app.**
+- **Mico, try:** Uno pin to breadboard hole (thin cable, black housings, cable leaves straight); a module pin (female socket end); wire inspector, Ends, flip End A / B; select a wire (orange outline, no thick tube); 8+ wires (colours cycle, 5V red, GND black); 2D Breadboard view (dark end rectangles); Low graphics. Known gaps: no seating check against real part geometry; the Uno's 2-pin side header and other parts with female headers need a manual override.
+
+---
 # Handoff Log
 
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].

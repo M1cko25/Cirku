@@ -12,6 +12,7 @@ import {
   formatPinHoverTooltip,
   getWirePinInteractionState,
   pickAutoWireColor,
+  SIGNAL_CYCLE_HEX,
   solveProjectNets,
   WIRE_OCCUPIED_TOOLTIP,
 } from './wireService'
@@ -36,7 +37,7 @@ describe('wireService', () => {
   const uno = makePart('uno-1', 'uno', 'Uno 1', [-0.1, 0, 0])
   const bb = makePart('bb-1', 'breadboard_400', 'Breadboard 1', [0, 0, 0])
 
-  it('picks red for 5V/3V3, black for GND, and cycles yellow/blue/green/orange for signals', () => {
+  it('picks red for 5V/3V3, black for GND, and cycles the eight common jumper colours for signals', () => {
     const parts = [uno, bb]
     expect(
       pickAutoWireColor({
@@ -56,7 +57,7 @@ describe('wireService', () => {
       }),
     ).toBe('#18181b')
 
-    const signalColors = [0, 1, 2, 3, 4].map((n) =>
+    const signalColors = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
       pickAutoWireColor({
         from: { partInstanceId: 'uno-1', pinId: 'D13' },
         to: { partInstanceId: 'bb-1', pinId: 'a10' },
@@ -64,7 +65,7 @@ describe('wireService', () => {
         existingSignalWireCount: n,
       }),
     )
-    expect(signalColors).toEqual(['#eab308', '#2563eb', '#16a34a', '#f97316', '#eab308'])
+    expect(signalColors).toEqual([...SIGNAL_CYCLE_HEX, SIGNAL_CYCLE_HEX[0]])
   })
 
   it('formats dark hover tooltips for MCU pins and breadboard holes', () => {

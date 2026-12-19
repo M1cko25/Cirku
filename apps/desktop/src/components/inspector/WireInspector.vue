@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Trash2 } from '@lucide/vue'
-import type { Wire, WireStyle } from '@cirku/project-format'
+import type { Wire, WireEndType, WireStyle } from '@cirku/project-format'
+import { defaultWireEndType } from '@cirku/scene'
 import { Separator } from '@/components/ui/separator'
 import {
   buildProjectNetsSummary,
@@ -48,6 +49,28 @@ watch(
     netNameDraft.value = explicit ?? fallback
   },
 )
+
+const autoEndA = computed<WireEndType>(() =>
+  defaultWireEndType(fromPart.value?.partId ?? '', props.wire.from.pinId),
+)
+const autoEndB = computed<WireEndType>(() =>
+  defaultWireEndType(toPart.value?.partId ?? '', props.wire.to.pinId),
+)
+const endA = computed<WireEndType>(() => props.wire.endA ?? autoEndA.value)
+const endB = computed<WireEndType>(() => props.wire.endB ?? autoEndB.value)
+const endOptions: readonly { value: WireEndType; label: string }[] = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+]
+
+/** Choosing the automatic type again clears the override (back to the default). */
+function setEnd(which: 'endA' | 'endB', value: WireEndType) {
+  if (props.locked) return
+  const current = which === 'endA' ? endA.value : endB.value
+  if (current === value) return
+  const auto = which === 'endA' ? autoEndA.value : autoEndB.value
+  projectStore.run('update_wire', { id: props.wire.id, [which]: value === auto ? null : value })
+}
 
 const styleOptions: readonly { value: WireStyle; label: string }[] = [
   { value: 'curved', label: 'Curved' },
@@ -156,6 +179,44 @@ function deleteWire() {
         >
           {{ opt.label }}
         </button>
+      </div>
+    </section>
+
+    <!-- Jumper ends -->
+    <section class="space-y-2">
+      <h4 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Ends</h4>
+      <div
+        v-for="end in [
+          { key: 'endA' as const, label: 'End A', current: endA },
+          { key: 'endB' as const, label: 'End B', current: endB },
+        ]"
+        :key="end.key"
+        class="flex items-center justify-between gap-2"
+      >
+        <span class="text-xs text-cirku-text">{{ end.label }}</span>
+        <div
+          class="grid w-36 grid-cols-2 gap-1 rounded-lg bg-cirku-subtle p-0.5"
+          role="radiogroup"
+          :aria-label="`${end.label} type`"
+        >
+          <button
+            v-for="opt in endOptions"
+            :key="opt.value"
+            type="button"
+            role="radio"
+            :aria-checked="end.current === opt.value"
+            :disabled="locked"
+            :class="[
+              'h-7 rounded-md text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              end.current === opt.value
+                ? 'bg-cirku-panel text-cirku-text shadow-xs'
+                : 'text-cirku-muted hover:text-cirku-text',
+            ]"
+            @click="setEnd(end.key, opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
       </div>
     </section>
 

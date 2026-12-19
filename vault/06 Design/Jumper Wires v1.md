@@ -2,7 +2,7 @@
 tags: [design, ui, scene]
 updated: 2026-12-19
 author: Claude (Opus 5.5)
-status: draft, waiting for Mico's approval (ADR-015)
+status: approved by Mico 2026-12-19 (built, ADR-072)
 ---
 # Jumper Wires v1
 
