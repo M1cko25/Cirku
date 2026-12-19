@@ -204,7 +204,11 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
           previewGlb.value = glbBytes
           specTriangles.value = geometry.triangleCount
           buildError.value = null
+          derivedPinSync = true
           draft.value.pins = syncPinsWithSpec(draft.value.pins, geometry.pins)
+          void Promise.resolve().then(() => {
+            derivedPinSync = false
+          })
         })
         .catch((err: unknown) => {
           if (token !== buildToken) return
@@ -265,9 +269,19 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
   let gestureBase: string | null = null
   let restoring: string | null = null
 
+  /** The undoable state: the spec (spec models) and the pins table (every model). */
   function specJson(): string | null {
-    return draft.value?.modelSource === 'spec' ? JSON.stringify(draft.value.spec) : null
+    const d = draft.value
+    if (!d) return null
+    return JSON.stringify({
+      source: d.modelSource,
+      spec: d.modelSource === 'spec' ? d.spec : null,
+      pins: d.pins,
+    })
   }
+
+  /** Set while the preview rewrites the pins from the built geometry: not a user edit. */
+  let derivedPinSync = false
 
   function pushUndo(snapshot: string) {
     undoStack.value.push(snapshot)
@@ -285,6 +299,14 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
       return
     }
     if (next === null || prev === null || prev === undefined) return
+    if (derivedPinSync) return
+    if (JSON.parse(next).source !== JSON.parse(prev).source) {
+      // Switching between the spec and an own model swaps bytes we do not snapshot: start over.
+      undoStack.value = []
+      redoStack.value = []
+      gestureBase = null
+      return
+    }
     if (restoring !== null && next === restoring) {
       restoring = null
       return
@@ -318,7 +340,9 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     const d = draft.value
     if (!d) return
     restoring = snapshot
-    d.spec = JSON.parse(snapshot)
+    const parsed = JSON.parse(snapshot) as { spec: typeof d.spec | null; pins: typeof d.pins }
+    if (parsed.spec) d.spec = parsed.spec
+    d.pins = parsed.pins
   }
 
   function undo(): boolean {

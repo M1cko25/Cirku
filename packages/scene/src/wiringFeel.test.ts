@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   BREADBOARD_HOLE_TOP_Y,
@@ -9,7 +10,11 @@ import {
   type PlacedBreadboardRef,
 } from './breadboardSnap'
 import {
+  SEAT_LIFT_M,
+  SEAT_SLIDE_MS,
   SNAP_MAGNET_PX,
+  seatLiftAt,
+  snapHoleWorldPositions,
   magnetRadiusM,
   metresPerPixel,
   pinPickRadiusPx,
@@ -139,5 +144,50 @@ describe('pin seating depth (7.12)', () => {
       breadboards: [bb],
     })
     expect(match?.snappedPosition[1]).toBeCloseTo(BREADBOARD_HOLE_TOP_Y - PIN_SEAT_DEPTH_M, 5)
+  })
+})
+
+describe('slide-in and hole glow (7.12)', () => {
+  it('slides 3 mm to the seat over 120 ms, easing out', () => {
+    expect(seatLiftAt(0)).toBeCloseTo(SEAT_LIFT_M, 6)
+    expect(seatLiftAt(60)).toBeLessThan(SEAT_LIFT_M / 2)
+    expect(seatLiftAt(SEAT_SLIDE_MS)).toBe(0)
+    expect(seatLiftAt(500)).toBe(0)
+  })
+
+  it('lists the world position of every hole a snap fills', () => {
+    const bb = {
+      id: 'bb',
+      partId: 'breadboard_830',
+      position: [1, 0, 2],
+      rotation: [0, 0, 0, 1],
+    } as const
+    const match = {
+      breadboardId: 'bb',
+      snappedPosition: [1, 0, 2],
+      contacts: [
+        { pinId: 'A', holeId: 'e10' },
+        { pinId: 'K', holeId: 'e11' },
+      ],
+    } as const
+    const spots = snapHoleWorldPositions(match as never, [bb as never])
+    expect(spots).toHaveLength(2)
+    expect(spots[0]![1]).toBeCloseTo(BREADBOARD_HOLE_TOP_Y, 4)
+    expect(spots[1]![0] - spots[0]![0]).toBeCloseTo(0.00254, 4)
+    expect(snapHoleWorldPositions(null, [bb as never])).toEqual([])
+  })
+
+  it('the hole plane matches the breadboard model top, so a 2 mm sink stays inside the holes', () => {
+    const glb = readFileSync(
+      new URL('../../parts/src/prototyping/breadboard_830/model.glb', import.meta.url),
+    )
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()) as {
+      accessors: { type: string; max?: number[] }[]
+    }
+    const topY = Math.max(
+      ...json.accessors.filter((a) => a.type === 'VEC3' && a.max).map((a) => a.max![1]!),
+    )
+    expect(topY).toBeCloseTo(BREADBOARD_HOLE_TOP_Y, 4)
+    expect(PIN_SEAT_DEPTH_M).toBeLessThan(topY)
   })
 })

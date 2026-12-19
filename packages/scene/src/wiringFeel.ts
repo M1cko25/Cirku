@@ -1,4 +1,11 @@
-import { explainBreadboardSnap, type BreadboardSnapExplanation } from './breadboardSnap'
+import {
+  breadboardHoleToWorld,
+  explainBreadboardSnap,
+  getBreadboardGrid,
+  type BreadboardSnapExplanation,
+  type BreadboardSnapMatch,
+  type PlacedBreadboardRef,
+} from './breadboardSnap'
 
 /**
  * Wiring feel (step 7.12, Phase 7 UI v1 section C): the magnet range is measured on screen, so
@@ -48,3 +55,35 @@ export function snapPreviewOf(explanation: BreadboardSnapExplanation | null): Sn
 }
 
 export { explainBreadboardSnap }
+
+/** The pins slide into the holes over this long after release (Phase 7 UI v1, section C). */
+export const SEAT_SLIDE_MS = 120
+/** While dragging over holes the part hovers this far above its seat so the slide-in is visible. */
+export const SEAT_LIFT_M = 0.003
+
+/** Height above the seat `elapsedMs` into the slide-in: 3 mm lift easing to 0 (ease-out cubic). */
+export function seatLiftAt(elapsedMs: number, durationMs = SEAT_SLIDE_MS): number {
+  if (durationMs <= 0 || elapsedMs >= durationMs) return 0
+  const t = Math.max(0, elapsedMs) / durationMs
+  return SEAT_LIFT_M * (1 - t) ** 3
+}
+
+/**
+ * World positions of the holes a snap will fill, for the green/amber glow on the target holes.
+ * Pure: the scene turns each one into a small disc.
+ */
+export function snapHoleWorldPositions(
+  match: BreadboardSnapMatch | null,
+  breadboards: readonly PlacedBreadboardRef[],
+): [number, number, number][] {
+  if (!match) return []
+  const bb = breadboards.find((b) => b.id === match.breadboardId)
+  const grid = bb ? getBreadboardGrid(bb.partId) : null
+  if (!bb || !grid) return []
+  const out: [number, number, number][] = []
+  for (const c of match.contacts) {
+    const hole = grid.holes.find((h) => h.holeId === c.holeId)
+    if (hole) out.push(breadboardHoleToWorld(bb, hole))
+  }
+  return out
+}

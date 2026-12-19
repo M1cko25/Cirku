@@ -19,6 +19,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk C (7.12 finish, 7.3 partly, chunk A leftovers)
+- **Steps:** 7.12 (slide-in, hole glow, sink check), 7.3 partly (CPU budget chip), splash progress feed, Part Builder undo for the pins table. Branch `phase-7/wiring-perf`, ADR-074.
+- **Changed:** `SceneRig.vue` + `wiringFeel.ts` (seat slide, glow), `StatusBar.vue` + `services/cpuBudget.ts` + `types/cpuBudget.ts`, `main.ts` + `startup.ts` + `splash.rs` + `compile.rs` (splash feed), `stores/partBuilder.ts` (undo snapshot includes pins).
+- **Left / for Andrei:** full suite, builds, `cargo check`. Not seen in the app. Not done: female-header snapping (no such part), instancing, new LODs, AVR idle skipping, "Opening last project…" (no such behaviour).
+- **Mico, try:** drag an LED or chip over a breadboard (green/amber discs on the holes, part hovers then slides in on release; Alt = off); place one from the parts panel; Run with 2+ boards and speed 4× (status bar chip, amber with tips on hover); first launch after clearing `%LOCALAPPDATA%\Cirku\ad` (splash bar shows "Preparing the Arduino compiler"); Part Builder: edit a pin label, Ctrl+Z.
+
+---
 ## 2026-12-19 — Claude (Opus 5.5), thread Claude — first half of Phase 7, paused
 - **Steps:** 7.9, 7.10, 7.11, 7.13 done; 7.12 partly. Chunk A merged (PR 52); chunk B is PR 53 (`phase-7/wiring-scripts`).
 - **Changed:** merged main into `phase-7/wiring-scripts` (conflicts only in the vault: both chunks' ticks, ADR-070 kept once (main had it twice), ADR-071, both Project State and Handoff entries); regenerated `mcp-link/tools.json` for the new `script` field of `create_custom_part`.

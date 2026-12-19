@@ -205,7 +205,7 @@ From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent G
 ## Phase 7 — MVP polish and desktop launch
 - [ ] 7.1 Three templates: smart room, greenhouse, parking sensor (each with firmware, environment, dashboard); one uses a Pi gateway.
 - [ ] 7.2 Onboarding: first-run tour (includes toolchain setup), "build smart room in 15 minutes" guided lesson.
-- [ ] 7.3 Performance pass: LODs, instancing, worker count budget shown in UI, idle-cycle skipping.
+- [ ] 7.3 Performance pass: LODs, instancing, worker count budget shown in UI, idle-cycle skipping. **Partly (ADR-074):** status-bar CPU budget chip done. **Left:** instancing of repeated parts (needs a scene refactor and a profile in the app), new LODs beyond the existing far-detail culling, idle skipping for AVR (guest boards already skip idle through their `sleep` call).
 - [ ] 7.4 App e2e with WebdriverIO + `tauri-driver` (Windows, Linux) for the main flows; headless sim tests for each template in CI; manual macOS checklist.
 - [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics, feedback button. Crash reports and usage stats are **off until the user says yes**: the first launch asks once, and both switches live in Settings → Privacy (Mico 2026-12-19, ADR-069).
 - [ ] 7.6 Release pipeline: (no hosted public Supabase, ADR-048; Mico’s project stays for development); **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
@@ -218,7 +218,7 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 - [x] 7.9 **Behaviour scripts run in the simulation:** a custom part's `behaviour.js` (Part Builder, ADR-026; today only sandbox-tested, not run live) runs in the live simulation inside the same locked-down worker (no network, storage or DOM; time limit per step; seeded and deterministic, same result every run). The AI tools (`create_custom_part`, assistant Suggest mode) can send a script with the part; Cirku test-runs it before Save and shows what it did. AI-made scripts keep the "AI-made, unverified" badge until the user saves them.
 - [x] 7.10 **Splash screen:** shown while the app window starts (Cirku logo, version), so a cold start never shows a blank window.
 - [x] 7.11 **Loading animation:** the Cirku logo animated (instead of spinners) for app start, opening a project and long compiles or downloads.
-- [x] 7.12 **Wiring polish (partly, see Handoff Log 2026-12-19):** attaching wires is faster in big scenes (fewer re-solves and redraws while dragging), and male pins snap smoothly onto breadboard holes and female headers (snap preview, magnet range, the pin seats at the right depth).
+- [x] 7.12 **Wiring polish (partly; ADR-074 added the 120 ms slide-in, the glow on the target holes and the sink check; left: snapping onto female headers, no part has one yet):** attaching wires is faster in big scenes (fewer re-solves and redraws while dragging), and male pins snap smoothly onto breadboard holes and female headers (snap preview, magnet range, the pin seats at the right depth).
 - [x] 7.13 **Part Builder XYZ fields:** the X/Y/Z position (and rotation/size) fields can be dragged or changed with the scroll wheel (Shift for fine steps), and the body part moves live in the preview as the number changes.
  with outside testers who install from the download page on Windows and macOS.
 

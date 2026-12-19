@@ -5,7 +5,12 @@ import { createPinia } from 'pinia'
 import { createDesktopPlatform, createMockPlatform, installPlatform, isTauri } from '@cirku/ui'
 import App from './App.vue'
 import { router } from './router'
-import { reportStartupError, reportStartupStatus, signalAppReady } from './services/startup'
+import {
+  prepareCompilerForSplash,
+  reportStartupError,
+  reportStartupStatus,
+  signalAppReady,
+} from './services/startup'
 import './style.css'
 
 // The desktop window starts hidden behind the splash (ADR-070): report progress, then ask for
@@ -24,6 +29,9 @@ async function start() {
   app.mount('#app')
   await router.isReady()
   await nextTick()
+  // First launch copies the compiler data: do it behind the splash so its bar shows it.
+  void reportStartupStatus('Preparing the Arduino compiler…')
+  await prepareCompilerForSplash()
   await signalAppReady()
 }
 

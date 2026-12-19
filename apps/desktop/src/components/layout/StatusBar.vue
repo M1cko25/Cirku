@@ -8,6 +8,9 @@ import { useEditorStore } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
+import { describeCpuBudget } from '@/services/cpuBudget'
+import { isArduinoBoardPartId } from '@/services/compilerService'
+import { isPiPartId } from '@/services/piFiles'
 
 const editorStore = useEditorStore()
 const projectStore = useProjectStore()
@@ -29,13 +32,21 @@ const boardStatusText = computed(() => {
 })
 
 const simRateText = computed(() => {
-  if (simStore.isRunning) {
-    const ratio = simStore.realTimeRatio > 0 ? simStore.realTimeRatio : simStore.speed
-    return `Sim ${ratio.toFixed(2)}× real time`
-  }
   if (simStore.isPaused) return 'Sim paused'
   return 'Sim idle'
 })
+
+// CPU budget chip (7.3): boards running and whether the simulation keeps up with real time.
+const cpuBudget = computed(() =>
+  describeCpuBudget({
+    boards: projectStore.project.parts.filter(
+      (p) => isArduinoBoardPartId(p.partId) || isPiPartId(p.partId),
+    ).length,
+    speed: simStore.speed,
+    realTimeRatio: simStore.realTimeRatio,
+    canLowerGraphics: graphicsStore.level !== 'low',
+  }),
+)
 </script>
 
 <template>
@@ -84,7 +95,26 @@ const simRateText = computed(() => {
         Diagnostics
       </button>
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
-      <span class="font-mono">{{ simRateText }}</span>
+      <Tooltip v-if="simStore.isRunning">
+        <TooltipTrigger as-child>
+          <span
+            data-testid="status-cpu-budget"
+            :data-tone="cpuBudget.tone"
+            :class="[
+              'rounded px-1 py-0.5 font-mono',
+              cpuBudget.tone === 'behind' ? 'bg-status-warn/20 text-status-warn' : '',
+            ]"
+            >{{ cpuBudget.text }}</span
+          >
+        </TooltipTrigger>
+        <TooltipContent v-if="cpuBudget.tips.length > 0" side="top" class="max-w-64">
+          <p class="mb-1 font-medium">The simulation is falling behind real time</p>
+          <ul class="list-disc pl-4">
+            <li v-for="tip in cpuBudget.tips" :key="tip">{{ tip }}</li>
+          </ul>
+        </TooltipContent>
+      </Tooltip>
+      <span v-else class="font-mono">{{ simRateText }}</span>
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
       <Tooltip>
         <TooltipTrigger as-child>

@@ -508,6 +508,11 @@ fn copy_dir_recursive_with_progress(
                             message: format!("Setting up the Arduino compiler… {pct} %"),
                         },
                     );
+                    super::splash::report_progress(
+                        app,
+                        "Preparing the Arduino compiler (first start only)…",
+                        f64::from(pct) / 100.0,
+                    );
                 }
             }
         }

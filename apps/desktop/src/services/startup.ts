@@ -19,6 +19,15 @@ export function reportStartupStatus(text: string, progress?: number): Promise<vo
   return call('splash_status', { text, progress: progress ?? null })
 }
 
+/**
+ * Runs the first-launch copy of the compiler data (2.11) while the splash is still up, so its
+ * progress bar shows it (Rust feeds the bar). Quick when nothing needs copying; errors are left
+ * for the compile button to report later.
+ */
+export function prepareCompilerForSplash(): Promise<void> {
+  return call('ensure_avr_toolchain', {})
+}
+
 /** The app drew its first frame: show the main window and fade the splash out. */
 export function signalAppReady(): Promise<void> {
   return call('app_ready', {})

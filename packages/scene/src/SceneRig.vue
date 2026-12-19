@@ -2,11 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useLoop, useTres } from '@tresjs/core'
 import {
+  CircleGeometry,
   type DirectionalLight,
   Group,
   type LineSegments,
   type Material,
   Matrix3,
+  Mesh,
+  MeshBasicMaterial,
   MOUSE,
   Object3D,
   PerspectiveCamera,
@@ -88,7 +91,16 @@ import {
   type LocalPinOffset,
   type PlacedBreadboardRef,
 } from './breadboardSnap'
-import { magnetRadiusM, pinPickRadiusPx, snapPreviewOf, type SnapPreview } from './wiringFeel'
+import {
+  magnetRadiusM,
+  pinPickRadiusPx,
+  SEAT_LIFT_M,
+  SEAT_SLIDE_MS,
+  seatLiftAt,
+  snapHoleWorldPositions,
+  snapPreviewOf,
+  type SnapPreview,
+} from './wiringFeel'
 import {
   clampAboveFloor,
   estimateStandInSize,
@@ -1607,6 +1619,17 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
       group.quaternion.set(part.rotation[0], part.rotation[1], part.rotation[2], part.rotation[3])
       group.scale.set(part.scale, part.scale, part.scale)
       group.visible = part.visible
+      if (
+        pendingSeatSlide &&
+        performance.now() - pendingSeatSlide.atMs < 2000 &&
+        Math.hypot(
+          pendingSeatSlide.position[0] - part.position[0],
+          pendingSeatSlide.position[2] - part.position[2],
+        ) < 0.002
+      ) {
+        pendingSeatSlide = null
+        startSeatSlides([part.id])
+      }
       loadEntryModel(entry)
     } else {
       entry.name = part.name
@@ -1998,6 +2021,77 @@ function magnetRadiusAt(point: Vec3): number {
   return magnetRadiusM(d, cam.fov, rect.height)
 }
 
+// Green/amber glow on the holes a snap will fill, and the 120 ms slide-in on release (7.12).
+const holeGlowRoot = new Group()
+holeGlowRoot.name = 'cirku-snap-hole-glow'
+const holeGlowGeometry = new CircleGeometry(0.00115, 16).rotateX(-Math.PI / 2)
+const holeGlowMaterials = {
+  ok: new MeshBasicMaterial({
+    color: 0x22c55e,
+    transparent: true,
+    opacity: 0.85,
+    depthTest: false,
+  }),
+  warn: new MeshBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0.85,
+    depthTest: false,
+  }),
+}
+
+function showSnapHoleGlow(explained: ReturnType<typeof explainBreadboardSnap>, excludeId?: string) {
+  const positions = explained?.match
+    ? snapHoleWorldPositions(explained.match, getPlacedBreadboards(excludeId))
+    : []
+  const material = explained?.state === 'ok' ? holeGlowMaterials.ok : holeGlowMaterials.warn
+  while (holeGlowRoot.children.length < positions.length) {
+    const disc = new Mesh(holeGlowGeometry, material)
+    disc.renderOrder = 20
+    holeGlowRoot.add(disc)
+  }
+  holeGlowRoot.children.forEach((child, i) => {
+    const at = positions[i]
+    child.visible = !!at
+    if (at) {
+      child.position.set(at[0], at[1] + 0.0003, at[2])
+      ;(child as Mesh).material = material
+    }
+  })
+}
+
+interface SeatSlide {
+  startMs: number
+  seatY: number
+}
+const seatSlides = new Map<string, SeatSlide>()
+/** Lift the part currently hovers by while a snap is previewed (0 when there is no snap). */
+let slideLiftM = 0
+/** Where the ghost last previewed a snap: a part placed there slides in too. */
+let pendingSeatSlide: { position: Vec3; atMs: number } | null = null
+
+function startSeatSlides(ids: readonly string[]) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const now = performance.now()
+  for (const id of ids) {
+    const entry = partEntries.get(id)
+    if (entry) seatSlides.set(id, { startMs: now, seatY: entry.group.position.y })
+  }
+}
+
+function stepSeatSlides(nowMs: number) {
+  for (const [id, slide] of seatSlides) {
+    const entry = partEntries.get(id)
+    const elapsed = nowMs - slide.startMs
+    if (!entry || elapsed >= SEAT_SLIDE_MS) {
+      if (entry) entry.group.position.y = slide.seatY
+      seatSlides.delete(id)
+      continue
+    }
+    entry.group.position.y = slide.seatY + seatLiftAt(elapsed)
+  }
+}
+
 let lastSnapPreviewKey = ''
 function publishSnapPreview(preview: SnapPreview | null) {
   const key = preview ? `${preview.tone}:${preview.text}` : ''
@@ -2010,6 +2104,7 @@ function updateGhostPose() {
   const spec = props.placing
   if (!spec || !spec.pointer) {
     ghostRoot.visible = false
+    showSnapHoleGlow(null)
     emit('placingPoseChange', null)
     return
   }
@@ -2017,6 +2112,7 @@ function updateGhostPose() {
   const rect = renderer.domElement.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) {
     ghostRoot.visible = false
+    showSnapHoleGlow(null)
     emit('placingPoseChange', null)
     return
   }
@@ -2026,6 +2122,7 @@ function updateGhostPose() {
   const hit = raycastSurface(ndcX, ndcY)
   if (!hit) {
     ghostRoot.visible = false
+    showSnapHoleGlow(null)
     emit('placingPoseChange', null)
     return
   }
@@ -2043,13 +2140,17 @@ function updateGhostPose() {
     }
     const explained = explainBreadboardSnap(snapOptions)
     publishSnapPreview(snapPreviewOf(explained))
+    showSnapHoleGlow(explained)
     if (explained?.match) {
       snapped = explained.match.snappedPosition
     }
+    pendingSeatSlide = explained?.match ? { position: snapped, atMs: performance.now() } : null
   } else {
     publishSnapPreview(null)
+    showSnapHoleGlow(null)
+    pendingSeatSlide = null
   }
-  ghostRoot.position.set(snapped[0], snapped[1], snapped[2])
+  ghostRoot.position.set(snapped[0], snapped[1] + (pendingSeatSlide ? SEAT_LIFT_M : 0), snapped[2])
   ghostRoot.rotation.set(0, spec.rotationY, 0)
   ghostRoot.visible = true
   emit('placingPoseChange', { position: snapped, yawRad: spec.rotationY })
@@ -2818,20 +2919,27 @@ function onWindowSlideMove(event: PointerEvent) {
       magnetRadiusM: magnetRadiusAt(rawPos),
     })
     publishSnapPreview(snapPreviewOf(explained))
+    showSnapHoleGlow(explained, entry.id)
+    slideLiftM = explained?.match ? SEAT_LIFT_M : 0
     if (explained?.match) {
       snapped = explained.match.snappedPosition
     }
   } else {
     publishSnapPreview(null)
+    showSnapHoleGlow(null)
+    slideLiftM = 0
   }
-  entry.group.position.set(snapped[0], snapped[1], snapped[2])
+  entry.group.position.set(snapped[0], snapped[1] + slideLiftM, snapped[2])
   for (const item of surfaceSlide.group ?? []) {
     if (item.id === surfaceSlide.partId) continue
     const other = partEntries.get(item.id)
     if (!other) continue
     other.group.position.set(
       item.startTransform.position[0] + snapped[0] - surfaceSlide.startTransform.position[0],
-      item.startTransform.position[1] + snapped[1] - surfaceSlide.startTransform.position[1],
+      item.startTransform.position[1] +
+        snapped[1] -
+        surfaceSlide.startTransform.position[1] +
+        slideLiftM,
       item.startTransform.position[2] + snapped[2] - surfaceSlide.startTransform.position[2],
     )
   }
@@ -2840,6 +2948,7 @@ function onWindowSlideMove(event: PointerEvent) {
 
 function onWindowSlideUp() {
   publishSnapPreview(null)
+  showSnapHoleGlow(null)
   window.removeEventListener('pointermove', onWindowSlideMove)
   window.removeEventListener('pointerup', onWindowSlideUp)
   window.removeEventListener('pointercancel', onWindowSlideUp)
@@ -2865,6 +2974,16 @@ function onWindowSlideUp() {
   if (!slide) return
 
   const entry = partEntries.get(slide.partId)
+  const seatLift = slideLiftM
+  slideLiftM = 0
+  if (slide.moved && seatLift > 0) {
+    // The part hovered above its seat during the preview: commit the seated pose, slide in.
+    for (const item of slide.group ?? [{ id: slide.partId }]) {
+      const held = partEntries.get(item.id)
+      if (held) held.group.position.y -= seatLift
+    }
+  }
+  const seatIds = seatLift > 0 ? (slide.group ?? [{ id: slide.partId }]).map((i) => i.id) : []
   if (!slide.moved) {
     if (slide.mode === 'replace') emit('selectPart', slide.partId)
     else emit('selectParts', [slide.partId], slide.mode)
@@ -2882,6 +3001,7 @@ function onWindowSlideUp() {
       }
     }
     if (changed.length > 0) emit('partsTransformCommit', changed)
+    startSeatSlides(seatIds)
     emit('partTransformEnd')
     return
   }
@@ -2892,6 +3012,7 @@ function onWindowSlideUp() {
       emit('partTransformCommit', slide.partId, finalTransform)
     }
   }
+  startSeatSlides(seatIds)
   emit('partTransformEnd')
 }
 
@@ -3040,6 +3161,7 @@ onMounted(() => {
   scene.value.add(draftWireRoot)
   scene.value.add(netPinsRoot)
   scene.value.add(ghostRoot)
+  scene.value.add(holeGlowRoot)
   scene.value.add(zonesRoot)
   scene.value.add(networkRoot)
   syncNetwork()
@@ -3410,6 +3532,7 @@ const { off } = onBeforeRender(() => {
   lastSpinMs = now
   frameCount++
   updateFarDetailCulling(now)
+  stepSeatSlides(now)
   const elapsedMs = now - fpsWindowStart
   if (elapsedMs >= 500) {
     emit('fps', (frameCount * 1000) / elapsedMs)
@@ -3491,6 +3614,11 @@ onBeforeUnmount(() => {
 
   clearGhostVisuals()
   scene.value.remove(ghostRoot)
+  scene.value.remove(holeGlowRoot)
+  holeGlowGeometry.dispose()
+  holeGlowMaterials.ok.dispose()
+  holeGlowMaterials.warn.dispose()
+  seatSlides.clear()
 
   clearZonesVisuals()
   scene.value.remove(zonesRoot)

@@ -5,7 +5,12 @@ let tauri = true
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (...a: unknown[]) => invoke(...a) }))
 vi.mock('@cirku/ui', () => ({ isTauri: () => tauri }))
 
-import { reportStartupError, reportStartupStatus, signalAppReady } from './startup'
+import {
+  prepareCompilerForSplash,
+  reportStartupError,
+  reportStartupStatus,
+  signalAppReady,
+} from './startup'
 
 describe('startup (splash)', () => {
   beforeEach(() => {
@@ -25,6 +30,11 @@ describe('startup (splash)', () => {
     expect(invoke).toHaveBeenNthCalledWith(2, 'app_ready', {})
     expect(invoke.mock.calls[2]![0]).toBe('splash_error')
     expect((invoke.mock.calls[2]![1] as { message: string }).message).toContain('boom')
+  })
+
+  it('runs the compiler data copy through the arduino command', async () => {
+    await prepareCompilerForSplash()
+    expect(invoke).toHaveBeenCalledWith('ensure_avr_toolchain', {})
   })
 
   it('does nothing outside the desktop app and never throws', async () => {
