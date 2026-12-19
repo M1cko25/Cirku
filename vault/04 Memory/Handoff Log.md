@@ -6,6 +6,11 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-19 — Claude (Opus 5.5), thread Claude — crash reports and analytics consent
+- **Steps:** plan only, no code. Branch `plan/telemetry-consent`, ADR-069.
+- **Changed:** step 7.5 in [[Implementation Phases]] and section F of [[Phase 7 UI v1]]: crash reports and usage stats are asked on first launch (both off), not on by default.
+
+---
 ## 2026-12-18 — Claude (Opus 5.5), thread Claude — Phase 7 UI description
 - **Steps:** design only (ADR-015), no code. Branch `design/phase-7-ui`.
 - **Changed:** [[Phase 7 UI v1]] for 7.9–7.13 and short notes for 7.1, 7.2, 7.3, 7.5; linked from [[00 Home]].

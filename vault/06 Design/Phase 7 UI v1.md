@@ -94,9 +94,11 @@ package):
 - **7.3 Performance:** a small "CPU budget" chip in the status bar while simulating (e.g. "3 boards ·
   1.0× real time"), amber when the simulation falls behind real time, with tips on hover.
 - **7.5 Feedback and crash reports:** a "Send feedback" item in Help that opens a small form
-  (message, optional screenshot, optional email); the plan says analytics with opt-out (on by default).
-  Proposal: instead, one line in the first-run tour asks whether to send anonymous crash reports and
-  usage stats, with both switches also in Settings → Privacy. Mico decides which.
+  (message, optional screenshot, optional email). **Crash reports and usage stats are asked on
+  first launch** (Mico 2026-12-19, ADR-069): one card in the first-run tour, "Help improve Cirku?",
+  with two switches, "Send crash reports" and "Send anonymous usage stats", both off, and a
+  "What is sent" link; "Continue" keeps whatever is chosen. Nothing is sent before that answer.
+  Both switches are also in Settings → Privacy.
 
 ## Not in this design
 - No new colours or fonts. No sound.

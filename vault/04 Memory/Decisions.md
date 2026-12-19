@@ -562,3 +562,8 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Decision:** Phase 7 gets 7.9 behaviour scripts running live (and sent by AI tools, test-run before save), 7.10 splash screen, 7.11 animated-logo loading, 7.12 wiring polish (faster attaching, smoother male-pin snapping to breadboards and female headers), 7.13 Part Builder XYZ fields with drag and scroll-wheel and live preview. Phase 8 gets a chip plugin slot (Renode first, WASM plugins, QEMU only out of process), proved on an STM32 Blue Pill before more boards. See [[Implementation Phases]] and [[Custom Chip Support]].
 - **Why:** an AI-made part can today only reuse an existing behaviour or a simple output template; scripts make new parts real. The others are launch polish Mico asked for.
 - **Consequences:** 7.10–7.13 are UI and need a written description approved by Mico first (ADR-015). 7.9 must keep sim-core deterministic and the sandbox rules of ADR-026. Chip plugin figures are estimates until the Blue Pill proof.
+
+## ADR-069 — Crash reports and analytics are asked on first launch
+- **Date:** 2026-12-19 · **Status:** accepted · **Decided by:** Mico ("ask on first launch")
+- **Decision:** crash reports and usage stats (step 7.5) are off until the user turns them on. The first launch asks once in the first-run tour, with both switches off; Settings → Privacy has the same switches. Replaces "analytics with opt-out" in [[Implementation Phases]]. UI in [[Phase 7 UI v1]].
+- **Consequences:** fewer reports than opt-out; nothing is sent before the user answers, including crashes during the first launch.
