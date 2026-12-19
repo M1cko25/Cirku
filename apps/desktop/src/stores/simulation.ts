@@ -109,6 +109,11 @@ export const useSimulationStore = defineStore('simulation', () => {
   const partVisualByPartId = ref<Record<string, PartVisualState>>({})
   const pressedButtonIds = ref<Set<string>>(new Set())
   const potRatios = ref<Record<string, number>>({})
+  const switchPositions = ref<Record<string, 0 | 1>>({})
+  const dipStates = ref<Record<string, boolean[]>>({})
+  const pressedKeypadKeys = ref<Record<string, string[]>>({})
+  const touchedPartIds = ref<Set<string>>(new Set())
+  const pressedIrKeyByPartId = ref<Record<string, string | null>>({})
   /** Bench supply settings changed while running (knobs / inspector); written to the project on Stop. */
   const benchSupplyLive = ref<Record<string, Partial<BenchSupplySettings>>>({})
   /** Solved CV / CC operating point of every bench supply while running. */
@@ -458,6 +463,92 @@ export const useSimulationStore = defineStore('simulation', () => {
     await engine?.setPotRatio(partInstanceId, clamped)
   }
 
+  function getSwitchPosition(partInstanceId: string): 0 | 1 {
+    return switchPositions.value[partInstanceId] === 1 ? 1 : 0
+  }
+
+  async function setSwitchPosition(partInstanceId: string, position: 0 | 1): Promise<void> {
+    switchPositions.value = {
+      ...switchPositions.value,
+      [partInstanceId]: position,
+    }
+    await engine?.setSwitchPosition(partInstanceId, position)
+  }
+
+  async function toggleSwitchPosition(partInstanceId: string): Promise<void> {
+    const next: 0 | 1 = getSwitchPosition(partInstanceId) === 0 ? 1 : 0
+    await setSwitchPosition(partInstanceId, next)
+  }
+
+  function getDipState(partInstanceId: string): readonly boolean[] {
+    return dipStates.value[partInstanceId] ?? [false, false, false, false]
+  }
+
+  async function setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void> {
+    if (index < 0 || index > 15) return
+    const prev = dipStates.value[partInstanceId] ?? [false, false, false, false]
+    const next = [...prev]
+    while (next.length <= index) next.push(false)
+    next[index] = on
+    dipStates.value = {
+      ...dipStates.value,
+      [partInstanceId]: next,
+    }
+    await engine?.setDipSwitch(partInstanceId, index, on)
+  }
+
+  async function toggleDipSwitch(partInstanceId: string, index: number): Promise<void> {
+    const current = getDipState(partInstanceId)[index] ?? false
+    await setDipSwitch(partInstanceId, index, !current)
+  }
+
+  function getPressedKeypadKeys(partInstanceId: string): readonly string[] {
+    return pressedKeypadKeys.value[partInstanceId] ?? []
+  }
+
+  async function setKeypadKeyPressed(
+    partInstanceId: string,
+    key: string,
+    pressed: boolean,
+  ): Promise<void> {
+    const prev = pressedKeypadKeys.value[partInstanceId] ?? []
+    const set = new Set(prev)
+    if (pressed) set.add(key)
+    else set.delete(key)
+    pressedKeypadKeys.value = {
+      ...pressedKeypadKeys.value,
+      [partInstanceId]: [...set],
+    }
+    await engine?.setKeypadKeyPressed(partInstanceId, key, pressed)
+  }
+
+  async function setTouchActive(partInstanceId: string, active: boolean): Promise<void> {
+    const next = new Set(touchedPartIds.value)
+    if (active) next.add(partInstanceId)
+    else next.delete(partInstanceId)
+    touchedPartIds.value = next
+    await engine?.setTouchActive(partInstanceId, active)
+  }
+
+  async function toggleTouchActive(partInstanceId: string): Promise<void> {
+    await setTouchActive(partInstanceId, !touchedPartIds.value.has(partInstanceId))
+  }
+
+  async function triggerIrRemoteKey(
+    partInstanceId: string,
+    keyLabel: string | null,
+    address = 0,
+    command?: number,
+  ): Promise<void> {
+    pressedIrKeyByPartId.value = {
+      ...pressedIrKeyByPartId.value,
+      [partInstanceId]: keyLabel,
+    }
+    if (keyLabel !== null && typeof command === 'number') {
+      await engine?.triggerIrKey(address, command)
+    }
+  }
+
   /**
    * Effective settings of a bench supply: live (running) changes first, then the part's properties.
    */
@@ -555,6 +646,10 @@ export const useSimulationStore = defineStore('simulation', () => {
       pressedButtons: [],
       potRatios: plain(potRatios.value),
       benchSupplies: plain(benchSupplyLive.value),
+      switchPositions: plain(switchPositions.value),
+      dipStates: plain(dipStates.value),
+      pressedKeypadKeys: {},
+      touchedParts: [],
     }
   }
 
@@ -662,6 +757,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     simTimeNs.value = 0n
     realTimeRatio.value = 0
     pressedButtonIds.value = new Set()
+    pressedKeypadKeys.value = {}
+    touchedPartIds.value = new Set()
+    pressedIrKeyByPartId.value = {}
 
     const nextEngine = createSimEngine({
       onSnapshot: (snap) => {
@@ -751,6 +849,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     simTimeNs.value = 0n
     realTimeRatio.value = 0
     pressedButtonIds.value = new Set()
+    pressedKeypadKeys.value = {}
+    touchedPartIds.value = new Set()
+    pressedIrKeyByPartId.value = {}
     commitBenchSupplyLive()
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
@@ -778,6 +879,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     partVisualByPartId,
     pressedButtonIds,
     potRatios,
+    switchPositions,
+    dipStates,
+    pressedKeypadKeys,
+    touchedPartIds,
+    pressedIrKeyByPartId,
     benchSupplyLive,
     benchSupplyById,
     livePinReadingsByPartId,
@@ -799,6 +905,17 @@ export const useSimulationStore = defineStore('simulation', () => {
     setPreRunValidator,
     onSerialLine,
     getPotRatio,
+    getSwitchPosition,
+    setSwitchPosition,
+    toggleSwitchPosition,
+    getDipState,
+    setDipSwitch,
+    toggleDipSwitch,
+    getPressedKeypadKeys,
+    setKeypadKeyPressed,
+    setTouchActive,
+    toggleTouchActive,
+    triggerIrRemoteKey,
     getBenchSupplySettings,
     setBenchSupplySetting,
     setButtonPressed,

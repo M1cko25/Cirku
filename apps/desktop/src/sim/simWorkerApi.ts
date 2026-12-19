@@ -79,6 +79,11 @@ export interface SimWorkerApi {
   setButtonPressed(partInstanceId: string, pressed: boolean): number
   setPotRatio(partInstanceId: string, ratio: number): number
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): number
+  setSwitchPosition(partInstanceId: string, position: 0 | 1): number
+  setDipSwitch(partInstanceId: string, index: number, on: boolean): number
+  setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): number
+  setTouchActive(partInstanceId: string, active: boolean): number
+  triggerIrKey(address: number, command: number): number
   /** Queue bytes for a board's UART RX. Returns the snapshot seq, or -1 if there is no such board. */
   sendUart(boardId: string, bytes: number[]): number
   syncWorld(input: SimWorldInput): void
@@ -222,6 +227,26 @@ export function createSimWorkerTarget(
     },
     setBenchSupply(partInstanceId, settings) {
       requireCore().setBenchSupply(partInstanceId, settings)
+      return emit()
+    },
+    setSwitchPosition(partInstanceId, position) {
+      requireCore().setSwitchPosition(partInstanceId, position)
+      return emit()
+    },
+    setDipSwitch(partInstanceId, index, on) {
+      requireCore().setDipSwitch(partInstanceId, index, on)
+      return emit()
+    },
+    setKeypadKeyPressed(partInstanceId, key, pressed) {
+      requireCore().setKeypadKeyPressed(partInstanceId, key, pressed)
+      return emit()
+    },
+    setTouchActive(partInstanceId, active) {
+      requireCore().setTouchActive(partInstanceId, active)
+      return emit()
+    },
+    triggerIrKey(address, command) {
+      requireCore().triggerIrKey(address, command)
       return emit()
     },
     sendUart(boardId, bytes) {

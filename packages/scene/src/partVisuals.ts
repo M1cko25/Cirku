@@ -904,6 +904,160 @@ export function applyPotKnobState(root: Group, ratio: number): void {
   knob.rotation.y = -rad
 }
 
+/**
+ * Animate an SPDT switch's `ctrl_lever` node (`switch_toggle` tilts ±20° around Z;
+ * `switch_slide` slides along X toward `pin_A` or `pin_B`).
+ */
+export function applySwitchLeverState(root: Group, partId: string, position: 0 | 1): void {
+  const lever = root.getObjectByName('ctrl_lever')
+  if (!lever) return
+  if (partId === 'switch_slide') {
+    if (typeof lever.userData.cirkuRestX !== 'number') {
+      lever.userData.cirkuRestX = lever.position.x
+    }
+    const restX = lever.userData.cirkuRestX as number
+    lever.position.x = position === 0 ? restX - 0.0018 : restX + 0.0018
+  } else {
+    const deg = position === 0 ? 20 : -20
+    lever.rotation.z = (deg * Math.PI) / 180
+  }
+}
+
+/** Slide each rocker (`ctrl_sw1`..`ctrl_sw4`) of a 4-way DIP switch along Z according to ON/OFF state. */
+export function applyDipSwitchState(root: Group, states: readonly boolean[]): void {
+  for (let i = 0; i < 4; i++) {
+    const sw = root.getObjectByName(`ctrl_sw${i + 1}`)
+    if (!sw) continue
+    if (typeof sw.userData.cirkuRestZ !== 'number') {
+      sw.userData.cirkuRestZ = sw.position.z
+    }
+    const restZ = sw.userData.cirkuRestZ as number
+    sw.position.z = states[i] ? restZ - 0.0032 : restZ
+  }
+}
+
+const KEYPAD_KEY_TO_NODE: Readonly<Record<string, string>> = {
+  '*': 'ctrl_key_star',
+  '#': 'ctrl_key_hash',
+}
+
+const KEYPAD_NODE_TO_KEY: Readonly<Record<string, string>> = {
+  ctrl_key_star: '*',
+  ctrl_key_hash: '#',
+}
+
+/** Depress pressed keys on a 4x4 membrane keypad (`ctrl_key_*`). */
+export function applyKeypadState(root: Group, pressedKeys: readonly string[]): void {
+  const pressedNodes = new Set(pressedKeys.map((k) => KEYPAD_KEY_TO_NODE[k] ?? `ctrl_key_${k}`))
+  root.traverse((obj) => {
+    if (!obj.name.startsWith('ctrl_key_')) return
+    if (typeof obj.userData.cirkuRestY !== 'number') {
+      obj.userData.cirkuRestY = obj.position.y
+    }
+    const restY = obj.userData.cirkuRestY as number
+    obj.position.y = pressedNodes.has(obj.name) ? restY - 0.00045 : restY
+  })
+}
+
+const IR_KEY_TO_NODE: Readonly<Record<string, string>> = {
+  'CH-': 'ctrl_key_ch_minus',
+  CH: 'ctrl_key_ch',
+  'CH+': 'ctrl_key_ch_plus',
+  '|<<': 'ctrl_key_prev',
+  '>>|': 'ctrl_key_next',
+  '>||': 'ctrl_key_play',
+  '-': 'ctrl_key_vol_minus',
+  '+': 'ctrl_key_vol_plus',
+  EQ: 'ctrl_key_eq',
+  '100+': 'ctrl_key_100_plus',
+  '200+': 'ctrl_key_200_plus',
+}
+
+const IR_NODE_TO_KEY: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(IR_KEY_TO_NODE).map(([k, v]) => [v, k]),
+)
+
+/** Depress the active key on an IR remote (`ir_remote_21`). */
+export function applyIrRemoteState(root: Group, pressedKey: string | null): void {
+  const activeNode =
+    pressedKey !== null ? (IR_KEY_TO_NODE[pressedKey] ?? `ctrl_key_${pressedKey}`) : null
+  root.traverse((obj) => {
+    if (!obj.name.startsWith('ctrl_key_')) return
+    if (typeof obj.userData.cirkuRestY !== 'number') {
+      obj.userData.cirkuRestY = obj.position.y
+    }
+    const restY = obj.userData.cirkuRestY as number
+    obj.position.y = obj.name === activeNode ? restY - 0.0005 : restY
+  })
+}
+
+/** Illuminate or darken the `light_out` / `M_Emit_out` LED on a TTP223 touch sensor. */
+export function applyTouchSensorState(
+  root: Group,
+  lit: boolean,
+  clonedMaterials: Material[],
+): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || !obj.material) return
+    const isOutMesh = obj.name === 'light_out'
+    const updateMat = (mat: Material): Material => {
+      if (!isOutMesh && mat.name !== 'M_Emit_out') return mat
+      const target = cloneMaterialForOverride(mat, clonedMaterials)
+      if (isEmissiveMaterial(target)) {
+        if (lit) {
+          target.emissive.set('#ef4444')
+          target.emissiveIntensity = 1.8
+        } else {
+          target.emissive.set('#000000')
+          target.emissiveIntensity = 0
+        }
+        target.needsUpdate = true
+      }
+      return target
+    }
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(updateMat)
+    } else {
+      obj.material = updateMat(obj.material)
+    }
+  })
+}
+
+/** Walk up from a raycast hit object to find a DIP switch pole index (`0..3`), or `null`. */
+export function findDipSwitchIndex(obj: Object3D | null): number | null {
+  let cur: Object3D | null = obj
+  while (cur) {
+    const m = /^ctrl_sw(\d+)$/.exec(cur.name)
+    if (m) return parseInt(m[1]!, 10) - 1
+    cur = cur.parent
+  }
+  return null
+}
+
+/** Walk up from a raycast hit object to find a 4x4 keypad key label (e.g. `'5'`, `'*'`, `'#'`). */
+export function findKeypadKey(obj: Object3D | null): string | null {
+  let cur: Object3D | null = obj
+  while (cur) {
+    if (cur.name.startsWith('ctrl_key_')) {
+      return KEYPAD_NODE_TO_KEY[cur.name] ?? cur.name.slice('ctrl_key_'.length)
+    }
+    cur = cur.parent
+  }
+  return null
+}
+
+/** Walk up from a raycast hit object to find an IR remote 21-key label (e.g. `'CH+'`, `'0'`). */
+export function findIrRemoteKey(obj: Object3D | null): string | null {
+  let cur: Object3D | null = obj
+  while (cur) {
+    if (cur.name.startsWith('ctrl_key_')) {
+      return IR_NODE_TO_KEY[cur.name] ?? cur.name.slice('ctrl_key_'.length)
+    }
+    cur = cur.parent
+  }
+  return null
+}
+
 /** High-contrast pin highlight marker positioned on `pin_<id>` GLB nodes when hovering a pin row. */
 export function createPinHighlightMarker(): Group {
   const group = new Group()

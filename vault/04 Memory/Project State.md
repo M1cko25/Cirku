@@ -14,6 +14,11 @@ updated: 2026-12-19
 
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk A: 7.10 splash, 7.11 logo loading, 7.13 Part Builder scroll/drag fields** (ADR-070, branch `phase-7/splash-loading-fields`; [[Phase 7 UI v1]] approved by Mico). Lint, typecheck and touched tests pass; **Rust (`commands/splash.rs`) not compiled, nothing seen in the app, full suite for Andrei.** Try-list in the 2026-12-19 [[Handoff Log]] entry. Chunk B (other worker): 7.9, 7.12.
 
+2026-12-18 — Copilot: **fixed the failing CI format check on PR #48**. Prettier formatting only in `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`. `npm run format:check`, `npm run lint`, `npm run typecheck`, and the 30 targeted tests pass; Actions should rerun on the pushed commit.
+
+Before that:
+2026-12-18 — Antigravity (Gemini 4 Neon): **input parts functionality fixed** (toggle switch, slide switch, 4-way DIP switch, 4x4 keypad, TTP223 touch sensor, and 21-key NEC IR remote + VS1838B receiver). Added solver support in `packages/sim-core/src/circuit/netSolver.ts`, through-hole pin offsets in `packages/parts/src/breadboard.ts`, `irReceiverBehaviour` in `packages/parts/src/behaviours/irReceiver.ts`, runtime plumbing across `partBridge.ts` / `simSessionCore.ts` / `simWorkerApi.ts` / `simEngine.ts` / `stores/simulation.ts`, 3D animations and direct raycast interaction in `partVisuals.ts` / `SceneRig.vue` / `CirkuViewport.vue` / `ViewportContainer.vue`, and Inspector / 2D Breadboard controls. All workspace typechecks, `eslint .`, and unit tests (`netSolver`, `sensors`, `partVisuals`, `simSessionCore`) pass; not yet tried visually in the running app.
+
 Before that:
 2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua": **output parts audit** ([[Output Parts Audit 2026-12-18]], ADR-067), branch `fix/output-parts-audit`. LEDs behind transistors/relays light, RGB LED and L298N behaviours, parts with no board work, OLED/LCD no longer upside down, NeoPixel ring (Uno) and Adafruit_SSD1306 on ESP32/ESP8266 compile and run, gear-motor shaft/pump/buzzer have 3D feedback. **Still not working:** NeoPixel on Pico and ESP, PWM on ESP32/RP2040/Pi. Lint, typecheck and touched tests pass; **not seen in the app; Rust (`esp32_hal.rs`, `compile.rs`) not compiled; full suite, builds and `cargo test --lib esp32_hal` are for Andrei.**
 
@@ -102,3 +107,4 @@ Before that:
 - `phase-4/sim-speed`: 4.0a sim speed (ADR-041), from `main` b9b9037 (`main` 1c6468c merged in), pushed; PR to `main` waiting for Mico.
 - `phase-4/sim-remeasure` (idle re-measure note, not merged) is superseded by `phase-4/sim-speed`'s numbers.
 - `phase-5/screens`: Phase 5 Stage B (screens, ADR-052) on top of `phase-5/engine`, `main` d043f9e merged in; worktree `orca/workspaces/Cirku/phase5-screens`; pushed, PR to `main` waiting for Mico.
+- `phase-6/input-functions`: PR #48 input-parts functionality; formatting-only CI fix applied to `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`.

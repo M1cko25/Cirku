@@ -11,7 +11,9 @@ import {
 import {
   createDefaultBehaviourRegistry,
   decodeDht22Frame,
+  buildNecIrPulses,
   dhtBehaviour,
+  irReceiverBehaviour,
   echoPulseUsToDistanceM,
   encodeDht11Frame,
   encodeDht22Frame,
@@ -352,6 +354,64 @@ describe('Step 3.2 — Sensor behaviours (Part SDK v1)', () => {
 
       expect(wet.analogVoltages!.AO!).toBeCloseTo(0.0, 5)
       expect(wet.pinDrives!.DO!.mode).toBe('output_high')
+    })
+  })
+
+  describe('IR receiver (VS1838B) + NEC remote', () => {
+    it('holds OUT high at idle and emits a 68-edge active-low NEC frame when triggered', () => {
+      const manifest = partCatalog.get('ir_receiver_vs1838b')!
+      const inst = irReceiverBehaviour.create({
+        partInstanceId: 'ir-1',
+        partId: 'ir_receiver_vs1838b',
+        manifest,
+        properties: { ...manifest.properties },
+        position: [0, 0, 0],
+        rotation: [0, 0, 0, 1],
+        forward: [0, 0, 1],
+        rng: makeRng(1),
+      })
+
+      const idle = inst.step({
+        timeNs: 1_000_000n,
+        dtNs: 1_000_000n,
+        pins: POWERED_5V,
+        environment: DEFAULT_ENVIRONMENT_SAMPLE,
+        world: EMPTY_WORLD_CONTEXT,
+        rng: makeRng(1),
+        irSignal: null,
+      })
+      expect(idle.pinDrives!.OUT!.mode).toBe('output_high')
+      expect(idle.pulses).toBeUndefined()
+
+      const triggered = inst.step({
+        timeNs: 2_000_000n,
+        dtNs: 1_000_000n,
+        pins: POWERED_5V,
+        environment: DEFAULT_ENVIRONMENT_SAMPLE,
+        world: EMPTY_WORLD_CONTEXT,
+        rng: makeRng(1),
+        irSignal: { seq: 1, address: 0, command: 69 },
+      })
+      // 2 (lead) + 32*2 (data bits) + 2 (stop) = 68 transitions
+      expect(triggered.pulses).toHaveLength(68)
+      expect(triggered.pulses![0]!.level).toBe(false)
+      expect(triggered.pulses![1]!.atNs - triggered.pulses![0]!.atNs).toBe(9_000_000n)
+      expect(triggered.pulses![67]!.level).toBe(true)
+
+      // Same seq does not re-emit
+      const repeat = inst.step({
+        timeNs: 3_000_000n,
+        dtNs: 1_000_000n,
+        pins: POWERED_5V,
+        environment: DEFAULT_ENVIRONMENT_SAMPLE,
+        world: EMPTY_WORLD_CONTEXT,
+        rng: makeRng(1),
+        irSignal: { seq: 1, address: 0, command: 69 },
+      })
+      expect(repeat.pulses).toBeUndefined()
+
+      const direct = buildNecIrPulses(0n, 0, 0x45, true)
+      expect(direct).toHaveLength(68)
     })
   })
 })

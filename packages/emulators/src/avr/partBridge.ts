@@ -38,11 +38,20 @@ const IMMEDIATE_PULSE_PART_IDS = new Set([
 
 /** What the user changes while running; the bridge solves with the same inputs as the session. */
 export interface BridgeUserInputs {
-  /** Bumped by the owner whenever one of the three fields below changes. */
+  /** Bumped by the owner whenever one of the fields below changes. */
   readonly version: number
   readonly pressedButtons: ReadonlySet<string>
   readonly potRatios: Readonly<Record<string, number>>
   readonly benchSupplies: Readonly<Record<string, Partial<BenchSupplySettings>>>
+  readonly switchPositions?: Readonly<Record<string, 0 | 1>>
+  readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
+  readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
+  readonly touchedParts?: ReadonlySet<string>
+  readonly irSignal?: {
+    readonly seq: number
+    readonly address: number
+    readonly command: number
+  } | null
 }
 
 export interface AvrPartRuntimeBridgeOptions {
@@ -217,6 +226,7 @@ export class AvrPartRuntimeBridge {
       const edges = entry.pendingEdges
       entry.pendingEdges = []
 
+      const user = this.#userInputs?.()
       const out = entry.instance.step({
         timeNs,
         dtNs,
@@ -226,6 +236,7 @@ export class AvrPartRuntimeBridge {
         environment: env,
         world: this.#world,
         rng: entry.rng,
+        irSignal: user?.irSignal ?? null,
       })
 
       entry.lastVisual = out.visual
@@ -509,6 +520,10 @@ export class AvrPartRuntimeBridge {
       pressedButtons: user?.pressedButtons,
       potRatios: user?.potRatios,
       benchSupplies: user?.benchSupplies,
+      switchPositions: user?.switchPositions,
+      dipStates: user?.dipStates,
+      pressedKeypadKeys: user?.pressedKeypadKeys,
+      touchedParts: user?.touchedParts,
     })
 
     // Rebuild fast boardPin <-> partPin lookup maps from solved nets

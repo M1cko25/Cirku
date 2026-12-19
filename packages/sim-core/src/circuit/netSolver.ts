@@ -130,6 +130,14 @@ export interface NetSolverInput {
   readonly pressedButtons?: ReadonlySet<string>
   /** Potentiometer wiper positions in `[0, 1]` keyed by part instance ID (default 0.5). */
   readonly potRatios?: Readonly<Record<string, number>>
+  /** SPDT switch positions (`0` = COM-A, `1` = COM-B) keyed by part instance ID (default `0`). */
+  readonly switchPositions?: Readonly<Record<string, 0 | 1>>
+  /** Multi-way DIP switch ON/OFF state per pole keyed by part instance ID (default all `false`). */
+  readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
+  /** Currently pressed key labels on matrix keypads (`keypad_4x4`) keyed by part instance ID. */
+  readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
+  /** Set of currently active/touched capacitive touch sensor (`touch_ttp223`) part instance IDs. */
+  readonly touchedParts?: ReadonlySet<string>
   /** Fallback supply voltage in volts (default: 5). */
   readonly defaultSupplyVoltage?: number
   /** Internal pull-up resistance in ohms (default: 40_000). */
@@ -566,48 +574,115 @@ function resistiveCurrentFromNet(
  * if the load would draw more than its current limit, the output voltage is lowered by bisection
  * until the load current equals the limit (CC). A short gives the limit at 0 V instead of an error.
  */
+function isTouchSensorPart(part: PartInstance, manifest: PartManifest | undefined): boolean {
+  if (part.partId === 'touch_ttp223') return true
+  if (!manifest || manifest.category !== 'input') return false
+  return (
+    manifest.pins.some((p) => p.id === 'VCC') &&
+    manifest.pins.some((p) => p.id === 'GND') &&
+    manifest.pins.some((p) => p.id === 'IO')
+  )
+}
+
+function buildTouchSensorDrivers(
+  input: NetSolverInput,
+  touchParts: readonly PartInstance[],
+  solved: Omit<NetSolverResult, 'regulators'>,
+): PinDriveInput[] {
+  const drivers: PinDriveInput[] = []
+  for (const part of touchParts) {
+    const manifest = input.catalog.get(part.partId)
+    const vccNet = solved.getPinNet(part.id, 'VCC')
+    const gndNet = solved.getPinNet(part.id, 'GND')
+    const vccV = vccNet && vccNet.level !== 'floating' ? vccNet.voltage : null
+    const gndOk = gndNet !== undefined && (gndNet.level === 'low' || gndNet.digitalValue === false)
+    const vccRange = manifest?.properties?.vcc_range
+    const minV = Array.isArray(vccRange) && typeof vccRange[0] === 'number' ? vccRange[0] : 2.0
+    const maxV = Array.isArray(vccRange) && typeof vccRange[1] === 'number' ? vccRange[1] : 5.5
+    if (vccV === null || !gndOk || vccV < minV || vccV > maxV + 0.5) continue
+
+    const activeProp = part.properties.active ?? manifest?.properties?.active
+    const activeLow = activeProp === 'low'
+    const touched = input.touchedParts?.has(part.id) ?? false
+    const high = activeLow ? !touched : touched
+    drivers.push({
+      partInstanceId: part.id,
+      pinId: 'IO',
+      mode: high ? 'output_high' : 'output_low',
+      voltage: high ? vccV : 0,
+    })
+  }
+  return drivers
+}
+
 export function solveCircuit(input: NetSolverInput): NetSolverResult {
   const regulatorParts = input.parts
     .filter((p) => isRegulatorManifest(input.catalog.get(p.partId)))
     .sort((a, b) => compareAscii(a.id, b.id))
-  if (regulatorParts.length === 0) return { ...solveWithSupplies(input, new Map()), regulators: [] }
+  const touchParts = input.parts
+    .filter((p) => isTouchSensorPart(p, input.catalog.get(p.partId)))
+    .sort((a, b) => compareAscii(a.id, b.id))
 
-  // Regulators start off; each round turns on the ones whose input is now powered (a chain such as
-  // bench supply -> buck -> 7805 settles in one round per stage). Inputs draw no modelled current.
-  const regulatorDrive = new Map<string, number | null>()
-  for (const part of regulatorParts) regulatorDrive.set(part.id, null)
-  let result = solveWithSupplies(input, regulatorDrive)
+  let regulatorDrive = new Map<string, number | null>()
+  let result: Omit<NetSolverResult, 'regulators'>
   let evaluations: RegulatorEvaluation[] = []
-  for (let round = 0; round <= regulatorParts.length + 1; round++) {
-    let changed = false
-    evaluations = regulatorParts.map((part) => {
-      const manifest = input.catalog.get(part.partId)!
-      const inPin = manifest.pins.find((p) => p.type === 'power' && p.direction === 'input')!
-      const outPin = manifest.pins.find((p) => isPowerSourcePin(manifest, p))!
-      const inNet = result.getPinNet(part.id, inPin.id)
-      const inputVoltage = inNet && inNet.level !== 'floating' ? inNet.voltage : null
-      const setVoltage =
-        typeof outPin.voltage === 'number'
-          ? outPin.voltage
-          : getNumericProperty(
-              part,
-              manifest,
-              'vout',
-              input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE,
-            )
-      const dropoutV = getNumericProperty(part, manifest, 'dropout_v', DEFAULT_REGULATOR_DROPOUT_V)
-      const out = evaluateRegulatorOutput(inputVoltage, setVoltage, dropoutV)
-      const prev = regulatorDrive.get(part.id) ?? null
-      const next = out.outputVoltage
-      if ((prev === null) !== (next === null) || (prev !== null && Math.abs(prev - next!) > 1e-6)) {
-        regulatorDrive.set(part.id, next)
-        changed = true
-      }
-      return { partInstanceId: part.id, mode: out.mode, inputVoltage, outputVoltage: next }
-    })
-    if (!changed) break
+
+  if (regulatorParts.length === 0) {
     result = solveWithSupplies(input, regulatorDrive)
+  } else {
+    // Regulators start off; each round turns on the ones whose input is now powered (a chain such as
+    // bench supply -> buck -> 7805 settles in one round per stage). Inputs draw no modelled current.
+    regulatorDrive = new Map<string, number | null>()
+    for (const part of regulatorParts) regulatorDrive.set(part.id, null)
+    result = solveWithSupplies(input, regulatorDrive)
+    for (let round = 0; round <= regulatorParts.length + 1; round++) {
+      let changed = false
+      evaluations = regulatorParts.map((part) => {
+        const manifest = input.catalog.get(part.partId)!
+        const inPin = manifest.pins.find((p) => p.type === 'power' && p.direction === 'input')!
+        const outPin = manifest.pins.find((p) => isPowerSourcePin(manifest, p))!
+        const inNet = result.getPinNet(part.id, inPin.id)
+        const inputVoltage = inNet && inNet.level !== 'floating' ? inNet.voltage : null
+        const setVoltage =
+          typeof outPin.voltage === 'number'
+            ? outPin.voltage
+            : getNumericProperty(
+                part,
+                manifest,
+                'vout',
+                input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE,
+              )
+        const dropoutV = getNumericProperty(
+          part,
+          manifest,
+          'dropout_v',
+          DEFAULT_REGULATOR_DROPOUT_V,
+        )
+        const out = evaluateRegulatorOutput(inputVoltage, setVoltage, dropoutV)
+        const prev = regulatorDrive.get(part.id) ?? null
+        const next = out.outputVoltage
+        if (
+          (prev === null) !== (next === null) ||
+          (prev !== null && Math.abs(prev - next!) > 1e-6)
+        ) {
+          regulatorDrive.set(part.id, next)
+          changed = true
+        }
+        return { partInstanceId: part.id, mode: out.mode, inputVoltage, outputVoltage: next }
+      })
+      if (!changed) break
+      result = solveWithSupplies(input, regulatorDrive)
+    }
   }
+
+  if (touchParts.length > 0) {
+    const touchDrivers = buildTouchSensorDrivers(input, touchParts, result)
+    if (touchDrivers.length > 0) {
+      const mergedDrivers = [...(input.pinDrivers ?? []), ...touchDrivers]
+      result = solveWithSupplies({ ...input, pinDrivers: mergedDrivers }, regulatorDrive)
+    }
+  }
+
   return { ...result, regulators: evaluations }
 }
 
@@ -829,6 +904,77 @@ function solvePass(
         allPresent.sort(compareAscii)
         for (let i = 1; i < allPresent.length; i++) {
           uf.union(allPresent[0]!, allPresent[i]!)
+        }
+      }
+    }
+
+    // SPDT toggle / slide switches (`switch_toggle`, `switch_slide`, or any part with `positions`):
+    // Position 0 connects COM <-> A, position 1 connects COM <-> B.
+    const positions = manifest.properties?.positions
+    if (positions && typeof positions === 'object' && !Array.isArray(positions)) {
+      const pos: 0 | 1 = input.switchPositions?.[part.id] === 1 ? 1 : 0
+      const pairs = Object.values(positions).filter(
+        (v): v is string[] =>
+          Array.isArray(v) && v.length >= 2 && v.every((x) => typeof x === 'string'),
+      )
+      const targetPin = pos === 0 ? 'A' : 'B'
+      const activePair =
+        pairs.find((pair) => pair.includes('COM') && pair.includes(targetPin)) ?? pairs[pos]
+      if (activePair) {
+        const present = activePair
+          .map((pinId) => makePinKey(part.id, pinId))
+          .filter((k) => pinRefByKey.has(k))
+          .sort(compareAscii)
+        for (let i = 1; i < present.length; i++) {
+          uf.union(present[0]!, present[i]!)
+        }
+      }
+    }
+
+    // Multi-way DIP switches (`dip_switch_4`): each closed switch unions its pin pair.
+    const switchPairs = manifest.properties?.switch_pairs
+    if (Array.isArray(switchPairs)) {
+      const states = input.dipStates?.[part.id]
+      if (states && states.length > 0) {
+        for (let i = 0; i < switchPairs.length; i++) {
+          if (!states[i]) continue
+          const pair = switchPairs[i]
+          if (!Array.isArray(pair) || pair.length < 2) continue
+          const present = pair
+            .filter((p): p is string => typeof p === 'string')
+            .map((pinId) => makePinKey(part.id, pinId))
+            .filter((k) => pinRefByKey.has(k))
+            .sort(compareAscii)
+          for (let j = 1; j < present.length; j++) {
+            uf.union(present[0]!, present[j]!)
+          }
+        }
+      }
+    }
+
+    // Matrix keypads (`keypad_4x4`): each pressed key unions its row pin and column pin.
+    const pressedKeys = input.pressedKeypadKeys?.[part.id]
+    if (pressedKeys && pressedKeys.length > 0) {
+      const layout = manifest.properties?.layout
+      const rows = manifest.properties?.rows
+      const cols = manifest.properties?.cols
+      if (Array.isArray(layout) && Array.isArray(rows) && Array.isArray(cols)) {
+        const pressedSet = new Set(pressedKeys)
+        for (let r = 0; r < layout.length; r++) {
+          const rowArr = layout[r]
+          const rowPin = rows[r]
+          if (!Array.isArray(rowArr) || typeof rowPin !== 'string') continue
+          for (let c = 0; c < rowArr.length; c++) {
+            const label = rowArr[c]
+            const colPin = cols[c]
+            if (typeof label !== 'string' || typeof colPin !== 'string') continue
+            if (!pressedSet.has(label)) continue
+            const rk = makePinKey(part.id, rowPin)
+            const ck = makePinKey(part.id, colPin)
+            if (pinRefByKey.has(rk) && pinRefByKey.has(ck)) {
+              uf.union(rk, ck)
+            }
+          }
         }
       }
     }

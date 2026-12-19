@@ -9,6 +9,11 @@ import bb400Json from '../../../parts/src/prototyping/breadboard_400/part.json'
 import bb830Json from '../../../parts/src/prototyping/breadboard_830/part.json'
 import battery9vJson from '../../../parts/src/power/battery_9v/part.json'
 import button6x6Json from '../../../parts/src/input/button_6x6/part.json'
+import switchToggleJson from '../../../parts/src/input/switch_toggle/part.json'
+import switchSlideJson from '../../../parts/src/input/switch_slide/part.json'
+import dipSwitch4Json from '../../../parts/src/input/dip_switch_4/part.json'
+import keypad4x4Json from '../../../parts/src/input/keypad_4x4/part.json'
+import touchTtp223Json from '../../../parts/src/input/touch_ttp223/part.json'
 import { solveCircuit } from './netSolver'
 
 const TEST_CATALOG: ReadonlyMap<string, PartManifest> = new Map<string, PartManifest>(
@@ -495,5 +500,164 @@ describe('solveCircuit — resistive drive through series resistors', () => {
     // nothing driven reachable from a lone pin
     expect(result.getPinResistiveDrive('led', 'cathode')).toBeNull()
     expect(result.getPinResistiveDrive('nobody', 'x')).toBeNull()
+  })
+})
+
+describe('solveCircuit — input parts (toggle/slide switches, DIP, keypad, touch)', () => {
+  const inputCatalog = new Map<string, PartManifest>([
+    ...TEST_CATALOG.entries(),
+    ...(
+      [
+        switchToggleJson,
+        switchSlideJson,
+        dipSwitch4Json,
+        keypad4x4Json,
+        touchTtp223Json,
+      ] as PartManifest[]
+    ).map((m): [string, PartManifest] => [m.id, m]),
+  ])
+
+  it('routes SPDT toggle and slide switches between COM-A (pos 0) and COM-B (pos 1)', () => {
+    for (const partId of ['switch_toggle', 'switch_slide'] as const) {
+      const parts = [
+        makePart('uno', 'uno'),
+        makePart('sw', partId),
+        makePart('r1', 'resistor', { resistance: 220 }),
+        makePart('ledA', 'led_5mm'),
+        makePart('r2', 'resistor', { resistance: 220 }),
+        makePart('ledB', 'led_5mm'),
+      ]
+      const wires = [
+        makeWire('w1', 'uno', '5V', 'sw', 'COM'),
+        makeWire('w2', 'sw', 'A', 'r1', '1'),
+        makeWire('w3', 'r1', '2', 'ledA', 'anode'),
+        makeWire('w4', 'ledA', 'cathode', 'uno', 'GND_1'),
+        makeWire('w5', 'sw', 'B', 'r2', '1'),
+        makeWire('w6', 'r2', '2', 'ledB', 'anode'),
+        makeWire('w7', 'ledB', 'cathode', 'uno', 'GND_1'),
+      ]
+
+      const pos0 = solveCircuit({ parts, wires, catalog: inputCatalog, switchPositions: { sw: 0 } })
+      expect(pos0.leds.find((l) => l.partInstanceId === 'ledA')?.lit).toBe(true)
+      expect(pos0.leds.find((l) => l.partInstanceId === 'ledB')?.lit).toBe(false)
+
+      const pos1 = solveCircuit({ parts, wires, catalog: inputCatalog, switchPositions: { sw: 1 } })
+      expect(pos1.leds.find((l) => l.partInstanceId === 'ledA')?.lit).toBe(false)
+      expect(pos1.leds.find((l) => l.partInstanceId === 'ledB')?.lit).toBe(true)
+    }
+  })
+
+  it('closes individual poles on a 4-way DIP switch independently', () => {
+    const parts = [makePart('uno', 'uno'), makePart('dip', 'dip_switch_4')]
+    const wires = [
+      makeWire('w1', 'uno', 'GND_1', 'dip', '1'),
+      makeWire('w2', 'uno', 'D2', 'dip', '8'),
+      makeWire('w3', 'uno', 'GND_1', 'dip', '2'),
+      makeWire('w4', 'uno', 'D3', 'dip', '7'),
+    ]
+    const pinDrivers = [
+      { partInstanceId: 'uno', pinId: 'D2', mode: 'input_pullup' as const },
+      { partInstanceId: 'uno', pinId: 'D3', mode: 'input_pullup' as const },
+    ]
+
+    const off = solveCircuit({ parts, wires, catalog: inputCatalog, pinDrivers })
+    expect(off.getPinNet('uno', 'D2')?.digitalValue).toBe(true)
+    expect(off.getPinNet('uno', 'D3')?.digitalValue).toBe(true)
+
+    const sw1On = solveCircuit({
+      parts,
+      wires,
+      catalog: inputCatalog,
+      pinDrivers,
+      dipStates: { dip: [true, false, false, false] },
+    })
+    expect(sw1On.getPinNet('uno', 'D2')?.digitalValue).toBe(false)
+    expect(sw1On.getPinNet('uno', 'D3')?.digitalValue).toBe(true)
+  })
+
+  it('unions the row and column pins of a pressed 4x4 keypad key', () => {
+    const parts = [makePart('uno', 'uno'), makePart('kp', 'keypad_4x4')]
+    const wires = [
+      makeWire('w1', 'uno', 'D2', 'kp', 'R2'),
+      makeWire('w2', 'uno', 'D3', 'kp', 'C2'),
+      makeWire('w3', 'uno', 'D4', 'kp', 'R4'),
+      makeWire('w4', 'uno', 'D5', 'kp', 'C3'),
+    ]
+    const pinDrivers = [
+      { partInstanceId: 'uno', pinId: 'D2', mode: 'output_low' as const },
+      { partInstanceId: 'uno', pinId: 'D3', mode: 'input_pullup' as const },
+      { partInstanceId: 'uno', pinId: 'D4', mode: 'output_low' as const },
+      { partInstanceId: 'uno', pinId: 'D5', mode: 'input_pullup' as const },
+    ]
+
+    const idle = solveCircuit({ parts, wires, catalog: inputCatalog, pinDrivers })
+    expect(idle.getPinNet('uno', 'D3')?.digitalValue).toBe(true)
+    expect(idle.getPinNet('uno', 'D5')?.digitalValue).toBe(true)
+
+    const key5 = solveCircuit({
+      parts,
+      wires,
+      catalog: inputCatalog,
+      pinDrivers,
+      pressedKeypadKeys: { kp: ['5'] },
+    })
+    expect(key5.getPinNet('uno', 'D3')?.digitalValue).toBe(false)
+    expect(key5.getPinNet('uno', 'D5')?.digitalValue).toBe(true)
+
+    const keyHash = solveCircuit({
+      parts,
+      wires,
+      catalog: inputCatalog,
+      pinDrivers,
+      pressedKeypadKeys: { kp: ['#'] },
+    })
+    expect(keyHash.getPinNet('uno', 'D3')?.digitalValue).toBe(true)
+    expect(keyHash.getPinNet('uno', 'D5')?.digitalValue).toBe(false)
+  })
+
+  it('drives TTP223 IO according to power, touch state, and active level', () => {
+    const parts = [
+      makePart('uno', 'uno'),
+      makePart('touch', 'touch_ttp223', { active: 'high' }),
+      makePart('r', 'resistor', { resistance: 220 }),
+      makePart('led', 'led_5mm'),
+    ]
+    const wires = [
+      makeWire('w1', 'uno', '5V', 'touch', 'VCC'),
+      makeWire('w2', 'uno', 'GND_1', 'touch', 'GND'),
+      makeWire('w3', 'touch', 'IO', 'r', '1'),
+      makeWire('w4', 'r', '2', 'led', 'anode'),
+      makeWire('w5', 'led', 'cathode', 'uno', 'GND_1'),
+    ]
+
+    const untouched = solveCircuit({ parts, wires, catalog: inputCatalog })
+    expect(untouched.getPinNet('touch', 'IO')?.digitalValue).toBe(false)
+    expect(untouched.leds[0]?.lit).toBe(false)
+
+    const touched = solveCircuit({
+      parts,
+      wires,
+      catalog: inputCatalog,
+      touchedParts: new Set(['touch']),
+    })
+    expect(touched.getPinNet('touch', 'IO')?.digitalValue).toBe(true)
+    expect(touched.leds[0]?.lit).toBe(true)
+
+    // Active-low mode inverts IO
+    const activeLowParts = [
+      makePart('uno', 'uno'),
+      makePart('touch', 'touch_ttp223', { active: 'low' }),
+      makePart('r', 'resistor', { resistance: 220 }),
+      makePart('led', 'led_5mm'),
+    ]
+    const lowUntouched = solveCircuit({ parts: activeLowParts, wires, catalog: inputCatalog })
+    expect(lowUntouched.getPinNet('touch', 'IO')?.digitalValue).toBe(true)
+    const lowTouched = solveCircuit({
+      parts: activeLowParts,
+      wires,
+      catalog: inputCatalog,
+      touchedParts: new Set(['touch']),
+    })
+    expect(lowTouched.getPinNet('touch', 'IO')?.digitalValue).toBe(false)
   })
 })
