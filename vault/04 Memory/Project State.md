@@ -53,9 +53,11 @@ Before that:
 - **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Andrei: full checks on `fix/output-parts` (Mico: try the output parts, checklist in the 2026-12-18 [[Handoff Log]] entry) and on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
-2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]], now with 7.9–7.13 added by Mico 2026-12-18 (ADR-068): behaviour scripts live, splash screen, animated-logo loading, wiring polish, Part Builder XYZ scroll. UI steps start with a written description for Mico. Custom chips (STM32 Blue Pill first) are in Phase 8.
-
+Paused 2026-12-19 after the first half of Phase 7 (Mico is short on tokens; they said "do the half of phase 7 first").
+1. Mico: merge PR 53 (`phase-7/wiring-scripts`), then try in the app: splash and logo loader (chunk A, PR 52), Part Builder scroll/drag fields and undo, a behaviour script part (Test, Save, place, run; a `throw` shows "Script stopped"), and breadboard snapping (green/amber chip, Alt). Checklists in the 2026-12-19 [[Handoff Log]] entries.
+2. Finish 7.12 (left open): 120 ms slide-in, snapping onto female headers, glow on the target hole instead of only the chip; check the 2 mm sink depth by eye. Small leftovers of chunk A: feed the splash progress bar (2.11 copy) and "Opening last project…", builder undo for the pins table.
+3. Second half of Phase 7: 7.1 templates, 7.2 onboarding (with the ADR-069 privacy card), 7.3 performance, 7.4 app e2e, 7.5 crash reports and feedback, 7.6 release pipeline, 7.7 landing page, 7.8 install budget. UI for these is in [[Phase 7 UI v1]] section F (approved 2026-12-19).
+4. Known flaky: `phase3ExitGate` DHT22+PIR and SSD1306 tests can hit the 30 s timeout when the machine is busy (Andrei, 2026-12-19); raise the timeout if it repeats.
 ## Settled for Phase 5 (coordinator, 2026-12-17)
 - Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
 - Accepted limits for v1: `pip install` ignores version pins; `input()` gets no keyboard input on a Pi; the shell has no pipes; Outage and Publish open inline; dashboard widgets may overlap.
