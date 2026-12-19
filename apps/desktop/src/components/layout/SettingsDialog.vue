@@ -8,6 +8,7 @@ import {
   Download,
   Loader2,
   MonitorCog,
+  ShieldCheck,
   Sparkles,
   RefreshCw,
   Trash2,
@@ -23,18 +24,22 @@ import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
+import PrivacySwitches from '@/components/onboarding/PrivacySwitches.vue'
+import { usePrivacyStore } from '@/stores/privacy'
 import type { SettingsSection } from '@/types/layout'
 
 const platform = usePlatform()
 const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const graphicsStore = useGraphicsStore()
+const privacyStore = usePrivacyStore()
 
 /** Tabs of the Settings dialog: Compilers (Phase 2, step 2.10) and Graphics (step 3.10). */
 const SECTIONS: readonly { id: SettingsSection; label: string }[] = [
   { id: 'compilers', label: 'Compilers' },
   { id: 'ai', label: 'AI' },
   { id: 'graphics', label: 'Graphics' },
+  { id: 'privacy', label: 'Privacy' },
   { id: 'account', label: 'Account' },
 ]
 
@@ -95,6 +100,10 @@ async function onRemove(coreId: BoardCoreId) {
               <Cpu v-if="editorStore.settingsSection === 'compilers'" class="size-4 text-brand" />
               <Sparkles
                 v-else-if="editorStore.settingsSection === 'ai'"
+                class="size-4 text-brand"
+              />
+              <ShieldCheck
+                v-else-if="editorStore.settingsSection === 'privacy'"
                 class="size-4 text-brand"
               />
               <UserRound
@@ -333,6 +342,24 @@ async function onRemove(coreId: BoardCoreId) {
               </span>
             </button>
           </div>
+        </section>
+
+        <!-- Body: Privacy (Phase 7 step 7.5, ADR-069) -->
+        <section
+          v-else-if="editorStore.settingsSection === 'privacy'"
+          aria-labelledby="settings-privacy-heading"
+          class="flex-1 space-y-3 overflow-y-auto p-4"
+        >
+          <h3 id="settings-privacy-heading" class="text-[13px] font-medium text-cirku-text">
+            Help improve Cirku
+          </h3>
+          <p class="text-[11px] text-cirku-muted">
+            Both are off until you turn them on. Nothing about your projects or code is ever sent.
+          </p>
+          <PrivacySwitches />
+          <p v-if="!privacyStore.endpointsConfigured" class="text-[11px] text-cirku-muted">
+            This build has no reporting address set, so nothing is sent even when these are on.
+          </p>
         </section>
 
         <!-- Body: Account (Accounts and Cloud v1 A, step 4.2) -->

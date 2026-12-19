@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Pause, Play, Redo2, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import AccountButton from '@/components/account/AccountButton.vue'
+import HelpMenu from '@/components/layout/HelpMenu.vue'
 import FileMenu from '@/components/layout/FileMenu.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -181,6 +182,7 @@ watch(
               type="button"
               :disabled="simStore.isCompiling"
               aria-label="Run simulation"
+              data-tour="run"
               class="inline-flex h-7.5 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-wait disabled:opacity-70"
               @click="void simStore.startOrResume(platform)"
             >
@@ -324,6 +326,8 @@ watch(
         class="h-4 w-px bg-cirku-border"
         aria-hidden="true"
       />
+
+      <HelpMenu />
 
       <!-- Share (Accounts and Cloud v1 C, step 4.5); signed out it asks to sign in first -->
       <button

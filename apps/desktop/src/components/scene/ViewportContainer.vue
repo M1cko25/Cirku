@@ -554,6 +554,7 @@ watch(
 <template>
   <div
     ref="containerRef"
+    data-tour="viewport"
     class="relative flex min-h-0 flex-1 overflow-hidden bg-cirku-viewport"
     @dragover="onViewportDragOver"
     @dragleave="onViewportDragLeave"

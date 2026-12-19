@@ -4,7 +4,7 @@ import type { Vec3, ViewportPinPick } from '@cirku/scene'
 export type LeftTab = 'parts' | 'scene' | 'world' | 'network'
 export type BottomTab = 'code' | 'serial' | 'plotter' | 'network' | 'terminal' | 'problems'
 /** Tabs of the Settings dialog (File → Settings…, Ctrl+,). */
-export type SettingsSection = 'compilers' | 'ai' | 'graphics' | 'account'
+export type SettingsSection = 'compilers' | 'ai' | 'graphics' | 'privacy' | 'account'
 export type ViewportTool = 'hand' | 'select' | 'move' | 'rotate' | 'wire'
 export type ViewMode = '3d' | 'breadboard' | 'split' | 'dashboard'
 export type CameraPresetId = CameraPreset

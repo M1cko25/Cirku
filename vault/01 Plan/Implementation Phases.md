@@ -203,11 +203,14 @@ From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent G
 **Phase 6 closed 2026-12-17** (PRs 35–41). Follow-up UI polish: [[Viewport Tools v1]].
 
 ## Phase 7 — MVP polish and desktop launch
-- [ ] 7.1 Three templates: smart room, greenhouse, parking sensor (each with firmware, environment, dashboard); one uses a Pi gateway.
+- [x] 7.1 Three templates: smart room, greenhouse, parking sensor (each with firmware, environment, dashboard); one uses a Pi gateway.
+  - done 2026-12-19 (ADR-075): New project dialog with the three cards, one headless sim test per template. Not seen in the app.
 - [ ] 7.2 Onboarding: first-run tour (includes toolchain setup), "build smart room in 15 minutes" guided lesson.
+  - partly 2026-12-19 (ADR-075): 5-tip tour with the ADR-069 privacy card, lesson side panel (9 manual checkboxes), restart from Help. Left: the toolchain-setup step in the tour (not in the approved 5 tips), lesson steps do not tick themselves, nothing seen in the app.
 - [ ] 7.3 Performance pass: LODs, instancing, worker count budget shown in UI, idle-cycle skipping. **Partly (ADR-074):** status-bar CPU budget chip done. **Left:** instancing of repeated parts (needs a scene refactor and a profile in the app), new LODs beyond the existing far-detail culling, idle skipping for AVR (guest boards already skip idle through their `sleep` call).
 - [ ] 7.4 App e2e with WebdriverIO + `tauri-driver` (Windows, Linux) for the main flows; headless sim tests for each template in CI; manual macOS checklist.
 - [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics, feedback button. Crash reports and usage stats are **off until the user says yes**: the first launch asks once, and both switches live in Settings → Privacy (Mico 2026-12-19, ADR-069).
+  - partly 2026-12-19 (ADR-075): provider-agnostic wrapper, consent switches, Settings → Privacy, Send feedback form (prefilled GitHub issue), JS error hooks; endpoints are EMPTY so nothing is sent. Left: Mico picks a service and sets `VITE_CRASH_ENDPOINT` / `VITE_ANALYTICS_ENDPOINT` (and a feedback email); Rust crash reports; a Sentry SDK if wanted.
 - [ ] 7.6 Release pipeline: (no hosted public Supabase, ADR-048; Mico’s project stays for development); **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
   - From Phase 5 (2026-12-17): sign/notarise the first-use Zig download on macOS (or check it runs un-notarised from app data), test the Zig download and ESP32 compile on Linux, and have the uninstaller offer to remove `%LOCALAPPDATA%\Cirku` (Windows toolchains, ADR-053).
 - [ ] 7.7 Landing page with downloads per OS and a docs site (including the Phase 10 "use my own Supabase" guide); no pricing, there is no hosted cloud (ADR-048).

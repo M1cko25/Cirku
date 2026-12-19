@@ -26,6 +26,14 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 - **Mico, try:** drag an LED or chip over a breadboard (green/amber discs on the holes, part hovers then slides in on release; Alt = off); place one from the parts panel; Run with 2+ boards and speed 4× (status bar chip, amber with tips on hover); first launch after clearing `%LOCALAPPDATA%\Cirku\ad` (splash bar shows "Preparing the Arduino compiler"); Part Builder: edit a pin label, Ctrl+Z.
 
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk D (templates, onboarding, reporting)
+- **Steps:** 7.1 done; 7.2 and 7.5 partly. Branch `phase-7/templates-onboarding`, ADR-075, [[Phase 7 UI v1]] section F.
+- **Changed:** `services/templates/` (3 templates + firmware strings), `sim/templates.test.ts`, `tools/templates/build-fixtures.mjs` + prebuilt fixtures, `NewProjectDialog`, `HelpMenu`, `FeedbackDialog`, `components/onboarding/` (tour, lesson, privacy switches), `stores/privacy.ts`, `stores/onboarding.ts`, `services/telemetry/`, `services/feedback.ts`, Settings → Privacy, `data-tour` hooks, Ctrl+N and File → New project open the dialog.
+- **Left / for Andrei:** full suite and builds not run. **Not seen in the app.** Not done: tour step for toolchain setup, lesson steps do not self-tick, Rust crash reports, a Sentry SDK.
+- **Mico must do (7.5):** choose a crash/analytics service (or your own endpoint) and set `VITE_CRASH_ENDPOINT` / `VITE_ANALYTICS_ENDPOINT` in the release build env; optionally a feedback email (`FEEDBACK_EMAIL`). Empty = nothing is ever sent.
+- **Mico, try:** clear `localStorage` (or first launch): privacy card, then 5 tips; Skip; Help → Restart the tour; File → New project → each template card, Run (smart room lamp clicks when the visitor walks by; greenhouse pump on dry soil; parking relay when the car comes close); Help → lesson panel; Help → Send feedback; Settings → Privacy.
+
+---
 ## 2026-12-19 — Claude (Opus 5.5), thread Claude — first half of Phase 7, paused
 - **Steps:** 7.9, 7.10, 7.11, 7.13 done; 7.12 partly. Chunk A merged (PR 52); chunk B is PR 53 (`phase-7/wiring-scripts`).
 - **Changed:** merged main into `phase-7/wiring-scripts` (conflicts only in the vault: both chunks' ticks, ADR-070 kept once (main had it twice), ADR-071, both Project State and Handoff entries); regenerated `mcp-link/tools.json` for the new `script` field of `create_custom_part`.

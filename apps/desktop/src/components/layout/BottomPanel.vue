@@ -206,6 +206,7 @@ function onProblemClick(problem: EditorProblem) {
 <template>
   <section
     aria-label="Bottom panel"
+    data-tour="code"
     class="flex shrink-0 flex-col bg-cirku-panel select-none"
     :style="editorStore.bottomCollapsed ? undefined : { height: `${editorStore.bottomHeight}px` }"
   >

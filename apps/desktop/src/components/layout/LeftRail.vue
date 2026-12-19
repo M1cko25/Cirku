@@ -26,6 +26,7 @@ function isActive(tab: LeftTab): boolean {
 <template>
   <nav
     aria-label="Primary panels"
+    data-tour="parts"
     class="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-cirku-border bg-cirku-panel py-2 select-none"
   >
     <button
