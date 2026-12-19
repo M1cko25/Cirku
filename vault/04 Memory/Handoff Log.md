@@ -13,6 +13,13 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-19 — Claude (Opus 5.5), thread Claude — first half of Phase 7, paused
+- **Steps:** 7.9, 7.10, 7.11, 7.13 done; 7.12 partly. Chunk A merged (PR 52); chunk B is PR 53 (`phase-7/wiring-scripts`).
+- **Changed:** merged main into `phase-7/wiring-scripts` (conflicts only in the vault: both chunks' ticks, ADR-070 kept once (main had it twice), ADR-071, both Project State and Handoff entries); regenerated `mcp-link/tools.json` for the new `script` field of `create_custom_part`.
+- **Checked:** after the merge, lint, typecheck, prettier, vitest 833 passed / 1 expected fail / 6 skipped, mcp-link cargo tests 7 pass; GitHub CI green on db78b32. Andrei saw two exit-gate tests time out once under load (flaky).
+- **Left:** see Project State "Next step": Mico tries both chunks in the app; finish 7.12; second half of Phase 7.
+
+---
 ## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk B (7.9 scripts live, 7.12 wiring polish)
 - **Steps:** 7.9 done, 7.12 partly. Branch `phase-7/wiring-scripts`, ADR-071. [[Phase 7 UI v1]] set to approved.
 - **Changed:** `apps/desktop/src/sim/scriptHost.ts` (+ test) runs custom-part scripts live; `custom/script.ts` in `@cirku/parts`; `behaviourSandbox.ts` (seeded random, simulated clock, line numbers, pin summary); Part Builder Script section; `create_custom_part` `script` + `testBehaviourScript` on `ProjectHost`; assistant card note; `wiringFeel.ts`, `explainBreadboardSnap`, Alt, snap chip, `solveProjectNets` cache.
