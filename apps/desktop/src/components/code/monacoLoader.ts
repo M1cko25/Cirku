@@ -1,7 +1,7 @@
 import type * as MonacoApi from 'monaco-editor/editor.js'
 
 /**
- * Loads Monaco core with the C++ (Arduino) and Python grammars only (trimmed per owner decision)
+ * Loads Monaco core with the C++ (Arduino), Python and JavaScript (behaviour scripts) grammars only (trimmed per owner decision)
  * and installs the editor worker. Split out so tests can replace it.
  */
 export async function loadMonaco(): Promise<typeof MonacoApi> {
@@ -10,6 +10,7 @@ export async function loadMonaco(): Promise<typeof MonacoApi> {
     import('monaco-editor/editor.js'),
     import('monaco-editor/languages/definitions/cpp/register.js'),
     import('monaco-editor/languages/definitions/python/register.js'),
+    import('monaco-editor/languages/definitions/javascript/register.js'),
     import('monaco-editor/editor/browser/coreCommands.js'),
     import('monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js'),
     import('monaco-editor/editor/contrib/comment/browser/comment.js'),

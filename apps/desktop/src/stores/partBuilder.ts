@@ -7,6 +7,7 @@ import {
   customPartMetaSchema,
   type CustomPartBehaviour,
   type CustomPartPackage,
+  STARTER_BEHAVIOUR_SCRIPT,
   type ScriptCheckState,
 } from '@cirku/parts/custom'
 import { partManifestSchema } from '@cirku/parts/sdk'
@@ -19,7 +20,7 @@ import {
   runModelImportInWorker,
 } from '@cirku/scene'
 import type { Platform } from '@cirku/ui'
-import { testBehaviourScript } from '@/services/behaviourSandbox'
+import { describeSandboxPass, testBehaviourScript } from '@/services/behaviourSandbox'
 import {
   behaviourDefaultProperties,
   draftFromPackage,
@@ -227,12 +228,18 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     scriptCheck.value = { status: 'running' }
     scriptTimer = setTimeout(() => {
       const current = draft.value
-      if (!current?.behaviourScript) return
+      if (!current) return
+      if (!current.behaviourScript) {
+        scriptCheck.value = { status: 'failed', message: 'the script is empty' }
+        return
+      }
       const script = current.behaviourScript
       const pins = current.pins.map((p) => p.id)
       void testBehaviourScript(script, pins).then((r) => {
         if (draft.value?.behaviourScript !== script) return
-        scriptCheck.value = r.ok ? { status: 'passed' } : { status: 'failed', message: r.message }
+        scriptCheck.value = r.ok
+          ? { status: 'passed', summary: r.summary }
+          : { status: 'failed', message: r.message }
       })
     }, delayMs)
   }
@@ -248,6 +255,92 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     () => draft.value?.pins.map((p) => p.id).join('|'),
     () => scheduleScriptCheck(),
   )
+
+  // --- Undo / redo of the spec (Phase 7.13: one scroll or drag gesture = one step) ------------
+  const undoStack = ref<string[]>([])
+  const redoStack = ref<string[]>([])
+  const HISTORY_LIMIT = 100
+  let historyDraft: object | null = null
+  let gestureDepth = 0
+  let gestureBase: string | null = null
+  let restoring: string | null = null
+
+  function specJson(): string | null {
+    return draft.value?.modelSource === 'spec' ? JSON.stringify(draft.value.spec) : null
+  }
+
+  function pushUndo(snapshot: string) {
+    undoStack.value.push(snapshot)
+    if (undoStack.value.length > HISTORY_LIMIT) undoStack.value.shift()
+    redoStack.value = []
+  }
+
+  watch(specJson, (next, prev) => {
+    if (draft.value !== historyDraft) {
+      // A different draft was opened: start a fresh history.
+      historyDraft = draft.value
+      undoStack.value = []
+      redoStack.value = []
+      gestureBase = null
+      return
+    }
+    if (next === null || prev === null || prev === undefined) return
+    if (restoring !== null && next === restoring) {
+      restoring = null
+      return
+    }
+    if (gestureDepth > 0) {
+      gestureBase ??= prev
+      return
+    }
+    pushUndo(prev)
+  })
+
+  /** Everything changed until `endGesture` becomes one undo step. */
+  function beginGesture() {
+    if (gestureDepth === 0) gestureBase = null
+    gestureDepth++
+  }
+
+  function endGesture() {
+    if (gestureDepth === 0) return
+    gestureDepth--
+    if (gestureDepth > 0) return
+    const base = gestureBase
+    gestureBase = null
+    // The spec watcher runs after the last change; wait for it before comparing.
+    void Promise.resolve().then(() => {
+      if (base !== null && base !== specJson()) pushUndo(base)
+    })
+  }
+
+  function restoreSpec(snapshot: string) {
+    const d = draft.value
+    if (!d) return
+    restoring = snapshot
+    d.spec = JSON.parse(snapshot)
+  }
+
+  function undo(): boolean {
+    const current = specJson()
+    const prev = undoStack.value.pop()
+    if (current === null || prev === undefined) return false
+    redoStack.value.push(current)
+    restoreSpec(prev)
+    return true
+  }
+
+  function redo(): boolean {
+    const current = specJson()
+    const next = redoStack.value.pop()
+    if (current === null || next === undefined) return false
+    undoStack.value.push(current)
+    restoreSpec(next)
+    return true
+  }
+
+  const canUndo = computed(() => undoStack.value.length > 0)
+  const canRedo = computed(() => redoStack.value.length > 0)
 
   // --- Form actions -------------------------------------------------------------------------
 
@@ -345,8 +438,32 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     if (!d) return
     d.behaviour = behaviour
     d.properties = behaviourDefaultProperties(behaviour, partCatalog)
+    // "Script" is always offered: start from the starter when there is none yet.
+    if (behaviour.kind === 'script' && !d.behaviourScript)
+      d.behaviourScript = STARTER_BEHAVIOUR_SCRIPT
     scheduleScriptCheck(0)
   }
+
+  function setBehaviourScript(script: string) {
+    const d = draft.value
+    if (!d) return
+    d.behaviourScript = script
+    scheduleScriptCheck()
+  }
+
+  /** The Test button: run the sandbox test now. */
+  function testScriptNow() {
+    scheduleScriptCheck(0)
+  }
+
+  /** One line for the result under the box ("Passed: drives OUT, reads SIG"). */
+  const scriptResultLine = computed(() => {
+    const c = scriptCheck.value
+    if (c.status === 'running') return 'Testing the script in the sandbox…'
+    if (c.status === 'passed') return describeSandboxPass(c.summary)
+    if (c.status === 'failed') return c.message
+    return ''
+  })
 
   /** "Use my own .glb": normalise it in the import worker, then open pin placement. */
   async function useOwnGlb(bytes: Uint8Array, fileName: string): Promise<string | null> {
@@ -457,7 +574,16 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     startPlacingPin,
     placePinAt,
     setBehaviour,
+    setBehaviourScript,
+    testScriptNow,
+    scriptResultLine,
     useOwnGlb,
     save,
+    beginGesture,
+    endGesture,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
   }
 })

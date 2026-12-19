@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   AlertCircle,
   Box,
@@ -16,6 +16,7 @@ import { BEHAVIOUR_TEMPLATE_LABELS, BEHAVIOUR_TEMPLATES, partCatalog } from '@ci
 import { customPartBadge } from '@cirku/parts/custom'
 import type { SpecFeature, SpecFeatureKind } from '@cirku/parts/spec'
 import { PartBuilderViewport } from '@cirku/scene'
+import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
 import { usePlatform } from '@cirku/ui'
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useNumberScrub } from '@/composables/useNumberScrub'
 import { pickCirkuPartFile, pickGlbFile, pickSpecFile } from '@/services/customPartsService'
 import { BUILDER_CATEGORIES, BUILDER_PIN_TYPES } from '@/services/partBuilderService'
 import { listLibraryParts } from '@/services/partsCatalog'
@@ -31,6 +33,27 @@ import type { Vec3 } from '@/types/customParts'
 
 const platform = usePlatform()
 const builder = usePartBuilderStore()
+
+const dialogRef = ref<HTMLElement | null>(null)
+/** Feature outlined in the preview while one of its numbers is scrolled or dragged. */
+const highlightId = ref<string | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+
+useNumberScrub(dialogRef, {
+  onGestureStart(input) {
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightId.value = input.closest<HTMLElement>('[data-feature-id]')?.dataset.featureId ?? null
+    builder.beginGesture()
+  },
+  onGestureEnd() {
+    builder.endGesture()
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => (highlightId.value = null), 600)
+  },
+})
+onBeforeUnmount(() => {
+  if (highlightTimer) clearTimeout(highlightTimer)
+})
 
 const viewportRef = ref<InstanceType<typeof PartBuilderViewport> | null>(null)
 const pinsTableRef = ref<HTMLElement | null>(null)
@@ -66,6 +89,8 @@ const sectionCls = 'space-y-2.5 border-b border-cirku-border px-4 py-3.5'
 const h2Cls = 'text-[11px] font-semibold uppercase tracking-wider text-cirku-muted'
 const smallBtnCls =
   'inline-flex h-7 items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2 text-[11px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle disabled:opacity-50'
+
+const showScriptHelp = ref(false)
 
 const behaviourMode = computed({
   get: () => d.value?.behaviour.kind ?? 'none',
@@ -195,6 +220,18 @@ async function onSave() {
 }
 
 function onKeydown(ev: KeyboardEvent) {
+  const key = ev.key.toLowerCase()
+  if ((ev.ctrlKey || ev.metaKey) && (key === 'z' || key === 'y')) {
+    const t = ev.target as HTMLElement
+    const typing =
+      t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'text')
+    if (!typing) {
+      ev.preventDefault()
+      if (key === 'y' || ev.shiftKey) builder.redo()
+      else builder.undo()
+      return
+    }
+  }
   if (ev.key === 'Escape' && builder.placingPinId) {
     builder.startPlacingPin(null)
     ev.stopPropagation()
@@ -212,8 +249,10 @@ watch(
 <template>
   <div
     v-if="builder.isOpen && d"
+    ref="dialogRef"
     role="dialog"
     aria-label="Part builder"
+    data-scrub-root
     class="fixed inset-0 z-50 flex flex-col bg-cirku-app text-cirku-text"
     @keydown="onKeydown"
   >
@@ -501,6 +540,7 @@ watch(
             <div
               v-for="(f, i) in d.spec.features"
               :key="i"
+              :data-feature-id="f.id"
               class="space-y-1.5 rounded-md border border-cirku-border bg-cirku-subtle/40 p-2"
             >
               <div class="flex items-center gap-1.5">
@@ -879,9 +919,7 @@ watch(
               <option value="none">None (looks only)</option>
               <option value="based_on">Based on an existing part</option>
               <option value="template">Template</option>
-              <option v-if="d.behaviourScript !== null" value="script">
-                Script from the package (behaviour.js)
-              </option>
+              <option value="script">Script (JavaScript, runs in the simulation)</option>
             </select>
             <select
               v-if="d.behaviour.kind === 'based_on'"
@@ -916,18 +954,85 @@ watch(
                 {{ BEHAVIOUR_TEMPLATE_LABELS[t] }}
               </option>
             </select>
-            <p v-else-if="d.behaviour.kind === 'script'" class="text-xs text-cirku-muted">
-              <template v-if="builder.scriptCheck.status === 'running'"
-                >Testing the script in the sandbox…</template
+            <div v-else-if="d.behaviour.kind === 'script'" class="flex flex-col gap-2">
+              <div
+                class="h-56 min-h-32 resize-y overflow-hidden rounded-md border border-cirku-border"
               >
-              <template v-else-if="builder.scriptCheck.status === 'passed'"
-                >Passed the sandbox test. Scripts don't run in the simulation yet.</template
+                <MonacoCodeEditor
+                  :model-value="d.behaviourScript ?? ''"
+                  language="javascript"
+                  @update:model-value="builder.setBehaviourScript"
+                />
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  :class="inputCls"
+                  class="w-auto cursor-pointer px-3"
+                  :disabled="builder.scriptCheck.status === 'running'"
+                  @click="builder.testScriptNow()"
+                >
+                  Test
+                </button>
+                <button
+                  type="button"
+                  class="cursor-pointer text-xs text-cirku-muted underline"
+                  @click="showScriptHelp = !showScriptHelp"
+                >
+                  How behaviour scripts work
+                </button>
+              </div>
+              <p
+                v-if="builder.scriptResultLine"
+                :class="[
+                  'text-xs',
+                  builder.scriptCheck.status === 'failed'
+                    ? 'text-red-600'
+                    : builder.scriptCheck.status === 'passed'
+                      ? 'text-status-run'
+                      : 'text-cirku-muted',
+                ]"
+                data-testid="script-result"
               >
-              <template v-else
-                >The script runs in a sandbox: no network, no screen access, 1 s time
-                limit.</template
+                {{ builder.scriptResultLine }}
+              </p>
+              <table
+                v-if="
+                  builder.scriptCheck.status === 'passed' &&
+                  (builder.scriptCheck.summary?.reads.length ||
+                    builder.scriptCheck.summary?.drives.length)
+                "
+                class="w-full text-left text-xs"
+                data-testid="script-summary"
               >
-            </p>
+                <thead>
+                  <tr class="text-cirku-muted">
+                    <th class="font-normal">Pin</th>
+                    <th class="font-normal">What the script did</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="pin in builder.scriptCheck.summary?.reads" :key="'r' + pin">
+                    <td class="font-mono">{{ pin }}</td>
+                    <td>read</td>
+                  </tr>
+                  <tr v-for="drive in builder.scriptCheck.summary?.drives" :key="'d' + drive.pin">
+                    <td class="font-mono">{{ drive.pin }}</td>
+                    <td>drove ({{ drive.value }})</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-if="showScriptHelp" class="text-xs text-cirku-muted">
+                The script defines <code>module.exports = { create(ctx) {…} }</code>. create()
+                returns <code>{ step(inputs), reset() }</code>. step() gets the pins' levels and
+                returns <code>pinDrives</code> (output_high, output_low, input, input_pullup) and
+                <code>analogVoltages</code> (0 to 50 V). It runs about every 5 ms of simulated time
+                in a sandbox: no network, no storage, no screen, 100 ms limit per step.
+                <code>Math.random</code> is seeded and <code>Date.now()</code> is the simulated
+                clock, so the result is the same every run. If it fails while simulating, only this
+                part shows "Script stopped".
+              </p>
+            </div>
           </section>
         </div>
       </div>
@@ -939,6 +1044,7 @@ watch(
           :glb-bytes="builder.previewGlb"
           :pins="previewPins"
           :selected-pin-id="builder.selectedPinId"
+          :highlight-id="highlightId"
           :pick-mode="d.modelSource === 'glb' && builder.placingPinId ? 'place' : 'none'"
           @model-pick="onModelPick"
           @pin-click="onPinClick"
@@ -993,3 +1099,11 @@ watch(
     </footer>
   </div>
 </template>
+
+<style>
+/* Number fields: drag the label sideways to change the value (useNumberScrub). */
+[data-scrub-root] label:has(> input[type='number']) > span:first-child {
+  cursor: ew-resize;
+  user-select: none;
+}
+</style>

@@ -2,6 +2,7 @@ import * as Comlink from 'comlink'
 import type { GuestLauncher } from '@cirku/emulators'
 import guestWorkerUrl from '@cirku/emulators/guest-worker?worker&url'
 import { createSimWorkerTarget } from './simWorkerApi'
+import type { ScriptWorkerLauncher } from './scriptHost'
 
 // The whole simulation (emulators, part bridges, world, circuit solve) runs here, off the
 // render thread (ADR-031). The main thread only renders and sends user input.
@@ -38,4 +39,20 @@ const guestLauncher: GuestLauncher = (init) => {
   return { terminate: () => worker.terminate() }
 }
 
-Comlink.expose(createSimWorkerTarget(undefined, { guestLauncher }))
+/**
+ * Behaviour scripts of custom parts (7.9, ADR-071) run in classic blob workers that remove every
+ * network, storage and timer API before the script loads (see `scriptHost.ts`).
+ */
+const scriptLauncher: ScriptWorkerLauncher = ({ source, sab, onError }) => {
+  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  const worker = new Worker(url)
+  worker.onerror = (event) => {
+    event.preventDefault()
+    onError(event.message || 'the script has a syntax error')
+  }
+  worker.postMessage({ sab })
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return { terminate: () => worker.terminate() }
+}
+
+Comlink.expose(createSimWorkerTarget(undefined, { guestLauncher, scriptLauncher }))

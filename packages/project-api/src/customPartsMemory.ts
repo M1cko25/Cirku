@@ -10,6 +10,7 @@ export type CustomPartsHostMethods = Pick<
   | 'getCustomPartDraft'
   | 'putCustomPartDraft'
   | 'saveCustomPartLocal'
+  | 'testBehaviourScript'
   | 'requestCustomPartUpload'
 >
 
@@ -23,6 +24,8 @@ export function createMemoryCustomPartsHost(
     library?: ReadonlyMap<string, PartManifest>
     now?: () => string
     signedIn?: boolean
+    /** Stands in for the sandbox test (only the desktop app has the worker); default: not available. */
+    testScript?: ProjectHost['testBehaviourScript']
   } = {},
 ) {
   const base = options.library ?? partCatalog
@@ -36,6 +39,9 @@ export function createMemoryCustomPartsHost(
     partLibrary: () =>
       new Map([...base, ...[...saved.values()].map((p) => [p.manifest.id, p.manifest] as const)]),
     getCustomPartDraft: (id) => drafts.get(id) ?? null,
+    testBehaviourScript:
+      options.testScript ??
+      (async () => ({ ok: false, message: 'scripts can only be tested in the app' })),
     putCustomPartDraft(draft) {
       drafts.set(draft.partId, draft)
     },

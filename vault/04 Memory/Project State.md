@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 # Project State
 
@@ -10,6 +10,10 @@ updated: 2026-12-18
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk B: 7.9 behaviour scripts live + 7.12 wiring polish (partly)**, ADR-071, branch `phase-7/wiring-scripts`. Scripts of custom parts run in the simulation in locked-down per-part-type workers (100 ms step limit, seeded, simulated clock, "Script stopped" badge), Part Builder always offers Script (Monaco + Test + pins table), `create_custom_part` takes a `script` that is test-run before save. Wiring: 12 px screen magnet, Alt = no snapping, green/amber snap chip with reason, flush pins sink 2 mm, one cached net solve per edit. Lint, typecheck and the touched tests pass (scriptHost runs the real worker source in Node threads); **not seen in the app, the blob worker in WebView2 is untried, full suite/builds for Andrei.** Not done in 7.12: 120 ms slide-in, female-header snapping. See [[Handoff Log]].
+
+2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk A: 7.10 splash, 7.11 logo loading, 7.13 Part Builder scroll/drag fields** (ADR-070, branch `phase-7/splash-loading-fields`; [[Phase 7 UI v1]] approved by Mico). Lint, typecheck and touched tests pass; **Rust (`commands/splash.rs`) not compiled, nothing seen in the app, full suite for Andrei.** Try-list in the 2026-12-19 [[Handoff Log]] entry. Chunk B (other worker): 7.9, 7.12.
+
 2026-12-18 — Copilot: **fixed the failing CI format check on PR #48**. Prettier formatting only in `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`. `npm run format:check`, `npm run lint`, `npm run typecheck`, and the 30 targeted tests pass; Actions should rerun on the pushed commit.
 
 Before that:
@@ -54,9 +58,8 @@ Before that:
 - **Checked in the app on Mico's PC (CDP, hidden window):** one-time move of `arduino-data` (with RP2040 3.9.5 and the old ESP32 4.0.0); Run with Zig missing → dialog "about 100 MB"; download killed at 82 MB → relaunch → prompt again → resumed at 82 MB → verified, unpacked, stamped; ESP32 compiled with the downloaded Zig (47 s cold), Pico compiled (27.7 s, failed before), demo ran. Not done in the app: the core-marker cleanup (would delete Mico's installed cores; unit-tested instead) and Remove of Zig / the old ESP32 core.
 
 ## Next step
-1. Re-run Actions on PR #48 after the formatting fix; then continue the current Phase 7 priorities below.
-2. Andrei: full checks on `fix/output-parts` (Mico: try the output parts, checklist in the 2026-12-18 [[Handoff Log]] entry) and on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
-3. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]].
+1. Andrei: full checks on `fix/output-parts` (Mico: try the output parts, checklist in the 2026-12-18 [[Handoff Log]] entry) and on `feat/viewport-tools`; Claude/Mico: try [[Viewport Tools v1]] in the app (checklist in the 2026-12-18 [[Handoff Log]] entry).
+2. Then Phase 7 (MVP polish and desktop launch) per [[Implementation Phases]], now with 7.9–7.13 added by Mico 2026-12-18 (ADR-068): behaviour scripts live, splash screen, animated-logo loading, wiring polish, Part Builder XYZ scroll. UI steps start with a written description for Mico. Custom chips (STM32 Blue Pill first) are in Phase 8.
 
 ## Settled for Phase 5 (coordinator, 2026-12-17)
 - Zig: first-use download (done). No CI prefetch step for it. macOS signing and Linux testing of Zig → step 7.6.
@@ -78,7 +81,7 @@ Before that:
 - Regulator choice to confirm: below dropout the output **follows IN − dropout** instead of switching off.
 - Bench supply choices from 3.11 still open: wheel step sizes, running changes kept on Stop, amber OUTPUT light, no badge when off.
 - **UHD 620 + 8 GB target not measured** (needs a real low-end laptop).
-- **Script behaviours** in custom parts are still inert (ADR-026).
+- ~~Script behaviours inert~~ now live (ADR-071), untried in the app.
 - GitHub settings: `main` protection, secret scanning + push protection (0.1).
 - macOS/Linux 50-part perf checks (1.8) and OS installer double-click `.cirku` (1.6).
 - Four product questions in [[Open Questions]], code signing, wave 5 review ([[3D Assets Wave 5]]), guest image in [[Linux Board Simulation]], ADR-006 defaults.

@@ -59,7 +59,10 @@ export interface SimSessionConfig {
   readonly manifests: readonly PartManifest[]
   readonly boards: readonly SimBoardConfig[]
   /** Custom parts whose behaviour is "based on" a library part or a template. */
-  readonly customBehaviours: readonly Pick<CustomPartPackage, 'manifest' | 'meta'>[]
+  readonly customBehaviours: readonly (Pick<CustomPartPackage, 'manifest' | 'meta'> & {
+    /** `behaviour.js` of a script part (runs live in a sandbox worker, 7.9). */
+    readonly behaviourScript?: string | null
+  })[]
   readonly world: SimWorldInput
   readonly pressedButtons: readonly string[]
   readonly potRatios: Readonly<Record<string, number>>

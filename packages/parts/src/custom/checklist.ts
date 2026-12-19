@@ -35,7 +35,14 @@ export interface CustomPartDraft {
 export type ScriptCheckState =
   | { readonly status: 'none' }
   | { readonly status: 'running' }
-  | { readonly status: 'passed' }
+  | {
+      readonly status: 'passed'
+      /** What the script read and drove in the test run ("What it did"). */
+      readonly summary?: {
+        readonly reads: readonly string[]
+        readonly drives: readonly { readonly pin: string; readonly value: string }[]
+      }
+    }
   | { readonly status: 'failed'; readonly message: string }
 
 export interface CustomPartCheckContext {

@@ -27,6 +27,7 @@ import type {
 import type { PartTransform } from './placementMath'
 import type { ScreenRect, SelectMode } from './selectionMath'
 import type { ViewportSceneModelItem } from './modelSetupVisuals'
+import type { SnapPreview } from './wiringFeel'
 import {
   computeDayNightLighting,
   type ViewportDayNightState,
@@ -104,6 +105,7 @@ const emit = defineEmits<{
   selectModel: [id: string | null]
   modelTransformCommit: [id: string, transform: PartTransform]
   pinHover: [pick: ViewportPinPick | null]
+  snapPreview: [preview: SnapPreview | null]
   wireStart: [pick: ViewportPinPick]
   wireAddBend: [point: Vec3]
   wireFinish: [pick: ViewportPinPick]
@@ -220,6 +222,7 @@ defineExpose({
         @select-model="emit('selectModel', $event)"
         @model-transform-commit="(id, transform) => emit('modelTransformCommit', id, transform)"
         @pin-hover="emit('pinHover', $event)"
+        @snap-preview="emit('snapPreview', $event)"
         @wire-start="emit('wireStart', $event)"
         @wire-add-bend="emit('wireAddBend', $event)"
         @wire-finish="emit('wireFinish', $event)"

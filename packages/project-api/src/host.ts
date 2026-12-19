@@ -5,7 +5,7 @@
  */
 
 import type { PartManifest } from '@cirku/parts'
-import type { CustomPartDraftData } from './customParts'
+import type { CustomPartDraftData, ScriptTestResult } from './customParts'
 
 export interface PartSummary {
   id: string
@@ -94,6 +94,11 @@ export interface ProjectHost {
   /** Custom part drafts live for the session; nothing is saved until save_custom_part_local. */
   getCustomPartDraft(partId: string): CustomPartDraftData | null
   putCustomPartDraft(draft: CustomPartDraftData): void
+  /**
+   * Test-run a behaviour script in the sandbox (the Part Builder's Test): never throws. Only the
+   * desktop app can; headless hosts answer `ok: false`.
+   */
+  testBehaviourScript(script: string, pinIds: readonly string[]): Promise<ScriptTestResult>
   /** Save a valid draft to My parts, the same way the Part Builder does. */
   saveCustomPartLocal(
     draft: CustomPartDraftData,

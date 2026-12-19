@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AmbientLight,
   Box3,
+  Box3Helper,
   Color,
   DirectionalLight,
   GridHelper,
@@ -37,8 +38,10 @@ const props = withDefaults(
     selectedPinId?: string | null
     /** `place`: clicking the model emits `modelPick` (pin placement for user GLBs). */
     pickMode?: 'none' | 'place'
+    /** Feature id being edited (scrolled or dragged): its part of the model is outlined. */
+    highlightId?: string | null
   }>(),
-  { pins: () => [], selectedPinId: null, pickMode: 'none' },
+  { pins: () => [], selectedPinId: null, pickMode: 'none', highlightId: null },
 )
 
 const emit = defineEmits<{
@@ -74,6 +77,28 @@ function disposeObject(root: Object3D) {
       for (const m of mats) m.dispose()
     }
   })
+}
+
+let highlightBox: Box3Helper | null = null
+
+/** Outline the feature's meshes (nodes are named `<kind>_<id>` or `<kind>_<id>_pin<n>`). */
+function syncHighlight() {
+  if (highlightBox) {
+    scene?.remove(highlightBox)
+    highlightBox.dispose()
+    highlightBox = null
+  }
+  const id = props.highlightId
+  if (!id || !modelRoot || !scene) return
+  const box = new Box3()
+  modelRoot.traverse((obj) => {
+    const m = /^[a-z0-9]+_(.+?)(?:_pin\d+)?$/.exec(obj.name)
+    if (m && m[1] === id) box.union(new Box3().setFromObject(obj))
+  })
+  if (box.isEmpty()) return
+  highlightBox = new Box3Helper(box, new Color('#2563eb'))
+  highlightBox.renderOrder = 11
+  scene.add(highlightBox)
 }
 
 function markerRadius(): number {
@@ -142,6 +167,7 @@ function loadModel() {
         framedOnce = true
       }
       syncPins()
+      syncHighlight()
     })
     .catch(() => {
       // A transient bad build keeps the last good preview.
@@ -289,6 +315,11 @@ watch(
   () => [props.pins, props.selectedPinId] as const,
   () => syncPins(),
   { deep: true },
+)
+
+watch(
+  () => props.highlightId,
+  () => syncHighlight(),
 )
 
 onBeforeUnmount(() => {

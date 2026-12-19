@@ -139,13 +139,16 @@ export interface ViewportFloatingBadge {
   partInstanceId: string
   pinId: string
   text: string
-  tone: 'high' | 'low' | 'info'
+  tone: 'high' | 'low' | 'info' | 'error'
+  /** Hover text (e.g. why a behaviour script stopped). */
+  title?: string
 }
 
 export interface ViewportProjectedBadge {
   id: string
   text: string
-  tone: 'high' | 'low' | 'info'
+  tone: 'high' | 'low' | 'info' | 'error'
+  title?: string
   screenX: number
   screenY: number
 }

@@ -6,6 +6,45 @@ tags: [memory, log]
 Newest entry on top. One entry per agent session. Template: [[Handoff Template]].
 
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk B (7.9 scripts live, 7.12 wiring polish)
+- **Steps:** 7.9 done, 7.12 partly. Branch `phase-7/wiring-scripts`, ADR-071. [[Phase 7 UI v1]] set to approved.
+- **Changed:** `apps/desktop/src/sim/scriptHost.ts` (+ test) runs custom-part scripts live; `custom/script.ts` in `@cirku/parts`; `behaviourSandbox.ts` (seeded random, simulated clock, line numbers, pin summary); Part Builder Script section; `create_custom_part` `script` + `testBehaviourScript` on `ProjectHost`; assistant card note; `wiringFeel.ts`, `explainBreadboardSnap`, Alt, snap chip, `solveProjectNets` cache.
+- **Checked:** lint, typecheck, `scriptHost`, `behaviourSandbox`, `wiringFeel`, `breadboardSnap`, `wireService`, `customParts` (project-api), parts, stores, scene/assistant component tests.
+- **Left / for Andrei:** full suite + `cargo check` not run. For Mico, try in the app: Part Builder → Behaviour → Script → Test; run a project with that part and break the script (throw) to see the red "Script stopped" badge; drag a LED onto a breadboard (green chip, rotate it 90° for the amber short chip); hold Alt while dragging. Not done: 120 ms slide-in animation, female-header snapping, glow on the target hole; the per-move solve in a wire drag was not found (only duplicate solves per edit removed).
+
+---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk A (7.10, 7.11, 7.13)
+- **Steps:** 7.10 splash, 7.11 logo loader, 7.13 Part Builder scroll/drag fields, as in [[Phase 7 UI v1]] A, B, D (now approved). ADR-070. Branch `phase-7/splash-loading-fields`.
+- **Changed:** Rust `commands/splash.rs` + `lib.rs` + `tauri.conf.json` (main window hidden); `public/splash.html|js`; `services/startup.ts`, `main.ts`; `components/brand/CirkuLoader.vue` and `ProjectLoadingOverlay.vue` replacing spinners; `services/numberScrub.ts`, `composables/useNumberScrub.ts`, undo in `stores/partBuilder.ts`, outline in `PartBuilderViewport.vue`. Tests: numberScrub, useNumberScrub, partBuilderUndo, startup, CirkuLoader. Lint, typecheck and these tests pass.
+- **Not done / for Andrei:** `cargo check` (Rust unverified), full suite. **Not seen in the app.** Splash progress bar is not fed yet; "Opening last project…" not reported; transparent rounded splash is Windows/Linux only (macOS is a rectangle).
+- **Mico, try:** (1) start the app: splash appears at once, logo animates, main window shows after ≥0.8 s, no blank window; (2) Compile/Run shows the small logo; open a project shows the 64 px logo with a step; (3) Part Builder: scroll over X mm of a feature (0.1; Ctrl 1; Shift 0.01), drag a label sideways, preview moves and the feature gets a blue box; Ctrl+Z undoes the whole scroll/drag at once.
+
+---
+## 2026-12-19 — Claude (Opus 5.5), thread Claude — crash reports and analytics consent
+- **Steps:** plan only, no code. Branch `plan/telemetry-consent`, ADR-069.
+- **Changed:** step 7.5 in [[Implementation Phases]] and section F of [[Phase 7 UI v1]]: crash reports and usage stats are asked on first launch (both off), not on by default.
+
+---
+## 2026-12-18 — Claude (Opus 5.5), thread Claude — Phase 7 UI description
+- **Steps:** design only (ADR-015), no code. Branch `design/phase-7-ui`.
+- **Changed:** [[Phase 7 UI v1]] for 7.9–7.13 and short notes for 7.1, 7.2, 7.3, 7.5; linked from [[00 Home]].
+- **Left:** Mico to approve or change it, and to choose crash reports/analytics opt-out (plan) or asked on first launch.
+
+---
+## 2026-12-18 — Claude (Opus 5.5), thread Claude — Phase 7 additions and custom chips plan
+- **Steps:** plan only, no code. Branch `plan/phase-7-8-additions`, ADR-068.
+- **Changed:** [[Implementation Phases]] Phase 7 steps 7.9–7.13 (behaviour scripts live + AI tools, splash screen, animated-logo loading, wiring polish, Part Builder XYZ scroll/drag) and a Phase 8 "custom chips" item; committed Ken's [[Custom Chip Support]] research and linked it from [[00 Home]].
+- **Left:** UI steps need a written description approved by Mico before code. Chip plugin effort and speed are Ken's estimates.
+
+---
+## 2026-12-18 — Claude (Opus 5.5) via Orca bot Ken — custom chip support research
+- **Steps:** none from the phase plan (research only, no code).
+- **Changed:** Ken wrote [[Custom Chip Support]] (Mico asked whether users can add chips Cirku cannot emulate). Linked from [[00 Home]].
+- **Verdict:** possible with a "chip backend plugin" interface (WASM worker or sidecar), Renode (MIT) first, QEMU forks (GPL-2.0, out of process only) second; Wi-Fi/BLE and exotic peripherals stay limited. Effort estimate ~5–7 person-weeks for v1.
+- **Left:** planned in Phase 8 (ADR-068). Effort and speed figures are Ken's estimates, not checked.
+- **Verify:** open [[Custom Chip Support]]; sources at the bottom.
+
+---
 ## 2026-12-18 — Copilot — CI format-check fix (PR #48)
 - **Steps:** Fix failing GitHub Actions job "Lint, typecheck, test" (run `50228997928`, job `154914263801`).
 - **Changed:** Prettier-only formatting in `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`; updated `Project State.md`.

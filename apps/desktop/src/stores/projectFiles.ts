@@ -40,6 +40,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
 
   const currentFilePath = ref<string | null>(null)
   const isSaving = ref(false)
+  /** What opening a project is doing right now (the loading logo shows it), else null. */
+  const loadingStep = ref<string | null>(null)
   const saveError = ref<string | null>(null)
   const recentFiles = ref<RecentFileEntry[]>([])
   const unsavedPrompt = shallowRef<UnsavedPromptState | null>(null)
@@ -211,11 +213,25 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     if (!options.skipUnsavedPrompt && !(await confirmDiscardIfDirty(platform))) {
       return false
     }
+    loadingStep.value = 'Reading the project…'
+    try {
+      return await loadProjectFromPath(platform, path, options)
+    } finally {
+      loadingStep.value = null
+    }
+  }
+
+  async function loadProjectFromPath(
+    platform: Platform,
+    path: string,
+    options: { preserveRecovery?: boolean },
+  ): Promise<boolean> {
     const result = await readProjectFile(platform, path)
     if (!result.ok) {
       openError.value = result.error
       return false
     }
+    loadingStep.value = 'Loading models…'
     leaveReadOnly()
     customPartsStore.registerEmbedded(result.project)
     projectStore.load(result.project)
@@ -384,6 +400,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     currentFileName,
     displayTitle,
     isSaving,
+    loadingStep,
     saveError,
     saveStatus,
     windowTitle,

@@ -227,6 +227,43 @@ export function getProjectBreadboardContacts(
   )
 }
 
+type NetSolve = ReturnType<typeof solveCircuit>
+let lastSolve: {
+  parts: readonly PartInstance[]
+  wires: readonly Wire[]
+  catalog: ReadonlyMap<string, PartManifest>
+  solved: NetSolve
+} | null = null
+
+/**
+ * Solve the project's nets once per edit (7.12): the project is replaced, never mutated, so the
+ * solve is reused while `parts`, `wires` and the catalog are the same objects. The Inspector, the
+ * viewport, the 2D breadboard and the wire inspector all ask for it after every edit; without the
+ * cache each one solved the whole circuit again.
+ */
+export function solveProjectNets(
+  project: Pick<ProjectDocument, 'parts' | 'wires'>,
+  catalog: ReadonlyMap<string, PartManifest> = getEffectiveManifestCatalog(),
+): NetSolve {
+  const hit = lastSolve
+  if (
+    hit &&
+    hit.parts === project.parts &&
+    hit.wires === project.wires &&
+    hit.catalog === catalog
+  ) {
+    return hit.solved
+  }
+  const solved = solveCircuit({
+    parts: project.parts,
+    wires: project.wires,
+    contacts: getProjectBreadboardContacts(project.parts),
+    catalog,
+  })
+  lastSolve = { parts: project.parts, wires: project.wires, catalog, solved }
+  return solved
+}
+
 export interface ProjectNetSummary {
   readonly id: string
   readonly name: string
@@ -248,13 +285,7 @@ export function buildProjectNetsSummary(
   if (project.wires.length === 0) return []
 
   const partById = new Map(project.parts.map((p) => [p.id, p]))
-  const contacts = getProjectBreadboardContacts(project.parts)
-  const solved = solveCircuit({
-    parts: project.parts,
-    wires: project.wires,
-    contacts,
-    catalog,
-  })
+  const solved = solveProjectNets(project, catalog)
 
   const wiresByNetId = new Map<string, Wire[]>()
   for (const wire of project.wires) {

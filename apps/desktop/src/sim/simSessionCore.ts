@@ -12,6 +12,7 @@ import {
   type GuestLauncher,
   type McuEmulator,
 } from '@cirku/emulators'
+import { ScriptHost, type ScriptWorkerLauncher } from './scriptHost'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import type { PartVisualState } from '@cirku/parts/sdk'
@@ -68,6 +69,8 @@ export interface SimSessionCoreOptions {
   readonly reuseSolve?: boolean
   /** Starts guest boards (ESP32 HAL, Pi) in their own workers (ADR-045). */
   readonly guestLauncher?: GuestLauncher
+  /** Starts the locked-down workers that run custom part behaviour scripts (7.9, ADR-071). */
+  readonly scriptLauncher?: ScriptWorkerLauncher
 }
 
 /**
@@ -179,6 +182,7 @@ export class SimSessionCore {
   readonly #lastAdcSent = new Map<string, number>()
   readonly #txPulseUntilNs = new Map<string, bigint>()
   readonly #rxPulseUntilNs = new Map<string, bigint>()
+  readonly #scriptHost: ScriptHost | null
   readonly #pendingBadges = new Map<string, SimBadgeEvent>()
   readonly #pendingUart = new Map<string, { bytes: number[]; timesNs: bigint[] }>()
   readonly #lastSectionKeys = new Map<string, string>()
@@ -238,7 +242,15 @@ export class SimSessionCore {
     this.#subscribeBus()
 
     const registry = createDefaultBehaviourRegistry()
-    registerCustomPartBehaviours(registry, config.customBehaviours)
+    const scripts = options.scriptLauncher
+      ? config.customBehaviours.flatMap((p) =>
+          p.meta.behaviour.kind === 'script' && p.behaviourScript
+            ? [{ partId: p.manifest.id, script: p.behaviourScript }]
+            : [],
+        )
+      : []
+    this.#scriptHost = scripts.length > 0 ? new ScriptHost(scripts, options.scriptLauncher!) : null
+    registerCustomPartBehaviours(registry, config.customBehaviours, this.#scriptHost ?? undefined)
     const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
     this.network = this.#buildNetwork(config)
     if (this.network) {
@@ -629,12 +641,14 @@ export class SimSessionCore {
 
   /** Start every guest board (ESP32 HAL, Pi) and wait until each has booted; see `GuestEmulator.boot`. */
   async bootGuests(): Promise<void> {
-    await Promise.all(
-      this.#boards.map((b) => (b.emulator instanceof GuestEmulator ? b.emulator.boot() : null)),
-    )
+    await Promise.all([
+      this.#scriptHost?.boot(),
+      ...this.#boards.map((b) => (b.emulator instanceof GuestEmulator ? b.emulator.boot() : null)),
+    ])
   }
 
   dispose(): void {
+    this.#scriptHost?.dispose()
     for (const bridge of this.#bridges) bridge.dispose()
     this.#bridges.length = 0
     for (const board of this.#boards) {
