@@ -3448,7 +3448,7 @@
   {
     "name": "create_custom_part",
     "title": "create custom part",
-    "description": "Make a custom part (a board, sensor or module the library lacks) from a spec: checks it and keeps it as a draft for this session. Nothing is saved yet. Returns partId, the pins, and any errors to fix; calling again with the same name replaces the draft. For a board, set basedOn to the MCU twin (e.g. \"uno\" for a gizDuino) so sketches compile and run on it.",
+    "description": "Make a custom part (a board, sensor or module the library lacks) from a spec: checks it and keeps it as a draft for this session. Nothing is saved yet. Returns partId, the pins, and any errors to fix; calling again with the same name replaces the draft. To give it a live behaviour you can pass `script` (JavaScript, sandboxed, test-run here; fix any error it reports and call again). For a board, set basedOn to the MCU twin (e.g. \"uno\" for a gizDuino) so sketches compile and run on it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3558,6 +3558,11 @@
             "digital_out",
             "analog_out"
           ]
+        },
+        "script": {
+          "description": "JavaScript behaviour instead of basedOn/template: `module.exports = { create(ctx) { return { step(inputs) { return { pinDrives: { OUT: { mode: \"output_high\" } }, analogVoltages: { AO: 1.2 } } }, reset() {} } } }`. inputs = { timeMs, dtMs, pins: { ID: { digital, voltage, level } }, environment }. It runs in a sandbox (no network, no storage, no real time; Math.random is seeded), about every 5 ms of simulated time, and is test-run before the part can be saved. Pin ids must be pins of the part.",
+          "type": "string",
+          "maxLength": 65536
         }
       },
       "required": [
