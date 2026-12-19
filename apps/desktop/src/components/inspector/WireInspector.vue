@@ -183,7 +183,7 @@ function deleteWire() {
     </section>
 
     <!-- Jumper ends -->
-    <section class="space-y-2">
+    <section v-if="currentStyle === 'curved'" class="space-y-2" data-testid="wire-ends">
       <h4 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Ends</h4>
       <div
         v-for="end in [

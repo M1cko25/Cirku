@@ -178,6 +178,7 @@ export {
   type PlacedBreadboardRef,
 } from './breadboardSnap'
 export {
+  buildSolderlessPath,
   buildWireControlPoints,
   computePolylineLengthM,
   createDraftWireVisual,

@@ -32,7 +32,7 @@ wire is a plain 1.9 mm tube with no ends.
   colours (red, black, yellow, green, blue, white, orange, purple, grey, brown) instead of all
   orange, with red/black picked first for 5V/3.3V and GND pins.
 
-## Straight and bent wires: solderless jumpers (added 2026-12-19, waiting for Mico)
+## Straight and bent wires: solderless jumpers (added 2026-12-19, approved by Mico 2026-12-19)
 Mico asked for the pre-formed solderless breadboard jumpers (reference photo: solid coloured wire with
 bare legs bent down at 90°) when a wire's style is **Straight** or **Bent**. **Curved** wires keep the
 Dupont look above.
