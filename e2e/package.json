@@ -1,0 +1,17 @@
+{
+  "name": "@cirku/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App end-to-end tests: WebdriverIO + tauri-driver (Phase 7.4). Not an npm workspace: installed on its own, in CI only by default.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "wdio run wdio.conf.mjs"
+  },
+  "devDependencies": {
+    "@wdio/cli": "^9.0.0",
+    "@wdio/local-runner": "^9.0.0",
+    "@wdio/mocha-framework": "^9.0.0",
+    "@wdio/spec-reporter": "^9.0.0"
+  }
+}

@@ -6,6 +6,7 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_shell::ShellExt;
 
+use super::bundle_archive;
 use super::esp32_hal::{compile_esp32_hal_sketch, is_esp32_hal_fqbn};
 use super::toolchain_dirs::{
     self, clean_interrupted_core, core_state, installing_marker, CoreState, InstallGuard,
@@ -396,21 +397,20 @@ pub(crate) fn extract_basename(path_str: &str, fallback: &str) -> String {
         .to_string()
 }
 
+/// The folder holding the bundled `cirku-bundle.json`: either the installed archive folder
+/// (`arduino-bundle/`, with `arduino-data.zip`, ADR-076) or, in dev, the loose `arduino-data`.
 fn find_bundled_arduino_data(app: &AppHandle) -> Option<PathBuf> {
+    let has_meta = |dir: &Path| dir.join(bundle_archive::BUNDLE_META).is_file();
+    let dev_resources = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources");
+    let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(res_dir) = app.path().resource_dir() {
-        let candidate = res_dir.join("arduino-data");
-        if candidate.join("cirku-bundle.json").is_file() {
-            return Some(candidate);
-        }
+        candidates.push(res_dir.join(bundle_archive::BUNDLE_DIR));
+        candidates.push(res_dir.join("arduino-data"));
     }
-    // Dev fallback: `apps/desktop/src-tauri/resources/arduino-data`
-    let dev_candidate = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("resources")
-        .join("arduino-data");
-    if dev_candidate.join("cirku-bundle.json").is_file() {
-        return Some(dev_candidate);
-    }
-    None
+    // Dev fallbacks: `apps/desktop/src-tauri/resources/arduino-bundle` or `.../arduino-data`
+    candidates.push(dev_resources.join(bundle_archive::BUNDLE_DIR));
+    candidates.push(dev_resources.join("arduino-data"));
+    candidates.into_iter().find(|dir| has_meta(dir))
 }
 
 /// Drop the Windows extended-length prefix (`\\?\C:\...`, `\\?\UNC\server\...`). Tauri's
@@ -598,18 +598,32 @@ fn ensure_avr_toolchain_sync(app: &AppHandle) -> Result<(ToolchainStatus, PathBu
             // half-way has no meta and is done again on the next start.
             let meta_target = target_data.join("cirku-bundle.json");
             let _ = fs::remove_file(&meta_target);
-            let total = count_files_recursive(src_dir);
-            let mut copied = 0usize;
-            let mut last_percent = 0u8;
-            copy_dir_recursive_with_progress(
-                src_dir,
-                &target_data,
-                &meta_target,
-                total,
-                &mut copied,
-                &mut last_percent,
-                app,
-            )?;
+            let archive = src_dir.join(bundle_archive::BUNDLE_ZIP);
+            if archive.is_file() {
+                // Installed build: one zip, unpacked with progress (ADR-076).
+                bundle_archive::unpack(&archive, &target_data, &mut |pct| {
+                    emit_progress(
+                        app,
+                        "copying",
+                        pct,
+                        format!("Setting up the Arduino compiler… {pct} %"),
+                    );
+                })?;
+            } else {
+                // Dev build: the loose `arduino-data` folder.
+                let total = count_files_recursive(src_dir);
+                let mut copied = 0usize;
+                let mut last_percent = 0u8;
+                copy_dir_recursive_with_progress(
+                    src_dir,
+                    &target_data,
+                    &meta_target,
+                    total,
+                    &mut copied,
+                    &mut last_percent,
+                    app,
+                )?;
+            }
             fs::copy(src_dir.join("cirku-bundle.json"), &meta_target)
                 .map_err(|e| format!("Failed to copy the AVR bundle meta: {e}"))?;
             let _ = app.emit(

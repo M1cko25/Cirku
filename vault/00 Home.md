@@ -63,6 +63,7 @@ Root entry point for agents: `../AGENTS.md`.
 
 ## 07 Reports
 Rules: [[save-output-to-vault]]. (The first report went to `05 Reports/` because Mico asked for that name.)
+- [[Release Setup]] — what Mico must do for signing, the updater, SignPath and the site (chunk E)
 - [[Output Parts Audit 2026-12-18]] — every output part checked for simulation and 3D animation in the app path; what was fixed and what still does not work (ADR-067)
 
 ## Templates

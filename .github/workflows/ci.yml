@@ -59,17 +59,78 @@ jobs:
           path: |
             apps/desktop/src-tauri/binaries
             apps/desktop/src-tauri/resources/arduino-data
+            apps/desktop/src-tauri/resources/arduino-bundle
           key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json') }}
       - name: Prefetch arduino-cli and AVR core
         run: node apps/desktop/scripts/prefetch-toolchains.mjs
       - name: Build unsigned installers
-        # Linux: .deb and .rpm only for now. linuxdeploy (AppImage) segfaults while scanning the
-        # AVR ELF files in the bundled arduino-data resource; fix planned in Implementation Phases 7.8
-        # (ship arduino-data as one archive and extract it on first launch).
-        run: npm run build -- --ci ${{ runner.os == 'Linux' && '--bundles deb,rpm' || '' }}
+        # arduino-data ships as one zip (ADR-076), so linuxdeploy no longer scans thousands of AVR
+        # files and the AppImage bundle is back on Linux.
+        run: npm run build -- --ci
+      - name: Report installer sizes
+        shell: bash
+        run: |
+          {
+            echo "### Installer sizes (${{ runner.os }})"
+            find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec du -m {} ; | sed 's/\t/ MB  /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: cirku-${{ runner.os }}
           path: apps/desktop/src-tauri/target/release/bundle/
           if-no-files-found: error
           retention-days: 14
+
+  e2e:
+    name: App e2e (${{ matrix.os }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Linux system libraries (Tauri, WebKit driver, virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb
+      - run: npm ci
+      - name: Cache prefetched Arduino toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/binaries
+            apps/desktop/src-tauri/resources/arduino-data
+            apps/desktop/src-tauri/resources/arduino-bundle
+          key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json') }}
+      - run: node apps/desktop/scripts/prefetch-toolchains.mjs
+      - run: npm run build -- --ci --no-bundle
+      # tauri-driver and the Windows Edge driver are installed on the runner only, never locally.
+      - run: cargo install tauri-driver --locked
+      - name: Edge driver (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo install --git https://github.com/chippers/msedgedriver-tool
+          & "$HOME/.cargo/bin/msedgedriver-tool.exe"
+          "EDGE_DRIVER=$PWD/msedgedriver.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - run: npm ci
+        working-directory: e2e
+      - name: Run e2e (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm test
+        working-directory: e2e
+      - name: Run e2e (Windows)
+        if: runner.os == 'Windows'
+        run: npm test
+        working-directory: e2e
