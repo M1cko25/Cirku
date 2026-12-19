@@ -209,8 +209,87 @@ const isPotPart = computed(
   () => props.part.partId === 'pot_rotary_10k' || props.part.partId === 'pot_trimmer_10k',
 )
 
+const isSwitchPart = computed(
+  () => props.part.partId === 'switch_toggle' || props.part.partId === 'switch_slide',
+)
+
+const isDipSwitchPart = computed(() => props.part.partId === 'dip_switch_4')
+
+const isTouchPart = computed(() => props.part.partId === 'touch_ttp223')
+
+const isKeypadPart = computed(() => props.part.partId === 'keypad_4x4')
+
+const isIrRemotePart = computed(() => props.part.partId === 'ir_remote_21')
+
 const isButtonPressed = computed(() => simStore.pressedButtonIds.has(props.part.id))
 const potRatioPct = computed(() => Math.round(simStore.getPotRatio(props.part.id) * 100))
+const switchPosition = computed(() => simStore.getSwitchPosition(props.part.id))
+const dipState = computed(() => simStore.getDipState(props.part.id))
+const isTouchActive = computed(() => simStore.touchedPartIds.has(props.part.id))
+const touchMode = computed(() => {
+  const mode = props.part.properties.mode ?? catalogEntry.value?.properties.mode
+  return mode === 'toggle' ? 'toggle' : 'momentary'
+})
+const pressedKeypadKeys = computed(() => new Set(simStore.getPressedKeypadKeys(props.part.id)))
+const pressedIrKey = computed(() => simStore.pressedIrKeyByPartId[props.part.id] ?? null)
+
+const KEYPAD_ROWS: readonly (readonly string[])[] = [
+  ['1', '2', '3', 'A'],
+  ['4', '5', '6', 'B'],
+  ['7', '8', '9', 'C'],
+  ['*', '0', '#', 'D'],
+]
+
+const IR_REMOTE_ROWS: readonly (readonly string[])[] = [
+  ['CH-', 'CH', 'CH+'],
+  ['|<<', '>>|', '>||'],
+  ['-', '+', 'EQ'],
+  ['0', '100+', '200+'],
+  ['1', '2', '3'],
+  ['4', '5', '6'],
+  ['7', '8', '9'],
+]
+
+function onTouchPointerDown() {
+  if (touchMode.value === 'toggle') {
+    void simStore.toggleTouchActive(props.part.id)
+  } else {
+    void simStore.setTouchActive(props.part.id, true)
+  }
+}
+
+function onTouchPointerUp() {
+  if (touchMode.value === 'momentary') {
+    void simStore.setTouchActive(props.part.id, false)
+  }
+}
+
+function onIrKeyDown(key: string) {
+  const address =
+    typeof props.part.properties.address === 'number'
+      ? props.part.properties.address
+      : typeof catalogEntry.value?.properties.address === 'number'
+        ? catalogEntry.value.properties.address
+        : 0
+  const keys = catalogEntry.value?.properties.keys as Record<string, number> | undefined
+  void simStore.triggerIrRemoteKey(props.part.id, key, address, keys?.[key])
+}
+
+function onIrKeyUp() {
+  void simStore.triggerIrRemoteKey(props.part.id, null)
+}
+
+const hasLiveInputControl = computed(
+  () =>
+    isSwitchPart.value ||
+    isDipSwitchPart.value ||
+    (simStore.isLive &&
+      (isButtonPart.value ||
+        isPotPart.value ||
+        isTouchPart.value ||
+        isKeypadPart.value ||
+        isIrRemotePart.value)),
+)
 
 function onPotSliderInput(event: Event) {
   const pct = Number((event.target as HTMLInputElement).value)
@@ -339,11 +418,11 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       <Separator class="bg-cirku-border" />
     </template>
 
-    <!-- Live interactive controls while running (2.5) -->
-    <template v-if="simStore.isLive && (isButtonPart || isPotPart)">
+    <!-- Live interactive controls -->
+    <template v-if="hasLiveInputControl">
       <section class="space-y-2">
         <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
-          Live Control
+          {{ simStore.isLive ? 'Live Control' : 'Switch Position' }}
         </h3>
 
         <button
@@ -378,6 +457,117 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
             class="h-1.5 w-full cursor-pointer accent-brand"
             @input="onPotSliderInput"
           />
+        </div>
+
+        <button
+          v-else-if="isSwitchPart"
+          type="button"
+          :aria-pressed="switchPosition === 1"
+          :class="[
+            'inline-flex h-8 w-full items-center justify-between rounded-md border px-2.5 text-xs font-medium transition-colors select-none',
+            switchPosition === 1
+              ? 'border-brand bg-brand text-white'
+              : 'border-cirku-border bg-cirku-subtle text-cirku-text hover:bg-cirku-subtle/80',
+          ]"
+          @click="void simStore.toggleSwitchPosition(part.id)"
+        >
+          <span>{{ switchPosition === 0 ? 'Position A' : 'Position B' }}</span>
+          <span class="font-mono text-[11px] opacity-90">
+            {{ switchPosition === 0 ? 'COM ↔ A' : 'COM ↔ B' }}
+          </span>
+        </button>
+
+        <div v-else-if="isDipSwitchPart" class="grid grid-cols-4 gap-1.5">
+          <button
+            v-for="(on, idx) in dipState"
+            :key="idx"
+            type="button"
+            :aria-pressed="on"
+            :class="[
+              'flex flex-col items-center justify-center rounded-md border py-1.5 text-[11px] font-medium transition-colors select-none',
+              on
+                ? 'border-brand bg-brand text-white'
+                : 'border-cirku-border bg-cirku-subtle text-cirku-text hover:bg-cirku-subtle/80',
+            ]"
+            @click="void simStore.toggleDipSwitch(part.id, idx)"
+          >
+            <span class="font-mono text-[10px]">SW{{ idx + 1 }}</span>
+            <span class="text-[9px] font-semibold uppercase">{{ on ? 'ON' : 'OFF' }}</span>
+          </button>
+        </div>
+
+        <button
+          v-else-if="isTouchPart"
+          type="button"
+          :aria-pressed="isTouchActive"
+          :class="[
+            'inline-flex h-8 w-full items-center justify-center rounded-md border text-xs font-medium transition-colors select-none',
+            isTouchActive
+              ? 'border-brand bg-brand text-white'
+              : 'border-cirku-border bg-cirku-subtle text-cirku-text hover:bg-cirku-subtle/80',
+          ]"
+          @pointerdown.prevent="onTouchPointerDown"
+          @pointerup="onTouchPointerUp"
+          @pointerleave="touchMode === 'momentary' && isTouchActive && onTouchPointerUp()"
+          @pointercancel="onTouchPointerUp"
+        >
+          {{
+            touchMode === 'toggle'
+              ? isTouchActive
+                ? 'Active (tap to turn off)'
+                : 'Tap to toggle'
+              : isTouchActive
+                ? 'Touched (release)'
+                : 'Hold to touch'
+          }}
+        </button>
+
+        <div v-else-if="isKeypadPart" class="grid grid-cols-4 gap-1">
+          <template v-for="(row, rIdx) in KEYPAD_ROWS" :key="rIdx">
+            <button
+              v-for="key in row"
+              :key="key"
+              type="button"
+              :aria-pressed="pressedKeypadKeys.has(key)"
+              :class="[
+                'flex h-7 items-center justify-center rounded border font-mono text-xs font-semibold transition-colors select-none',
+                pressedKeypadKeys.has(key)
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-cirku-border bg-cirku-subtle text-cirku-text hover:bg-cirku-subtle/80',
+              ]"
+              @pointerdown.prevent="void simStore.setKeypadKeyPressed(part.id, key, true)"
+              @pointerup="void simStore.setKeypadKeyPressed(part.id, key, false)"
+              @pointerleave="
+                pressedKeypadKeys.has(key) && void simStore.setKeypadKeyPressed(part.id, key, false)
+              "
+              @pointercancel="void simStore.setKeypadKeyPressed(part.id, key, false)"
+            >
+              {{ key }}
+            </button>
+          </template>
+        </div>
+
+        <div v-else-if="isIrRemotePart" class="grid grid-cols-3 gap-1">
+          <template v-for="(row, rIdx) in IR_REMOTE_ROWS" :key="rIdx">
+            <button
+              v-for="key in row"
+              :key="key"
+              type="button"
+              :aria-pressed="pressedIrKey === key"
+              :class="[
+                'flex h-6 items-center justify-center rounded border font-mono text-[10px] font-semibold transition-colors select-none',
+                pressedIrKey === key
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-cirku-border bg-cirku-subtle text-cirku-text hover:bg-cirku-subtle/80',
+              ]"
+              @pointerdown.prevent="onIrKeyDown(key)"
+              @pointerup="onIrKeyUp"
+              @pointerleave="pressedIrKey === key && onIrKeyUp()"
+              @pointercancel="onIrKeyUp"
+            >
+              {{ key }}
+            </button>
+          </template>
         </div>
       </section>
 

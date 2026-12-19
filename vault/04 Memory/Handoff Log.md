@@ -52,6 +52,28 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 - **Verify:** open [[Custom Chip Support]]; sources at the bottom.
 
 ---
+## 2026-12-18 — Copilot — CI format-check fix (PR #48)
+- **Steps:** Fix failing GitHub Actions job "Lint, typecheck, test" (run `50228997928`, job `154914263801`).
+- **Changed:** Prettier-only formatting in `packages/scene/src/partVisuals.ts` and `packages/sim-core/src/circuit/netSolver.ts`; updated `Project State.md`.
+- **Left:** Actions should rerun on the pushed commit. No behavior changes.
+- **Gotchas:** CI passed lint; the job failed only at `prettier --check .`, which reported those two files.
+- **Verify:** `npm run format:check`, `npm run lint`, `npm run typecheck`, and targeted Vitest for `netSolver.test.ts`, `partVisuals.test.ts`, and `sensors.test.ts` (30 tests), all pass.
+
+---
+## 2026-12-18 — Antigravity (Gemini 4 Neon) — input parts functionality (toggle switch & other inputs)
+- **Steps:** Fix toggle switch and all remaining input parts (`switch_toggle`, `switch_slide`, `dip_switch_4`, `keypad_4x4`, `touch_ttp223`, `ir_remote_21` + `ir_receiver_vs1838b`) end-to-end across circuit solver, runtime, 3D scene, 2D breadboard, and Inspector.
+- **Changed:**
+  - `packages/sim-core/src/circuit/netSolver.ts` (+`netSolver.test.ts`): added `switchPositions` (SPDT COM↔A / COM↔B), `dipStates` (4 independent switch pairs), `pressedKeypadKeys` (row↔column matrix union), and `touchedParts` (powered TTP223 `IO` drive respecting `active: high|low` and `vcc_range`).
+  - `packages/parts/src/breadboard.ts`: added `KNOWN_THROUGH_HOLE_PINS` for `pot_trimmer_10k`, `switch_slide`, `switch_toggle`, `dip_switch_4`, `touch_ttp223`.
+  - `packages/parts/src/sdk/behaviour.ts`, `packages/parts/src/behaviours/irReceiver.ts`, `packages/parts/src/behaviours/index.ts` (+`sensors.test.ts`): added `irSignal` input and `irReceiverBehaviour` (`ir_receiver_vs1838b`) emitting 68-edge NEC pulse trains.
+  - `packages/emulators/src/avr/partBridge.ts`, `apps/desktop/src/sim/{simTypes,simSessionCore,simWorkerApi,simEngine}.ts`, `apps/desktop/src/stores/simulation.ts`: plumbed switch, DIP, keypad, touch, and IR states/actions through the worker bridge and store.
+  - `packages/scene/src/{camera,partVisuals,index}.ts` (+`partVisuals.test.ts`), `packages/scene/src/{SceneRig,CirkuViewport}.vue`, `apps/desktop/src/components/scene/ViewportContainer.vue`: added 3D animations (`ctrl_lever`, `ctrl_sw1..4`, `ctrl_key_*`, `light_out`) and direct 3D click/hold raycasting.
+  - `apps/desktop/src/components/inspector/PartInspector.vue`, `apps/desktop/src/components/scene/Breadboard2DView.vue`, `apps/desktop/src/services/partPlacement.ts`: added Inspector Live Controls (including Switch Position before/during Run), 2D Breadboard symbols/clicks, and part display names.
+- **Checked:** `npm run typecheck` (all 10 workspaces), `npm run lint` (`eslint .`), and vitest for `netSolver.test.ts` (14), `sensors.test.ts` (8), `partVisuals.test.ts` (8), and `simSessionCore.test.ts` (6).
+- **Not done / untested:** Not yet visually verified in the running Tauri desktop app; full workspace test suite not run.
+- **Verify in the app:** (1) Wire a battery/5V → `switch_toggle` (or `switch_slide`) COM → LED A on pin A, LED B on pin B; Run and click the switch in 3D, 2D, or Inspector: the lever flips and alternates which LED lights. (2) `dip_switch_4`: click individual rockers SW1–SW4 in 3D, 2D, or Inspector to close/open pairs `[1,8]..[4,5]`. (3) `touch_ttp223`: power VCC/GND, wire IO → resistor → LED; test both `momentary` and `toggle` modes and `active: high/low`; `light_out` glows when active and powered. (4) `keypad_4x4`: press keys in 3D or Inspector to bridge `R1..R4` ↔ `C1..C4`. (5) `ir_remote_21` + `ir_receiver_vs1838b`: press keys on the remote in 3D or Inspector to transmit NEC frames on `OUT`.
+
+---
 ## 2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua" — output parts audit
 - **Steps:** Mico's audit of every output part (simulation and 3D, on the app path). Branch `fix/output-parts-audit`. ADR-067. Report: [[Output Parts Audit 2026-12-18]].
 - **Changed:** `emulators/src/avr/partBridge.ts` (PWM, user inputs, aliases, dynamic contacts), new `nullEmulator.ts`; `apps/desktop/src/sim/simSessionCore.ts` (bridge contacts in the LED solve, boardless bridge, re-solve on input), new `services/viewportVisuals.ts` (used by `ViewportContainer.vue`); `packages/parts`: `behaviours/l298n.ts`, `rgbLed.ts`, SDK visual states `rgb`/`driver`; `packages/scene`: `partVisuals.ts` (screen flip, shaft marker, pump shake, sound rings, RGB), `SceneRig.vue`, `camera.ts`; `esp32-hal` (`build.mjs`, `Arduino.h`, `Wire.h`, new `pgmspace.h`, `SPI.h`) and the Rust mirror in `esp32_hal.rs`/`compile.rs`; `Adafruit_NeoPixel` 1.12.5 vendored; `tools/avr/build-fixture.mjs`; `audit-*` fixtures in `emulators/src/fixtures`; `simSessionCore.test.ts` golden digests re-baselined (only `pinReadings`).

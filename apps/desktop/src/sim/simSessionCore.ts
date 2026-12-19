@@ -190,6 +190,12 @@ export class SimSessionCore {
   #pressedButtons: Set<string>
   #potRatios: Record<string, number>
   #benchSupplies: Record<string, Partial<BenchSupplySettings>>
+  #switchPositions: Record<string, 0 | 1>
+  #dipStates: Record<string, boolean[]>
+  #pressedKeypadKeys: Record<string, string[]>
+  #touchedParts: Set<string>
+  #irSignal: { seq: number; address: number; command: number } | null = null
+  #irSeq = 0
   #solved: NetSolverResult
   /** Bumped on every MCU pin / PWM change and every user input: the solve's inputs changed. */
   #inputsVersion = 0
@@ -217,6 +223,14 @@ export class SimSessionCore {
     this.#pressedButtons = new Set(config.pressedButtons)
     this.#potRatios = { ...config.potRatios }
     this.#benchSupplies = { ...config.benchSupplies }
+    this.#switchPositions = { ...(config.switchPositions ?? {}) }
+    this.#dipStates = Object.fromEntries(
+      Object.entries(config.dipStates ?? {}).map(([id, arr]) => [id, [...arr]]),
+    )
+    this.#pressedKeypadKeys = Object.fromEntries(
+      Object.entries(config.pressedKeypadKeys ?? {}).map(([id, arr]) => [id, [...arr]]),
+    )
+    this.#touchedParts = new Set(config.touchedParts ?? [])
 
     // The event log is not needed and would grow without bound in a long run.
     this.scheduler = new SimScheduler({
@@ -316,6 +330,11 @@ export class SimSessionCore {
     pressedButtons: this.#pressedButtons,
     potRatios: this.#potRatios,
     benchSupplies: this.#benchSupplies,
+    switchPositions: this.#switchPositions,
+    dipStates: this.#dipStates,
+    pressedKeypadKeys: this.#pressedKeypadKeys,
+    touchedParts: this.#touchedParts,
+    irSignal: this.#irSignal,
   })
 
   #addBridge(bridge: AvrPartRuntimeBridge, boardId: string | null): void {
@@ -421,6 +440,50 @@ export class SimSessionCore {
     this.#userInputsVersion++
     this.#benchSupplies = { ...this.#benchSupplies, [partInstanceId]: settings }
     this.recompute()
+  }
+
+  setSwitchPosition(partInstanceId: string, position: 0 | 1): void {
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.#switchPositions = { ...this.#switchPositions, [partInstanceId]: position }
+    this.recompute()
+  }
+
+  setDipSwitch(partInstanceId: string, index: number, on: boolean): void {
+    if (index < 0 || index > 15) return
+    const prev = this.#dipStates[partInstanceId] ?? [false, false, false, false]
+    const next = [...prev]
+    while (next.length <= index) next.push(false)
+    next[index] = on
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.#dipStates = { ...this.#dipStates, [partInstanceId]: next }
+    this.recompute()
+  }
+
+  setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): void {
+    const prev = this.#pressedKeypadKeys[partInstanceId] ?? []
+    const set = new Set(prev)
+    if (pressed) set.add(key)
+    else set.delete(key)
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.#pressedKeypadKeys = { ...this.#pressedKeypadKeys, [partInstanceId]: [...set] }
+    this.recompute()
+  }
+
+  setTouchActive(partInstanceId: string, active: boolean): void {
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    if (active) this.#touchedParts.add(partInstanceId)
+    else this.#touchedParts.delete(partInstanceId)
+    this.recompute()
+  }
+
+  triggerIrKey(address: number, command: number): void {
+    this.#irSeq++
+    this.#irSignal = { seq: this.#irSeq, address: address & 0xff, command: command & 0xff }
+    this.#userInputsVersion++
   }
 
   sendUart(boardId: string, bytes: readonly number[]): boolean {
@@ -763,6 +826,10 @@ export class SimSessionCore {
       pressedButtons: this.#pressedButtons,
       potRatios: this.#potRatios,
       benchSupplies: this.#benchSupplies,
+      switchPositions: this.#switchPositions,
+      dipStates: this.#dipStates,
+      pressedKeypadKeys: this.#pressedKeypadKeys,
+      touchedParts: this.#touchedParts,
     })
   }
 

@@ -189,6 +189,16 @@ export interface ViewportPartItem {
   pressed?: boolean
   /** Runtime potentiometer wiper ratio in `[0, 1]`. */
   potRatio?: number
+  /** Runtime SPDT switch position (`0` = COM-A, `1` = COM-B). */
+  switchPosition?: 0 | 1
+  /** Runtime 4-way DIP switch ON/OFF states. */
+  dipState?: readonly boolean[]
+  /** Runtime pressed key labels on a matrix keypad (`keypad_4x4`). */
+  pressedKeypadKeys?: readonly string[]
+  /** Runtime capacitive touch sensor (`touch_ttp223`) output LED lit state. */
+  touchLit?: boolean
+  /** Runtime pressed key label on an IR remote (`ir_remote_21`). */
+  pressedIrKey?: string | null
   /** Bench power supply displays, LEDs and knobs. */
   benchSupply?: ViewportBenchSupplyState
   position: Vec3

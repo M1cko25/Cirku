@@ -103,11 +103,16 @@ import { applyBenchSupplyVisual, findBenchSupplyControl } from './benchSupplyVis
 import {
   applyBoardLedStates,
   applyButtonCapState,
+  applyDipSwitchState,
+  applyIrRemoteState,
+  applyKeypadState,
   applyLedGlow,
   applyLedLensTint,
   applyNeoPixelColors,
   applyRgbLed,
   applySoundRings,
+  applySwitchLeverState,
+  applyTouchSensorState,
   applyLcdScreen,
   applyMotorAngle,
   applyOledScreen,
@@ -124,6 +129,9 @@ import {
   createOutlineBox,
   createPinHighlightMarker,
   disposeOwnedVisual,
+  findDipSwitchIndex,
+  findIrRemoteKey,
+  findKeypadKey,
   setPinHighlightOccupied,
 } from './partVisuals'
 import { createDraftWireVisual, createWireCableGroup } from './wireGeometry'
@@ -222,6 +230,11 @@ const emit = defineEmits<{
   wireFinish: [pick: ViewportPinPick]
   buttonPress: [partInstanceId: string, pressed: boolean]
   potChange: [partInstanceId: string, ratio: number]
+  switchToggle: [partInstanceId: string]
+  dipToggle: [partInstanceId: string, index: number]
+  keypadPress: [partInstanceId: string, key: string, pressed: boolean]
+  touchInteract: [partInstanceId: string, pressed: boolean]
+  irKeyPress: [partInstanceId: string, key: string, pressed: boolean]
   /** Mouse wheel over a bench supply knob while running: `steps` > 0 turns it clockwise. */
   benchSupplyKnob: [
     partInstanceId: string,
@@ -327,6 +340,11 @@ interface PlacedPartEntry {
   neoPixelState?: ViewportNeoPixelVisualState
   pressed: boolean
   potRatio: number
+  switchPosition: 0 | 1
+  dipState: readonly boolean[]
+  pressedKeypadKeys: readonly string[]
+  touchLit: boolean
+  pressedIrKey: string | null
   benchSupply?: ViewportBenchSupplyState
   group: Group
   content: Group | null
@@ -444,6 +462,9 @@ interface PlacedSceneModelEntry {
 const sceneModelEntries = new Map<string, PlacedSceneModelEntry>()
 let gizmoTargetKind: 'part' | 'model' | 'group' | null = null
 let activeButtonPressId: string | null = null
+let activeTouchPressId: string | null = null
+let activeKeypadPress: { partId: string; key: string } | null = null
+let activeIrKeyPress: { partId: string; key: string } | null = null
 let activePotDrag: {
   partId: string
   startX: number
@@ -457,6 +478,67 @@ function isButtonPartId(partId: string): boolean {
 
 function isPotPartId(partId: string): boolean {
   return partId === 'pot_rotary_10k' || partId === 'pot_trimmer_10k'
+}
+
+function isSwitchPartId(partId: string): boolean {
+  return partId === 'switch_toggle' || partId === 'switch_slide'
+}
+
+function isDipSwitchPartId(partId: string): boolean {
+  return partId === 'dip_switch_4'
+}
+
+function isKeypadPartId(partId: string): boolean {
+  return partId === 'keypad_4x4'
+}
+
+function isTouchPartId(partId: string): boolean {
+  return partId === 'touch_ttp223'
+}
+
+function isIrRemotePartId(partId: string): boolean {
+  return partId === 'ir_remote_21'
+}
+
+function raycastEntrySubObject(ndcX: number, ndcY: number, entry: PlacedPartEntry) {
+  const cam = activeCamera.value
+  if (!cam || !entry.content) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  return raycaster.intersectObject(entry.content, true)[0] ?? null
+}
+
+function onWindowTouchRelease() {
+  window.removeEventListener('pointerup', onWindowTouchRelease)
+  window.removeEventListener('pointercancel', onWindowTouchRelease)
+  if (controls) controls.enabled = true
+  if (activeTouchPressId) {
+    const id = activeTouchPressId
+    activeTouchPressId = null
+    emit('touchInteract', id, false)
+  }
+}
+
+function onWindowKeypadRelease() {
+  window.removeEventListener('pointerup', onWindowKeypadRelease)
+  window.removeEventListener('pointercancel', onWindowKeypadRelease)
+  if (controls) controls.enabled = true
+  if (activeKeypadPress) {
+    const { partId, key } = activeKeypadPress
+    activeKeypadPress = null
+    emit('keypadPress', partId, key, false)
+  }
+}
+
+function onWindowIrKeyRelease() {
+  window.removeEventListener('pointerup', onWindowIrKeyRelease)
+  window.removeEventListener('pointercancel', onWindowIrKeyRelease)
+  if (controls) controls.enabled = true
+  if (activeIrKeyPress) {
+    const { partId, key } = activeIrKeyPress
+    activeIrKeyPress = null
+    emit('irKeyPress', partId, key, false)
+  }
 }
 
 function onWindowButtonRelease() {
@@ -1389,6 +1471,21 @@ function setEntryContent(
   if (!owned && isPotPartId(entry.partId)) {
     applyPotKnobState(content, entry.potRatio)
   }
+  if (!owned && isSwitchPartId(entry.partId)) {
+    applySwitchLeverState(content, entry.partId, entry.switchPosition)
+  }
+  if (!owned && isDipSwitchPartId(entry.partId)) {
+    applyDipSwitchState(content, entry.dipState)
+  }
+  if (!owned && isKeypadPartId(entry.partId)) {
+    applyKeypadState(content, entry.pressedKeypadKeys)
+  }
+  if (!owned && isTouchPartId(entry.partId)) {
+    applyTouchSensorState(content, entry.touchLit, entry.overrideMaterials)
+  }
+  if (!owned && isIrRemotePartId(entry.partId)) {
+    applyIrRemoteState(content, entry.pressedIrKey)
+  }
   if (!owned && entry.benchSupply) {
     applyBenchSupplyVisual(content, entry.benchSupply, entry.overrideMaterials, entry.ownedTextures)
   }
@@ -1467,6 +1564,11 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         neoPixelState: part.neoPixelState,
         pressed: part.pressed ?? false,
         potRatio: part.potRatio ?? 0.5,
+        switchPosition: part.switchPosition ?? 0,
+        dipState: part.dipState ?? [false, false, false, false],
+        pressedKeypadKeys: part.pressedKeypadKeys ?? [],
+        touchLit: part.touchLit ?? false,
+        pressedIrKey: part.pressedIrKey ?? null,
         benchSupply: part.benchSupply,
         group,
         content: null,
@@ -1635,6 +1737,47 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           entry.potRatio = nextPot
           if (entry.content && !entry.contentOwned && isPotPartId(entry.partId)) {
             applyPotKnobState(entry.content, nextPot)
+          }
+        }
+        const nextSwitch: 0 | 1 = part.switchPosition ?? 0
+        if (entry.switchPosition !== nextSwitch) {
+          entry.switchPosition = nextSwitch
+          if (entry.content && !entry.contentOwned && isSwitchPartId(entry.partId)) {
+            applySwitchLeverState(entry.content, entry.partId, nextSwitch)
+          }
+        }
+        const nextDip = part.dipState ?? [false, false, false, false]
+        if (
+          entry.dipState.length !== nextDip.length ||
+          entry.dipState.some((v, idx) => v !== nextDip[idx])
+        ) {
+          entry.dipState = [...nextDip]
+          if (entry.content && !entry.contentOwned && isDipSwitchPartId(entry.partId)) {
+            applyDipSwitchState(entry.content, entry.dipState)
+          }
+        }
+        const nextKeys = part.pressedKeypadKeys ?? []
+        if (
+          entry.pressedKeypadKeys.length !== nextKeys.length ||
+          entry.pressedKeypadKeys.some((v, idx) => v !== nextKeys[idx])
+        ) {
+          entry.pressedKeypadKeys = [...nextKeys]
+          if (entry.content && !entry.contentOwned && isKeypadPartId(entry.partId)) {
+            applyKeypadState(entry.content, entry.pressedKeypadKeys)
+          }
+        }
+        const nextTouchLit = part.touchLit ?? false
+        if (entry.touchLit !== nextTouchLit) {
+          entry.touchLit = nextTouchLit
+          if (entry.content && !entry.contentOwned && isTouchPartId(entry.partId)) {
+            applyTouchSensorState(entry.content, nextTouchLit, entry.overrideMaterials)
+          }
+        }
+        const nextIrKey = part.pressedIrKey ?? null
+        if (entry.pressedIrKey !== nextIrKey) {
+          entry.pressedIrKey = nextIrKey
+          if (entry.content && !entry.contentOwned && isIrRemotePartId(entry.partId)) {
+            applyIrRemoteState(entry.content, nextIrKey)
           }
         }
       }
@@ -2494,6 +2637,61 @@ function onCanvasPointerDown(event: PointerEvent) {
       window.addEventListener('pointerup', onWindowPotUp)
       window.addEventListener('pointercancel', onWindowPotUp)
       return
+    }
+    if (entry && isSwitchPartId(entry.partId)) {
+      emit('switchToggle', entry.id)
+      emit('selectPart', entry.id)
+      return
+    }
+    if (entry && isDipSwitchPartId(entry.partId)) {
+      const subHit = raycastEntrySubObject(ndc.x, ndc.y, entry)
+      let idx = subHit ? findDipSwitchIndex(subHit.object) : null
+      if (idx === null && subHit && entry.content) {
+        // Fallback: map hit point in local X (-0.00381 .. +0.00381) to nearest switch 0..3
+        const localPt = entry.content.worldToLocal(subHit.point.clone())
+        const norm = (localPt.x + 0.00508) / 0.01016
+        idx = Math.min(3, Math.max(0, Math.floor(norm * 4)))
+      }
+      if (idx !== null) {
+        emit('dipToggle', entry.id, idx)
+      }
+      emit('selectPart', entry.id)
+      return
+    }
+    if (entry && isTouchPartId(entry.partId)) {
+      activeTouchPressId = entry.id
+      if (controls) controls.enabled = false
+      emit('touchInteract', entry.id, true)
+      emit('selectPart', entry.id)
+      window.addEventListener('pointerup', onWindowTouchRelease)
+      window.addEventListener('pointercancel', onWindowTouchRelease)
+      return
+    }
+    if (entry && isKeypadPartId(entry.partId)) {
+      const subHit = raycastEntrySubObject(ndc.x, ndc.y, entry)
+      const key = subHit ? findKeypadKey(subHit.object) : null
+      if (key) {
+        activeKeypadPress = { partId: entry.id, key }
+        if (controls) controls.enabled = false
+        emit('keypadPress', entry.id, key, true)
+        emit('selectPart', entry.id)
+        window.addEventListener('pointerup', onWindowKeypadRelease)
+        window.addEventListener('pointercancel', onWindowKeypadRelease)
+        return
+      }
+    }
+    if (entry && isIrRemotePartId(entry.partId)) {
+      const subHit = raycastEntrySubObject(ndc.x, ndc.y, entry)
+      const key = subHit ? findIrRemoteKey(subHit.object) : null
+      if (key) {
+        activeIrKeyPress = { partId: entry.id, key }
+        if (controls) controls.enabled = false
+        emit('irKeyPress', entry.id, key, true)
+        emit('selectPart', entry.id)
+        window.addEventListener('pointerup', onWindowIrKeyRelease)
+        window.addEventListener('pointercancel', onWindowIrKeyRelease)
+        return
+      }
     }
   }
 
