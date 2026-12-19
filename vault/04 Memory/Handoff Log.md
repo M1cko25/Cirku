@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-19 — Claude (Opus 5.5) — Real-internet IoT bridge added to Phase 8 (plan only)
+- **Steps:** none done; new steps 8.1–8.7 + exit gate at the start of Phase 8 (Mico: "yup, put it in phase 8"). ADR-077. Branch `plan/real-internet-bridge`.
+- **Changed:** [[Implementation Phases]] (Phase 8 section, phase table; "bridge to real MQTT brokers" folded into 8.2), [[Decisions]] ADR-077, [[Project State]] note. No code.
+- **Left:** UI for 8.1/8.4/8.5/8.6 must be described for Mico's approval before building (ADR-015).
+
 ## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk E (install, e2e, release, site)
 - **Steps:** 7.8, 7.4, 7.6, 7.7 (all partly), ADR-076, branch `phase-7/release-install`.
 - **Changed:** `bundle_archive.rs` + `compile.rs` (zip unpack), `prefetch-toolchains.mjs` (packs the zip), `tauri.conf.json`, `tauri.release.conf.json`, `windows/hooks.nsh`, Cargo `updater` feature, `ci.yml` (AppImage, sizes, e2e job), `release.yml`, `e2e/`, `apps/site/`, [[Release Setup]].

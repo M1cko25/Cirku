@@ -631,3 +631,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Alternatives rejected:** tar.zst (needs a new crate, zip is already used for Zig); e2e as a workspace (changes the root lockfile and installs heavy deps for everyone); updater always on (a bad pubkey would stop the app starting).
 - **Consequences:** first launch unpacks one zip instead of copying files; the CI Linux build gets slower by the AppImage step.
 
+## ADR-077 — Real-internet IoT bridge is the first part of Phase 8
+- **Date:** 2026-12-19 · **Status:** accepted (plan only) · **Decided by:** Mico ("yup, put it in phase 8"), written up by Claude (Opus 5.5)
+- **Decision:** add a per-project "Real network" switch so HTTP and MQTT calls from simulated ESP32 / ESP8266, Pico and Pi go to the real internet (and to `localhost`) instead of the built-in broker and HTTP mock, with sensor value controls (sliders, scripted curves), real traffic in the packet inspector and a first-time safety prompt. Steps 8.1–8.7 in [[Implementation Phases]], placed at the start of Phase 8.
+- **Why:** lets users build and test their own website, app or backend against simulated hardware before buying parts (e.g. a plant monitor sending readings to their API and receiving pump commands). It builds on the Phase 5 network work, so it is mostly an outbound bridge.
+- **Alternatives rejected:** Phase 7 (would delay the MVP launch); Phases 9–11 (cameras/logic ICs, own Supabase and the marketplace are separate goals); routing traffic through a Cirku server (Cirku has no hosted cloud, ADR-048, and it would see users' data).
+- **Consequences:** the bridge runs in the Tauri (Rust) side; TLS is done by the bridge since the ESP32 HAL has none; secrets stay in the OS keychain, not in shared `.cirku` files; shared/template projects never reach the internet until the user allows it; real-network runs are marked non-deterministic.

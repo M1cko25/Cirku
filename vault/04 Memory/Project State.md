@@ -88,6 +88,9 @@ Paused 2026-12-19 after the first half of Phase 7 (Mico is short on tokens; they
 - Host `apps/share-page/` (`npm run build -w @cirku/share-page`, any static host) and set `VITE_SHARE_BASE_URL` (e.g. `https://<host>/p/`) in the app build env; the page needs the same Supabase URL + publishable key, and the host must serve `index.html` for `/p/*`. Download buttons point at GitHub Releases latest.
 - Confirm the placeholder limits in `cirku_limits()` (ADR-038).
 
+## Plan changes
+- 2026-12-19: **Real-internet IoT bridge** added as the first steps of Phase 8 (8.1–8.7, ADR-077): "Real network" switch, localhost, sensor sliders/curves, real traffic in the packet inspector, safety prompt, plant monitor example. Plan only; Phase 7 is still the current work.
+
 ## Blockers / waiting on Mico
 - Cloud setup above. Limits are placeholders.
 - Regulator choice to confirm: below dropout the output **follows IN − dropout** instead of switching off.
