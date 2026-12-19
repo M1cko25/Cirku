@@ -34,6 +34,7 @@ pub fn run() {
         .manage(PendingDeepLinks::default())
         .manage(commands::ai::AiState::keychain())
         .manage(commands::mcp::McpState::default())
+        .manage(commands::splash::SplashState::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -42,6 +43,8 @@ pub fn run() {
 
     let app = builder
         .setup(|app| {
+            // First thing: the splash, so a cold start never shows a blank window (ADR-070).
+            commands::splash::open(app.handle());
             let args: Vec<String> = std::env::args().collect();
             if let Some(path) = commands::project_files::extract_cirku_arg(&args, None) {
                 commands::project_files::enqueue_or_emit_open_file(app.handle(), path);
@@ -93,6 +96,11 @@ pub fn run() {
             commands::mcp::mcp_respond,
             commands::mcp::mcp_disconnect,
             commands::mcp::mcp_reveal_claude_config,
+            commands::splash::splash_info,
+            commands::splash::splash_status,
+            commands::splash::splash_error,
+            commands::splash::splash_quit,
+            commands::splash::app_ready,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Cirku");

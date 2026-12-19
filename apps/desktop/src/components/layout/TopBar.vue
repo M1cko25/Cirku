@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { Loader2, Pause, Play, Redo2, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
+import { Pause, Play, Redo2, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import AccountButton from '@/components/account/AccountButton.vue'
 import FileMenu from '@/components/layout/FileMenu.vue'
@@ -183,7 +184,7 @@ watch(
               class="inline-flex h-7.5 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-wait disabled:opacity-70"
               @click="void simStore.startOrResume(platform)"
             >
-              <Loader2 v-if="simStore.isCompiling" class="size-3 animate-spin" />
+              <CirkuLoader v-if="simStore.isCompiling" :size="16" label="Compiling" />
               <Play v-else class="size-3 fill-current" />
               <span>
                 {{ simStore.isCompiling ? 'Compiling…' : simStore.isPaused ? 'Resume' : 'Run' }}

@@ -216,10 +216,10 @@ From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent G
 
 Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part right?"), ADR-068. UI steps (7.10–7.13) start with a written description for Mico's approval before any code (ADR-015).
 - [ ] 7.9 **Behaviour scripts run in the simulation:** a custom part's `behaviour.js` (Part Builder, ADR-026; today only sandbox-tested, not run live) runs in the live simulation inside the same locked-down worker (no network, storage or DOM; time limit per step; seeded and deterministic, same result every run). The AI tools (`create_custom_part`, assistant Suggest mode) can send a script with the part; Cirku test-runs it before Save and shows what it did. AI-made scripts keep the "AI-made, unverified" badge until the user saves them.
-- [ ] 7.10 **Splash screen:** shown while the app window starts (Cirku logo, version), so a cold start never shows a blank window.
-- [ ] 7.11 **Loading animation:** the Cirku logo animated (instead of spinners) for app start, opening a project and long compiles or downloads.
+- [x] 7.10 **Splash screen:** shown while the app window starts (Cirku logo, version), so a cold start never shows a blank window.
+- [x] 7.11 **Loading animation:** the Cirku logo animated (instead of spinners) for app start, opening a project and long compiles or downloads.
 - [ ] 7.12 **Wiring polish:** attaching wires is faster in big scenes (fewer re-solves and redraws while dragging), and male pins snap smoothly onto breadboard holes and female headers (snap preview, magnet range, the pin seats at the right depth).
-- [ ] 7.13 **Part Builder XYZ fields:** the X/Y/Z position (and rotation/size) fields can be dragged or changed with the scroll wheel (Shift for fine steps), and the body part moves live in the preview as the number changes.
+- [x] 7.13 **Part Builder XYZ fields:** the X/Y/Z position (and rotation/size) fields can be dragged or changed with the scroll wheel (Shift for fine steps), and the body part moves live in the preview as the number changes.
  with outside testers who install from the download page on Windows and macOS.
 
 ## Phase 8 — After MVP (order to be decided)
