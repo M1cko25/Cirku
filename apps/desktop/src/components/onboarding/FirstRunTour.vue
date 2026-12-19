@@ -5,12 +5,16 @@ import PrivacySwitches from '@/components/onboarding/PrivacySwitches.vue'
 import { TOUR_STEPS } from '@/services/onboarding/content'
 import { tipPosition, type Rect } from '@/services/onboarding/tipPosition'
 import { useOnboardingStore } from '@/stores/onboarding'
+import { useProjectFilesStore } from '@/stores/projectFiles'
 
 /**
  * First-run tour (Phase 7 UI v1, section F): the "Help improve Cirku?" card (both switches off),
  * then 5 short tips with Next and Skip. Restart from Help.
  */
 const onboarding = useOnboardingStore()
+const filesStore = useProjectFilesStore()
+/** Hold the tour while another startup dialog (crash recovery) is open: one modal at a time. */
+const waiting = computed(() => filesStore.recoveryPrompt !== null)
 const target = ref<Rect | null>(null)
 const tip = computed(() =>
   onboarding.tourStep !== null && onboarding.tourStep >= 0 ? TOUR_STEPS[onboarding.tourStep] : null,
@@ -44,7 +48,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
 <template>
   <!-- Privacy card -->
   <div
-    v-if="onboarding.tourStep === -1"
+    v-if="!waiting && onboarding.tourStep === -1"
     class="fixed inset-0 z-[90] flex items-center justify-center bg-black/40"
     role="dialog"
     aria-modal="true"
@@ -80,7 +84,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
   </div>
 
   <!-- Tips -->
-  <template v-else-if="tip">
+  <template v-else-if="!waiting && tip">
     <div
       v-if="target"
       class="pointer-events-none fixed z-[89] rounded-md ring-2 ring-brand"
