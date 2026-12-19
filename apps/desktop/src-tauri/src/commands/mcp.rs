@@ -7,7 +7,7 @@
 use cirku_mcp_link::discovery;
 use cirku_mcp_link::server::{Handler, Server, ServerHandle};
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -114,6 +114,38 @@ pub struct McpInfo {
     running: bool,
 }
 
+/// Copies `src` into `dir` (same file name) when the copy is missing or older, and returns the
+/// copy's path. If the copy is in use (an AI app is running it), the old copy is kept and still
+/// returned; it is refreshed the next time the AI app is closed and Cirku starts.
+fn stable_bridge_exe(src: &Path, dir: &Path) -> std::io::Result<PathBuf> {
+    let name = src
+        .file_name()
+        .ok_or_else(|| std::io::Error::other("exe has no file name"))?;
+    let dest = dir.join(name);
+    let meta = std::fs::metadata(src)?;
+    let up_to_date = std::fs::metadata(&dest).is_ok_and(|d| {
+        d.len() == meta.len()
+            && matches!((d.modified(), meta.modified()), (Ok(dm), Ok(sm)) if dm >= sm)
+    });
+    if up_to_date {
+        return Ok(dest);
+    }
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!(".{}.tmp", name.to_string_lossy()));
+    std::fs::copy(src, &tmp)?;
+    match std::fs::rename(&tmp, &dest) {
+        Ok(()) => Ok(dest),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            if dest.exists() {
+                Ok(dest)
+            } else {
+                Err(e)
+            }
+        }
+    }
+}
+
 fn strip_verbatim(path: PathBuf) -> String {
     let s = path.to_string_lossy().into_owned();
     s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s)
@@ -168,6 +200,13 @@ fn claude_desktop_config_candidates() -> Vec<PathBuf> {
 pub fn mcp_attach(state: State<'_, McpState>) -> Result<McpInfo, String> {
     state.ready.store(true, Ordering::SeqCst);
     let exe = std::env::current_exe().map_err(|e| format!("Cannot find Cirku's own path: {e}"))?;
+    // Dev builds: the AI app runs a copy outside `target`, so it never locks the exe a rebuild
+    // has to replace ("failed to remove file target\debug\cirku.exe, Access is denied").
+    let exe = if cfg!(debug_assertions) {
+        stable_bridge_exe(&exe, &discovery::default_dir().join("bridge")).unwrap_or(exe)
+    } else {
+        exe
+    };
     Ok(McpInfo {
         exe_path: strip_verbatim(exe),
         is_dev: cfg!(debug_assertions),
@@ -214,4 +253,30 @@ pub fn mcp_reveal_claude_config() -> Result<(), String> {
         )?;
     tauri_plugin_opener::reveal_item_in_dir(&target)
         .map_err(|e| format!("Could not show the file: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::stable_bridge_exe;
+
+    #[test]
+    fn copies_the_exe_once_and_reuses_it() {
+        let root = std::env::temp_dir().join(format!("cirku-bridge-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let src = root.join("cirku.exe");
+        std::fs::write(&src, b"v1").unwrap();
+        let dir = root.join("bridge");
+
+        let dest = stable_bridge_exe(&src, &dir).unwrap();
+        assert_eq!(dest, dir.join("cirku.exe"));
+        assert_eq!(std::fs::read(&dest).unwrap(), b"v1");
+
+        // A rebuild (different size) refreshes the copy.
+        std::fs::write(&src, b"v2-longer").unwrap();
+        let dest = stable_bridge_exe(&src, &dir).unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"v2-longer");
+        assert!(!dir.join(".cirku.exe.tmp").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
