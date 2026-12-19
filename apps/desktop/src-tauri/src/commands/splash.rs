@@ -95,6 +95,13 @@ pub fn splash_status(app: AppHandle, text: String, progress: Option<f64>) {
     splash_eval(&app, &format!("status({text_js}, {progress_js})"));
 }
 
+/// Status from Rust code (the first-launch compiler copy, 2.11). Does nothing once the splash is closed.
+pub fn report_progress(app: &AppHandle, text: &str, progress: f64) {
+    if app.get_webview_window("splash").is_some() {
+        splash_status(app.clone(), text.to_string(), Some(progress));
+    }
+}
+
 /// The start failed: the splash shows the message with "Copy details" and "Quit".
 #[tauri::command]
 pub fn splash_error(app: AppHandle, message: String) {

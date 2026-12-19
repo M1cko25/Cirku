@@ -10,6 +10,8 @@ updated: 2026-12-19
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk C** (ADR-074, branch `phase-7/wiring-perf`): 7.12 slide-in + glow on target holes + sink check, status-bar CPU budget chip (7.3 partly), splash bar fed by the first-launch compiler copy, Part Builder undo covers the pins table. Lint, typecheck, touched tests pass; **Rust not compiled, not seen in the app, full suite for Andrei.** Open: female-header snapping (no part has sockets), instancing/LODs/AVR idle skipping (7.3), "Opening last project…" (no such behaviour).
+
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **solderless jumpers for Straight / Bent wires** (ADR-073, branch `feat/solderless-wires`, approved by Mico): flat cable, bare silver legs into the holes, rounded right-angle bends, no Male/Female switch for them; Curved keeps Dupont ends. Lint, typecheck, touched tests pass; **not seen in the app, full suite for Andrei.**
 
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Jumper Wires v1 built** (ADR-072, branch `feat/jumper-wires`, [[Jumper Wires v1]] approved by Mico). Thin cable, black housings, male pin / female socket ends picked automatically with a Male/Female override in the wire inspector (optional `endA`/`endB` in the project, no migration), straight exit from the housing, orange outline instead of a thick tube, 10-colour cycling, 2D end markers, Low graphics simplification, batched drawing. Lint, typecheck and touched tests pass; **not seen in the app, full suite for Andrei.**
@@ -64,7 +66,7 @@ Before that:
 ## Next step
 Paused 2026-12-19 after the first half of Phase 7 (Mico is short on tokens; they said "do the half of phase 7 first").
 1. Mico: PRs 52, 53 and 48 (input parts) are merged; try in the app: splash and logo loader (chunk A, PR 52), Part Builder scroll/drag fields and undo, a behaviour script part (Test, Save, place, run; a `throw` shows "Script stopped"), and breadboard snapping (green/amber chip, Alt). Checklists in the 2026-12-19 [[Handoff Log]] entries.
-2. Finish 7.12 (left open): 120 ms slide-in, snapping onto female headers, glow on the target hole instead of only the chip; check the 2 mm sink depth by eye. Small leftovers of chunk A: feed the splash progress bar (2.11 copy) and "Opening last project…", builder undo for the pins table.
+2. Chunk C (ADR-074) did the slide-in, hole glow, splash feed and pins undo. Still open: 7.12 snapping onto female headers (decide which parts get sockets), 7.3 instancing / LODs / AVR idle skipping, and "Opening last project…" (the app has no reopen-last).
 3. Second half of Phase 7: 7.1 templates, 7.2 onboarding (with the ADR-069 privacy card), 7.3 performance, 7.4 app e2e, 7.5 crash reports and feedback, 7.6 release pipeline, 7.7 landing page, 7.8 install budget. UI for these is in [[Phase 7 UI v1]] section F (approved 2026-12-19).
 4. Known flaky: `phase3ExitGate` DHT22+PIR and SSD1306 tests can hit the 30 s timeout when the machine is busy (Andrei, 2026-12-19); raise the timeout if it repeats.
 ## Settled for Phase 5 (coordinator, 2026-12-17)
