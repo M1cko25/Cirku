@@ -414,7 +414,10 @@ export function createWireBatch(options: WireBatchOptions): Group {
   const addHalo = (pts: readonly Vec3[], style: WireVisualStyle) => {
     const halo = buildTube(pts, style, WIRE_RADIUS_M + 0.0004, low)
     if (!halo) return
-    const mesh = new Mesh(halo, new MeshBasicMaterial({ color: WIRE_OUTLINE_COLOR, side: BackSide }))
+    const mesh = new Mesh(
+      halo,
+      new MeshBasicMaterial({ color: WIRE_OUTLINE_COLOR, side: BackSide }),
+    )
     mesh.raycast = NOOP_RAYCAST
     outlineGroup.add(mesh)
   }

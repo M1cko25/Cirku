@@ -168,7 +168,9 @@ describe('solderless jumpers (straight / bent)', () => {
       ],
       outlinedIds: new Set(['s1']),
     })
-    const legs = group.children.find((c) => c.userData.instanceWireIds && (c as InstancedMesh).count === 2)
+    const legs = group.children.find(
+      (c) => c.userData.instanceWireIds && (c as InstancedMesh).count === 2,
+    )
     expect(legs).toBeDefined()
     expect(resolveWireHit({ object: legs!, instanceId: 1 } as never)).toBe('s1')
     expect(group.children.some((c) => c.name === 'cirku-wire-outlines')).toBe(true)

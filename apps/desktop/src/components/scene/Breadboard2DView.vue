@@ -896,7 +896,9 @@ function resistorLabel(layout: Part2DLayout): string {
             :width="item.wire.style === 'straight' || item.wire.style === 'bent' ? 1.6 : 3.6"
             height="1.8"
             rx="0.3"
-            :fill="item.wire.style === 'straight' || item.wire.style === 'bent' ? '#d4d4d8' : '#1c1c1f'"
+            :fill="
+              item.wire.style === 'straight' || item.wire.style === 'bent' ? '#d4d4d8' : '#1c1c1f'
+            "
             :stroke="item.selected ? '#e0501f' : '#52525b'"
             stroke-width="0.25"
             :transform="`translate(${m.x} ${m.y}) rotate(${m.angleDeg})`"
