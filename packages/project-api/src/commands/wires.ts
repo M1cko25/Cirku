@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isBreadboardPartId } from '@cirku/parts/breadboard'
 import {
+  wireEndTypeSchema,
   wireSchema,
   wireStyleSchema,
   type PartInstance,
@@ -67,7 +68,7 @@ export const addWire = defineCommand({
 export const updateWire = defineCommand({
   name: 'update_wire',
   description:
-    'Update visual properties or label of an existing wire (color, style, netName, bends, bends3d).',
+    'Update visual properties or label of an existing wire (color, style, netName, bends, bends3d, endA, endB).',
   group: 'build',
   mutates: true,
   costly: false,
@@ -75,6 +76,8 @@ export const updateWire = defineCommand({
     id: z.string().min(1),
     color: wireSchema.shape.color.optional(),
     style: wireStyleSchema.nullable().optional(),
+    endA: wireEndTypeSchema.nullable().optional(),
+    endB: wireEndTypeSchema.nullable().optional(),
     netName: z.string().max(64).nullable().optional(),
     bends: wireSchema.shape.bends.optional(),
     bends3d: z
@@ -96,6 +99,12 @@ export const updateWire = defineCommand({
       if (patch.netName === null || patch.netName.trim() === '') delete next.netName
       else next.netName = patch.netName.trim()
     }
+    for (const key of ['endA', 'endB'] as const) {
+      const v = patch[key]
+      if (v === undefined) continue
+      if (v === null) delete next[key]
+      else next[key] = v
+    }
     if (patch.bends !== undefined) next.bends = patch.bends
     if (patch.bends3d !== undefined) {
       if (patch.bends3d === null) delete next.bends3d
@@ -106,6 +115,8 @@ export const updateWire = defineCommand({
     if (patch.color !== undefined) inverseInput.color = existing.color
     if (patch.style !== undefined) inverseInput.style = existing.style ?? null
     if (patch.netName !== undefined) inverseInput.netName = existing.netName ?? null
+    if (patch.endA !== undefined) inverseInput.endA = existing.endA ?? null
+    if (patch.endB !== undefined) inverseInput.endB = existing.endB ?? null
     if (patch.bends !== undefined) inverseInput.bends = existing.bends
     if (patch.bends3d !== undefined) inverseInput.bends3d = existing.bends3d ?? null
 

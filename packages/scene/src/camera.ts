@@ -1,4 +1,5 @@
 import { SCENE_DEFAULTS } from './defaults'
+import type { WireEndType } from './wireGeometry'
 
 export type Vec3 = [number, number, number]
 export type SceneCameraPreset = 'orbit' | 'top' | 'front'
@@ -30,6 +31,9 @@ export interface ViewportWireItem {
   color: string
   style: WireVisualStyle
   bends3d: readonly Vec3[]
+  /** Jumper end types; omitted = picked from what the end plugs into. */
+  endA?: WireEndType
+  endB?: WireEndType
 }
 
 export interface ViewportDraftWire {

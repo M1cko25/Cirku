@@ -134,7 +134,14 @@ import {
   findKeypadKey,
   setPinHighlightOccupied,
 } from './partVisuals'
-import { createDraftWireVisual, createWireCableGroup } from './wireGeometry'
+import {
+  createDraftWireVisual,
+  createWireBatch,
+  defaultWireEndType,
+  type WireBatchItem,
+  type WireEndType,
+  resolveWireHit,
+} from './wireGeometry'
 import {
   FAR_DETAIL_DISTANCE_M,
   GRAPHICS_PROFILES,
@@ -359,7 +366,7 @@ interface PlacedPartEntry {
 }
 
 const partEntries = new Map<string, PlacedPartEntry>()
-const wireGroups = new Map<string, Group>()
+let wireBatch: Group | null = null
 let occupiedPinKeySet = new Set<string>(props.occupiedPinKeys)
 let draftWireVisual: Group | null = null
 let hoveredWirePin: ViewportPinPick | null = null
@@ -836,33 +843,49 @@ function syncPinHighlight() {
 }
 
 function clearWireMeshes() {
-  for (const grp of wireGroups.values()) {
-    wiresRoot.remove(grp)
-    disposeOwnedVisual(grp)
+  if (wireBatch) {
+    wiresRoot.remove(wireBatch)
+    disposeOwnedVisual(wireBatch)
+    wireBatch = null
   }
-  wireGroups.clear()
+}
+
+function wireEndTypeAt(
+  override: WireEndType | undefined,
+  pin: { partInstanceId: string; pinId: string },
+): WireEndType {
+  if (override) return override
+  const entry = partEntries.get(pin.partInstanceId)
+  return entry ? defaultWireEndType(entry.partId, pin.pinId) : 'male'
 }
 
 function syncWires() {
   clearWireMeshes()
-  const highlightedSet = new Set(props.highlightedWireIds)
+  const outlined = new Set(props.highlightedWireIds)
+  if (props.selectedWireId) outlined.add(props.selectedWireId)
+  const items: WireBatchItem[] = []
   for (const wire of props.wires) {
     const start = resolvePinWorldPosition(wire.from.partInstanceId, wire.from.pinId)
     const end = resolvePinWorldPosition(wire.to.partInstanceId, wire.to.pinId)
     if (!start || !end) continue
-    const group = createWireCableGroup({
-      wireId: wire.id,
+    items.push({
+      id: wire.id,
       start,
       end,
       bends3d: wire.bends3d,
       color: wire.color,
       style: wire.style,
-      selected: wire.id === props.selectedWireId,
-      highlighted: highlightedSet.has(wire.id),
+      endA: wireEndTypeAt(wire.endA, wire.from),
+      endB: wireEndTypeAt(wire.endB, wire.to),
     })
-    wiresRoot.add(group)
-    wireGroups.set(wire.id, group)
   }
+  if (items.length === 0) return
+  wireBatch = createWireBatch({
+    wires: items,
+    outlinedIds: outlined,
+    low: props.graphics.level === 'low',
+  })
+  wiresRoot.add(wireBatch)
 }
 
 function clearDraftWireVisual() {
@@ -1384,17 +1407,14 @@ function pickPinAtPointer(clientX: number, clientY: number): ViewportPinPick | n
 
 function raycastWires(ndcX: number, ndcY: number): string | null {
   const cam = activeCamera.value
-  if (!cam || wireGroups.size === 0) return null
+  if (!cam || !wireBatch) return null
   tempNdc.set(ndcX, ndcY)
   raycaster.setFromCamera(tempNdc, cam)
-  const targets = [...wireGroups.values()]
+  const targets = [wireBatch]
   const hits = raycaster.intersectObjects(targets, true)
   for (const hit of hits) {
-    let cur: Object3D | null = hit.object
-    while (cur) {
-      if (typeof cur.userData.wireId === 'string') return cur.userData.wireId
-      cur = cur.parent
-    }
+    const id = resolveWireHit(hit)
+    if (id) return id
   }
   return null
 }
@@ -3334,6 +3354,7 @@ watch(
     applyShadowMapSize()
     applyGridDetail()
     if (!props.graphics.farDetailCulling) restoreCulledDetail()
+    syncWires()
   },
 )
 applyGridDetail()

@@ -124,6 +124,8 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
     color: wire.color,
     style: wire.style ?? 'curved',
     bends3d: wire.bends3d ?? [],
+    endA: wire.endA,
+    endB: wire.endB,
   })),
 )
 

@@ -1,27 +1,63 @@
 import {
+  BackSide,
+  BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
   CurvePath,
-  CylinderGeometry,
+  EdgesGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Line,
+  LineBasicMaterial,
   LineCurve3,
   LineDashedMaterial,
+  LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Quaternion,
   TubeGeometry,
   Vector3,
 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { isBreadboardPartId } from './breadboardSnap'
+import type { Intersection } from 'three'
 import type { Vec3, WireVisualStyle } from './camera'
 
 const NOOP_RAYCAST = () => {}
 
-/** Nominal wire cable radius in metres (~0.95 mm radius = 1.9 mm jumper wire OD). */
-export const WIRE_RADIUS_M = 0.00095
-export const WIRE_SELECTED_RADIUS_M = 0.00125
+/** Nominal jumper cable radius in metres (0.65 mm radius = ~1.3 mm cable, Jumper Wires v1). */
+export const WIRE_RADIUS_M = 0.00065
+/** Orange used for the selected / hovered wire outline (same as part outlines). */
+export const WIRE_OUTLINE_COLOR = '#e0501f'
+
+/** Which kind of Dupont end a wire has: a metal pin (`male`) or a socket housing (`female`). */
+export type WireEndType = 'male' | 'female'
+
+const HOUSING_W_M = 0.0025
+const HOUSING_LEN_M = 0.014
+const PIN_W_M = 0.00064
+const PIN_LEN_M = 0.006
+/** A female housing slides this far down over the male pin it is plugged onto. */
+const FEMALE_SEAT_M = 0.006
+/** Straight cable run behind each housing before the cable may bend. */
+const STRAIGHT_STUB_M = 0.004
+
+/** Boards whose female headers take a male jumper pin (their ICSP pins are male). */
+const FEMALE_HEADER_PART_IDS: ReadonlySet<string> = new Set(['uno', 'mega2560'])
+
+/**
+ * Pick the end a jumper needs automatically (Jumper Wires v1): a breadboard hole or a female
+ * header takes a male pin; a male pin (module headers, ICSP) takes a female socket.
+ */
+export function defaultWireEndType(partId: string, pinId: string): WireEndType {
+  if (isBreadboardPartId(partId)) return 'male'
+  if (FEMALE_HEADER_PART_IDS.has(partId) && !pinId.startsWith('ICSP_')) return 'male'
+  return 'female'
+}
 
 /**
  * Compute 3D polyline control points between `start` and `end`, honouring optional user bends
@@ -113,93 +149,320 @@ function toVec3List(points: readonly Vec3[]): Vector3[] {
   return result
 }
 
-/** Build a 3D selectable wire mesh group (cable tube + jumper end boots + optional selection halo). */
-export function createWireCableGroup(options: {
-  wireId: string
-  start: Vec3
-  end: Vec3
-  bends3d: readonly Vec3[]
-  color: string
-  style: WireVisualStyle
-  selected: boolean
-  highlighted: boolean
-}): Group {
-  const group = new Group()
-  group.name = `wire-${options.wireId}`
-  group.userData.wireId = options.wireId
+/** Where one Dupont housing sits: `base` is its front face, `axis` points along it to the cable. */
+export interface JumperEnd {
+  readonly type: WireEndType
+  readonly base: Vec3
+  readonly axis: Vec3
+  /** Back of the housing, where the cable enters. */
+  readonly back: Vec3
+}
 
-  const controlPts = buildWireControlPoints(
-    options.start,
-    options.end,
-    options.bends3d,
-    options.style,
-  )
-  const vecs = toVec3List(controlPts)
-  if (vecs.length < 2) return group
-
-  const radius = options.selected || options.highlighted ? WIRE_SELECTED_RADIUS_M : WIRE_RADIUS_M
-  let tubeGeo: TubeGeometry
-  if (options.style === 'curved' && vecs.length >= 3) {
-    const curve = new CatmullRomCurve3(vecs, false, 'centripetal', 0.45)
-    const tubularSegments = Math.min(64, Math.max(18, vecs.length * 10))
-    tubeGeo = new TubeGeometry(curve, tubularSegments, radius, 8, false)
+/**
+ * Place one housing. `endpoint` is the pin / hole position and `toward` the next cable control
+ * point, so the housing points along the pin (a wire into a breadboard stands up first). A male
+ * housing sits on top of the hole (pin hidden inside); a female one slides down over the pin.
+ */
+export function computeJumperEnd(endpoint: Vec3, toward: Vec3, type: WireEndType): JumperEnd {
+  let ax = toward[0] - endpoint[0]
+  let ay = toward[1] - endpoint[1]
+  let az = toward[2] - endpoint[2]
+  const len = Math.hypot(ax, ay, az)
+  if (len < 1e-6) {
+    ax = 0
+    ay = 1
+    az = 0
   } else {
-    const path = new CurvePath<Vector3>()
-    for (let i = 1; i < vecs.length; i++) {
-      path.add(new LineCurve3(vecs[i - 1]!, vecs[i]!))
+    ax /= len
+    ay /= len
+    az /= len
+  }
+  const seat = type === 'female' ? FEMALE_SEAT_M : 0
+  const base: Vec3 = [endpoint[0] - ax * seat, endpoint[1] - ay * seat, endpoint[2] - az * seat]
+  const back: Vec3 = [
+    base[0] + ax * HOUSING_LEN_M,
+    base[1] + ay * HOUSING_LEN_M,
+    base[2] + az * HOUSING_LEN_M,
+  ]
+  return { type, base, axis: [ax, ay, az], back }
+}
+
+/**
+ * Cable control points plus the two housings. The cable starts at the back of each housing and
+ * runs straight for a few millimetres before it bends, as a real jumper does.
+ */
+export function buildJumperPath(
+  start: Vec3,
+  end: Vec3,
+  bends: readonly Vec3[],
+  style: WireVisualStyle,
+  typeA: WireEndType,
+  typeB: WireEndType,
+): { points: Vec3[]; endA: JumperEnd; endB: JumperEnd } {
+  const base = buildWireControlPoints(start, end, bends, style)
+  const endA = computeJumperEnd(start, base[1] ?? end, typeA)
+  const endB = computeJumperEnd(end, base[base.length - 2] ?? start, typeB)
+  const stubA: Vec3 = [
+    endA.back[0] + endA.axis[0] * STRAIGHT_STUB_M,
+    endA.back[1] + endA.axis[1] * STRAIGHT_STUB_M,
+    endA.back[2] + endA.axis[2] * STRAIGHT_STUB_M,
+  ]
+  const stubB: Vec3 = [
+    endB.back[0] + endB.axis[0] * STRAIGHT_STUB_M,
+    endB.back[1] + endB.axis[1] * STRAIGHT_STUB_M,
+    endB.back[2] + endB.axis[2] * STRAIGHT_STUB_M,
+  ]
+  // Drop the generated lift points (they sit inside the housings); keep arch / user bends.
+  let interior: Vec3[] = base.length > 4 ? base.slice(2, -2) : []
+  if (style !== 'straight') {
+    const minY = Math.max(stubA[1], stubB[1]) + 0.003
+    interior = interior.map((p): Vec3 => [p[0], Math.max(p[1], minY), p[2]])
+  }
+  if (interior.length === 0 && style === 'curved') {
+    interior = [
+      [(stubA[0] + stubB[0]) / 2, Math.max(stubA[1], stubB[1]) + 0.006, (stubA[2] + stubB[2]) / 2],
+    ]
+  }
+  return { points: [endA.back, stubA, ...interior, stubB, endB.back], endA, endB }
+}
+
+export interface WireBatchItem {
+  readonly id: string
+  readonly start: Vec3
+  readonly end: Vec3
+  readonly bends3d: readonly Vec3[]
+  readonly color: string
+  readonly style: WireVisualStyle
+  readonly endA: WireEndType
+  readonly endB: WireEndType
+}
+
+export interface WireBatchOptions {
+  readonly wires: readonly WireBatchItem[]
+  /** Wires drawn with the orange outline (selected or hovered). */
+  readonly outlinedIds: ReadonlySet<string>
+  /** Low graphics: 6-sided cable, plain boxes for the ends, no edge lines. */
+  readonly low?: boolean
+}
+
+interface WireRange {
+  readonly wireId: string
+  readonly endIndex: number
+}
+
+const UP = new Vector3(0, 1, 0)
+
+function buildTube(points: readonly Vec3[], style: WireVisualStyle, radius: number, low: boolean) {
+  const vecs = toVec3List(points)
+  if (vecs.length < 2) return null
+  const sides = low ? 6 : 8
+  if (style === 'curved' && vecs.length >= 3) {
+    const curve = new CatmullRomCurve3(vecs, false, 'centripetal', 0.45)
+    const segs = Math.min(64, Math.max(18, vecs.length * 10))
+    return new TubeGeometry(curve, low ? Math.ceil(segs / 2) : segs, radius, sides, false)
+  }
+  const path = new CurvePath<Vector3>()
+  for (let i = 1; i < vecs.length; i++) path.add(new LineCurve3(vecs[i - 1]!, vecs[i]!))
+  const segs = Math.min(48, Math.max(8, vecs.length * 6))
+  return new TubeGeometry(path, low ? Math.ceil(segs / 2) : segs, radius, sides, false)
+}
+
+function endMatrix(end: JumperEnd, alongM: number): Matrix4 {
+  const axis = new Vector3(end.axis[0], end.axis[1], end.axis[2])
+  const q = new Quaternion().setFromUnitVectors(UP, axis)
+  const pos = new Vector3(end.base[0], end.base[1], end.base[2]).addScaledVector(axis, alongM)
+  return new Matrix4().compose(pos, q, new Vector3(1, 1, 1))
+}
+
+function instanced(geo: BufferGeometry, mat: MeshStandardMaterial, matrices: Matrix4[]) {
+  const mesh = new InstancedMesh(geo, mat, matrices.length)
+  matrices.forEach((m, i) => mesh.setMatrixAt(i, m))
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.castShadow = true
+  mesh.userData.isWireMesh = true
+  return mesh
+}
+
+function transformedEdges(edges: BufferGeometry, matrices: readonly Matrix4[]): BufferGeometry {
+  const src = edges.getAttribute('position')
+  const out: number[] = []
+  const v = new Vector3()
+  for (const m of matrices) {
+    for (let i = 0; i < src.count; i++) {
+      v.fromBufferAttribute(src, i).applyMatrix4(m)
+      out.push(v.x, v.y, v.z)
     }
-    const tubularSegments = Math.min(48, Math.max(8, vecs.length * 6))
-    tubeGeo = new TubeGeometry(path, tubularSegments, radius, 8, false)
+  }
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(out, 3))
+  return geo
+}
+
+/**
+ * Build every wire of the scene in one go (Jumper Wires v1): one merged cable mesh with vertex
+ * colours plus instanced housings, pins and socket holes, so hundreds of wires stay a handful of
+ * draw calls. Use {@link resolveWireHit} to turn a raycast hit into a wire id.
+ */
+export function createWireBatch(options: WireBatchOptions): Group {
+  const low = options.low === true
+  const group = new Group()
+  group.name = 'cirku-wire-batch'
+
+  const tubes: BufferGeometry[] = []
+  const ranges: WireRange[] = []
+  const housingMats: Matrix4[] = []
+  const housingWires: string[] = []
+  const pinMats: Matrix4[] = []
+  const pinWires: string[] = []
+  const holeMats: Matrix4[] = []
+  const holeWires: string[] = []
+  const outlineMats: Matrix4[] = []
+  const outlineGroup = new Group()
+  outlineGroup.name = 'cirku-wire-outlines'
+  let indexTotal = 0
+
+  for (const wire of options.wires) {
+    const { points, endA, endB } = buildJumperPath(
+      wire.start,
+      wire.end,
+      wire.bends3d,
+      wire.style,
+      wire.endA,
+      wire.endB,
+    )
+    const tube = buildTube(points, wire.style, WIRE_RADIUS_M, low)
+    if (!tube) continue
+    const color = new Color(wire.color)
+    const count = tube.getAttribute('position').count
+    const colors = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = color.r
+      colors[i * 3 + 1] = color.g
+      colors[i * 3 + 2] = color.b
+    }
+    tube.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    tubes.push(tube)
+    indexTotal += tube.index?.count ?? 0
+    ranges.push({ wireId: wire.id, endIndex: indexTotal })
+
+    for (const end of [endA, endB]) {
+      const housing = endMatrix(end, HOUSING_LEN_M / 2)
+      housingMats.push(housing)
+      housingWires.push(wire.id)
+      if (options.outlinedIds.has(wire.id)) outlineMats.push(housing)
+      if (end.type === 'male') {
+        pinMats.push(endMatrix(end, -PIN_LEN_M / 2))
+        pinWires.push(wire.id)
+      } else if (!low) {
+        holeMats.push(endMatrix(end, 0.0001))
+        holeWires.push(wire.id)
+      }
+    }
+
+    if (options.outlinedIds.has(wire.id)) {
+      const halo = buildTube(points, wire.style, WIRE_RADIUS_M + 0.0004, low)
+      if (halo) {
+        const mesh = new Mesh(
+          halo,
+          new MeshBasicMaterial({ color: WIRE_OUTLINE_COLOR, side: BackSide }),
+        )
+        mesh.raycast = NOOP_RAYCAST
+        outlineGroup.add(mesh)
+      }
+    }
   }
 
-  const cableMat = new MeshStandardMaterial({
-    color: new Color(options.color),
-    roughness: 0.45,
-    metalness: 0.05,
-    emissive: options.selected
-      ? new Color('#e0501f')
-      : options.highlighted
-        ? new Color(options.color)
-        : new Color('#000000'),
-    emissiveIntensity: options.selected ? 0.45 : options.highlighted ? 0.35 : 0,
-  })
-  const cableMesh = new Mesh(tubeGeo, cableMat)
-  cableMesh.castShadow = true
-  cableMesh.receiveShadow = true
-  cableMesh.userData.wireId = options.wireId
-  cableMesh.userData.isWireMesh = true
-  group.add(cableMesh)
-
-  // Subtle dark jumper pin boots where the cable plugs into pins/holes
-  const bootGeo = new CylinderGeometry(0.00125, 0.00125, 0.0036, 8)
-  const bootMat = new MeshStandardMaterial({
-    color: '#27272a',
-    roughness: 0.65,
-    metalness: 0.1,
-  })
-  for (const endpoint of [options.start, options.end]) {
-    const boot = new Mesh(bootGeo, bootMat)
-    boot.position.set(endpoint[0], endpoint[1] + 0.0018, endpoint[2])
-    boot.userData.wireId = options.wireId
-    boot.userData.isWireMesh = true
-    group.add(boot)
+  if (tubes.length > 0) {
+    const merged = mergeGeometries(tubes, false)
+    for (const t of tubes) t.dispose()
+    if (merged) {
+      const cable = new Mesh(
+        merged,
+        new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }),
+      )
+      cable.castShadow = true
+      cable.receiveShadow = true
+      cable.userData.isWireMesh = true
+      cable.userData.wireRanges = ranges
+      group.add(cable)
+    }
   }
 
-  if (options.selected) {
-    const haloGeo = tubeGeo.clone()
-    const haloMat = new MeshBasicMaterial({
-      color: '#e0501f',
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    })
-    const halo = new Mesh(haloGeo, haloMat)
-    halo.scale.setScalar(1)
-    halo.raycast = NOOP_RAYCAST
-    group.add(halo)
+  if (housingMats.length > 0) {
+    const housing = instanced(
+      new BoxGeometry(HOUSING_W_M, HOUSING_LEN_M, HOUSING_W_M),
+      new MeshStandardMaterial({ color: '#1c1c1f', roughness: 0.6, metalness: 0.1 }),
+      housingMats,
+    )
+    housing.userData.instanceWireIds = housingWires
+    group.add(housing)
+
+    if (!low) {
+      const boxEdges = new EdgesGeometry(new BoxGeometry(HOUSING_W_M, HOUSING_LEN_M, HOUSING_W_M))
+      const edges = new LineSegments(
+        transformedEdges(boxEdges, housingMats),
+        new LineBasicMaterial({ color: '#52525b' }),
+      )
+      edges.raycast = NOOP_RAYCAST
+      group.add(edges)
+      if (outlineMats.length > 0) {
+        const outline = new LineSegments(
+          transformedEdges(boxEdges, outlineMats),
+          new LineBasicMaterial({ color: WIRE_OUTLINE_COLOR }),
+        )
+        outline.raycast = NOOP_RAYCAST
+        outline.renderOrder = 4
+        group.add(outline)
+      }
+      boxEdges.dispose()
+    } else if (outlineMats.length > 0) {
+      const boxEdges = new EdgesGeometry(new BoxGeometry(HOUSING_W_M, HOUSING_LEN_M, HOUSING_W_M))
+      const outline = new LineSegments(
+        transformedEdges(boxEdges, outlineMats),
+        new LineBasicMaterial({ color: WIRE_OUTLINE_COLOR }),
+      )
+      outline.raycast = NOOP_RAYCAST
+      group.add(outline)
+      boxEdges.dispose()
+    }
   }
 
+  if (pinMats.length > 0) {
+    const pins = instanced(
+      new BoxGeometry(PIN_W_M, PIN_LEN_M, PIN_W_M),
+      new MeshStandardMaterial({ color: '#d4d4d8', roughness: 0.3, metalness: 0.9 }),
+      pinMats,
+    )
+    pins.userData.instanceWireIds = pinWires
+    group.add(pins)
+  }
+
+  if (holeMats.length > 0) {
+    const holes = instanced(
+      new BoxGeometry(0.001, 0.0004, 0.001),
+      new MeshStandardMaterial({ color: '#050505', roughness: 0.9, metalness: 0 }),
+      holeMats,
+    )
+    holes.castShadow = false
+    holes.userData.instanceWireIds = holeWires
+    group.add(holes)
+  }
+
+  if (outlineGroup.children.length > 0) group.add(outlineGroup)
   return group
+}
+
+/** Wire id for a raycast hit on a batch built by {@link createWireBatch}, or `null`. */
+export function resolveWireHit(hit: Pick<Intersection, 'object' | 'faceIndex' | 'instanceId'>) {
+  const obj = hit.object
+  const ids = obj.userData.instanceWireIds as string[] | undefined
+  if (ids && typeof hit.instanceId === 'number') return ids[hit.instanceId] ?? null
+  const ranges = obj.userData.wireRanges as WireRange[] | undefined
+  if (ranges && typeof hit.faceIndex === 'number') {
+    const idx = hit.faceIndex * 3
+    for (const r of ranges) if (idx < r.endIndex) return r.wireId
+  }
+  return null
 }
 
 /** Build a dashed 3D preview line for a wire currently being drawn. */

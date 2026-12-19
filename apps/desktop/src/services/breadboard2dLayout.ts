@@ -321,3 +321,28 @@ export function computeAutoFitViewBox(layouts: readonly Part2DLayout[]): SvgView
     height: round2(height),
   }
 }
+
+/**
+ * Where the small dark housing rectangles of a jumper go in the 2D view (Jumper Wires v1): one at
+ * each wire end, lying along the first / last wire segment (millimetres, angle in degrees).
+ */
+export function wireEndMarkers2D(
+  start: Vec2Mm,
+  end: Vec2Mm,
+  bendsMm: readonly (readonly [number, number])[],
+): { x: number; y: number; angleDeg: number }[] {
+  const first = bendsMm[0] ? { x: bendsMm[0][0], y: bendsMm[0][1] } : end
+  const last = bendsMm.length > 0 ? bendsMm[bendsMm.length - 1]! : null
+  const prev = last ? { x: last[0], y: last[1] } : start
+  const place = (from: Vec2Mm, toward: Vec2Mm) => {
+    const dx = toward.x - from.x
+    const dy = toward.y - from.y
+    const len = Math.hypot(dx, dy)
+    const angle = len < 1e-6 ? 0 : Math.atan2(dy, dx)
+    // Centre the 3.6 mm housing just behind the pin so the cable leaves its back.
+    const ux = len < 1e-6 ? 1 : dx / len
+    const uy = len < 1e-6 ? 0 : dy / len
+    return { x: from.x + ux * 1.8, y: from.y + uy * 1.8, angleDeg: (angle * 180) / Math.PI }
+  }
+  return [place(start, first), place(end, prev)]
+}

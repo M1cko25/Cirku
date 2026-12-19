@@ -181,9 +181,16 @@ export {
   buildWireControlPoints,
   computePolylineLengthM,
   createDraftWireVisual,
-  createWireCableGroup,
+  buildJumperPath,
+  computeJumperEnd,
+  createWireBatch,
+  defaultWireEndType,
+  resolveWireHit,
+  type JumperEnd,
+  type WireBatchItem,
+  type WireEndType,
   WIRE_RADIUS_M,
-  WIRE_SELECTED_RADIUS_M,
+  WIRE_OUTLINE_COLOR,
 } from './wireGeometry'
 export {
   applyZoneHandleDrag,
