@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { isAiVersion } from '@/stores/project'
-import { Loader2, Monitor, Sparkles } from '@lucide/vue'
+import { Monitor, Sparkles } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import { Button } from '@/components/ui/button'
 import {
@@ -51,7 +52,7 @@ function formatDate(iso: string): string {
           v-if="cloud.versionsLoading"
           class="flex h-24 items-center justify-center text-xs text-cirku-muted"
         >
-          <Loader2 class="mr-2 size-4 animate-spin" /> Loading versions…
+          <CirkuLoader :size="48" label="Loading" class="mr-3" /> Loading versions…
         </div>
         <ul v-else class="divide-y divide-cirku-border">
           <li

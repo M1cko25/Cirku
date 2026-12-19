@@ -1,0 +1,132 @@
+//! Splash window (Phase 7.10, ADR-070). A small borderless window made first thing in `setup`,
+//! showing a static page (`public/splash.html`, no bundle to load). The main window starts hidden;
+//! the frontend calls `app_ready` once it has mounted, and this module keeps the splash up for at
+//! least 0.8 s, shows the main window, fades the splash out and closes it.
+
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+
+const MIN_SPLASH: Duration = Duration::from_millis(800);
+const FADE: Duration = Duration::from_millis(200);
+/// If the frontend never reports ready (a crash on start), show the main window anyway.
+const WATCHDOG: Duration = Duration::from_secs(30);
+
+pub struct SplashState {
+    started: Instant,
+    status: Mutex<String>,
+    error: Mutex<Option<String>>,
+}
+
+impl Default for SplashState {
+    fn default() -> Self {
+        Self {
+            started: Instant::now(),
+            status: Mutex::new("Starting…".into()),
+            error: Mutex::new(None),
+        }
+    }
+}
+
+/// Runs the JS `window.__cirkuSplash.<call>` in the splash page, if it is open.
+fn splash_eval(app: &AppHandle, call: &str) {
+    if let Some(w) = app.get_webview_window("splash") {
+        let _ = w.eval(format!("window.__cirkuSplash && window.__cirkuSplash.{call}"));
+    }
+}
+
+fn show_main_and_close_splash(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.close();
+    }
+}
+
+/// Creates the splash window. If that fails the main window is shown straight away.
+pub fn open(app: &AppHandle) {
+    let builder = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
+        .title("Cirku")
+        .inner_size(480.0, 300.0)
+        .center()
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true);
+    // Rounded corners need a transparent window; macOS needs a private API for that, so it gets
+    // a plain rectangle.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.transparent(true).shadow(false);
+
+    if builder.build().is_err() {
+        show_main_and_close_splash(app);
+        return;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(WATCHDOG);
+        if handle.get_webview_window("splash").is_some() {
+            show_main_and_close_splash(&handle);
+        }
+    });
+}
+
+#[tauri::command]
+pub fn splash_info(app: AppHandle) -> serde_json::Value {
+    let state = app.state::<SplashState>();
+    serde_json::json!({
+        "version": app.package_info().version.to_string(),
+        "status": state.status.lock().map(|s| s.clone()).unwrap_or_default(),
+        "error": state.error.lock().ok().and_then(|e| e.clone()),
+    })
+}
+
+/// One grey status line, and a progress bar when `progress` (0..1) is known.
+#[tauri::command]
+pub fn splash_status(app: AppHandle, text: String, progress: Option<f64>) {
+    if let Ok(mut s) = app.state::<SplashState>().status.lock() {
+        *s = text.clone();
+    }
+    let text_js = serde_json::to_string(&text).unwrap_or_else(|_| "\"\"".into());
+    let progress_js = progress.map_or("null".to_string(), |p| p.clamp(0.0, 1.0).to_string());
+    splash_eval(&app, &format!("status({text_js}, {progress_js})"));
+}
+
+/// The start failed: the splash shows the message with "Copy details" and "Quit".
+#[tauri::command]
+pub fn splash_error(app: AppHandle, message: String) {
+    if let Ok(mut e) = app.state::<SplashState>().error.lock() {
+        *e = Some(message.clone());
+    }
+    let js = serde_json::to_string(&message).unwrap_or_else(|_| "\"\"".into());
+    splash_eval(&app, &format!("error({js})"));
+}
+
+#[tauri::command]
+pub fn splash_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// The main window has mounted: wait out the minimum splash time, show it, fade and close.
+/// Returns at once; the work runs on its own thread so no async runtime is needed.
+#[tauri::command]
+pub fn app_ready(app: AppHandle) {
+    let started = app.state::<SplashState>().started;
+    std::thread::spawn(move || {
+        if let Some(rest) = MIN_SPLASH.checked_sub(started.elapsed()) {
+            std::thread::sleep(rest);
+        }
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.show();
+            let _ = main.set_focus();
+        }
+        splash_eval(&app, "fade()");
+        std::thread::sleep(FADE);
+        if let Some(splash) = app.get_webview_window("splash") {
+            let _ = splash.close();
+        }
+    });
+}

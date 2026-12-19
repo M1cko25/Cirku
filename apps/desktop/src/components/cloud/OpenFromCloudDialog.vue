@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed, nextTick, ref } from 'vue'
 import {
   Box,
@@ -127,7 +128,7 @@ function onOpenChange(open: boolean) {
           v-if="cloud.projectsLoading && cloud.projects.length === 0"
           class="flex h-40 items-center justify-center text-xs text-cirku-muted"
         >
-          <Loader2 class="mr-2 size-4 animate-spin" /> Loading your cloud projects…
+          <CirkuLoader :size="64" label="Loading" class="mr-3" /> Loading your cloud projects…
         </div>
         <div
           v-else-if="filtered.length === 0"

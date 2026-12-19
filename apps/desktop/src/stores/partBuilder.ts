@@ -249,6 +249,92 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     () => scheduleScriptCheck(),
   )
 
+  // --- Undo / redo of the spec (Phase 7.13: one scroll or drag gesture = one step) ------------
+  const undoStack = ref<string[]>([])
+  const redoStack = ref<string[]>([])
+  const HISTORY_LIMIT = 100
+  let historyDraft: object | null = null
+  let gestureDepth = 0
+  let gestureBase: string | null = null
+  let restoring: string | null = null
+
+  function specJson(): string | null {
+    return draft.value?.modelSource === 'spec' ? JSON.stringify(draft.value.spec) : null
+  }
+
+  function pushUndo(snapshot: string) {
+    undoStack.value.push(snapshot)
+    if (undoStack.value.length > HISTORY_LIMIT) undoStack.value.shift()
+    redoStack.value = []
+  }
+
+  watch(specJson, (next, prev) => {
+    if (draft.value !== historyDraft) {
+      // A different draft was opened: start a fresh history.
+      historyDraft = draft.value
+      undoStack.value = []
+      redoStack.value = []
+      gestureBase = null
+      return
+    }
+    if (next === null || prev === null || prev === undefined) return
+    if (restoring !== null && next === restoring) {
+      restoring = null
+      return
+    }
+    if (gestureDepth > 0) {
+      gestureBase ??= prev
+      return
+    }
+    pushUndo(prev)
+  })
+
+  /** Everything changed until `endGesture` becomes one undo step. */
+  function beginGesture() {
+    if (gestureDepth === 0) gestureBase = null
+    gestureDepth++
+  }
+
+  function endGesture() {
+    if (gestureDepth === 0) return
+    gestureDepth--
+    if (gestureDepth > 0) return
+    const base = gestureBase
+    gestureBase = null
+    // The spec watcher runs after the last change; wait for it before comparing.
+    void Promise.resolve().then(() => {
+      if (base !== null && base !== specJson()) pushUndo(base)
+    })
+  }
+
+  function restoreSpec(snapshot: string) {
+    const d = draft.value
+    if (!d) return
+    restoring = snapshot
+    d.spec = JSON.parse(snapshot)
+  }
+
+  function undo(): boolean {
+    const current = specJson()
+    const prev = undoStack.value.pop()
+    if (current === null || prev === undefined) return false
+    redoStack.value.push(current)
+    restoreSpec(prev)
+    return true
+  }
+
+  function redo(): boolean {
+    const current = specJson()
+    const next = redoStack.value.pop()
+    if (current === null || next === undefined) return false
+    undoStack.value.push(current)
+    restoreSpec(next)
+    return true
+  }
+
+  const canUndo = computed(() => undoStack.value.length > 0)
+  const canRedo = computed(() => redoStack.value.length > 0)
+
   // --- Form actions -------------------------------------------------------------------------
 
   function setModelSource(source: 'spec' | 'glb') {
@@ -459,5 +545,11 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     setBehaviour,
     useOwnGlb,
     save,
+    beginGesture,
+    endGesture,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
   }
 })

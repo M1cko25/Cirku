@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import CloudSyncIndicator from '@/components/cloud/CloudSyncIndicator.vue'
 import { useCompilerStore } from '@/stores/compiler'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -53,6 +54,7 @@ const simRateText = computed(() => {
         ]"
         aria-hidden="true"
       />
+      <CirkuLoader v-if="simStore.isCompiling" :size="14" label="Compiling" />
       <span>{{ boardStatusText }}</span>
       <template v-if="compilerStore.toolchainStatus?.ready">
         <span class="text-cirku-border-strong" aria-hidden="true">·</span>

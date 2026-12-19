@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed } from 'vue'
 import { Download, Loader2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
@@ -61,7 +62,7 @@ function onLater() {
         >
           <div class="flex items-center justify-between text-xs text-cirku-text">
             <span class="flex items-center gap-1.5 font-medium">
-              <Loader2 class="size-3.5 animate-spin text-brand" />
+              <CirkuLoader :size="32" label="Downloading" />
               {{
                 compilerStore.toolchainProgress?.message ??
                 `Downloading ${prompt.displayName} compiler…`

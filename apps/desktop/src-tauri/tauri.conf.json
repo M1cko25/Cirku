@@ -12,7 +12,9 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Cirku",
+        "visible": false,
         "width": 1280,
         "height": 800,
         "minWidth": 960,
