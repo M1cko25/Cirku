@@ -104,6 +104,18 @@ impl Handler for Echo {
         if m == "hang" {
             return;
         }
+        if m == "slow" {
+            // Like a compile: the answer comes after the bridge handshake timeout (3 s).
+            let (server, reply) = (
+                server.clone(),
+                json!({ "jsonrpc": "2.0", "id": id, "result": { "echo": m } }),
+            );
+            thread::spawn(move || {
+                thread::sleep(Duration::from_secs(4));
+                server.send(conn, &reply.to_string());
+            });
+            return;
+        }
         let reply = json!({ "jsonrpc": "2.0", "id": id, "result": { "echo": m } });
         server.send(conn, &reply.to_string());
     }
@@ -328,5 +340,27 @@ fn bridge_relays_both_ways_replays_initialize_and_fails_pending_when_app_quits()
     c.send(json!({ "jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": { "name": "x" } }));
     let out = c.sink.wait_for(4);
     assert_eq!(out[3]["result"]["isError"], true);
+    c.finish();
+}
+
+#[test]
+fn bridge_waits_for_a_slow_answer_instead_of_dropping_the_link() {
+    let dir = temp_dir("slow");
+    let echo = Arc::new(Echo {
+        seen: Mutex::new(vec![]),
+    });
+    let server = Server::start(&dir, echo).unwrap();
+    let c = Client::start(&dir);
+    c.send(init_request(1, "2025-11-25"));
+    c.sink.wait_for(1);
+    c.send(json!({ "jsonrpc": "2.0", "id": 2, "method": "slow" }));
+    let start = Instant::now();
+    while c.sink.lines().len() < 2 && start.elapsed() < Duration::from_secs(10) {
+        thread::sleep(Duration::from_millis(20));
+    }
+    let out = c.sink.lines();
+    assert_eq!(out.len(), 2, "{out:?}");
+    assert_eq!(out[1]["result"]["echo"], "slow", "{out:?}");
+    server.shutdown();
     c.finish();
 }
