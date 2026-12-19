@@ -11,6 +11,9 @@ target/
 apps/desktop/src-tauri/gen/schemas/
 apps/desktop/src-tauri/binaries/
 apps/desktop/src-tauri/resources/arduino-data/
+apps/desktop/src-tauri/resources/arduino-bundle/*
+# Keep the folder so tauri-build finds the resource path in dev checkouts (ADR-076).
+!apps/desktop/src-tauri/resources/arduino-bundle/.gitkeep
 # Trimmed Zig (ESP32 HAL compiler) and the HAL copy, filled by prefetch-toolchains.mjs
 apps/desktop/src-tauri/resources/zig/
 apps/desktop/build/

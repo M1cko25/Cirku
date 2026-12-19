@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk E (install, e2e, release, site)
+- **Steps:** 7.8, 7.4, 7.6, 7.7 (all partly), ADR-076, branch `phase-7/release-install`.
+- **Changed:** `bundle_archive.rs` + `compile.rs` (zip unpack), `prefetch-toolchains.mjs` (packs the zip), `tauri.conf.json`, `tauri.release.conf.json`, `windows/hooks.nsh`, Cargo `updater` feature, `ci.yml` (AppImage, sizes, e2e job), `release.yml`, `e2e/`, `apps/site/`, [[Release Setup]].
+- **Left / for Andrei:** Rust not compiled or tested here; run `cargo test` for `bundle_archive`, a Windows `npm run build` (check the first-launch unpack and compile), and the CI run (e2e selectors are from source and untested; installer sizes appear in the run summary). Cargo.lock needs the updater crate added by the first build.
+- **Mico, try:** install a build, first launch shows "Setting up the Arduino compiler… %", compile Blink offline. Then follow [[Release Setup]] for keys and accounts.
+
 ## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Solderless jumpers (Straight / Bent)
 - **Steps:** [[Jumper Wires v1]] section "Straight and bent wires" (approved by Mico 2026-12-19). Branch `feat/solderless-wires`, ADR-073.
 - **Changed:** `wireGeometry.ts` (`buildSolderlessPath`, legs in `createWireBatch`), `WireInspector.vue` (Ends hidden unless Curved), `Breadboard2DView.vue` (silver tip), tests in `wireGeometry.test.ts` and new `WireInspector.test.ts`.
@@ -24,6 +30,14 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 - **Changed:** `SceneRig.vue` + `wiringFeel.ts` (seat slide, glow), `StatusBar.vue` + `services/cpuBudget.ts` + `types/cpuBudget.ts`, `main.ts` + `startup.ts` + `splash.rs` + `compile.rs` (splash feed), `stores/partBuilder.ts` (undo snapshot includes pins).
 - **Left / for Andrei:** full suite, builds, `cargo check`. Not seen in the app. Not done: female-header snapping (no such part), instancing, new LODs, AVR idle skipping, "Opening last project…" (no such behaviour).
 - **Mico, try:** drag an LED or chip over a breadboard (green/amber discs on the holes, part hovers then slides in on release; Alt = off); place one from the parts panel; Run with 2+ boards and speed 4× (status bar chip, amber with tips on hover); first launch after clearing `%LOCALAPPDATA%\Cirku\ad` (splash bar shows "Preparing the Arduino compiler"); Part Builder: edit a pin label, Ctrl+Z.
+
+---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk D (templates, onboarding, reporting)
+- **Steps:** 7.1 done; 7.2 and 7.5 partly. Branch `phase-7/templates-onboarding`, ADR-075, [[Phase 7 UI v1]] section F.
+- **Changed:** `services/templates/` (3 templates + firmware strings), `sim/templates.test.ts`, `tools/templates/build-fixtures.mjs` + prebuilt fixtures, `NewProjectDialog`, `HelpMenu`, `FeedbackDialog`, `components/onboarding/` (tour, lesson, privacy switches), `stores/privacy.ts`, `stores/onboarding.ts`, `services/telemetry/`, `services/feedback.ts`, Settings → Privacy, `data-tour` hooks, Ctrl+N and File → New project open the dialog.
+- **Left / for Andrei:** full suite and builds not run. **Not seen in the app.** Not done: tour step for toolchain setup, lesson steps do not self-tick, Rust crash reports, a Sentry SDK.
+- **Mico must do (7.5):** choose a crash/analytics service (or your own endpoint) and set `VITE_CRASH_ENDPOINT` / `VITE_ANALYTICS_ENDPOINT` in the release build env; optionally a feedback email (`FEEDBACK_EMAIL`). Empty = nothing is ever sent.
+- **Mico, try:** clear `localStorage` (or first launch): privacy card, then 5 tips; Skip; Help → Restart the tour; File → New project → each template card, Run (smart room lamp clicks when the visitor walks by; greenhouse pump on dry soil; parking relay when the car comes close); Help → lesson panel; Help → Send feedback; Settings → Privacy.
 
 ---
 ## 2026-12-19 — Claude (Opus 5.5), thread Claude — first half of Phase 7, paused

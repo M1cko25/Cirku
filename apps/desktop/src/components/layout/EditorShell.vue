@@ -11,6 +11,10 @@ import ReadOnlyBanner from '@/components/cloud/ReadOnlyBanner.vue'
 import ShareDialog from '@/components/cloud/ShareDialog.vue'
 import OpenFromCloudDialog from '@/components/cloud/OpenFromCloudDialog.vue'
 import VersionHistoryDialog from '@/components/cloud/VersionHistoryDialog.vue'
+import FirstRunTour from '@/components/onboarding/FirstRunTour.vue'
+import LessonPanel from '@/components/onboarding/LessonPanel.vue'
+import FeedbackDialog from '@/components/layout/FeedbackDialog.vue'
+import NewProjectDialog from '@/components/layout/NewProjectDialog.vue'
 import AssistantPanel from '@/components/assistant/AssistantPanel.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
@@ -38,6 +42,8 @@ import { useEditorShortcuts } from '@/composables/useEditorShortcuts'
 import { useProjectFileSession } from '@/composables/useProjectFileSession'
 import { evaluateCircuitErc, formatBlockingRunMessage } from '@/services/ercService'
 import { useAuthStore } from '@/stores/auth'
+import { useOnboardingStore } from '@/stores/onboarding'
+import { usePrivacyStore } from '@/stores/privacy'
 import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
@@ -55,6 +61,8 @@ const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
 const customPartsStore = useCustomPartsStore()
 const authStore = useAuthStore()
+const privacyStore = usePrivacyStore()
+const onboardingStore = useOnboardingStore()
 const cloudSync = useCloudSyncStore()
 cloudSync.init(platform)
 
@@ -65,6 +73,8 @@ const mcpStore = useMcpStore()
 useDeepLinks((slug) => shareStore.openSharedLink(platform, slug))
 
 onMounted(() => {
+  privacyStore.install()
+  onboardingStore.startIfFirstRun()
   void mcpStore.start(platform)
   void compilerStore.initToolchain(platform)
   void customPartsStore.loadLocal(platform)
@@ -279,6 +289,10 @@ watch(
       <ModelSetupScreen />
       <PartBuilderScreen />
       <SettingsDialog />
+      <NewProjectDialog />
+      <FeedbackDialog />
+      <LessonPanel />
+      <FirstRunTour />
       <ConnectAiDialog />
       <CoreDownloadDialog />
       <SignInDialog />

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cirku: build your IoT system in 3D before you buy hardware</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./index.html">Cirku</a>
+      <nav><a href="./index.html#download">Download</a><a href="./docs/index.html">Docs</a></nav>
+    </header>
+    <main>
+      <section class="hero">
+        <h1>Build your whole IoT system in 3D before you buy hardware</h1>
+        <p>
+          Boards running real firmware, sensors in a simulated room, a network, an MQTT broker and a
+          dashboard, all on your computer. Free, open source, works offline.
+        </p>
+      </section>
+      <section id="download">
+        <h2>Download</h2>
+        <div id="downloads" class="grid">
+          <a class="card primary" href="https://github.com/M1cko25/Cirku/releases/latest"
+            ><strong>All downloads</strong><span>Windows, macOS and Linux</span></a
+          >
+        </div>
+        <p class="muted">
+          Desktop app only; there is no web version. Installers are listed on the GitHub release
+          page.
+        </p>
+      </section>
+      <section>
+        <h2>What you can do</h2>
+        <div class="grid">
+          <div class="card">
+            <strong>Real firmware</strong
+            ><span>Arduino, ESP32 and Raspberry Pi code runs as it would on the board.</span>
+          </div>
+          <div class="card">
+            <strong>A simulated room</strong
+            ><span>Sensors react to temperature, light, motion and a walking person.</span>
+          </div>
+          <div class="card">
+            <strong>Network and dashboard</strong
+            ><span>Boards talk MQTT through a virtual network into a live dashboard.</span>
+          </div>
+          <div class="card">
+            <strong>Ask an AI</strong
+            ><span>Bring your own key, or connect Claude Desktop over MCP.</span>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2>Privacy</h2>
+        <p>
+          Cirku asks once on first launch whether to send crash reports and anonymous usage stats.
+          Both are off until you say yes, and you can change them in Settings → Privacy.
+        </p>
+      </section>
+      <script type="module" src="./src/main.ts"></script>
+    </main>
+    <footer>
+      Cirku is open source (GPL-3.0). It works offline with no account; there is no hosted cloud.
+    </footer>
+  </body>
+</html>

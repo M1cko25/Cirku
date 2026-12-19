@@ -1,5 +1,6 @@
 pub mod account;
 pub mod ai;
+pub mod bundle_archive;
 pub mod compile;
 pub mod esp32_hal;
 pub mod mcp;

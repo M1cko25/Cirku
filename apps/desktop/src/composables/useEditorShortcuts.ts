@@ -10,6 +10,7 @@ import { isTypingTarget, resolveToolShortcut } from '@/services/shortcutGating'
 import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useOnboardingStore } from '@/stores/onboarding'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import { useSimulationStore } from '@/stores/simulation'
 
@@ -22,12 +23,16 @@ export function useEditorShortcuts() {
   const compilerStore = useCompilerStore()
   const filesStore = useProjectFilesStore()
   const simStore = useSimulationStore()
+  const onboardingStore = useOnboardingStore()
 
   function hasBlockingModal(): boolean {
     return Boolean(
       filesStore.unsavedPrompt ||
       filesStore.recoveryPrompt ||
       filesStore.openError ||
+      filesStore.newProjectOpen ||
+      onboardingStore.feedbackOpen ||
+      onboardingStore.tourStep === -1 ||
       filesStore.missingRecentPrompt ||
       editorStore.diagnosticsOpen ||
       editorStore.settingsOpen ||
@@ -52,7 +57,7 @@ export function useEditorShortcuts() {
     if (mod && !event.altKey) {
       if (key === 'n' && !event.shiftKey) {
         event.preventDefault()
-        void filesStore.newProject(platform)
+        filesStore.openNewProjectDialog()
         return
       }
       if (key === 'o' && !event.shiftKey) {
