@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — Sentry crash reports + GitHub Pages deploy
+- **Steps:** follow-ups to 7.5 and 7.7, ADR-078, branch `feat/sentry-and-pages`.
+- **Changed:** `services/telemetry/sentry.ts` (+ test), `telemetry.ts` (Sentry backend when `VITE_SENTRY_DSN` is set), `types/privacy.ts`, `stores/privacy.ts`, CSP in `tauri.conf.json`, `release.yml` (`SENTRY_DSN` secret), `.env.example`, `PRIVACY.md` (names Sentry), `.github/workflows/pages.yml`, `apps/site` (base `./`, README).
+- **Left:** Mico adds the `SENTRY_DSN` secret and sets Settings → Pages → Source to GitHub Actions. Optional later: upload source maps to Sentry in `release.yml`.
+- **Verify:** telemetry tests pass (`npx vitest run apps/desktop/src/services/telemetry`); turn on Crash reports in a build with the DSN, throw an error in devtools, see it in Sentry. Pages: run the Pages workflow, open https://m1cko25.github.io/Cirku/.
+
 ## 2026-12-19 — Claude (Opus 5.5) — Real-internet IoT bridge added to Phase 8 (plan only)
 - **Steps:** none done; new steps 8.1–8.7 + exit gate at the start of Phase 8 (Mico: "yup, put it in phase 8"). ADR-077. Branch `plan/real-internet-bridge`.
 - **Changed:** [[Implementation Phases]] (Phase 8 section, phase table; "bridge to real MQTT brokers" folded into 8.2), [[Decisions]] ADR-077, [[Project State]] note. No code.

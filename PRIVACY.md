@@ -1,6 +1,6 @@
 # Cirku Privacy Policy
 
-_Last updated: 19 December 2026_
+_Last updated: 20 December 2026_
 
 Cirku is a free, open-source desktop IoT simulator (GPL-3.0). This page explains, in plain
 language, what data Cirku handles, where it goes and how you control it. Because Cirku is open
@@ -73,9 +73,14 @@ question keeps them off. You can change your choice any time in Settings → Pri
   list (for example "app started" or "project started from a template"), with the Cirku version
   and operating system. No account, no project content.
 
-Reports are sent without cookies or login details. **No reporting service is set up yet**, so
-current builds send nothing even when the switches are on. If a service is added later, this
-page will name it before reports are sent to it.
+Reports are sent without cookies or login details.
+
+- **Crash reports go to [Sentry](https://sentry.io/privacy/)** (Functional Software, Inc.),
+  directly from your computer, only when the Crash reports switch is on. Cirku sends only the
+  report described above and asks Sentry not to store your IP address. No Sentry tracking
+  script runs in the app: no breadcrumbs, screen recordings or session data.
+- **Usage stats**: no service is set up yet, so nothing is sent even when that switch is on.
+  This page will name the service before any stats are sent to it.
 
 ## 5. Other network requests
 

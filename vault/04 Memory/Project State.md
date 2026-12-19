@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 # Project State
 
@@ -10,6 +10,8 @@ updated: 2026-12-19
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-20 — Claude (Opus 5.5): **Sentry crash reports + Pages deploy** (ADR-078, branch `feat/sentry-and-pages`). Opt-in crash reports go to Sentry when the build has `VITE_SENTRY_DSN` (Actions secret `SENTRY_DSN`); `pages.yml` deploys `apps/site` to https://m1cko25.github.io/Cirku/. Telemetry tests, lint, typecheck pass. Mico: add the secret, set Pages source to GitHub Actions.
+
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk C** (ADR-074, branch `phase-7/wiring-perf`): 7.12 slide-in + glow on target holes + sink check, status-bar CPU budget chip (7.3 partly), splash bar fed by the first-launch compiler copy, Part Builder undo covers the pins table. Lint, typecheck, touched tests pass; **Rust not compiled, not seen in the app, full suite for Andrei.** Open: female-header snapping (no part has sockets), instancing/LODs/AVR idle skipping (7.3), "Opening last project…" (no such behaviour).
 
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk D: 7.1 templates (done), 7.2 onboarding (partly), 7.5 reporting + feedback (partly)**, ADR-075, branch `phase-7/templates-onboarding`. New project dialog with Smart room / Greenhouse / Parking sensor (Pi gateway) cards, one headless sim test each (prebuilt firmware in `packages/emulators/src/fixtures/templates`, rebuild with `tools/templates/build-fixtures.mjs`); first-run tour (privacy card + 5 tips), lesson side panel, Help menu; Settings → Privacy; provider-agnostic telemetry with EMPTY endpoints (nothing is sent); Send feedback opens a prefilled GitHub issue. Lint, typecheck, touched tests pass; **not seen in the app, full suite for Andrei.**

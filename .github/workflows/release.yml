@@ -34,6 +34,9 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       # The updater PUBLIC key is not a secret: keep it in a repository variable.
       UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      # Sentry DSN for opt-in crash reports (empty = crash reports are never sent). Vite bakes it
+      # into the build; it is only used after the user turns on "Crash reports".
+      VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

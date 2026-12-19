@@ -45,7 +45,7 @@ describe('telemetry (ADR-069: nothing is sent before the user says yes)', () => 
   })
 
   it('the default config reads empty endpoints', () => {
-    expect(readTelemetryConfig({})).toEqual({ crashEndpoint: '', analyticsEndpoint: '' })
+    expect(readTelemetryConfig({})).toMatchObject({ crashEndpoint: '', analyticsEndpoint: '' })
     expect(readTelemetryConfig({ VITE_CRASH_ENDPOINT: ' https://x ' }).crashEndpoint).toBe(
       'https://x',
     )

@@ -22,6 +22,7 @@ export const usePrivacyStore = defineStore('privacy', () => {
       getConsent: () => choice.value,
       appVersion: () => version,
       os: typeof navigator === 'undefined' ? 'unknown' : navigator.platform || 'unknown',
+      environment: import.meta.env.MODE,
     })
     return telemetry
   }

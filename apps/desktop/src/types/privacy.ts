@@ -22,6 +22,8 @@ export interface TelemetryConfig {
   readonly crashEndpoint: string
   /** Where usage events go. Empty = usage stats are never sent, even when switched on. */
   readonly analyticsEndpoint: string
+  /** How crash reports are sent: a Sentry envelope, or Cirku's own JSON POST. Default "http". */
+  readonly crashBackend?: 'sentry' | 'http'
 }
 
 export interface CrashReport {
@@ -40,8 +42,8 @@ export interface UsageEvent {
 }
 
 /**
- * A reporting backend. The built-in one posts JSON over HTTPS; a Sentry-compatible SDK can be
- * wrapped in this interface without touching the rest of the app.
+ * A reporting backend. The built-in one posts JSON over HTTPS; `sentryProvider` sends crash
+ * reports to Sentry (services/telemetry/sentry.ts).
  */
 export interface TelemetryProvider {
   sendCrash(endpoint: string, report: CrashReport): Promise<void>
