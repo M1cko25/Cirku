@@ -77,7 +77,8 @@ Reports are sent without cookies or login details.
 
 - **Crash reports go to [Sentry](https://sentry.io/privacy/)** (Functional Software, Inc.),
   directly from your computer, only when the Crash reports switch is on. Cirku sends only the
-  report described above and asks Sentry not to store your IP address. No Sentry tracking
+  report described above. Sentry is set not to store your IP address (it may keep the
+  country it came from). No Sentry tracking
   script runs in the app: no breadcrumbs, screen recordings or session data.
 - **Usage stats**: no service is set up yet, so nothing is sent even when that switch is on.
   This page will name the service before any stats are sent to it.
