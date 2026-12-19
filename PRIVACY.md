@@ -1,0 +1,108 @@
+# Cirku Privacy Policy
+
+_Last updated: 19 December 2026_
+
+Cirku is a free, open-source desktop IoT simulator (GPL-3.0). This page explains, in plain
+language, what data Cirku handles, where it goes and how you control it. Because Cirku is open
+source, you can check every statement here against the code in this repository.
+
+**The short version:** Cirku works without an account and keeps your projects on your computer.
+Nothing is sent to us unless you sign in to use cloud features, or you turn on crash reports or
+usage stats. Cirku has no ads, does not sell data and does not track you across apps or websites.
+
+## 1. Data that stays on your computer
+
+These never leave your computer unless you choose a cloud feature described below:
+
+- **Projects and files**: your circuits, code, 3D room, dashboards and `.cirku` files.
+- **Custom parts** you make or import, until you choose to upload one.
+- **Settings**: layout, graphics quality, onboarding progress and your privacy choices.
+- **Compiling and simulation**: sketches are compiled on your computer with a bundled
+  `arduino-cli`. Simulated boards, Wi-Fi, MQTT and sensors run inside the app.
+- **Your AI API key** (if you add one): stored in your operating system's keychain (Windows
+  Credential Manager, macOS Keychain or the Linux Secret Service). Cirku never uploads it,
+  never puts it in your projects and never shows it again after you save it.
+- **Local MCP connection**: when you connect an outside AI app (for example Claude Desktop) to
+  Cirku, it talks to Cirku on your own computer over a local connection protected by a
+  per-session token.
+
+## 2. Cirku account and cloud save (optional)
+
+You only need an account if you want cloud save, version history, share links or part uploads.
+Accounts and cloud data are hosted by [Supabase](https://supabase.com/privacy).
+
+When you sign in (with an email link, GitHub or Google), we store:
+
+- Your **email address** and sign-in details, handled by Supabase Auth. If you use GitHub or
+  Google, we receive your basic profile from them (name and avatar), not your password.
+- A **profile**: display name, avatar link and plan.
+- **Projects you save to the cloud**: the project file, versions, thumbnails, 3D models and
+  assets you add. Each saved version records a device label (your computer's name, for example
+  "My-Laptop") so you can tell versions apart, and the date and size.
+- **Share links** you create, with their expiry and whether you revoked them.
+- **Custom parts you upload**, and a count of upload times used to apply fair-use limits.
+
+Your cloud data is private to your account by default (enforced by database row-level security).
+A project is visible to others only if you create a share link or make it public.
+
+**Deleting:** Settings → Account → Delete account removes your account and all your cloud data,
+including stored files. You can also delete single projects and share links at any time.
+Projects on your computer are not touched.
+
+## 3. AI assistant (optional, your own key)
+
+The built-in assistant uses **your own Anthropic API key**. When you use it, Cirku sends your
+message, the context you select (for example the selected parts, wiring, compile errors, serial
+output or code) and the conversation directly from your computer to Anthropic's API
+(`api.anthropic.com`). It does not pass through a Cirku server. Anthropic's handling of that data
+is covered by [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) and the terms
+of your API account. If you don't add a key, nothing is sent.
+
+If you connect an outside AI app over MCP instead, that app's own privacy policy applies to what
+it does with the project information it reads.
+
+## 4. Crash reports and usage stats (opt-in, off by default)
+
+On first launch Cirku asks **"Help improve Cirku?"** with both switches **off**. Skipping the
+question keeps them off. You can change your choice any time in Settings → Privacy.
+
+- **Crash reports** (only if you turn them on): the error message and stack trace, the Cirku
+  version and your operating system. File paths are shortened so your user name is removed.
+  Never your projects, code, keys or files.
+- **Anonymous usage stats** (only if you turn them on): which features are used from a fixed
+  list (for example "app started" or "project started from a template"), with the Cirku version
+  and operating system. No account, no project content.
+
+Reports are sent without cookies or login details. **No reporting service is set up yet**, so
+current builds send nothing even when the switches are on. If a service is added later, this
+page will name it before reports are sent to it.
+
+## 5. Other network requests
+
+Cirku makes a few requests to download things it needs. These go to the listed providers, which
+see your IP address as with any download, but no project data is sent:
+
+- **Updates**: release builds may check GitHub Releases
+  (`github.com/M1cko25/Cirku/releases`) for a newer, signed version.
+- **Compilers and board cores**: downloaded on first use from their official sources
+  (for example `ziglang.org`, `github.com` and `espressif.github.io`).
+- **Python packages** for simulated Raspberry Pi boards: package details from `pypi.org` when
+  you install one.
+- **Feedback**: Help → Send feedback opens a prefilled issue on GitHub in your browser. Nothing is
+  sent until you submit it there, and anything you post on GitHub is public.
+
+## 6. Children
+
+Cirku is meant for students, hobbyists and engineers. It does not knowingly collect personal data
+from children under 13 (or the minimum age in your country). Cirku works fully without an account.
+
+## 7. Your rights
+
+You can see, export (your `.cirku` files), correct or delete your data at any time from the app.
+For anything else, including a data protection request under GDPR or similar laws, open an issue at <https://github.com/M1cko25/Cirku/issues> (do not post personal details
+there; ask for a private contact instead).
+
+## 8. Changes
+
+Changes to this policy are made in this file, so its full history is visible in the repository.
+Significant changes will be noted in the release notes.
