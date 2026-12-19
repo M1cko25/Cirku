@@ -155,6 +155,7 @@ function deleteSelected() {
           <button
             type="button"
             aria-label="Wire"
+            data-tour="wire"
             :disabled="isToolLocked('wire')"
             :aria-pressed="!isToolLocked('wire') && editorStore.activeTool === 'wire'"
             :class="toolButtonClass('wire')"

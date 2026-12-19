@@ -19,6 +19,9 @@ import {
 } from '@/services/projectFileService'
 import { buildOccupancyProblems } from '@/services/wireService'
 import { useCustomPartsStore } from '@/stores/customParts'
+import { usePrivacyStore } from '@/stores/privacy'
+import { getTemplate } from '@/services/templates'
+import type { TemplateId } from '@/types/templates'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import type { ProjectDocument } from '@cirku/project-format'
@@ -52,6 +55,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   const readOnlyShare = shallowRef<ReadOnlyShareInfo | null>(null)
   /** Bumped when Save is pressed on a read-only project (the banner points at Remix). */
   const readOnlySaveAttempts = ref(0)
+  /** The New project dialog (blank or a starter template, step 7.1). */
+  const newProjectOpen = ref(false)
 
   let lastBackedUpVersion = -1
 
@@ -203,6 +208,19 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     lastBackedUpVersion = projectStore.version
     await clearRecoveryBackup(platform)
     return true
+  }
+
+  /** A starter template opens as unsaved changes, like a remix (step 7.1). */
+  async function newProjectFromTemplate(platform: Platform, id: TemplateId): Promise<boolean> {
+    const template = getTemplate(id)
+    if (!template) return false
+    const doc = template.build({ id: crypto.randomUUID(), now: new Date().toISOString() })
+    const opened = await openUnsavedDocument(platform, doc)
+    if (opened) {
+      newProjectOpen.value = false
+      usePrivacyStore().track('project_from_template', { template: id })
+    }
+    return opened
   }
 
   async function openProjectPath(
@@ -423,6 +441,10 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     saveProject,
     saveProjectAs,
     newProject,
+    newProjectOpen,
+    openNewProjectDialog: () => (newProjectOpen.value = true),
+    closeNewProjectDialog: () => (newProjectOpen.value = false),
+    newProjectFromTemplate,
     openProjectPath,
     openProjectDialog,
     openRecentEntry,

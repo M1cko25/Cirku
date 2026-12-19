@@ -82,7 +82,7 @@ function onOpenChange(open: boolean) {
     </DropdownMenuTrigger>
 
     <DropdownMenuContent align="start" class="w-60">
-      <DropdownMenuItem @select="void filesStore.newProject(platform)">
+      <DropdownMenuItem data-testid="file-new-project" @select="filesStore.openNewProjectDialog()">
         <FilePlus2 class="size-3.5 shrink-0 text-cirku-muted" />
         <span>New project</span>
         <DropdownMenuShortcut>{{ modKey }}+N</DropdownMenuShortcut>
