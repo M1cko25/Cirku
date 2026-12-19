@@ -563,6 +563,7 @@ watch(
     <!-- 3D Pane (shown in '3d' and 'split' modes) -->
     <div
       v-if="editorStore.viewMode === '3d' || editorStore.viewMode === 'split'"
+      data-testid="viewport-3d"
       class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
     >
       <CirkuViewport

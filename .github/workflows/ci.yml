@@ -19,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Models are in Git LFS and checkout skips them. Pull only the ones tests read, to keep
+      # LFS bandwidth low.
+      - name: Fetch LFS models used by tests
+        run: git lfs pull --include="packages/parts/src/prototyping/breadboard_830/model.glb"
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

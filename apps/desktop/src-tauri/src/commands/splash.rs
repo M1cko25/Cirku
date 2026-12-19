@@ -46,8 +46,20 @@ fn show_main_and_close_splash(app: &AppHandle) {
     }
 }
 
-/// Creates the splash window. If that fails the main window is shown straight away.
+/// True when the app runs under WebDriver tests (`e2e/wdio.conf.mjs` sets `CIRKU_E2E=1`, which
+/// tauri-driver and the native driver pass on to the app). A second window confuses the driver,
+/// so the splash is left out there.
+fn under_e2e() -> bool {
+    std::env::var_os("CIRKU_E2E").is_some_and(|v| v == "1")
+}
+
+/// Creates the splash window. If that fails (or under e2e tests) the main window is shown
+/// straight away.
 pub fn open(app: &AppHandle) {
+    if under_e2e() {
+        show_main_and_close_splash(app);
+        return;
+    }
     let builder = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
         .title("Cirku")
         .inner_size(480.0, 300.0)
