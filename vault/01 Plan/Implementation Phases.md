@@ -207,7 +207,7 @@ From Phase 6, Joshua writes code and Andrei runs the tests and builds ([[Agent G
 - [ ] 7.2 Onboarding: first-run tour (includes toolchain setup), "build smart room in 15 minutes" guided lesson.
 - [ ] 7.3 Performance pass: LODs, instancing, worker count budget shown in UI, idle-cycle skipping.
 - [ ] 7.4 App e2e with WebdriverIO + `tauri-driver` (Windows, Linux) for the main flows; headless sim tests for each template in CI; manual macOS checklist.
-- [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics with opt-out, feedback button.
+- [ ] 7.5 Error and crash reporting (Sentry or similar, Rust and JS), privacy-respecting analytics, feedback button. Crash reports and usage stats are **off until the user says yes**: the first launch asks once, and both switches live in Settings → Privacy (Mico 2026-12-19, ADR-069).
 - [ ] 7.6 Release pipeline: (no hosted public Supabase, ADR-048; Mico’s project stays for development); **signed installers** (Windows via SignPath Foundation for open source, macOS Developer ID + notarization, Linux AppImage + .deb), code signing policy page; Tauri updater with a signed update feed.
   - From Phase 5 (2026-12-17): sign/notarise the first-use Zig download on macOS (or check it runs un-notarised from app data), test the Zig download and ESP32 compile on Linux, and have the uninstaller offer to remove `%LOCALAPPDATA%\Cirku` (Windows toolchains, ADR-053).
 - [ ] 7.7 Landing page with downloads per OS and a docs site (including the Phase 10 "use my own Supabase" guide); no pricing, there is no hosted cloud (ADR-048).
