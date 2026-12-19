@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Solderless jumpers (Straight / Bent)
+- **Steps:** [[Jumper Wires v1]] section "Straight and bent wires" (approved by Mico 2026-12-19). Branch `feat/solderless-wires`, ADR-073.
+- **Changed:** `wireGeometry.ts` (`buildSolderlessPath`, legs in `createWireBatch`), `WireInspector.vue` (Ends hidden unless Curved), `Breadboard2DView.vue` (silver tip), tests in `wireGeometry.test.ts` and new `WireInspector.test.ts`.
+- **Left / for Andrei:** full suite and builds not run. **Not seen in the app.**
+- **Mico, try:** set a wire to Straight, then Bent with a bend point (flat cable, silver legs into the holes); Uno header to breadboard (longer leg at the lower end); select it (orange outline); Curved shows Male/Female again; 2D view silver tips; Low graphics.
+
 ## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Jumper Wires v1
 - **Steps:** [[Jumper Wires v1]] (approved by Mico) built. Branch `feat/jumper-wires`, ADR-072.
 - **Changed:** `packages/scene/src/wireGeometry.ts` (`createWireBatch`, `computeJumperEnd`, `buildJumperPath`, `defaultWireEndType`, `resolveWireHit`), `SceneRig.vue` (one wire batch, rebuilt on graphics change), `camera.ts`; `project-format` `endA`/`endB` on wires; `update_wire` + regenerated `mcp-link/tools.json`; `WireInspector.vue` Ends toggles; `Breadboard2DView.vue` + `wireEndMarkers2D`; `wireService.ts` 10-colour cycle. Tests: wireGeometry, project round-trip, wireService. Lint, typecheck, prettier and those tests pass. sim-core untouched.

@@ -1,6 +1,8 @@
+import type { InstancedMesh } from 'three'
 import { describe, expect, it } from 'vitest'
 import {
   buildJumperPath,
+  buildSolderlessPath,
   buildWireControlPoints,
   computeJumperEnd,
   computePolylineLengthM,
@@ -126,5 +128,51 @@ describe('jumper ends (Jumper Wires v1)', () => {
     const high = createWireBatch({ wires: [w], outlinedIds: new Set() })
     const low = createWireBatch({ wires: [w], outlinedIds: new Set(), low: true })
     expect(low.children.length).toBeLessThan(high.children.length)
+  })
+})
+
+describe('solderless jumpers (straight / bent)', () => {
+  it('runs flat 1.5 mm above the higher end and drops legs into both holes', () => {
+    const j = buildSolderlessPath([0, 0.01, 0], [0.05, 0.02, 0], [], 'straight')
+    expect(j.points).toHaveLength(2)
+    for (const p of j.points) expect(p[1]).toBeCloseTo(0.0215, 6)
+    expect(j.legs[0]!.bottom).toEqual([0, 0.01, 0])
+    expect(j.legs[1]!.top[1] - j.legs[1]!.bottom[1]).toBeCloseTo(0.0015, 6)
+    expect(j.legs[0]!.top[1] - j.legs[0]!.bottom[1]).toBeCloseTo(0.0115, 6) // longer at the lower end
+  })
+
+  it('bent wires turn at right angles with rounded corners and stay flat', () => {
+    const j = buildSolderlessPath([0, 0.01, 0], [0.03, 0.01, 0.02], [], 'bent')
+    expect(j.points.length).toBeGreaterThan(3)
+    for (const p of j.points) expect(p[1]).toBeCloseTo(0.0115, 6)
+    // No diagonal run: the rounded corner is within 2 mm of the sharp corner (0.03, 0).
+    const near = j.points.filter((p) => Math.hypot(p[0] - 0.03, p[2]) < 0.0025)
+    expect(near.length).toBeGreaterThanOrEqual(5)
+    expect(j.points[0]![0]).toBe(0)
+    expect(j.points[j.points.length - 1]).toEqual([0.03, 0.0115, 0.02])
+  })
+
+  it('batches legs as an instanced mesh, no housings, and maps hits to the wire', () => {
+    const group = createWireBatch({
+      wires: [
+        {
+          id: 's1',
+          start: [0, 0.01, 0],
+          end: [0.02, 0.01, 0],
+          bends3d: [],
+          color: '#e5484d',
+          style: 'straight',
+          endA: 'male',
+          endB: 'male',
+        },
+      ],
+      outlinedIds: new Set(['s1']),
+    })
+    const legs = group.children.find(
+      (c) => c.userData.instanceWireIds && (c as InstancedMesh).count === 2,
+    )
+    expect(legs).toBeDefined()
+    expect(resolveWireHit({ object: legs!, instanceId: 1 } as never)).toBe('s1')
+    expect(group.children.some((c) => c.name === 'cirku-wire-outlines')).toBe(true)
   })
 })

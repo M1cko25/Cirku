@@ -593,3 +593,10 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Colours:** new wires: red for power, black for GND, otherwise yellow, green, blue, white, orange, purple, grey, brown in turn.
 - **Alternatives rejected:** one mesh group per wire (hundreds of draw calls); a new schema version (not needed for an optional field); deciding the end from the manifest (pins carry no header gender, so the board list is explicit).
 - **Consequences:** parts other than Uno / Mega / breadboards get female ends, even where a real part has female headers (set them by hand); the Uno's 2-pin side header is not special-cased. Custom parts count as male-pin parts.
+
+## ADR-073 — Straight and bent wires are solderless jumpers; Curved keeps Dupont ends (Jumper Wires v1 addendum)
+- **Date:** 2026-12-19 · **Status:** accepted · **Decided by:** Claude (Sonnet 5.5), Orca worker "Joshua", from Mico's approved [[Jumper Wires v1]] section "Straight and bent wires: solderless jumpers"
+- **Decision:** wires with style `straight` or `bent` are drawn by `buildSolderlessPath` (`@cirku/scene`): a flat solid cable, no sag, whose centre line sits at the higher end + 1.5 mm, with a bare 0.6 mm silver leg dropping straight into each hole (longer at the lower end, about 1.5 mm showing at the higher one). No housings. `bent` turns at right angles through the bend points with 2 mm rounded corners (5-point quadratic arcs), still flat. Legs are one instanced cylinder mesh (8 sides, 4 in Low graphics), cable stays in the merged batch, picking and the orange halo work as before. Curved wires are unchanged.
+- **Inspector / 2D:** the Male/Female "Ends" section is hidden for straight and bent wires (stored `endA`/`endB` are kept, used again if the style goes back to Curved). The 2D view shows a short silver tip instead of the dark end block.
+- **Alternatives rejected:** keeping the 1 mm literal for the cable height (the leg would show only 1 mm); a separate wire type in the schema (the existing `style` field is enough, no migration).
+- **Consequences:** the cable height is fixed, so a wire crossing a tall part is not routed around it; use Curved for that.

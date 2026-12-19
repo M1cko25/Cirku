@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
+  CylinderGeometry,
   Color,
   CurvePath,
   EdgesGeometry,
@@ -226,6 +227,79 @@ export function buildJumperPath(
   return { points: [endA.back, stubA, ...interior, stubB, endB.back], endA, endB }
 }
 
+const SOLID_LIFT_M = 0.0015
+const LEG_RADIUS_M = 0.0003
+const CORNER_R_M = 0.002
+
+/** A solderless jumper: flat cable points plus the two bare legs (Jumper Wires v1). */
+export interface SolderlessJumper {
+  readonly points: Vec3[]
+  readonly legs: readonly { readonly top: Vec3; readonly bottom: Vec3 }[]
+}
+
+/**
+ * Straight / bent wires are pre-formed solderless jumpers: the cable runs flat at the higher end
+ * plus 1.5 mm (no sag) and a bare 0.6 mm leg bends 90 degrees down into each hole, longer at the
+ * lower end. Bent wires turn at right angles through the bend points, with small rounded corners.
+ */
+export function buildSolderlessPath(
+  start: Vec3,
+  end: Vec3,
+  bends: readonly Vec3[],
+  style: WireVisualStyle,
+): SolderlessJumper {
+  const y = Math.max(start[1], end[1]) + SOLID_LIFT_M
+  const flat = (p: Vec3): Vec3 => [p[0], y, p[2]]
+  let pts: Vec3[] = [flat(start)]
+  if (style === 'bent') {
+    for (const t of [...bends.map(flat), flat(end)]) {
+      const prev = pts[pts.length - 1]!
+      if (Math.abs(t[0] - prev[0]) > 1e-4 && Math.abs(t[2] - prev[2]) > 1e-4) {
+        pts.push([t[0], y, prev[2]])
+      }
+      pts.push(t)
+    }
+    pts = roundCorners(pts)
+  } else {
+    pts.push(flat(end))
+  }
+  return {
+    points: pts,
+    legs: [
+      { top: flat(start), bottom: start },
+      { top: flat(end), bottom: end },
+    ],
+  }
+}
+
+function roundCorners(pts: Vec3[]): Vec3[] {
+  const out: Vec3[] = [pts[0]!]
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1]!
+    const b = pts[i]!
+    const c = pts[i + 1]!
+    const la = Math.hypot(b[0] - a[0], b[2] - a[2])
+    const lc = Math.hypot(c[0] - b[0], c[2] - b[2])
+    const r = Math.min(CORNER_R_M, la / 2, lc / 2)
+    if (r < 1e-5) {
+      out.push(b)
+      continue
+    }
+    const p0: Vec3 = [b[0] + ((a[0] - b[0]) / la) * r, b[1], b[2] + ((a[2] - b[2]) / la) * r]
+    const p2: Vec3 = [b[0] + ((c[0] - b[0]) / lc) * r, b[1], b[2] + ((c[2] - b[2]) / lc) * r]
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const u = 1 - t
+      out.push([
+        u * u * p0[0] + 2 * u * t * b[0] + t * t * p2[0],
+        b[1],
+        u * u * p0[2] + 2 * u * t * b[2] + t * t * p2[2],
+      ])
+    }
+  }
+  out.push(pts[pts.length - 1]!)
+  return out
+}
+
 export interface WireBatchItem {
   readonly id: string
   readonly start: Vec3
@@ -316,22 +390,14 @@ export function createWireBatch(options: WireBatchOptions): Group {
   const pinWires: string[] = []
   const holeMats: Matrix4[] = []
   const holeWires: string[] = []
+  const legMats: Matrix4[] = []
+  const legWires: string[] = []
   const outlineMats: Matrix4[] = []
   const outlineGroup = new Group()
   outlineGroup.name = 'cirku-wire-outlines'
   let indexTotal = 0
 
-  for (const wire of options.wires) {
-    const { points, endA, endB } = buildJumperPath(
-      wire.start,
-      wire.end,
-      wire.bends3d,
-      wire.style,
-      wire.endA,
-      wire.endB,
-    )
-    const tube = buildTube(points, wire.style, WIRE_RADIUS_M, low)
-    if (!tube) continue
+  const addCable = (tube: BufferGeometry, wire: WireBatchItem) => {
     const color = new Color(wire.color)
     const count = tube.getAttribute('position').count
     const colors = new Float32Array(count * 3)
@@ -344,6 +410,49 @@ export function createWireBatch(options: WireBatchOptions): Group {
     tubes.push(tube)
     indexTotal += tube.index?.count ?? 0
     ranges.push({ wireId: wire.id, endIndex: indexTotal })
+  }
+  const addHalo = (pts: readonly Vec3[], style: WireVisualStyle) => {
+    const halo = buildTube(pts, style, WIRE_RADIUS_M + 0.0004, low)
+    if (!halo) return
+    const mesh = new Mesh(
+      halo,
+      new MeshBasicMaterial({ color: WIRE_OUTLINE_COLOR, side: BackSide }),
+    )
+    mesh.raycast = NOOP_RAYCAST
+    outlineGroup.add(mesh)
+  }
+
+  for (const wire of options.wires) {
+    if (wire.style === 'straight' || wire.style === 'bent') {
+      const jumper = buildSolderlessPath(wire.start, wire.end, wire.bends3d, wire.style)
+      const tube = buildTube(jumper.points, 'straight', WIRE_RADIUS_M, low)
+      if (!tube) continue
+      addCable(tube, wire)
+      for (const leg of jumper.legs) {
+        const len = leg.top[1] - leg.bottom[1] + WIRE_RADIUS_M
+        legMats.push(
+          new Matrix4().compose(
+            new Vector3(leg.bottom[0], leg.bottom[1] + len / 2, leg.bottom[2]),
+            new Quaternion(),
+            new Vector3(1, len, 1),
+          ),
+        )
+        legWires.push(wire.id)
+      }
+      if (options.outlinedIds.has(wire.id)) addHalo(jumper.points, 'straight')
+      continue
+    }
+    const { points, endA, endB } = buildJumperPath(
+      wire.start,
+      wire.end,
+      wire.bends3d,
+      wire.style,
+      wire.endA,
+      wire.endB,
+    )
+    const tube = buildTube(points, wire.style, WIRE_RADIUS_M, low)
+    if (!tube) continue
+    addCable(tube, wire)
 
     for (const end of [endA, endB]) {
       const housing = endMatrix(end, HOUSING_LEN_M / 2)
@@ -359,17 +468,7 @@ export function createWireBatch(options: WireBatchOptions): Group {
       }
     }
 
-    if (options.outlinedIds.has(wire.id)) {
-      const halo = buildTube(points, wire.style, WIRE_RADIUS_M + 0.0004, low)
-      if (halo) {
-        const mesh = new Mesh(
-          halo,
-          new MeshBasicMaterial({ color: WIRE_OUTLINE_COLOR, side: BackSide }),
-        )
-        mesh.raycast = NOOP_RAYCAST
-        outlineGroup.add(mesh)
-      }
-    }
+    if (options.outlinedIds.has(wire.id)) addHalo(points, wire.style)
   }
 
   if (tubes.length > 0) {
@@ -446,6 +545,16 @@ export function createWireBatch(options: WireBatchOptions): Group {
     holes.castShadow = false
     holes.userData.instanceWireIds = holeWires
     group.add(holes)
+  }
+
+  if (legMats.length > 0) {
+    const legs = instanced(
+      new CylinderGeometry(LEG_RADIUS_M, LEG_RADIUS_M, 1, low ? 4 : 8),
+      new MeshStandardMaterial({ color: '#d4d4d8', roughness: 0.3, metalness: 0.9 }),
+      legMats,
+    )
+    legs.userData.instanceWireIds = legWires
+    group.add(legs)
   }
 
   if (outlineGroup.children.length > 0) group.add(outlineGroup)

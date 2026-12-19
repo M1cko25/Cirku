@@ -32,6 +32,25 @@ wire is a plain 1.9 mm tube with no ends.
   colours (red, black, yellow, green, blue, white, orange, purple, grey, brown) instead of all
   orange, with red/black picked first for 5V/3.3V and GND pins.
 
+## Straight and bent wires: solderless jumpers (added 2026-12-19, approved by Mico 2026-12-19)
+Mico asked for the pre-formed solderless breadboard jumpers (reference photo: solid coloured wire with
+bare legs bent down at 90°) when a wire's style is **Straight** or **Bent**. **Curved** wires keep the
+Dupont look above.
+- **Cable:** solid-core wire, about 1.3 mm, in the wire's colour, with a slight gloss. It lies flat,
+  1 mm above the surface it crosses (the breadboard top), with no sag.
+- **Legs:** at each end the insulation stops and a bare silver leg (0.6 mm round) bends 90° straight
+  down into the hole. About 1.5 mm of bare leg shows above the hole, like real kits. No housings.
+- **Straight:** one straight run between the two holes.
+- **Bent:** flat runs that turn at right angles (L or Z shape), following the bend points you add;
+  the corners are tight, slightly rounded bends, still flat.
+- **Different heights:** if the ends are at different heights (breadboard to an Uno header), the
+  flat part stays at the higher end plus 1 mm and the leg at the lower end is longer, dropping
+  straight down.
+- **Ends:** always a bare leg, so the Male/Female switch in the inspector is hidden for straight and
+  bent wires. Changing a wire to Curved brings the Dupont ends back (male/female as before).
+- **Colours, selection, 2D view and Low graphics:** as above (selected outline; the 2D view shows a
+  short silver tip instead of a dark end; Low graphics uses fewer sides).
+
 ## Other views
 - **Breadboard (2D) view:** wires get small dark rectangles at the ends to match.
 - **Low graphics (3.10):** housings are simple boxes and the pin a thin box; the cable keeps 6
