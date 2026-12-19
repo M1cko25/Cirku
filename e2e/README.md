@@ -7,7 +7,7 @@ This folder is **not** an npm workspace: it installs on its own, and CI does it.
 ## In CI (nothing to do)
 
 `.github/workflows/ci.yml` job `e2e` installs `tauri-driver` (and `msedgedriver` on Windows, or
-`webkit2gtk-driver` + `xvfb` on Linux) **on the runner only**, builds the app and runs the specs.
+`webkitgtk-webdriver (webkit2gtk-driver on older Ubuntu)` + `xvfb` on Linux) **on the runner only**, builds the app and runs the specs.
 
 ## Locally (optional, installs tools on your PC: only if you want to)
 
@@ -16,7 +16,7 @@ This folder is **not** an npm workspace: it installs on its own, and CI does it.
 3. Windows: the WebView2 driver must match your Edge version. Install the helper
    `cargo install --git https://github.com/chippers/msedgedriver-tool`, run `msedgedriver-tool`
    (downloads `msedgedriver.exe` into the current folder) and set `EDGE_DRIVER` to its path.
-   Linux: `sudo apt install webkit2gtk-driver xvfb`, then run with `xvfb-run`.
+   Linux: `sudo apt install webkitgtk-webdriver (webkit2gtk-driver on older Ubuntu) xvfb`, then run with `xvfb-run`.
 4. `cd e2e && npm install && npm test`.
 
 `CIRKU_APP` points the tests at another binary; `TAURI_DRIVER` at another `tauri-driver`.
