@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { Pause, Play, Redo2, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
+import { Pause, Play, Redo2, Settings, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import AccountButton from '@/components/account/AccountButton.vue'
 import HelpMenu from '@/components/layout/HelpMenu.vue'
@@ -326,6 +326,18 @@ watch(
         class="h-4 w-px bg-cirku-border"
         aria-hidden="true"
       />
+
+      <button
+        type="button"
+        aria-label="Settings"
+        title="Settings (Ctrl+,)"
+        data-testid="top-bar-settings"
+        class="inline-flex h-7.5 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-cirku-text transition-colors hover:bg-cirku-subtle"
+        @click="editorStore.setSettingsOpen(true)"
+      >
+        <Settings class="size-3.5" />
+        Settings
+      </button>
 
       <HelpMenu />
 

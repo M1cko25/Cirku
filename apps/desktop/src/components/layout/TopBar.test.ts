@@ -24,6 +24,13 @@ describe('TopBar', () => {
     setActivePinia(createPinia())
   })
 
+  it('opens Settings from the top-bar Settings button', async () => {
+    const editor = useEditorStore()
+    const wrapper = mountTopBar()
+    await wrapper.get('[data-testid="top-bar-settings"]').trigger('click')
+    expect(editor.settingsOpen).toBe(true)
+  })
+
   it('renders the File menu trigger and renames the project inline on Enter / cancels on Esc', async () => {
     const store = useProjectStore()
     const wrapper = mountTopBar()
