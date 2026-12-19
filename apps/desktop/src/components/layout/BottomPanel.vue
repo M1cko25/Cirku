@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import {
   AlertCircle,
@@ -8,7 +9,6 @@ import {
   ChevronUp,
   Code2,
   FileCode2,
-  Loader2,
   MoreHorizontal,
   Wrench,
 } from '@lucide/vue'
@@ -301,7 +301,7 @@ function onProblemClick(problem: EditorProblem) {
             class="inline-flex h-6.5 items-center gap-1.5 rounded-md border border-cirku-border bg-cirku-panel px-2.5 text-[11px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-50"
             @click="void runCompile()"
           >
-            <Loader2 v-if="compilerStore.isCompiling" class="size-3 animate-spin text-brand" />
+            <CirkuLoader v-if="compilerStore.isCompiling" :size="16" label="Compiling" />
             <Wrench v-else class="size-3 text-cirku-muted" />
             <span>Compile</span>
           </button>

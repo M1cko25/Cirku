@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed, watch } from 'vue'
 import {
   Check,
@@ -182,7 +183,7 @@ async function onRemove(coreId: BoardCoreId) {
           >
             <div class="flex items-center justify-between text-xs text-cirku-text">
               <span class="flex items-center gap-1.5 font-medium">
-                <Loader2 class="size-3.5 animate-spin text-brand" />
+                <CirkuLoader :size="24" label="Downloading" />
                 {{ compilerStore.toolchainProgress.message }}
               </span>
               <span class="font-mono text-[11px] text-cirku-muted">

@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 # Project State
 
@@ -11,6 +11,8 @@ updated: 2026-12-18
 
 ## Last session
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk B: 7.9 behaviour scripts live + 7.12 wiring polish (partly)**, ADR-071, branch `phase-7/wiring-scripts`. Scripts of custom parts run in the simulation in locked-down per-part-type workers (100 ms step limit, seeded, simulated clock, "Script stopped" badge), Part Builder always offers Script (Monaco + Test + pins table), `create_custom_part` takes a `script` that is test-run before save. Wiring: 12 px screen magnet, Alt = no snapping, green/amber snap chip with reason, flush pins sink 2 mm, one cached net solve per edit. Lint, typecheck and the touched tests pass (scriptHost runs the real worker source in Node threads); **not seen in the app, the blob worker in WebView2 is untried, full suite/builds for Andrei.** Not done in 7.12: 120 ms slide-in, female-header snapping. See [[Handoff Log]].
+
+2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk A: 7.10 splash, 7.11 logo loading, 7.13 Part Builder scroll/drag fields** (ADR-070, branch `phase-7/splash-loading-fields`; [[Phase 7 UI v1]] approved by Mico). Lint, typecheck and touched tests pass; **Rust (`commands/splash.rs`) not compiled, nothing seen in the app, full suite for Andrei.** Try-list in the 2026-12-19 [[Handoff Log]] entry. Chunk B (other worker): 7.9, 7.12.
 
 Before that:
 2026-12-18 — Claude (Sonnet 5.5), Orca worker "Joshua": **output parts audit** ([[Output Parts Audit 2026-12-18]], ADR-067), branch `fix/output-parts-audit`. LEDs behind transistors/relays light, RGB LED and L298N behaviours, parts with no board work, OLED/LCD no longer upside down, NeoPixel ring (Uno) and Adafruit_SSD1306 on ESP32/ESP8266 compile and run, gear-motor shaft/pump/buzzer have 3D feedback. **Still not working:** NeoPixel on Pico and ESP, PWM on ESP32/RP2040/Pi. Lint, typecheck and touched tests pass; **not seen in the app; Rust (`esp32_hal.rs`, `compile.rs`) not compiled; full suite, builds and `cargo test --lib esp32_hal` are for Andrei.**

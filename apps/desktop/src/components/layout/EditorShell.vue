@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import CirkuLoader from '@/components/brand/CirkuLoader.vue'
+import ProjectLoadingOverlay from '@/components/brand/ProjectLoadingOverlay.vue'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
-import { Loader2, PanelRightOpen } from '@lucide/vue'
+import { PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import SignInDialog from '@/components/account/SignInDialog.vue'
 import SignOutDialog from '@/components/account/SignOutDialog.vue'
@@ -227,8 +229,9 @@ watch(
         </template>
 
         <!-- Center: 3D viewport + collapsible bottom panel -->
-        <main class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <ViewportContainer />
+          <ProjectLoadingOverlay />
           <BottomPanel v-if="!editorStore.fullscreen" />
         </main>
 
@@ -293,7 +296,7 @@ watch(
         class="fixed right-4 bottom-9 z-40 w-64 rounded-lg border border-cirku-border bg-cirku-panel p-3 shadow-lg"
       >
         <div class="flex items-center gap-2 text-xs font-medium text-cirku-text">
-          <Loader2 class="size-3.5 shrink-0 animate-spin text-brand" />
+          <CirkuLoader :size="24" label="Setting up the compiler" />
           <span class="truncate">{{ compilerStore.toolchainProgress.message }}</span>
         </div>
         <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-cirku-subtle">

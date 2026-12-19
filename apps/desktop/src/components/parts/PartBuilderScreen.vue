@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   AlertCircle,
   Box,
@@ -24,6 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useNumberScrub } from '@/composables/useNumberScrub'
 import { pickCirkuPartFile, pickGlbFile, pickSpecFile } from '@/services/customPartsService'
 import { BUILDER_CATEGORIES, BUILDER_PIN_TYPES } from '@/services/partBuilderService'
 import { listLibraryParts } from '@/services/partsCatalog'
@@ -32,6 +33,27 @@ import type { Vec3 } from '@/types/customParts'
 
 const platform = usePlatform()
 const builder = usePartBuilderStore()
+
+const dialogRef = ref<HTMLElement | null>(null)
+/** Feature outlined in the preview while one of its numbers is scrolled or dragged. */
+const highlightId = ref<string | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+
+useNumberScrub(dialogRef, {
+  onGestureStart(input) {
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightId.value = input.closest<HTMLElement>('[data-feature-id]')?.dataset.featureId ?? null
+    builder.beginGesture()
+  },
+  onGestureEnd() {
+    builder.endGesture()
+    if (highlightTimer) clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => (highlightId.value = null), 600)
+  },
+})
+onBeforeUnmount(() => {
+  if (highlightTimer) clearTimeout(highlightTimer)
+})
 
 const viewportRef = ref<InstanceType<typeof PartBuilderViewport> | null>(null)
 const pinsTableRef = ref<HTMLElement | null>(null)
@@ -198,6 +220,18 @@ async function onSave() {
 }
 
 function onKeydown(ev: KeyboardEvent) {
+  const key = ev.key.toLowerCase()
+  if ((ev.ctrlKey || ev.metaKey) && (key === 'z' || key === 'y')) {
+    const t = ev.target as HTMLElement
+    const typing =
+      t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type === 'text')
+    if (!typing) {
+      ev.preventDefault()
+      if (key === 'y' || ev.shiftKey) builder.redo()
+      else builder.undo()
+      return
+    }
+  }
   if (ev.key === 'Escape' && builder.placingPinId) {
     builder.startPlacingPin(null)
     ev.stopPropagation()
@@ -215,8 +249,10 @@ watch(
 <template>
   <div
     v-if="builder.isOpen && d"
+    ref="dialogRef"
     role="dialog"
     aria-label="Part builder"
+    data-scrub-root
     class="fixed inset-0 z-50 flex flex-col bg-cirku-app text-cirku-text"
     @keydown="onKeydown"
   >
@@ -504,6 +540,7 @@ watch(
             <div
               v-for="(f, i) in d.spec.features"
               :key="i"
+              :data-feature-id="f.id"
               class="space-y-1.5 rounded-md border border-cirku-border bg-cirku-subtle/40 p-2"
             >
               <div class="flex items-center gap-1.5">
@@ -1007,6 +1044,7 @@ watch(
           :glb-bytes="builder.previewGlb"
           :pins="previewPins"
           :selected-pin-id="builder.selectedPinId"
+          :highlight-id="highlightId"
           :pick-mode="d.modelSource === 'glb' && builder.placingPinId ? 'place' : 'none'"
           @model-pick="onModelPick"
           @pin-click="onPinClick"
@@ -1061,3 +1099,11 @@ watch(
     </footer>
   </div>
 </template>
+
+<style>
+/* Number fields: drag the label sideways to change the value (useNumberScrub). */
+[data-scrub-root] label:has(> input[type='number']) > span:first-child {
+  cursor: ew-resize;
+  user-select: none;
+}
+</style>
