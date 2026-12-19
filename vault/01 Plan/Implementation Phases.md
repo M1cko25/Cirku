@@ -25,7 +25,7 @@ in parallel and the MVP lands roughly 40% sooner. Team size is still an [[Open Q
 | 5 | Networked IoT: Pico, ESP32 HAL, WiFi model, MQTT broker, dashboards, **Raspberry Pi script level** | 7–8 wks |
 | 6 | AI: Project API, built-in assistant, local MCP server | 4 wks |
 | 7 | MVP polish and desktop launch: templates, performance, tests, signed installers, updater | 3–4 wks |
-| 8 | Post-MVP: full Linux on Pi in QEMU, QEMU ESP32, USB serial, BLE/LoRa, web viewer, community | ongoing |
+| 8 | Post-MVP: **real-internet IoT bridge first**, then full Linux on Pi in QEMU, QEMU ESP32, USB serial, BLE/LoRa, web viewer, community | ongoing |
 
 Compared with the web-first plan (before 2026-12-15): the cloud compile service is gone, compiling moves
 into Phase 2, Pi script level joins Phase 5, and Phase 7 ships installers instead of a website. The MVP
@@ -226,12 +226,24 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
  with outside testers who install from the download page on Windows and macOS.
 
 ## Phase 8 — After MVP (order to be decided)
+**First in Phase 8: Real-internet IoT bridge** (added by Mico 2026-12-19, "yup, put it in phase 8"; ADR-077). Users test the code of their own website, app or backend against hardware simulated in Cirku, before buying anything. Builds on the Phase 5 network model, MQTT broker, HTTP mock and packet inspector (5.3–5.5, 5.10), so it is an outbound bridge plus sensor controls, not a rebuild. Example: a plant monitor (ESP32 + soil moisture sensor + DHT22 + pump relay) posts readings to the user's API and turns the pump on when the user's app sends a command back.
+- [ ] 8.1 **"Real network" switch per project:** off by default (calls go to the built-in broker and HTTP mock as today). On: HTTP/HTTPS and MQTT calls from simulated ESP32 / ESP8266, Pico and Pi (`HTTPClient`, `WiFiClient`, PubSubClient-style MQTT, Python `requests`, `paho-mqtt`, sockets) go out to the real internet through a bridge in the Tauri (Rust) side; responses and incoming messages come back into the sim. Per-host choice possible (e.g. real for `myapp.com`, mock for the rest). Saved in the project; UI: describe for Mico's approval first (ADR-015).
+- [ ] 8.2 **Two-way data:** HTTP responses, MQTT subscriptions from a real broker (HiveMQ, Mosquitto, EMQX, AWS IoT, Adafruit IO; TLS and username/password, client certificates later) and polling/webhook-style commands reach the firmware, so the user's app can switch the pump. Covers the older "bridge to real MQTT brokers" idea. Needs TLS on the ESP32 HAL (today a known gap: no TLS); the bridge can do TLS on the sim's behalf so sketches using `WiFiClientSecure` work.
+- [ ] 8.3 **`localhost` support:** a simulated board can reach the user's own dev server on their PC (`http://localhost:3000`, `127.0.0.1`, a LAN address), shown in the firmware as a reachable host, so a website or app in development gets live readings.
+- [ ] 8.4 **Sensor value controls:** sliders on each sensor while running, and scripted curves saved in the project (e.g. soil drying over a day and jumping back after watering, temperature following a day/night curve, random noise, step events), with fast-forward so a day of readings can be sent in minutes. Builds on the Phase 3 environment fields and part inspectors.
+- [ ] 8.5 **Packet inspector shows real traffic:** each real request and response (method, URL, status, headers, body, timing) and each real MQTT publish/subscribe, marked "real" vs "mock"; copy as cURL; failed calls (DNS, timeout, TLS, refused) shown with the reason the firmware sees.
+- [ ] 8.6 **Safety:** the first time a project tries to reach the internet, a prompt names the hosts and asks Allow once / Always for this project / Block; an opened shared or template project never sends anything until the user allows it; rate limits per board (so a runaway `loop()` cannot flood someone's API); secrets (API keys, broker passwords) stored outside the shared `.cirku` file, in the OS keychain; nothing goes through a Cirku server.
+- [ ] 8.7 **Plant monitor example + tests:** a template that posts readings to a user-set URL and accepts pump commands, with a tiny sample server (Node) in the docs; tests against a local HTTP server and a local MQTT broker in CI (no real internet), and a determinism note (real network runs are marked non-deterministic in test runs).
+
+**Exit gate (bridge):** a plant monitor built in Cirku posts soil moisture and temperature to the user's local dev server and to a public MQTT broker; the user's web page shows the live values, its button turns the simulated pump on, the soil curve rises again, and every call shows in the packet inspector as "real".
+
+**Other Phase 8 items:**
 - **Custom chips (chip plugin slot)**, added by Mico 2026-12-18, ADR-068, research [[Custom Chip Support]]: a "chip backend" plugin interface so users add chips Cirku can't emulate (STM32, nRF52, SAMD, RISC-V) without changing Cirku. Backends: Renode (MIT) as a sidecar first, WASM emulator plugins in a worker, QEMU forks only out of process (GPL-2.0). Users bring their own compiler for those chips. **Prove it on one board first (STM32 Blue Pill)**: blink, a sensor over I2C, SPI display and serial at usable speed, before more boards. Not covered: Wi-Fi/BLE radios, timing-exact tricks, big scenes with many plugin boards. Effort (~5–7 person-weeks) and speed are Ken's estimates, not checked.
 - **Pi level 2, full Linux:** `qemu-system-aarch64` sidecar on the `virt` machine with a Cirku Debian image and `cirku-bridge` (gpio-sim, virtio-serial, virtio-net), serial console in the terminal, snapshots for fast start ([[Linux Board Simulation]] Tier 2, ADR-007). Images downloaded on demand.
 - ESP32 through Espressif QEMU as a sidecar (GPL check), WiFi via virtual network.
 - USB serial passthrough to real boards; flash a real board from Cirku.
 - Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
-- BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward; bridge to real MQTT brokers.
+- BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward (sensor curves start in 8.4).
 - Community part and model library; classroom features (assignments, auto-graded tests); Realtime collaboration; headless CI runner; STEP import; ngspice analog mode; WebGPU renderer; local AI models.
 
 ## Phase 9 — Cameras (ESP32-CAM, Raspberry Pi camera)
