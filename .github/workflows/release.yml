@@ -85,7 +85,7 @@ jobs:
         run: |
           {
             echo "### Installer sizes (${{ runner.os }})"
-            find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec du -m {} \; | sed 's/\t/ MB  /'
+            find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec du -m {} \; | awk -F'\t' '{ print "- " $2 ": " $1 " MB" }'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Attach to a draft release
         shell: bash
