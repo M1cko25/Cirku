@@ -14,9 +14,13 @@
  */
 
 import { createHash } from 'node:crypto'
+import { Zip, ZipDeflate } from 'fflate'
 import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
+  closeSync,
+  openSync,
+  writeSync,
   copyFileSync,
   cpSync,
   existsSync,
@@ -36,6 +40,7 @@ const TOOLCHAINS_JSON_PATH = join(DESKTOP_DIR, 'toolchains.json')
 const BINARIES_DIR = join(DESKTOP_DIR, 'src-tauri', 'binaries')
 const ARDUINO_DATA_DIR = join(DESKTOP_DIR, 'src-tauri', 'resources', 'arduino-data')
 const BUILD_DIR = join(DESKTOP_DIR, 'build')
+const BUNDLE_PACK_DIR = join(DESKTOP_DIR, 'src-tauri', 'resources', 'arduino-bundle')
 const BUNDLE_META_PATH = join(ARDUINO_DATA_DIR, 'cirku-bundle.json')
 const BLINK_FIXTURE_DIR = join(DESKTOP_DIR, 'fixtures', 'Blink')
 const REPO_DIR = resolve(DESKTOP_DIR, '..', '..')
@@ -266,6 +271,8 @@ async function prefetchArduino(config, triple) {
     { stdio: 'inherit' },
   )
 
+  packArduinoData()
+
   const hexPath = join(smokeOutDir, 'Blink.ino.hex')
   if (!existsSync(hexPath)) {
     throw new Error(`Smoke test did not produce expected Intel HEX at ${hexPath}`)
@@ -273,6 +280,45 @@ async function prefetchArduino(config, triple) {
   console.log(
     `[prefetch-toolchains] Smoke test passed! Produced ${hexPath} (${readFileSync(hexPath).length} bytes).`,
   )
+}
+
+/**
+ * Packs `arduino-data` into the single resource the installer ships (ADR-076):
+ * `resources/arduino-bundle/arduino-data.zip` + `cirku-bundle.json`. The app unpacks it on first
+ * launch (`commands/bundle_archive.rs`). Unix permission bits go into the zip so the compiler
+ * binaries stay executable. Keep the names in step with bundle_archive.rs.
+ */
+function packArduinoData() {
+  rmSync(BUNDLE_PACK_DIR, { recursive: true, force: true })
+  mkdirSync(BUNDLE_PACK_DIR, { recursive: true })
+  const zipPath = join(BUNDLE_PACK_DIR, 'arduino-data.zip')
+  const fd = openSync(zipPath, 'w')
+  const zip = new Zip((err, chunk) => {
+    if (err) throw err
+    writeSync(fd, chunk)
+  })
+  let files = 0
+  const walk = (dir, rel) => {
+    for (const name of readdirSync(dir).sort()) {
+      const abs = join(dir, name)
+      const relName = rel ? `${rel}/${name}` : name
+      const st = statSync(abs) // follows symlinks: the zip holds plain copies
+      if (st.isDirectory()) {
+        walk(abs, relName)
+      } else if (relName !== 'cirku-bundle.json') {
+        const entry = new ZipDeflate(relName, { level: 6, os: 3, attrs: (st.mode & 0o777) << 16 })
+        zip.add(entry)
+        entry.push(readFileSync(abs), true)
+        files++
+      }
+    }
+  }
+  walk(ARDUINO_DATA_DIR, '')
+  zip.end()
+  closeSync(fd)
+  copyFileSync(BUNDLE_META_PATH, join(BUNDLE_PACK_DIR, 'cirku-bundle.json'))
+  const mb = (statSync(zipPath).size / 1048576).toFixed(1)
+  console.log(`[prefetch-toolchains] Packed ${files} files into arduino-data.zip (${mb} MB).`)
 }
 
 function readJson(path) {

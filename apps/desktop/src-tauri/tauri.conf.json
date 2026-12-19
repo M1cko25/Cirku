@@ -34,7 +34,7 @@
     "targets": "all",
     "externalBin": ["binaries/arduino-cli"],
     "resources": {
-      "resources/arduino-data/": "arduino-data/",
+      "resources/arduino-bundle/": "arduino-bundle/",
       "resources/arduino-libraries/": "arduino-libraries/",
       "../../../packages/esp32-hal/include/": "esp32-hal/include/",
       "../../../packages/esp32-hal/src/": "esp32-hal/src/"
@@ -46,6 +46,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/hooks.nsh"
+      }
+    },
     "category": "DeveloperTool",
     "shortDescription": "3D IoT simulator",
     "longDescription": "Build a whole IoT system (boards running real firmware, sensors, network, MQTT broker and dashboard) in a 3D scene before buying hardware.",

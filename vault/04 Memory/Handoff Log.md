@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 7 chunk E (install, e2e, release, site)
+- **Steps:** 7.8, 7.4, 7.6, 7.7 (all partly), ADR-076, branch `phase-7/release-install`.
+- **Changed:** `bundle_archive.rs` + `compile.rs` (zip unpack), `prefetch-toolchains.mjs` (packs the zip), `tauri.conf.json`, `tauri.release.conf.json`, `windows/hooks.nsh`, Cargo `updater` feature, `ci.yml` (AppImage, sizes, e2e job), `release.yml`, `e2e/`, `apps/site/`, [[Release Setup]].
+- **Left / for Andrei:** Rust not compiled or tested here; run `cargo test` for `bundle_archive`, a Windows `npm run build` (check the first-launch unpack and compile), and the CI run (e2e selectors are from source and untested; installer sizes appear in the run summary). Cargo.lock needs the updater crate added by the first build.
+- **Mico, try:** install a build, first launch shows "Setting up the Arduino compiler… %", compile Blink offline. Then follow [[Release Setup]] for keys and accounts.
+
 ## 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua" — Solderless jumpers (Straight / Bent)
 - **Steps:** [[Jumper Wires v1]] section "Straight and bent wires" (approved by Mico 2026-12-19). Branch `feat/solderless-wires`, ADR-073.
 - **Changed:** `wireGeometry.ts` (`buildSolderlessPath`, legs in `createWireBatch`), `WireInspector.vue` (Ends hidden unless Curved), `Breadboard2DView.vue` (silver tip), tests in `wireGeometry.test.ts` and new `WireInspector.test.ts`.

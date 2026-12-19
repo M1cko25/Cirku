@@ -41,6 +41,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init());
 
+    // Signed updates: only in release builds with `--features updater` (ADR-076).
+    #[cfg(all(feature = "updater", not(any(target_os = "android", target_os = "ios"))))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
     let app = builder
         .setup(|app| {
             // First thing: the splash, so a cold start never shows a blank window (ADR-070).

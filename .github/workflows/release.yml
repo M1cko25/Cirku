@@ -1,0 +1,98 @@
+name: Release
+
+# Builds installers for a version tag (v*) and attaches them to a DRAFT GitHub release.
+# Nothing is published automatically: a person reviews the draft and presses Publish.
+# Signing happens only when the secrets below exist; without them the build is unsigned and the
+# updater is left out. Setup steps for Mico: vault/05 Reports/Release Setup.md.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Release build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # Updater signing key (minisign, made with `tauri signer generate`). Empty = no updater.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # macOS Developer ID signing and notarization (read by Tauri when set).
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      # The updater PUBLIC key is not a secret: keep it in a repository variable.
+      UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - name: Linux system libraries for Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - name: Prefetch arduino-cli and AVR core
+        run: node apps/desktop/scripts/prefetch-toolchains.mjs
+      - name: Decide whether to sign updates
+        id: sign
+        shell: bash
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$UPDATER_PUBKEY" ]; then
+            echo "updater=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "updater=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No updater signing key or public key: building WITHOUT the updater."
+          fi
+          if [ -z "$APPLE_CERTIFICATE" ] && [ "$RUNNER_OS" = "macOS" ]; then
+            echo "::warning::No APPLE_CERTIFICATE: the macOS build is unsigned and not notarized."
+          fi
+      - name: Put the updater public key into the release config
+        if: steps.sign.outputs.updater == 'true'
+        shell: bash
+        run: node -e "const f='apps/desktop/src-tauri/tauri.release.conf.json',c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.plugins.updater.pubkey=process.env.UPDATER_PUBKEY;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+      - name: Build installers (signed updater)
+        if: steps.sign.outputs.updater == 'true'
+        run: npm run build -- --ci --config src-tauri/tauri.release.conf.json --features updater
+      - name: Build installers (unsigned, no updater)
+        if: steps.sign.outputs.updater != 'true'
+        run: npm run build -- --ci
+      - name: Windows code signing (SignPath)
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        # Placeholder (set repository variable SIGNPATH_ENABLED=true once ready): needs a SignPath Foundation project (vault/05 Reports/Release Setup.md). Wire the
+        # signpath/github-action-submit-signing-request step here once the project exists.
+        run: echo "SignPath project not configured yet"
+      - name: Installer sizes
+        shell: bash
+        run: |
+          {
+            echo "### Installer sizes (${{ runner.os }})"
+            find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec du -m {} \; | awk -F'\t' '{ print "- " $2 ": " $1 " MB" }'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach to a draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          case "$GITHUB_REF_TYPE" in tag) ;; *) echo "Not a tag run: skipping the release upload."; exit 0;; esac
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Cirku $tag" --notes "Draft: review, then publish."
+          find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.tar.gz' -o -name '*.zip' \) -print0 | xargs -0 -n1 gh release upload "$tag" --clobber

@@ -621,3 +621,13 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Feedback (7.5):** Help → Send feedback opens message / optional email / "Save a screenshot…"; it opens a prefilled GitHub issue (`FEEDBACK_ISSUE_URL`), plus "Email instead" when `FEEDBACK_EMAIL` is set (empty now). Nothing goes to a server of ours.
 - **Alternatives rejected:** Sentry SDK now (account + dependency); shipping templates as binary `.cirku` files (firmware would drift from the parts).
 - **Consequences:** the New project command (File menu, Ctrl+N) now opens a dialog (Blank or template). A Help button was added to the top bar because section F's "Help" had no menu yet.
+
+## ADR-076 — Install budget, e2e, release pipeline and site (chunk E of Phase 7)
+- **Date:** 2026-12-19 · **Status:** accepted (CI parts not run yet, Rust not compiled locally) · **Decided by:** Claude (Sonnet 5.5), Orca worker "Joshua", steps 7.4, 7.6, 7.7, 7.8
+- **Install budget (7.8):** `prefetch-toolchains.mjs` packs `arduino-data` into `resources/arduino-bundle/arduino-data.zip` (+ `cirku-bundle.json` beside it); `tauri.conf.json` bundles that folder instead of the loose files. `commands/bundle_archive.rs` unpacks it on first launch with progress (zip-slip safe, unix modes kept, meta copied last). Dev builds still use the loose folder. This removes the linuxdeploy crash, so the AppImage bundle is back in CI. Installer sizes are written to the CI run summary.
+- **e2e (7.4):** `e2e/` (WebdriverIO + tauri-driver), not an npm workspace; CI job `e2e` on Windows and Linux installs the drivers on the runner only. macOS stays a manual checklist.
+- **Release (7.6):** `release.yml` on `v*` tags builds draft releases. The updater is behind the cargo feature `updater` and `tauri.release.conf.json` (placeholder pubkey, filled from a repo variable), so dev and CI builds never need a key. The NSIS hook `windows/hooks.nsh` asks to remove `%LOCALAPPDATA%\Cirku` on uninstall (silent uninstalls keep it).
+- **Site (7.7):** `apps/site`, static Vite multi-page (landing with downloads per OS, docs, Phase 10 stub); not deployed.
+- **Alternatives rejected:** tar.zst (needs a new crate, zip is already used for Zig); e2e as a workspace (changes the root lockfile and installs heavy deps for everyone); updater always on (a bad pubkey would stop the app starting).
+- **Consequences:** first launch unpacks one zip instead of copying files; the CI Linux build gets slower by the AppImage step.
+
