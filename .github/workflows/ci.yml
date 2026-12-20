@@ -152,8 +152,14 @@ jobs:
         run: |
           Write-Host "== msedgedriver log (last 120 lines)"
           if (Test-Path msedgedriver.log) { Get-Content msedgedriver.log -Tail 120 }
-          Write-Host "== Start the app with a fixed debugging port"
+          Write-Host "== Edge / WebView2 policies"
+          reg query "HKLM\SOFTWARE\Policies\Microsoft\Edge" /s 2>$null
+          reg query "HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2" /s 2>$null
+          reg query "HKCU\SOFTWARE\Policies\Microsoft\Edge" /s 2>$null
+          Write-Host "== Start the app with a fixed debugging port and a fresh profile"
+          Get-Process cirku, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $env:WEBVIEW2_USER_DATA_FOLDER = "$env:RUNNER_TEMP\wv2-diag"
           $env:CIRKU_E2E = '1'
           $app = Start-Process -PassThru -FilePath apps/desktop/src-tauri/target/release/cirku.exe `
             -RedirectStandardError app-stderr.txt -RedirectStandardOutput app-stdout.txt
@@ -161,6 +167,9 @@ jobs:
           Write-Host "app exited: $($app.HasExited) code: $($app.ExitCode)"
           Get-Content app-stderr.txt, app-stdout.txt -ErrorAction SilentlyContinue | Select-Object -Last 60
           try { (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version).Content } catch { Write-Host "no DevTools on 9222: $_" }
-          Get-Process | Where-Object { $_.ProcessName -match 'cirku|msedgewebview2' } | Format-Table ProcessName, Id -AutoSize
-          Get-ChildItem -Recurse -Filter DevToolsActivePort "$env:LOCALAPPDATA" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          Write-Host "== WebView2 browser command lines"
+          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.CommandLine }
+          Write-Host "== diag profile"
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\wv2-diag" -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 30 | ForEach-Object { $_.FullName }
+          Get-ChildItem "$env:LOCALAPPDATA\io.github.m1cko25.cirku" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
           if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
