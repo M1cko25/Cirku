@@ -682,3 +682,11 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Date:** 2026-12-20 · **Status:** accepted · **Decided by:** Claude (Sonnet 5.5), building [[Real Network UI v1]] A–D (approved by Mico)
 - **Decision:** all switch, host and secret-name changes go through the user-only `set_real_network` from the UI; secret values go only to Rust (`realnet_secret_set`) and are never kept in a store, the project or logs (inputs are cleared after save). The first-time prompt is a Pinia queue (`stores/realNet.ts`) registered with `setRealNetPrompt`; one answer covers all hosts listed. Opening a shared or template project goes through `clearForeignRealNetwork` (switch off, `allowed` removed) and sets a banner flag. The status chip counts packet rows with `detail.real`.
 - **Consequences:** secret values cannot be read back (no keychain read command by design). The count and detected hosts are limited to the 5000 kept packet rows.
+
+## ADR-085 — Real boards over USB: arduino-cli for detect and upload, serialport for the monitor
+
+- **Date:** 2026-12-20 · **Status:** accepted (Mico approved [[Real Boards USB v1]])
+- **Context:** Phase 8 item "USB serial passthrough to real boards; flash a real board from Cirku". Cirku already ships arduino-cli as a sidecar with the AVR core bundled and the rp2040 core on first use.
+- **Decision:** port detection with `arduino-cli board list --format json` (gives the matching board, no libudev needed); upload with `arduino-cli compile --output-dir` then `arduino-cli upload --input-dir` (avrdude, UF2, esptool come with the cores). The real ESP32 build uses the official `esp32:esp32` core, downloaded on first use, separate from the HAL build the simulator runs. The Serial Monitor talks to real ports through the Rust `serialport` crate (default features off, so no libudev). Uploading and opening ports are user-only (hidden from MCP, rejected by the runner); the AI may read real serial only while the user has it open.
+- **Consequences:** a sketch can build in the simulator but fail on the real ESP32 (libraries not in the HAL); the UI says so. Ports are remembered per PC in local settings, never in `.cirku` files. Hardware-in-the-loop (real pins mirrored into the scene) is a later step.
+

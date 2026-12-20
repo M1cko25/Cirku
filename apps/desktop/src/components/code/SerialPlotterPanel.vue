@@ -3,11 +3,18 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Ban, Pause, Play } from '@lucide/vue'
 import { formatSimTime } from '@/services/serialBuffer'
 import { SerialPlotterBuffer, type PlotterSnapshot } from '@/services/serialPlotter'
+import SerialSourceSelect from '@/components/hardware/SerialSourceSelect.vue'
 import { useCompilerStore } from '@/stores/compiler'
+import { useHardwareStore } from '@/stores/hardware'
 import { useSimulationStore } from '@/stores/simulation'
 
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
+const hw = useHardwareStore()
+
+/** The plotter follows the Serial Monitor's source (Real Boards USB v1, section C). */
+const isReal = computed(() => hw.serialSource.kind === 'real')
+const REAL_KEY = 'real-port'
 
 const paused = ref(false)
 const revision = ref(0)
@@ -25,8 +32,14 @@ function getBuffer(boardId: string): SerialPlotterBuffer {
 }
 
 let unsubSerial: (() => void) | null = null
+let unsubReal: (() => void) | null = null
 
 onMounted(() => {
+  hw.retainSerial()
+  unsubReal = hw.onRealLine((line) => {
+    if (paused.value) return
+    if (getBuffer(REAL_KEY).pushLine(line.text, line.timeNs)) revision.value++
+  })
   // Seed buffer from any already-emitted serial lines for the active board
   if (activeBoard.value) {
     const existing = simStore.serialLinesByBoardId[activeBoard.value.id] ?? []
@@ -46,9 +59,21 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  hw.releaseSerial()
+  unsubReal?.()
+  unsubReal = null
   unsubSerial?.()
   unsubSerial = null
 })
+
+// A new real source starts a fresh plot.
+watch(
+  () => hw.realPort,
+  () => {
+    buffersByBoard.delete(REAL_KEY)
+    revision.value++
+  },
+)
 
 watch(
   () => simStore.status,
@@ -62,6 +87,7 @@ watch(
 
 const snapshot = computed<PlotterSnapshot>(() => {
   void revision.value
+  if (isReal.value) return getBuffer(REAL_KEY).getSnapshot()
   const board = activeBoard.value
   if (!board) {
     return { series: [], samples: [], minVal: 0, maxVal: 100, minTimeMs: 0, maxTimeMs: 1000 }
@@ -108,6 +134,11 @@ const seriesPaths = computed(() => {
 })
 
 function clearPlot() {
+  if (isReal.value) {
+    getBuffer(REAL_KEY).clear()
+    revision.value++
+    return
+  }
   if (!activeBoard.value) return
   getBuffer(activeBoard.value.id).clear()
   revision.value++
@@ -121,8 +152,14 @@ function clearPlot() {
       class="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-cirku-border px-3"
     >
       <div class="flex min-w-0 items-center gap-3 overflow-x-auto text-xs">
-        <span class="shrink-0 font-medium text-cirku-text">
-          Plotter{{ activeBoard ? ` · ${activeBoard.name}` : '' }}
+        <span class="shrink-0 font-medium text-cirku-text"> Plotter </span>
+        <SerialSourceSelect :include-pis="false" />
+        <span
+          v-if="isReal"
+          data-testid="real-board-badge"
+          class="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700"
+        >
+          Real board
         </span>
         <div v-if="seriesPaths.length > 0" class="flex items-center gap-2.5">
           <span

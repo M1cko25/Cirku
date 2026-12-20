@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Pause, Play, Redo2, Settings, Share2, Square, StepForward, Undo2 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import AccountButton from '@/components/account/AccountButton.vue'
+import UploadToBoardButton from '@/components/hardware/UploadToBoardButton.vue'
 import HelpMenu from '@/components/layout/HelpMenu.vue'
 import FileMenu from '@/components/layout/FileMenu.vue'
 import { Button } from '@/components/ui/button'
@@ -233,6 +234,9 @@ watch(
           </TooltipTrigger>
           <TooltipContent side="bottom">Step one time slice (1 ms)</TooltipContent>
         </Tooltip>
+
+        <!-- Flash the real board (Real Boards USB v1, section A) -->
+        <UploadToBoardButton />
 
         <!-- Sim clock + speed selector -->
         <div

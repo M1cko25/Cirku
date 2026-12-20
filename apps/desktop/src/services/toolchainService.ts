@@ -77,16 +77,17 @@ export function isOnDemandBoardCore(coreId: BoardCoreId): boolean {
 }
 
 /**
- * Whether Settings → Compilers lists this entry. The arduino-cli ESP32 core is no longer used
- * (ESP32 builds with Zig), so it only shows while installed, to let people remove it.
+ * Whether Settings → Compilers lists this entry. The simulator builds ESP32 with Zig; the
+ * arduino-cli ESP32 core is only for uploading to a real ESP32 (ADR-085) and is downloaded on
+ * the first such upload, so it only shows once installed.
  */
 export function isListedInSettings(core: Pick<InstalledCoreInfo, 'id' | 'installed'>): boolean {
   return core.id !== 'esp32:esp32' || core.installed
 }
 
-/** Zig is pinned and the old ESP32 core is unused, so neither offers Update (only Remove). */
+/** Zig is pinned, so it offers no Update (only Remove). */
 export function canUpdate(coreId: BoardCoreId): boolean {
-  return coreId !== 'cirku:zig' && coreId !== 'esp32:esp32'
+  return coreId !== 'cirku:zig'
 }
 
 const CORE_NOT_INSTALLED = /^CORE_NOT_INSTALLED:([a-z0-9]+:[a-z0-9]+):\s*/

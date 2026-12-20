@@ -38,6 +38,7 @@ pub fn run() {
         .manage(commands::mcp::McpState::default())
         .manage(commands::splash::SplashState::default())
         .manage(commands::realnet::RealNetState::default())
+        .manage(commands::hardware::HardwareState::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -45,7 +46,10 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init());
 
     // Signed updates: only in release builds with `--features updater` (ADR-076).
-    #[cfg(all(feature = "updater", not(any(target_os = "android", target_os = "ios"))))]
+    #[cfg(all(
+        feature = "updater",
+        not(any(target_os = "android", target_os = "ios"))
+    ))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     let app = builder
@@ -68,7 +72,10 @@ pub fn run() {
             }
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             commands::mcp::start(app.handle());
-            #[cfg(all(feature = "updater", not(any(target_os = "android", target_os = "ios"))))]
+            #[cfg(all(
+                feature = "updater",
+                not(any(target_os = "android", target_os = "ios"))
+            ))]
             commands::updates::check_in_background(app.handle());
 
             let handle = app.handle().clone();
@@ -118,6 +125,12 @@ pub fn run() {
             commands::realnet::realnet_mqtt_subscribe,
             commands::realnet::realnet_mqtt_unsubscribe,
             commands::realnet::realnet_mqtt_close,
+            commands::hardware::hw_list_ports,
+            commands::hardware::hw_upload,
+            commands::hardware::hw_serial_open,
+            commands::hardware::hw_serial_write,
+            commands::hardware::hw_serial_reset,
+            commands::hardware::hw_serial_close,
         ])
         .build(context)
         .expect("error while building Cirku");
