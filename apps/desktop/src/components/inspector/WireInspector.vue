@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Trash2 } from '@lucide/vue'
-import type { Wire, WireEndType, WireStyle } from '@cirku/project-format'
+import type { Wire, WireBendCorner, WireEndType, WireStyle } from '@cirku/project-format'
 import { defaultWireEndType } from '@cirku/scene'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -77,6 +77,24 @@ const styleOptions: readonly { value: WireStyle; label: string }[] = [
   { value: 'straight', label: 'Straight' },
   { value: 'bent', label: 'Bent' },
 ]
+
+const currentCorner = computed<WireBendCorner>(() => props.wire.bendCorner ?? 'auto')
+
+/** Which way a Bent wire turns at each corner, as seen from the Top view (Wire Hop-overs v1). */
+const cornerOptions: readonly { value: WireBendCorner; label: string; title: string }[] = [
+  { value: 'auto', label: 'Auto', title: 'Turn the way that crosses the fewest other wires' },
+  { value: 'x', label: 'Across first', title: 'Go left or right first (Top view), then turn' },
+  { value: 'z', label: 'Along first', title: 'Go up or down first (Top view), then turn' },
+]
+
+function setCorner(corner: WireBendCorner) {
+  if (props.locked) return
+  if (currentCorner.value === corner) return
+  projectStore.run('update_wire', {
+    id: props.wire.id,
+    bendCorner: corner === 'auto' ? null : corner,
+  })
+}
 
 function setColor(hex: string) {
   if (props.locked) return
@@ -181,6 +199,39 @@ function deleteWire() {
         </button>
       </div>
     </section>
+
+    <!-- Bent wire corner (Wire Hop-overs v1) -->
+    <section v-if="currentStyle === 'bent'" class="space-y-2" data-testid="wire-corner">
+      <h4 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Corner</h4>
+      <div
+        class="grid grid-cols-3 gap-1 rounded-lg bg-cirku-subtle p-0.5"
+        role="radiogroup"
+        aria-label="Bent wire corner"
+      >
+        <button
+          v-for="opt in cornerOptions"
+          :key="opt.value"
+          type="button"
+          role="radio"
+          :aria-checked="currentCorner === opt.value"
+          :disabled="locked"
+          :title="opt.title"
+          :class="[
+            'h-7 rounded-md text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+            currentCorner === opt.value
+              ? 'bg-cirku-panel text-cirku-text shadow-xs'
+              : 'text-cirku-muted hover:text-cirku-text',
+          ]"
+          @click="setCorner(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </section>
+    <p v-if="currentStyle !== 'straight'" class="text-[11px] text-cirku-muted">
+      Double-click the wire to add a bend. Drag a round handle to move it. Click a handle and press
+      Delete (or right-click it) to remove it.
+    </p>
 
     <!-- Jumper ends -->
     <section v-if="currentStyle === 'curved'" class="space-y-2" data-testid="wire-ends">

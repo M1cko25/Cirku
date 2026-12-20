@@ -346,3 +346,154 @@ export function wireEndMarkers2D(
   }
   return [place(start, first), place(end, prev)]
 }
+
+/** Radius of the little half-circle jump where a wire crosses an older one (Wire Hop-overs v1). */
+export const WIRE_HOP_RADIUS_MM = 1.6
+
+/**
+ * The wire as drawn by {@link buildRoundedWireSvgPath}, sampled into a polyline (millimetres):
+ * the gentle curve when there are no bends, otherwise straight runs with rounded corners.
+ */
+export function sampleWire2D(
+  start: Vec2Mm,
+  end: Vec2Mm,
+  bends: readonly (readonly [number, number])[],
+  cornerRadiusMm = 3.2,
+): Vec2Mm[] {
+  const pts: Vec2Mm[] = [start, ...bends.map(([x, y]) => ({ x: round2(x), y: round2(y) })), end]
+  const quad = (a: Vec2Mm, c: Vec2Mm, b: Vec2Mm, n: number): Vec2Mm[] => {
+    const out: Vec2Mm[] = []
+    for (let k = 1; k <= n; k++) {
+      const t = k / n
+      const u = 1 - t
+      out.push({
+        x: u * u * a.x + 2 * u * t * c.x + t * t * b.x,
+        y: u * u * a.y + 2 * u * t * c.y + t * t * b.y,
+      })
+    }
+    return out
+  }
+  if (pts.length === 2) {
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    const dist = Math.hypot(dx, dy)
+    if (dist < 1) return [start, end]
+    const bendOffset = Math.min(8, dist * 0.12)
+    const mid = {
+      x: round2((start.x + end.x) / 2 - (dy / dist) * bendOffset * 0.35),
+      y: round2((start.y + end.y) / 2 + (dx / dist) * bendOffset * 0.35),
+    }
+    return [start, ...quad(start, mid, end, 24)]
+  }
+  const out: Vec2Mm[] = [pts[0]!]
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1]!
+    const curr = pts[i]!
+    const next = pts[i + 1]!
+    const v1x = prev.x - curr.x
+    const v1y = prev.y - curr.y
+    const v2x = next.x - curr.x
+    const v2y = next.y - curr.y
+    const len1 = Math.hypot(v1x, v1y)
+    const len2 = Math.hypot(v2x, v2y)
+    if (len1 < 0.2 || len2 < 0.2) {
+      out.push(curr)
+      continue
+    }
+    const r = Math.min(cornerRadiusMm, len1 * 0.45, len2 * 0.45)
+    const p1 = { x: round2(curr.x + (v1x / len1) * r), y: round2(curr.y + (v1y / len1) * r) }
+    const p2 = { x: round2(curr.x + (v2x / len2) * r), y: round2(curr.y + (v2y / len2) * r) }
+    out.push(p1, ...quad(p1, curr, p2, 6))
+  }
+  out.push(pts[pts.length - 1]!)
+  return out
+}
+
+function crossing2D(a: Vec2Mm, b: Vec2Mm, c: Vec2Mm, d: Vec2Mm): number | null {
+  const rx = b.x - a.x
+  const ry = b.y - a.y
+  const qx = d.x - c.x
+  const qy = d.y - c.y
+  const den = rx * qy - ry * qx
+  if (Math.abs(den) < 1e-3 * Math.hypot(rx, ry) * Math.hypot(qx, qy)) return null
+  const wx = c.x - a.x
+  const wy = c.y - a.y
+  const t = (wx * qy - wy * qx) / den
+  const u = (wx * ry - wy * rx) / den
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null
+  return t
+}
+
+/**
+ * SVG paths for every wire in project order. Where a wire crosses an older one it jumps over it
+ * with a small half circle, so you can tell the two apart (Wire Hop-overs v1). Wires without a
+ * crossing keep the exact path of {@link buildRoundedWireSvgPath}.
+ */
+export function buildWireSvgPathsWithHops(
+  wires: readonly {
+    start: Vec2Mm
+    end: Vec2Mm
+    bends: readonly (readonly [number, number])[]
+  }[],
+  hopRadiusMm = WIRE_HOP_RADIUS_MM,
+): string[] {
+  const polys: Vec2Mm[][] = []
+  return wires.map((w) => {
+    const poly = sampleWire2D(w.start, w.end, w.bends)
+    const cum = [0]
+    for (let i = 1; i < poly.length; i++) {
+      cum.push(cum[i - 1]! + Math.hypot(poly[i]!.x - poly[i - 1]!.x, poly[i]!.y - poly[i - 1]!.y))
+    }
+    const total = cum[cum.length - 1]!
+    const hits: number[] = []
+    for (let i = 1; i < poly.length; i++) {
+      for (const other of polys) {
+        for (let j = 1; j < other.length; j++) {
+          const t = crossing2D(poly[i - 1]!, poly[i]!, other[j - 1]!, other[j]!)
+          if (t !== null) hits.push(cum[i - 1]! + t * (cum[i]! - cum[i - 1]!))
+        }
+      }
+    }
+    polys.push(poly)
+    const spans: { lo: number; hi: number }[] = []
+    for (const s of hits.sort((a, b) => a - b)) {
+      const lo = s - hopRadiusMm
+      const hi = s + hopRadiusMm
+      // Too close to a pin to jump (this also skips two wires meeting at a shared pin).
+      if (lo < 0.5 || hi > total - 0.5) continue
+      const last = spans[spans.length - 1]
+      if (last && lo <= last.hi) last.hi = hi
+      else spans.push({ lo, hi })
+    }
+    if (spans.length === 0) return buildRoundedWireSvgPath(w.start, w.end, w.bends)
+
+    const at = (s: number): Vec2Mm => {
+      let i = 1
+      while (i < cum.length - 1 && cum[i]! < s) i++
+      const len = cum[i]! - cum[i - 1]!
+      const t = len < 1e-9 ? 0 : (s - cum[i - 1]!) / len
+      return {
+        x: round2(poly[i - 1]!.x + (poly[i]!.x - poly[i - 1]!.x) * t),
+        y: round2(poly[i - 1]!.y + (poly[i]!.y - poly[i - 1]!.y) * t),
+      }
+    }
+    let d = `M ${poly[0]!.x} ${poly[0]!.y}`
+    let k = 1
+    for (const sp of spans) {
+      while (k < poly.length && cum[k]! <= sp.lo) {
+        d += ` L ${round2(poly[k]!.x)} ${round2(poly[k]!.y)}`
+        k++
+      }
+      const a = at(sp.lo)
+      const b = at(sp.hi)
+      const r = round2(Math.hypot(b.x - a.x, b.y - a.y) / 2)
+      // Bulge towards the top of the screen (or the left on a vertical run).
+      const dx = b.x - a.x
+      const sweep = Math.abs(dx) > 1e-6 ? (dx > 0 ? 1 : 0) : b.y > a.y ? 1 : 0
+      d += ` L ${a.x} ${a.y} A ${r} ${r} 0 0 ${sweep} ${b.x} ${b.y}`
+      while (k < poly.length && cum[k]! < sp.hi) k++
+    }
+    for (; k < poly.length; k++) d += ` L ${round2(poly[k]!.x)} ${round2(poly[k]!.y)}`
+    return d
+  })
+}

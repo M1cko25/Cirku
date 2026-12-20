@@ -27,11 +27,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { isBreadboardPartId, isSocketPin } from './breadboardSnap'
 import type { Intersection } from 'three'
 import type { Vec3, WireVisualStyle } from './camera'
+import { layoutWires, SOLID_LIFT_M, WIRE_RADIUS_M, type WireBendCorner } from './wireLayout'
 
 const NOOP_RAYCAST = () => {}
 
-/** Nominal jumper cable radius in metres (0.65 mm radius = ~1.3 mm cable, Jumper Wires v1). */
-export const WIRE_RADIUS_M = 0.00065
+export { WIRE_RADIUS_M }
 /** Orange used for the selected / hovered wire outline (same as part outlines). */
 export const WIRE_OUTLINE_COLOR = '#e0501f'
 
@@ -224,7 +224,6 @@ export function buildJumperPath(
   return { points: [endA.back, stubA, ...interior, stubB, endB.back], endA, endB }
 }
 
-const SOLID_LIFT_M = 0.0015
 const LEG_RADIUS_M = 0.0003
 const CORNER_R_M = 0.002
 
@@ -256,7 +255,7 @@ export function buildSolderlessPath(
       }
       pts.push(t)
     }
-    pts = roundCorners(pts)
+    pts = roundWireCorners(pts)
   } else {
     pts.push(flat(end))
   }
@@ -269,7 +268,8 @@ export function buildSolderlessPath(
   }
 }
 
-function roundCorners(pts: Vec3[]): Vec3[] {
+/** Round the right-angle corners of a flat polyline (2 mm radius). */
+export function roundWireCorners(pts: Vec3[]): Vec3[] {
   const out: Vec3[] = [pts[0]!]
   for (let i = 1; i < pts.length - 1; i++) {
     const a = pts[i - 1]!
@@ -306,6 +306,8 @@ export interface WireBatchItem {
   readonly style: WireVisualStyle
   readonly endA: WireEndType
   readonly endB: WireEndType
+  /** Bent wires only; absent = auto (Wire Hop-overs v1). */
+  readonly bendCorner?: WireBendCorner
 }
 
 export interface WireBatchOptions {
@@ -334,7 +336,7 @@ function buildTube(points: readonly Vec3[], style: WireVisualStyle, radius: numb
   }
   const path = new CurvePath<Vector3>()
   for (let i = 1; i < vecs.length; i++) path.add(new LineCurve3(vecs[i - 1]!, vecs[i]!))
-  const segs = Math.min(48, Math.max(8, vecs.length * 6))
+  const segs = Math.min(160, Math.max(8, vecs.length * 4))
   return new TubeGeometry(path, low ? Math.ceil(segs / 2) : segs, radius, sides, false)
 }
 
@@ -419,13 +421,15 @@ export function createWireBatch(options: WireBatchOptions): Group {
     outlineGroup.add(mesh)
   }
 
+  const layout = layoutWires(options.wires)
   for (const wire of options.wires) {
-    if (wire.style === 'straight' || wire.style === 'bent') {
-      const jumper = buildSolderlessPath(wire.start, wire.end, wire.bends3d, wire.style)
-      const tube = buildTube(jumper.points, 'straight', WIRE_RADIUS_M, low)
+    const laid = layout.get(wire.id)
+    if (!laid) continue
+    if (laid.kind === 'solderless') {
+      const tube = buildTube(laid.points, 'straight', WIRE_RADIUS_M, low)
       if (!tube) continue
       addCable(tube, wire)
-      for (const leg of jumper.legs) {
+      for (const leg of laid.legs) {
         const len = leg.top[1] - leg.bottom[1] + WIRE_RADIUS_M
         legMats.push(
           new Matrix4().compose(
@@ -436,17 +440,10 @@ export function createWireBatch(options: WireBatchOptions): Group {
         )
         legWires.push(wire.id)
       }
-      if (options.outlinedIds.has(wire.id)) addHalo(jumper.points, 'straight')
+      if (options.outlinedIds.has(wire.id)) addHalo(laid.points, 'straight')
       continue
     }
-    const { points, endA, endB } = buildJumperPath(
-      wire.start,
-      wire.end,
-      wire.bends3d,
-      wire.style,
-      wire.endA,
-      wire.endB,
-    )
+    const { points, endA, endB } = laid
     const tube = buildTube(points, wire.style, WIRE_RADIUS_M, low)
     if (!tube) continue
     addCable(tube, wire)
@@ -555,6 +552,7 @@ export function createWireBatch(options: WireBatchOptions): Group {
   }
 
   if (outlineGroup.children.length > 0) group.add(outlineGroup)
+  group.userData.wireLayout = layout
   return group
 }
 

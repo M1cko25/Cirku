@@ -49,6 +49,8 @@ export const useEditorStore = defineStore('editor', () => {
   const partClipboard = shallowRef<SelectionSnapshot | null>(null)
   const partClipboardPastes = ref(0)
   const selectedWireId = ref<string | null>(null)
+  /** Bend handle picked on the selected wire, so Delete removes the bend (Wire Hop-overs v1). */
+  const selectedWireBendIndex = ref<number | null>(null)
   const selectedModelId = ref<string | null>(null)
   const selectedZoneId = ref<string | null>(null)
   const selectedPersonId = ref<string | null>(null)
@@ -246,12 +248,17 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function selectWire(id: string | null) {
+    if (id !== selectedWireId.value) selectedWireBendIndex.value = null
     selectedWireId.value = id
     if (id !== null) {
       clearPartSelection()
       selectedModelId.value = null
       highlightedNetId.value = null
     }
+  }
+
+  function selectWireBend(index: number | null) {
+    selectedWireBendIndex.value = selectedWireId.value === null ? null : index
   }
 
   function selectModel(id: string | null) {
@@ -604,6 +611,7 @@ export const useEditorStore = defineStore('editor', () => {
     setPartClipboard,
     notePartClipboardPasted,
     selectedWireId,
+    selectedWireBendIndex,
     selectedModelId,
     selectedZoneId,
     selectedPersonId,
@@ -654,6 +662,7 @@ export const useEditorStore = defineStore('editor', () => {
     clearPartSelection,
     isPartSelected,
     selectWire,
+    selectWireBend,
     selectModel,
     openModelImport,
     closeModelImport,

@@ -11,6 +11,7 @@ import {
 import {
   buildPart2DLayout,
   buildRoundedWireSvgPath,
+  buildWireSvgPathsWithHops,
   computeAutoFitViewBox,
   resolve2DPinCoords,
   wireEndMarkers2D,
@@ -85,8 +86,8 @@ const highlightedNetPinSet = computed(
     new Set((activeHighlightedNet.value?.pins ?? []).map((p) => `${p.partInstanceId}:${p.pinId}`)),
 )
 
-const renderedWires = computed(() =>
-  projectStore.project.wires
+const renderedWires = computed(() => {
+  const items = projectStore.project.wires
     .map((wire) => {
       const start = resolve2DPinCoords(layouts.value, wire.from)
       const end = resolve2DPinCoords(layouts.value, wire.to)
@@ -95,16 +96,19 @@ const renderedWires = computed(() =>
         wire.bends.length > 0
           ? wire.bends
           : (wire.bends3d ?? []).map((p) => [p[0] * 1000, p[2] * 1000] as const)
-      return {
-        wire,
-        path: buildRoundedWireSvgPath(start, end, bendsMm),
-        ends: wireEndMarkers2D(start, end, bendsMm),
-        selected: wire.id === editorStore.selectedWireId,
-        highlighted: highlightedWireIdSet.value.has(wire.id),
-      }
+      return { wire, start, end, bends: bendsMm }
     })
-    .filter((item): item is NonNullable<typeof item> => item !== null),
-)
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+  // Newer wires jump over older ones where they cross (Wire Hop-overs v1).
+  const paths = buildWireSvgPathsWithHops(items)
+  return items.map((item, i) => ({
+    wire: item.wire,
+    path: paths[i]!,
+    ends: wireEndMarkers2D(item.start, item.end, item.bends),
+    selected: item.wire.id === editorStore.selectedWireId,
+    highlighted: highlightedWireIdSet.value.has(item.wire.id),
+  }))
+})
 
 const draftWirePath = computed<string | null>(() => {
   const draft = editorStore.draftWire

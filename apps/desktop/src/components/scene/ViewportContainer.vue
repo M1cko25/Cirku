@@ -126,6 +126,7 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
     bends3d: wire.bends3d ?? [],
     endA: wire.endA,
     endB: wire.endB,
+    bendCorner: wire.bendCorner,
   })),
 )
 
@@ -453,6 +454,17 @@ function onWireFinish(pick: ViewportPinPick) {
   editorStore.selectWire(wireId)
 }
 
+/** Bend handles moved, added or removed in 3D: one undo step (Wire Hop-overs v1). */
+function onWireBendsCommit(wireId: string, bends3d: Vec3[]) {
+  if (simStore.isEditingLocked) return
+  projectStore.run('update_wire', {
+    id: wireId,
+    bends3d,
+    // The 2D view draws `bends` (millimetres) when it has any, so keep both in step.
+    bends: bends3d.map(([x, , z]) => [Math.round(x * 10000) / 10, Math.round(z * 10000) / 10]),
+  })
+}
+
 function onButtonPress(partInstanceId: string, pressed: boolean) {
   void simStore.setButtonPressed(partInstanceId, pressed)
 }
@@ -582,6 +594,7 @@ watch(
         :selected-part-id="editorStore.selectedPartId"
         :selected-part-ids="editorStore.selectedPartIds"
         :selected-wire-id="editorStore.selectedWireId"
+        :selected-wire-bend-index="editorStore.selectedWireBendIndex"
         :selected-model-id="editorStore.selectedModelId"
         :highlighted-pin="editorStore.hoveredPin"
         :highlighted-wire-ids="highlightedWireIds"
@@ -600,6 +613,8 @@ watch(
         @box-select-rect="onBoxSelectRect"
         @parts-transform-commit="onPartsTransformCommit"
         @select-wire="editorStore.selectWire"
+        @select-wire-bend="editorStore.selectWireBend"
+        @wire-bends-commit="onWireBendsCommit"
         @select-model="editorStore.selectModel"
         @model-transform-commit="onModelTransformCommit"
         @pin-hover="onPinHover"

@@ -250,6 +250,23 @@ export function useEditorShortcuts() {
     }
 
     if (event.key === 'Delete' || event.key === 'Backspace') {
+      // A picked bend handle goes first: Delete removes that bend, not the wire.
+      const bendIndex = editorStore.selectedWireBendIndex
+      const bendWire = projectStore.project.wires.find((w) => w.id === editorStore.selectedWireId)
+      if (bendWire && bendIndex !== null && bendIndex < (bendWire.bends3d ?? []).length) {
+        event.preventDefault()
+        const bends3d = (bendWire.bends3d ?? []).filter((_, i) => i !== bendIndex)
+        projectStore.run('update_wire', {
+          id: bendWire.id,
+          bends3d,
+          bends: bends3d.map(([x, , z]) => [
+            Math.round(x * 10000) / 10,
+            Math.round(z * 10000) / 10,
+          ]),
+        })
+        editorStore.selectWireBend(null)
+        return
+      }
       if (editorStore.selectedWireId) {
         event.preventDefault()
         const id = editorStore.selectedWireId

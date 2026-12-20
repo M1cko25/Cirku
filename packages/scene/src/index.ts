@@ -199,6 +199,13 @@ export {
   WIRE_OUTLINE_COLOR,
 } from './wireGeometry'
 export {
+  bendInsertIndex,
+  layoutWires,
+  type LaidOutWire,
+  type WireBendCorner,
+  type WireLayoutInput,
+} from './wireLayout'
+export {
   applyZoneHandleDrag,
   computeDayNightLighting,
   createPersonFigureGroup,
