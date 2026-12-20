@@ -14,6 +14,7 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 
 ## Last session
 2026-12-20 — Claude (Opus 5.5): **Phase 8 real-internet bridge engine** (ADR-082/083, branch `phase-8/real-network`). Not seen in the app yet.
+2026-12-20 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 8 UI sections A–D** (ADR-084, branch `phase-8/real-network-ui`): Real network section + secrets in the Network panel, status bar chip, first-time prompt, shared/template banner, packet inspector badges/filter/cURL. Lint, typecheck and touched tests pass; Andrei: lint, typecheck, format, 956 tests and the Windows debug build pass. E and F were built by the engine session; the UI branch is merged into `phase-8/real-network`.
 2026-12-20 — Claude (Opus 5.5): **Female header sockets on the Uno and Mega** (ADR-080, branch `feat/header-sockets`). LEDs and other male-leg parts snap into the board sockets and connect to that pin; 7.12 is done. Not seen in the app.
 2026-12-20 — Claude (Opus 5.5): **Updater feed + update prompt** (ADR-079, PRs 70 and 71) so the v0.1.0 test release can be checked end to end. Next: merge both, tag `v0.1.0`, publish the draft.
 2026-12-20 — Claude (Opus 5.5): **App e2e fixed** (PR 69, branch `fix/e2e`): all 6 flows pass on Windows and Linux CI. See the Handoff Log for the WebView2 browser-args gotcha.

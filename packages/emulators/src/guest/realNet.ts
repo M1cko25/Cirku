@@ -269,7 +269,11 @@ export class RealMqttClient implements GuestMqttClient {
       incoming ? this.#station : remote,
       this.#port,
       size,
-      { app: 'MQTT', summary, detail: { ...detail, real: true } },
+      {
+        app: 'MQTT',
+        summary,
+        detail: { ...detail, real: true, ...(incoming ? { incoming: true } : {}) },
+      },
       delivered,
     )
   }

@@ -141,6 +141,8 @@ export interface PacketDetail {
   readonly error?: string
   /** Wall-clock time of a real call, request to response. */
   readonly elapsedMs?: number
+  /** A real-internet row coming back to the board (response, MQTT message), not a call it made. */
+  readonly incoming?: boolean
 }
 
 export interface PacketLogEntry {

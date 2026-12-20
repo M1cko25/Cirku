@@ -173,6 +173,7 @@ export interface SimPacketRow {
     readonly real?: boolean
     readonly error?: string
     readonly elapsedMs?: number
+    readonly incoming?: boolean
   }
 }
 

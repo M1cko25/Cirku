@@ -75,10 +75,13 @@ export interface PacketFilter {
   readonly query: string
   /** Types to show; an empty set shows every type. */
   readonly types: ReadonlySet<string>
+  /** Only calls that went to the real internet (8.5). */
+  readonly realOnly?: boolean
 }
 
 export function matchesPacketFilter(row: SimPacketRow, filter: PacketFilter): boolean {
   if (filter.types.size > 0 && !filter.types.has(row.type.toUpperCase())) return false
+  if (filter.realOnly && !row.detail?.real) return false
   const q = filter.query.trim().toLowerCase()
   if (!q) return true
   return [row.from, row.to, row.type, packetTarget(row), row.summary].some((s) =>
@@ -90,6 +93,40 @@ export function filterPackets(
   rows: readonly SimPacketRow[],
   filter: PacketFilter,
 ): readonly SimPacketRow[] {
-  if (filter.types.size === 0 && !filter.query.trim()) return rows
+  if (filter.types.size === 0 && !filter.query.trim() && !filter.realOnly) return rows
   return rows.filter((r) => matchesPacketFilter(r, filter))
+}
+
+/** The reason a real call failed, in the words the firmware's user sees (8.5). */
+export function realErrorText(error: string, elapsedMs?: number): string {
+  const e = error.toLowerCase()
+  if (e.startsWith('dns')) return 'DNS: host not found'
+  if (e.startsWith('timeout')) return `timeout after ${Math.round(elapsedMs ?? 0)} ms`
+  if (e.startsWith('tls')) return 'TLS: certificate not trusted'
+  if (e.startsWith('refused')) return 'connection refused'
+  if (e.startsWith('blocked')) return 'blocked by you'
+  if (e.startsWith('rate_limited')) return 'rate limited'
+  if (e.startsWith('secret_missing')) return 'secret missing: fill it in under Network → Secrets'
+  if (e === 'no_network') return 'no network (board is not on Wi-Fi)'
+  if (e === 'bad_url') return 'bad URL'
+  return error
+}
+
+const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`
+
+/**
+ * `curl` command for an HTTP row. `{{NAME}}` secret placeholders stay as they are: the row never
+ * held the real value, and nothing here substitutes one.
+ */
+export function copyAsCurl(row: SimPacketRow): string | null {
+  const d = row.detail
+  if (!d?.url) return null
+  const parts = ['curl', '-X', d.method ?? 'GET', shellQuote(d.url)]
+  for (const [name, value] of Object.entries(d.headers ?? {})) {
+    parts.push('-H', shellQuote(`${name}: ${value}`))
+  }
+  if (d.payload && d.payload.length > 0) {
+    parts.push('--data-raw', shellQuote(payloadText(d.payload)))
+  }
+  return parts.join(' ')
 }

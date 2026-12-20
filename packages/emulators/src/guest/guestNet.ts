@@ -404,7 +404,11 @@ export class GuestNetStack {
         incoming ? station : remote,
         target.port,
         size,
-        { app: 'HTTP', summary, detail: { method, url, real: true, ...detail } },
+        {
+          app: 'HTTP',
+          summary,
+          detail: { method, url, real: true, ...(incoming ? { incoming: true } : {}), ...detail },
+        },
         delivered,
       )
     const fail = (error: string): GuestOpResult => {
