@@ -686,23 +686,12 @@ pub const ALLOWED_BAUDS: [u32; 12] = [
     300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 74880, 115200, 230400, 250000,
 ];
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HwSerialOpenRequest {
-    pub port: String,
-    pub baud: u32,
-}
-
 #[tauri::command]
-pub async fn hw_serial_open(
-    app: AppHandle,
-    request: HwSerialOpenRequest,
-) -> Result<String, String> {
-    let port_name = validate_port(&request.port)?;
-    if !ALLOWED_BAUDS.contains(&request.baud) && request.baud != 500000 && request.baud != 921600 {
-        return Err(format!("Unsupported baud rate {}", request.baud));
+pub async fn hw_serial_open(app: AppHandle, port: String, baud: u32) -> Result<String, String> {
+    let port_name = validate_port(&port)?;
+    if !ALLOWED_BAUDS.contains(&baud) && baud != 500000 && baud != 921600 {
+        return Err(format!("Unsupported baud rate {baud}"));
     }
-    let baud = request.baud;
     let name = port_name.clone();
     let port = tauri::async_runtime::spawn_blocking(move || open_port(&name, baud))
         .await
@@ -755,38 +744,26 @@ pub async fn hw_serial_open(
     Ok(id)
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HwSerialWriteRequest {
-    pub session_id: String,
-    pub data: String,
-}
-
 #[tauri::command]
 pub async fn hw_serial_write(
     state: State<'_, HardwareState>,
-    request: HwSerialWriteRequest,
+    session_id: String,
+    data: String,
 ) -> Result<(), String> {
-    let writer = state.writer(&request.session_id)?;
+    let writer = state.writer(&session_id)?;
     let mut w = writer.lock().unwrap_or_else(|e| e.into_inner());
-    w.write_all(request.data.as_bytes())
+    w.write_all(data.as_bytes())
         .and_then(|_| w.flush())
         .map_err(|e| format!("Couldn't send: {e}"))
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HwSerialSessionRequest {
-    pub session_id: String,
 }
 
 /// Pulses DTR (and RTS) low then high: resets Uno-style boards and most ESP32 DevKits.
 #[tauri::command]
 pub async fn hw_serial_reset(
     state: State<'_, HardwareState>,
-    request: HwSerialSessionRequest,
+    session_id: String,
 ) -> Result<(), String> {
-    let writer = state.writer(&request.session_id)?;
+    let writer = state.writer(&session_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut w = writer.lock().unwrap_or_else(|e| e.into_inner());
         let _ = w.write_request_to_send(true);
@@ -804,10 +781,10 @@ pub async fn hw_serial_reset(
 #[tauri::command]
 pub async fn hw_serial_close(
     state: State<'_, HardwareState>,
-    request: HwSerialSessionRequest,
+    session_id: String,
 ) -> Result<(), String> {
     let map = state.sessions.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(s) = map.get(&request.session_id) {
+    if let Some(s) = map.get(&session_id) {
         // The reader thread removes the entry and emits `closed` once it has let go of the port.
         s.stop.store(true, Ordering::Relaxed);
     }
