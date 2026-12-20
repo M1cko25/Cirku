@@ -43,6 +43,9 @@ export const pinRefSchema = z.object({
 
 export const wireStyleSchema = z.enum(['curved', 'straight', 'bent'])
 
+/** Which way a Bent wire turns at each corner: auto, X first or Z first (top view). */
+export const wireBendCornerSchema = z.enum(['auto', 'x', 'z'])
+
 /** Jumper end type: a metal pin (male) or a socket housing (female). */
 export const wireEndTypeSchema = z.enum(['male', 'female'])
 
@@ -62,6 +65,8 @@ export const wireSchema = z.object({
   /** Optional jumper end types; absent = picked from what the end plugs into (Jumper Wires v1). */
   endA: wireEndTypeSchema.optional(),
   endB: wireEndTypeSchema.optional(),
+  /** Bent wires: which way each corner turns; absent = auto (Wire Hop-overs v1). */
+  bendCorner: wireBendCornerSchema.optional(),
 })
 
 export const cameraPresetSchema = z.enum(['orbit', 'top', 'front'])
@@ -286,6 +291,7 @@ export type Device = z.infer<typeof deviceSchema>
 export type PinRef = z.infer<typeof pinRefSchema>
 export type WireStyle = z.infer<typeof wireStyleSchema>
 export type WireEndType = z.infer<typeof wireEndTypeSchema>
+export type WireBendCorner = z.infer<typeof wireBendCornerSchema>
 export type Wire = z.infer<typeof wireSchema>
 export type CameraPreset = z.infer<typeof cameraPresetSchema>
 export type CameraState = z.infer<typeof cameraSchema>

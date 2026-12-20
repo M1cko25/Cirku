@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isBreadboardPartId } from '@cirku/parts/breadboard'
 import {
+  wireBendCornerSchema,
   wireEndTypeSchema,
   wireSchema,
   wireStyleSchema,
@@ -68,7 +69,7 @@ export const addWire = defineCommand({
 export const updateWire = defineCommand({
   name: 'update_wire',
   description:
-    'Update visual properties or label of an existing wire (color, style, netName, bends, bends3d, endA, endB).',
+    'Update visual properties or label of an existing wire (color, style, netName, bends, bends3d, endA, endB, bendCorner). bendCorner sets which way a bent wire turns: x first, z first or auto (null = auto).',
   group: 'build',
   mutates: true,
   costly: false,
@@ -78,6 +79,7 @@ export const updateWire = defineCommand({
     style: wireStyleSchema.nullable().optional(),
     endA: wireEndTypeSchema.nullable().optional(),
     endB: wireEndTypeSchema.nullable().optional(),
+    bendCorner: wireBendCornerSchema.nullable().optional(),
     netName: z.string().max(64).nullable().optional(),
     bends: wireSchema.shape.bends.optional(),
     bends3d: z
@@ -105,6 +107,10 @@ export const updateWire = defineCommand({
       if (v === null) delete next[key]
       else next[key] = v
     }
+    if (patch.bendCorner !== undefined) {
+      if (patch.bendCorner === null || patch.bendCorner === 'auto') delete next.bendCorner
+      else next.bendCorner = patch.bendCorner
+    }
     if (patch.bends !== undefined) next.bends = patch.bends
     if (patch.bends3d !== undefined) {
       if (patch.bends3d === null) delete next.bends3d
@@ -117,6 +123,7 @@ export const updateWire = defineCommand({
     if (patch.netName !== undefined) inverseInput.netName = existing.netName ?? null
     if (patch.endA !== undefined) inverseInput.endA = existing.endA ?? null
     if (patch.endB !== undefined) inverseInput.endB = existing.endB ?? null
+    if (patch.bendCorner !== undefined) inverseInput.bendCorner = existing.bendCorner ?? null
     if (patch.bends !== undefined) inverseInput.bends = existing.bends
     if (patch.bends3d !== undefined) inverseInput.bends3d = existing.bends3d ?? null
 

@@ -647,6 +647,14 @@
             "male",
             "female"
           ]
+        },
+        "bendCorner": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "x",
+            "z"
+          ]
         }
       },
       "required": [
@@ -724,7 +732,7 @@
   {
     "name": "update_wire",
     "title": "update wire",
-    "description": "Update visual properties or label of an existing wire (color, style, netName, bends, bends3d, endA, endB). (Changes the project.)",
+    "description": "Update visual properties or label of an existing wire (color, style, netName, bends, bends3d, endA, endB, bendCorner). bendCorner sets which way a bent wire turns: x first, z first or auto (null = auto). (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -773,6 +781,21 @@
               "enum": [
                 "male",
                 "female"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bendCorner": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "auto",
+                "x",
+                "z"
               ]
             },
             {

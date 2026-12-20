@@ -30,3 +30,23 @@ describe('WireInspector Male/Female switch (solderless jumpers)', () => {
     expect(w.text()).not.toContain('Female')
   })
 })
+
+describe('WireInspector corner choice (Wire Hop-overs v1)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('shows the Corner switch only for bent wires, on Auto by default', () => {
+    const bent = mount(WireInspector, { props: { wire: wire('bent') } })
+    const corner = bent.find('[data-testid="wire-corner"]')
+    expect(corner.exists()).toBe(true)
+    expect(corner.find('[aria-checked="true"]').text()).toBe('Auto')
+    for (const style of ['straight', 'curved'] as const) {
+      const w = mount(WireInspector, { props: { wire: wire(style) } })
+      expect(w.find('[data-testid="wire-corner"]').exists()).toBe(false)
+    }
+  })
+
+  it('marks the saved corner choice', () => {
+    const w = mount(WireInspector, { props: { wire: { ...wire('bent'), bendCorner: 'z' } } })
+    expect(w.find('[data-testid="wire-corner"] [aria-checked="true"]').text()).toBe('Along first')
+  })
+})

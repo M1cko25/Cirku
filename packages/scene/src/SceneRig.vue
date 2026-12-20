@@ -18,6 +18,7 @@ import {
   Quaternion,
   Raycaster,
   ShadowMaterial,
+  SphereGeometry,
   type Texture,
   Vector2,
   Vector3,
@@ -151,10 +152,12 @@ import {
   createDraftWireVisual,
   createWireBatch,
   defaultWireEndType,
+  WIRE_OUTLINE_COLOR,
   type WireBatchItem,
   type WireEndType,
   resolveWireHit,
 } from './wireGeometry'
+import { bendInsertIndex, type LaidOutWire } from './wireLayout'
 import {
   FAR_DETAIL_DISTANCE_M,
   GRAPHICS_PROFILES,
@@ -191,6 +194,8 @@ const props = withDefaults(
     /** Every selected part (the active one is `selectedPartId`). */
     selectedPartIds?: readonly string[]
     selectedWireId?: string | null
+    /** Bend handle picked on the selected wire (Wire Hop-overs v1); `null` = none. */
+    selectedWireBendIndex?: number | null
     selectedModelId?: string | null
     highlightedPin?: ViewportPinHighlight | null
     highlightedWireIds?: readonly string[]
@@ -215,6 +220,7 @@ const props = withDefaults(
     drawingPathPersonId: null,
     selectedPartIds: () => [],
     selectedWireId: null,
+    selectedWireBendIndex: null,
     selectedModelId: null,
     highlightedPin: null,
     highlightedWireIds: () => [],
@@ -240,6 +246,10 @@ const emit = defineEmits<{
   /** A Move/Rotate of several parts: ONE commit for all of them. */
   partsTransformCommit: [items: { id: string; transform: PartTransform }[]]
   selectWire: [id: string | null]
+  /** A bend handle of the selected wire was clicked (or `null` to clear). */
+  selectWireBend: [index: number | null]
+  /** New bend list for a wire after dragging, adding or removing a bend: ONE commit. */
+  wireBendsCommit: [wireId: string, bends3d: Vec3[]]
   selectModel: [id: string | null]
   modelTransformCommit: [id: string, transform: PartTransform]
   pinHover: [pick: ViewportPinPick | null]
@@ -301,6 +311,8 @@ partsRoot.name = 'cirku-parts-root'
 const wiresRoot = new Group()
 wiresRoot.name = 'cirku-wires-root'
 
+const wireHandlesRoot = new Group()
+wireHandlesRoot.name = 'cirku-wire-bend-handles'
 const draftWireRoot = new Group()
 draftWireRoot.name = 'cirku-draft-wire-root'
 
@@ -380,6 +392,31 @@ interface PlacedPartEntry {
 
 const partEntries = new Map<string, PlacedPartEntry>()
 let wireBatch: Group | null = null
+
+/** Bend handle drag on the selected wire (Wire Hop-overs v1). */
+interface BendDragState {
+  wireId: string
+  index: number
+  bends: Vec3[]
+  plane: Plane
+  startClientX: number
+  startClientY: number
+  moved: boolean
+}
+let bendDrag: BendDragState | null = null
+const BEND_HANDLE_RADIUS_M = 0.0011
+const BREADBOARD_PITCH_M = 0.00254
+const bendHandleGeometry = new SphereGeometry(BEND_HANDLE_RADIUS_M, 16, 12)
+const bendHandleRingGeometry = new SphereGeometry(BEND_HANDLE_RADIUS_M * 1.35, 16, 12)
+const bendHandleMaterial = new MeshBasicMaterial({ color: '#ffffff', depthTest: false })
+const bendHandleActiveMaterial = new MeshBasicMaterial({
+  color: WIRE_OUTLINE_COLOR,
+  depthTest: false,
+})
+const bendHandleRingMaterial = new MeshBasicMaterial({
+  color: WIRE_OUTLINE_COLOR,
+  depthTest: false,
+})
 let occupiedPinKeySet = new Set<string>(props.occupiedPinKeys)
 let draftWireVisual: Group | null = null
 let hoveredWirePin: ViewportPinPick | null = null
@@ -885,20 +922,170 @@ function syncWires() {
       id: wire.id,
       start,
       end,
-      bends3d: wire.bends3d,
+      bends3d: bendDrag?.wireId === wire.id ? bendDrag.bends : wire.bends3d,
       color: wire.color,
       style: wire.style,
       endA: wireEndTypeAt(wire.endA, wire.from),
       endB: wireEndTypeAt(wire.endB, wire.to),
+      bendCorner: wire.bendCorner,
     })
   }
-  if (items.length === 0) return
+  if (items.length === 0) {
+    syncWireHandles()
+    return
+  }
   wireBatch = createWireBatch({
     wires: items,
     outlinedIds: outlined,
     low: props.graphics.level === 'low',
   })
   wiresRoot.add(wireBatch)
+  syncWireHandles()
+}
+
+/** Whether the selected wire shows its bend handles (not while running or drawing wires). */
+function bendHandlesEnabled(): boolean {
+  return (
+    !props.locked &&
+    !props.placing &&
+    props.activeTool !== 'wire' &&
+    props.activeTool !== 'hand' &&
+    props.selectedWireId !== null
+  )
+}
+
+/** Round handles on each bend of the selected Bent / Curved wire (Wire Hop-overs v1). */
+function syncWireHandles() {
+  for (const child of [...wireHandlesRoot.children]) wireHandlesRoot.remove(child)
+  if (!bendHandlesEnabled() || !wireBatch) return
+  const layout = wireBatch.userData.wireLayout as Map<string, LaidOutWire> | undefined
+  const laid = layout?.get(props.selectedWireId!)
+  if (!laid) return
+  const active = bendDrag ? bendDrag.index : props.selectedWireBendIndex
+  laid.handles.forEach((p, index) => {
+    const handle = new Mesh(
+      bendHandleGeometry,
+      index === active ? bendHandleActiveMaterial : bendHandleMaterial,
+    )
+    handle.position.set(p[0], p[1], p[2])
+    handle.renderOrder = 11
+    handle.userData.wireBend = { wireId: props.selectedWireId, index }
+    const ring = new Mesh(bendHandleRingGeometry, bendHandleRingMaterial)
+    ring.position.copy(handle.position)
+    ring.renderOrder = 10
+    ring.raycast = () => {}
+    wireHandlesRoot.add(ring, handle)
+  })
+}
+
+function raycastWireBendHandle(
+  ndcX: number,
+  ndcY: number,
+): { wireId: string; index: number; point: Vector3 } | null {
+  const cam = activeCamera.value
+  if (!cam || wireHandlesRoot.children.length === 0) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  for (const hit of raycaster.intersectObjects(wireHandlesRoot.children, false)) {
+    const bend = hit.object.userData.wireBend as { wireId: string; index: number } | undefined
+    if (bend) return { ...bend, point: hit.object.position.clone() }
+  }
+  return null
+}
+
+function wireBendsOf(wireId: string): Vec3[] {
+  return [...(props.wires.find((w) => w.id === wireId)?.bends3d ?? [])].map((b): Vec3 => [
+    b[0],
+    b[1],
+    b[2],
+  ])
+}
+
+/** Bent wires keep their corners on the breadboard grid, counted from the start pin. */
+function snapBend(wireId: string, x: number, z: number): [number, number] {
+  const wire = props.wires.find((w) => w.id === wireId)
+  if (!wire || wire.style !== 'bent') return [x, z]
+  const start = resolvePinWorldPosition(wire.from.partInstanceId, wire.from.pinId)
+  if (!start) return [x, z]
+  const snap = (v: number, o: number) =>
+    o + Math.round((v - o) / BREADBOARD_PITCH_M) * BREADBOARD_PITCH_M
+  return [snap(x, start[0]), snap(z, start[2])]
+}
+
+function onWindowBendDragMove(event: PointerEvent) {
+  const drag = bendDrag
+  const cam = activeCamera.value
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  if (!drag || !cam || !ndc) return
+  if (
+    !drag.moved &&
+    Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) <
+      CLICK_DRAG_THRESHOLD_PX
+  ) {
+    return
+  }
+  tempNdc.set(ndc.x, ndc.y)
+  raycaster.setFromCamera(tempNdc, cam)
+  const pt = new Vector3()
+  if (!raycaster.ray.intersectPlane(drag.plane, pt)) return
+  const [x, z] = snapBend(drag.wireId, pt.x, pt.z)
+  const prev = drag.bends[drag.index]!
+  if (drag.moved && Math.abs(prev[0] - x) < 1e-7 && Math.abs(prev[2] - z) < 1e-7) return
+  drag.moved = true
+  drag.bends[drag.index] = [x, prev[1], z]
+  syncWires()
+}
+
+function onWindowBendDragUp() {
+  window.removeEventListener('pointermove', onWindowBendDragMove)
+  window.removeEventListener('pointerup', onWindowBendDragUp)
+  window.removeEventListener('pointercancel', onWindowBendDragUp)
+  if (controls && !isGizmoDragging) controls.enabled = true
+  if (transformControls) transformControls.enabled = true
+  const drag = bendDrag
+  bendDrag = null
+  if (!drag) return
+  emit('selectWireBend', drag.index)
+  if (drag.moved) emit('wireBendsCommit', drag.wireId, drag.bends)
+  updateCursor()
+  syncWires()
+}
+
+/** Double-click on a Bent / Curved wire adds a bend where you clicked. */
+function onCanvasDoubleClick(event: MouseEvent) {
+  if (props.locked || props.placing) return
+  if (props.activeTool === 'wire' || props.activeTool === 'hand' || props.drawingPathPersonId) {
+    return
+  }
+  const cam = activeCamera.value
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  if (!cam || !ndc || !wireBatch) return
+  tempNdc.set(ndc.x, ndc.y)
+  raycaster.setFromCamera(tempNdc, cam)
+  let hitId: string | null = null
+  let point: Vector3 | null = null
+  for (const hit of raycaster.intersectObjects([wireBatch], true)) {
+    const id = resolveWireHit(hit)
+    if (id) {
+      hitId = id
+      point = hit.point.clone()
+      break
+    }
+  }
+  if (!hitId || !point) return
+  const wire = props.wires.find((w) => w.id === hitId)
+  if (!wire || wire.style === 'straight') return
+  const start = resolvePinWorldPosition(wire.from.partInstanceId, wire.from.pinId)
+  const end = resolvePinWorldPosition(wire.to.partInstanceId, wire.to.pinId)
+  if (!start || !end) return
+  const bends = wireBendsOf(wire.id)
+  const [x, z] = snapBend(wire.id, point.x, point.z)
+  const bend: Vec3 = [x, point.y, z]
+  const index = bendInsertIndex(start, end, bends, bend)
+  bends.splice(index, 0, bend)
+  emit('selectWire', wire.id)
+  emit('wireBendsCommit', wire.id, bends)
+  emit('selectWireBend', index)
 }
 
 function clearDraftWireVisual() {
@@ -2617,6 +2804,40 @@ function onCanvasPointerDown(event: PointerEvent) {
   const ndc = clientToNdc(event.clientX, event.clientY)
   if (!ndc) return
 
+  // Bend handles of the selected wire: drag to move, right-click to remove (Wire Hop-overs v1).
+  if ((event.button === 0 || event.button === 2) && bendHandlesEnabled()) {
+    const bendHit = raycastWireBendHandle(ndc.x, ndc.y)
+    if (bendHit) {
+      event.preventDefault()
+      event.stopPropagation()
+      pointerClick = null
+      const bends = wireBendsOf(bendHit.wireId)
+      if (event.button === 2) {
+        bends.splice(bendHit.index, 1)
+        emit('selectWireBend', null)
+        emit('wireBendsCommit', bendHit.wireId, bends)
+        return
+      }
+      bendDrag = {
+        wireId: bendHit.wireId,
+        index: bendHit.index,
+        bends,
+        plane: new Plane(new Vector3(0, 1, 0), -bendHit.point.y),
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        moved: false,
+      }
+      if (controls) controls.enabled = false
+      if (transformControls) transformControls.enabled = false
+      renderer.domElement.style.cursor = 'grabbing'
+      window.addEventListener('pointermove', onWindowBendDragMove)
+      window.addEventListener('pointerup', onWindowBendDragUp)
+      window.addEventListener('pointercancel', onWindowBendDragUp)
+      syncWireHandles()
+      return
+    }
+  }
+
   // Right-click on a walking-person waypoint dot deletes that waypoint (World and Custom Parts v1 B)
   if (event.button === 2) {
     const wpHit = raycastPersonWaypoint(ndc.x, ndc.y)
@@ -3018,7 +3239,14 @@ function onWindowSlideUp() {
 }
 
 function onCanvasPointerMove(event: PointerEvent) {
-  if (props.placing || isGizmoDragging || surfaceSlide || activeZoneDrag || activeWaypointDrag) {
+  if (
+    props.placing ||
+    isGizmoDragging ||
+    surfaceSlide ||
+    activeZoneDrag ||
+    activeWaypointDrag ||
+    bendDrag
+  ) {
     return
   }
   if (transformControls?.axis) {
@@ -3160,6 +3388,7 @@ onMounted(() => {
   scene.value.add(partsRoot)
   scene.value.add(wiresRoot)
   scene.value.add(draftWireRoot)
+  scene.value.add(wireHandlesRoot)
   scene.value.add(netPinsRoot)
   scene.value.add(ghostRoot)
   scene.value.add(holeGlowRoot)
@@ -3194,6 +3423,7 @@ onMounted(() => {
   renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown, { capture: true })
   renderer.domElement.addEventListener('pointermove', onCanvasPointerMove)
   renderer.domElement.addEventListener('pointerup', onCanvasPointerUp)
+  renderer.domElement.addEventListener('dblclick', onCanvasDoubleClick)
   renderer.domElement.addEventListener('pointerleave', onCanvasPointerLeave)
   // On the parent in the capture phase so it runs before OrbitControls' wheel zoom.
   renderer.domElement.parentElement?.addEventListener('wheel', onViewportWheel, {
@@ -3277,6 +3507,12 @@ watch(
   () => [props.wires, props.selectedWireId, props.highlightedWireIds] as const,
   () => syncWires(),
   { deep: true },
+)
+
+watch(
+  () =>
+    [props.selectedWireBendIndex, props.activeTool, props.locked, props.placing !== null] as const,
+  () => syncWireHandles(),
 )
 
 watch(
@@ -3570,9 +3806,18 @@ const { off } = onBeforeRender(() => {
 
 onBeforeUnmount(() => {
   off()
+  bendHandleGeometry.dispose()
+  bendHandleRingGeometry.dispose()
+  bendHandleMaterial.dispose()
+  bendHandleActiveMaterial.dispose()
+  bendHandleRingMaterial.dispose()
   renderer.domElement.removeEventListener('pointerdown', onCanvasPointerDown, { capture: true })
   renderer.domElement.removeEventListener('pointermove', onCanvasPointerMove)
   renderer.domElement.removeEventListener('pointerup', onCanvasPointerUp)
+  renderer.domElement.removeEventListener('dblclick', onCanvasDoubleClick)
+  window.removeEventListener('pointermove', onWindowBendDragMove)
+  window.removeEventListener('pointerup', onWindowBendDragUp)
+  window.removeEventListener('pointercancel', onWindowBendDragUp)
   renderer.domElement.removeEventListener('pointerleave', onCanvasPointerLeave)
   renderer.domElement.parentElement?.removeEventListener('wheel', onViewportWheel, {
     capture: true,

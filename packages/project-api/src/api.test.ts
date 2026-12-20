@@ -116,7 +116,13 @@ const cases: [string, Invocation][] = [
     'update_wire',
     {
       name: 'update_wire',
-      input: { id: 'w1', color: '#2563eb', style: 'bent', netName: 'LED_DRIVE' },
+      input: {
+        id: 'w1',
+        color: '#2563eb',
+        style: 'bent',
+        netName: 'LED_DRIVE',
+        bendCorner: 'z',
+      },
     },
   ],
   ['remove_wire', { name: 'remove_wire', input: { id: 'w1' } }],

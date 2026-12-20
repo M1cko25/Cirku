@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — Wire hop-overs, stacking, corner choice, bend handles
+- **Steps:** Mico's wire overlap request, ADR-081, branch `feat/wire-hop-overs`.
+- **Changed:** new `packages/scene/src/wireLayout.ts` (+ test), `wireGeometry.ts` (batch uses the layout, `WIRE_RADIUS_M` now lives in wireLayout), `SceneRig.vue` (bend handles, drag, double-click, right-click), `schema.ts` + `update_wire` (`bendCorner`), `WireInspector.vue` (Corner row + hint), `breadboard2dLayout.ts` (`buildWireSvgPathsWithHops`), `Breadboard2DView.vue`, editor store (`selectedWireBendIndex`), `useEditorShortcuts.ts` (Delete removes a picked bend), `ViewportContainer.vue`, MCP `tools.json`.
+- **Left:** not tried in the Tauri app yet (geometry checked in a headless three.js render).
+- **Mico, try:** two Straight wires along the same row (second sits on top), a wire across them (hops over), a Bent wire with Corner Auto/Across/Along, select it and drag its handles, double-click to add a bend, Delete to remove it, Ctrl+Z.
+
 ## 2026-12-20 — Claude (Opus 5.5) — Female header sockets (Uno, Mega)
 - **Steps:** finishes 7.12, ADR-080, branch `feat/header-sockets`.
 - **Changed:** new `packages/parts/src/socketHeaders.ts` (socket tables from the board GLBs), `breadboard.ts` (socket hosts in snapping, explain chip and contacts), `wiringFeel.ts` (glow on sockets), `SceneRig.vue` (boards count as snap hosts), `wireGeometry.ts` (`isSocketPin`), `occupancy.ts` (socket messages). Tests: `scene/headerSockets.test.ts`, occupancy and netSolver additions.
