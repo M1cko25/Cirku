@@ -8,6 +8,7 @@ import { useCloudPartsStore } from '@/stores/cloudParts'
 import { useCustomPartDraftsStore } from '@/stores/customPartDrafts'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
+import { useHardwareStore } from '@/stores/hardware'
 import { useToastsStore } from '@/stores/toasts'
 import type {
   CompileReport,
@@ -189,6 +190,18 @@ export function createProjectHost(platform: Platform): ProjectHost {
         timeSeconds: Number(l.timeNs) / 1e9,
         text: l.text,
       }))
+    },
+    // A real board's serial (ADR-085): only while the user has the port open in the monitor.
+    readRealSerial({ afterId, limit }) {
+      const hw = useHardwareStore()
+      if (hw.realStatus !== 'open' || !hw.realPort) {
+        return { open: false, port: null, baud: null, lines: [] }
+      }
+      const lines = hw.realLines
+        .filter((l) => afterId === undefined || l.id > afterId)
+        .slice(-limit)
+        .map((l) => ({ id: l.id, timeSeconds: Number(l.timeNs) / 1e9, text: l.text }))
+      return { open: true, port: hw.realPort, baud: hw.realBaud, lines }
     },
     // Pi shells share the board's serial buffer for now (ADR-056 known gap).
     readTerminal(partId, { limit }) {

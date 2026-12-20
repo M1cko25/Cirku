@@ -63,6 +63,8 @@ export const config = {
     // Inherited by tauri-driver, the native driver and the app: the app skips its splash window
     // (commands/splash.rs), which would otherwise be the window the driver talks to.
     process.env.CIRKU_E2E = '1'
+    // The USB serial spec's virtual port (socat), which arduino-cli doesn't list (8.13).
+    if (process.platform === 'linux') process.env.CIRKU_EXTRA_SERIAL_PORTS = '/tmp/cirku-tty0'
     const driver = process.env.TAURI_DRIVER ?? join(homedir(), '.cargo', 'bin', 'tauri-driver')
     const args = process.env.EDGE_DRIVER ? ['--native-driver', process.env.EDGE_DRIVER] : []
     tauriDriver = spawn(driver, args, { stdio: [null, process.stdout, process.stderr] })

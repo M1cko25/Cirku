@@ -114,6 +114,7 @@ export const hostCommands: readonly AnyCommandDef[] = [
   host.setSpeed,
   host.getStatus,
   host.readSerial,
+  host.readRealSerial,
   host.readTerminal,
   host.readPins,
   host.getMqttMessages,

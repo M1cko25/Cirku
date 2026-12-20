@@ -3106,6 +3106,33 @@
     }
   },
   {
+    "name": "read_real_serial",
+    "title": "read real serial",
+    "description": "Lines a REAL board (plugged in by USB) printed on Serial. Read-only, and only while the user has that port open in the Serial Monitor (Source = Real); otherwise open is false: ask the user to open it. You can't open ports or upload.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "afterId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "read_terminal",
     "title": "read terminal",
     "description": "Recent output lines of a Raspberry Pi (or other Linux board) terminal.",

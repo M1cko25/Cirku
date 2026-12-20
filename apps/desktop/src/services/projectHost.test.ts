@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Platform } from '@cirku/ui'
 import { createProjectHost } from './projectHost'
+import { useHardwareStore } from '@/stores/hardware'
 import { useProjectStore } from '@/stores/project'
 
 describe('createProjectHost', () => {
@@ -38,5 +39,34 @@ describe('createProjectHost', () => {
     await expect(runner.invoke('add_part', { id: 'a', partId: 'uno', name: 'U' })).rejects.toThrow(
       /Stop the simulation/,
     )
+  })
+
+  it('lets the AI read a real board only while the user has its port open (8.12)', () => {
+    const host = createProjectHost({} as Platform)
+    const hw = useHardwareStore()
+    expect(host.readRealSerial({ limit: 10 })).toEqual({
+      open: false,
+      port: null,
+      baud: null,
+      lines: [],
+    })
+
+    hw.serialSource = { kind: 'real', port: 'COM5' }
+    hw.realBaud = 115200
+    hw.realLines = [
+      { id: 1, timeNs: 1_000_000_000n, timestamp: '00:01', text: 'hello' },
+      { id: 2, timeNs: 2_000_000_000n, timestamp: '00:02', text: 'soil 41%' },
+    ]
+    // Chosen as the source but not open (no viewer, or unplugged): still nothing.
+    hw.realStatus = 'waiting'
+    expect(host.readRealSerial({ limit: 10 }).open).toBe(false)
+
+    hw.realStatus = 'open'
+    expect(host.readRealSerial({ afterId: 1, limit: 10 })).toEqual({
+      open: true,
+      port: 'COM5',
+      baud: 115200,
+      lines: [{ id: 2, timeSeconds: 2, text: 'soil 41%' }],
+    })
   })
 })
