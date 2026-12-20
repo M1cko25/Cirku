@@ -67,6 +67,8 @@ pub fn run() {
             }
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             commands::mcp::start(app.handle());
+            #[cfg(all(feature = "updater", not(any(target_os = "android", target_os = "ios"))))]
+            commands::updates::check_in_background(app.handle());
 
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {

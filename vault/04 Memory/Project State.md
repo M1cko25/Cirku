@@ -10,6 +10,7 @@ updated: 2026-12-20
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-20 — Claude (Opus 5.5): **Updater feed + update prompt** (ADR-079, PRs 70 and 71) so the v0.1.0 test release can be checked end to end. Next: merge both, tag `v0.1.0`, publish the draft.
 2026-12-20 — Claude (Opus 5.5): **App e2e fixed** (PR 69, branch `fix/e2e`): all 6 flows pass on Windows and Linux CI. See the Handoff Log for the WebView2 browser-args gotcha.
 2026-12-20 — Claude (Opus 5.5): **Sentry crash reports + Pages deploy** (ADR-078, branch `feat/sentry-and-pages`). Opt-in crash reports go to Sentry when the build has `VITE_SENTRY_DSN` (Actions secret `SENTRY_DSN`); `pages.yml` deploys `apps/site` to https://m1cko25.github.io/Cirku/. Telemetry tests, lint, typecheck pass. Mico: add the secret, set Pages source to GitHub Actions.
 
