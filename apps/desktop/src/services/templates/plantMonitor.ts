@@ -29,13 +29,17 @@ export const plantMonitorTemplate: ProjectTemplate = {
       .part('relay-1', 'relay_1ch', 'Pump relay', 0.3, 0.0)
       .part('pump-1', 'pump_mini', 'Water pump', 0.45, 0.25)
       .part('bat-1', 'battery_aa_2x', 'Pump battery', 0.55, -0.05)
-      .wire('soil-1.VCC', 'esp-1.3V3', WIRE.power)
-      .wire('soil-1.GND', 'esp-1.GND_2', WIRE.ground)
+      .powerRails(
+        'bb-1',
+        -0.05,
+        0.18,
+        'esp-1.3V3',
+        'esp-1.GND_2',
+        ['soil-1.VCC', 'dht-1.VCC', 'relay-1.VCC'],
+        ['soil-1.GND', 'dht-1.GND'],
+      )
       .wire('soil-1.AO', 'esp-1.D34', WIRE.data)
-      .wire('dht-1.VCC', 'esp-1.3V3', WIRE.power)
-      .wire('dht-1.GND', 'esp-1.GND_2', WIRE.ground)
       .wire('dht-1.DATA', 'esp-1.D4', WIRE.data)
-      .wire('relay-1.VCC', 'esp-1.3V3', WIRE.power)
       .wire('relay-1.GND', 'esp-1.GND_1', WIRE.ground)
       .wire('relay-1.IN', 'esp-1.D26', WIRE.signal)
       .wire('bat-1.positive', 'relay-1.COM', WIRE.power)

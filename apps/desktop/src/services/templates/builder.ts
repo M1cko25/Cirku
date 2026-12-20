@@ -56,6 +56,28 @@ export class TemplateBuilder {
     return this
   }
 
+  /**
+   * A breadboard whose top rails share one supply pin and one ground pin among several parts,
+   * so no pin gets more than one wire end (step 3.0). `supply`/`ground` and the lists are
+   * `partId.pinId`.
+   */
+  powerRails(
+    id: string,
+    x: number,
+    z: number,
+    supply: string,
+    ground: string,
+    vcc: readonly string[],
+    gnd: readonly string[],
+  ): this {
+    this.part(id, 'breadboard_400', 'Breadboard', x, z)
+    this.wire(supply, `${id}.top_pos_1`, WIRE.power)
+    this.wire(ground, `${id}.top_neg_1`, WIRE.ground)
+    vcc.forEach((pin, i) => this.wire(pin, `${id}.top_pos_${3 + 2 * i}`, WIRE.power))
+    gnd.forEach((pin, i) => this.wire(pin, `${id}.top_neg_${3 + 2 * i}`, WIRE.ground))
+    return this
+  }
+
   /** A board with its firmware: adds the device and the main source file. */
   firmware(partInstanceId: string, language: 'arduino' | 'python', content: string): this {
     const mainFile = `${partInstanceId}/${language === 'python' ? 'main.py' : 'sketch.ino'}`

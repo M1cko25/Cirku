@@ -21,14 +21,18 @@ export const smartRoomTemplate: ProjectTemplate = {
       .part('pir-1', 'pir_hcsr501', 'Motion sensor', -0.2, 0.3, { delay_s: 1 }, 0, 0.1)
       .part('ldr-1', 'ldr_module', 'Light sensor', 0.2, 0.3)
       .part('relay-1', 'relay_1ch', 'Lamp relay', 0.3, 0.0)
-      .wire('pir-1.VCC', 'esp-1.3V3', WIRE.power)
-      .wire('pir-1.GND', 'esp-1.GND_1', WIRE.ground)
+      .powerRails(
+        'bb-1',
+        0,
+        0.18,
+        'esp-1.3V3',
+        'esp-1.GND_1',
+        ['pir-1.VCC', 'ldr-1.VCC', 'relay-1.VCC'],
+        ['pir-1.GND', 'relay-1.GND'],
+      )
       .wire('pir-1.OUT', 'esp-1.D27', WIRE.signal)
-      .wire('ldr-1.VCC', 'esp-1.3V3', WIRE.power)
       .wire('ldr-1.GND', 'esp-1.GND_2', WIRE.ground)
       .wire('ldr-1.AO', 'esp-1.D34', WIRE.data)
-      .wire('relay-1.VCC', 'esp-1.3V3', WIRE.power)
-      .wire('relay-1.GND', 'esp-1.GND_1', WIRE.ground)
       .wire('relay-1.IN', 'esp-1.D26', WIRE.signal)
       .firmware('esp-1', 'arduino', SMART_ROOM_ESP32)
     b.doc.environment = {

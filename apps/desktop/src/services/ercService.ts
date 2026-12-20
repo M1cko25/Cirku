@@ -4,6 +4,7 @@ import type { PartInstance, PinRef, Wire } from '@cirku/project-format'
 import {
   BENCH_SUPPLY_POSITIVE_PIN,
   isBenchSupplyManifest,
+  isPowerSourcePin,
   makePinKey,
   resolveBenchSupplySettings,
   solveCircuit,
@@ -200,6 +201,26 @@ export function evaluateCircuitErc(
     )
   }
 
+  // A module's output can't swing above its own supply: a 5 V-rated sensor run from 3.3 V
+  // outputs at most 3.3 V. Null = the part has no supply input pin (boards, batteries).
+  const supplyCache = new Map<string, number | null>()
+  const moduleSupplyVoltage = (part: PartInstance, manifest: PartManifest): number | null => {
+    const cached = supplyCache.get(part.id)
+    if (cached !== undefined) return cached
+    const inputs = manifest.pins.filter((p) => p.type === 'power' && !isPowerSourcePin(manifest, p))
+    let supply: number | null = null
+    if (inputs.length > 0 && !manifest.pins.some((p) => isPowerSourcePin(manifest, p))) {
+      supply = 0
+      for (const pin of inputs) {
+        const net = result.getPinNet(part.id, pin.id)
+        const v = net && net.level !== 'floating' && net.voltage !== null ? net.voltage : 0
+        if (v > supply) supply = v
+      }
+    }
+    supplyCache.set(part.id, supply)
+    return supply
+  }
+
   // Static check 1: catch 5V board GPIO wired directly to a 3.3V pin before Run
   for (const net of result.nets) {
     let maxCapableVoltage = 0
@@ -211,10 +232,14 @@ export function evaluateCircuitErc(
       // An input (e.g. a relay module's IN) is rated for its voltage but never drives it.
       if (pin.direction === 'input') continue
       // A bench supply can output anything up to its maximum: use its set voltage instead.
-      const capable =
+      let capable =
         part && ref.pinId === BENCH_SUPPLY_POSITIVE_PIN && isBenchSupplyManifest(manifest)
           ? benchSupplyOutputVoltage(part, manifest, options?.benchSupplies?.[part.id])
           : pin.voltage
+      if (part && manifest && pin.type !== 'power' && typeof capable === 'number') {
+        const supply = moduleSupplyVoltage(part, manifest)
+        if (supply !== null) capable = Math.min(capable, supply)
+      }
       if (typeof capable === 'number' && capable > maxCapableVoltage) {
         maxCapableVoltage = capable
       }
