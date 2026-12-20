@@ -2,8 +2,10 @@ import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
 
 // Multi-page static site: `npm run build -w @cirku/site` writes apps/site/dist (any static host).
-// Dev: `npm run dev -w @cirku/site` at http://127.0.0.1:4322. Nothing here is deployed (ADR-076).
+// Dev: `npm run dev -w @cirku/site` at http://127.0.0.1:4322. Deployed to GitHub Pages by .github/workflows/pages.yml.
 export default defineConfig({
+  // Relative asset paths so the same build works at a domain root or under /Cirku/ on GitHub Pages.
+  base: './',
   server: { host: '127.0.0.1', port: 4322, strictPort: true },
   preview: { host: '127.0.0.1', port: 4322, strictPort: true },
   build: {

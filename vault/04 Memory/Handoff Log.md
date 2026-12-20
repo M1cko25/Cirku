@@ -6,6 +6,11 @@ tags: [memory, log]
 - **Changed:** `e2e/wdio.conf.mjs` (classic WebDriver, `CIRKU_E2E=1`, page dump on failure), spec (skip first-run card, "Uno R3 compatible", waits for enabled), `data-testid="viewport-3d"`, `aria-label="Compile"`, splash skipped under e2e, `ci.yml` (LFS model for `check`, verbose msedgedriver + diagnostics on Windows failure).
 - **Gotchas:** WebView2 ignores `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` when the app passes its own browser args (wry always does), so msedgedriver's `--remote-debugging-port` never arrived ("DevToolsActivePort file doesn't exist"). `commands/splash.rs::apply_env_browser_args` copies the variable into every window's args. Also: CI checks out without Git LFS.
 - **Verify:** CI `App e2e` both OSes: 6 passing.
+## 2026-12-20 — Claude (Opus 5.5) — Sentry crash reports + GitHub Pages deploy
+- **Steps:** follow-ups to 7.5 and 7.7, ADR-078, branch `feat/sentry-and-pages`.
+- **Changed:** `services/telemetry/sentry.ts` (+ test), `telemetry.ts` (Sentry backend when `VITE_SENTRY_DSN` is set), `types/privacy.ts`, `stores/privacy.ts`, CSP in `tauri.conf.json`, `release.yml` (`SENTRY_DSN` secret), `.env.example`, `PRIVACY.md` (names Sentry), `.github/workflows/pages.yml`, `apps/site` (base `./`, README).
+- **Left:** Mico adds the `SENTRY_DSN` secret and sets Settings → Pages → Source to GitHub Actions. Optional later: upload source maps to Sentry in `release.yml`.
+- **Verify:** telemetry tests pass (`npx vitest run apps/desktop/src/services/telemetry`); turn on Crash reports in a build with the DSN, throw an error in devtools, see it in Sentry. Pages: run the Pages workflow, open https://m1cko25.github.io/Cirku/.
 
 ## 2026-12-19 — Claude (Opus 5.5) — Real-internet IoT bridge added to Phase 8 (plan only)
 - **Steps:** none done; new steps 8.1–8.7 + exit gate at the start of Phase 8 (Mico: "yup, put it in phase 8"). ADR-077. Branch `plan/real-internet-bridge`.

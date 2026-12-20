@@ -7,23 +7,29 @@ import type {
   TelemetryProvider,
   UsageEvent,
 } from '@/types/privacy'
+import { parseSentryDsn, sendSentryCrash } from './sentry'
 
 /**
  * Crash reports and usage stats (step 7.5, ADR-069, ADR-075).
  *
  * Opt-in only: nothing leaves the app unless the matching switch is on AND an endpoint is set.
- * Both endpoints are empty in this repository, so a build sends nothing until Mico sets
- * `VITE_CRASH_ENDPOINT` / `VITE_ANALYTICS_ENDPOINT` (see vault/04 Memory/Decisions.md ADR-075).
+ * Nothing is set in this repository. Crash reports go to Sentry when the build has
+ * `VITE_SENTRY_DSN` (release builds get it from the `SENTRY_DSN` Actions secret); a plain
+ * `VITE_CRASH_ENDPOINT` takes priority if set. Usage stats need `VITE_ANALYTICS_ENDPOINT`
+ * (see vault/04 Memory/Decisions.md ADR-075 and ADR-078).
  */
 
 export function readTelemetryConfig(
   env: Record<string, unknown> = import.meta.env,
 ): TelemetryConfig {
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-  return {
-    crashEndpoint: text(env.VITE_CRASH_ENDPOINT),
-    analyticsEndpoint: text(env.VITE_ANALYTICS_ENDPOINT),
-  }
+  const analyticsEndpoint = text(env.VITE_ANALYTICS_ENDPOINT)
+  const custom = text(env.VITE_CRASH_ENDPOINT)
+  if (custom) return { crashEndpoint: custom, analyticsEndpoint, crashBackend: 'http' }
+  const sentry = parseSentryDsn(text(env.VITE_SENTRY_DSN))
+  if (sentry)
+    return { crashEndpoint: sentry.envelopeUrl, analyticsEndpoint, crashBackend: 'sentry' }
+  return { crashEndpoint: '', analyticsEndpoint, crashBackend: 'http' }
 }
 
 /** Removes the user's name from paths ("C:\Users\Ann\x" becomes "C:\Users\~\x") and caps length. */
@@ -54,6 +60,14 @@ export const httpProvider: TelemetryProvider = {
   },
 }
 
+/** Crash reports to Sentry (as an envelope), usage events still as plain JSON. */
+export function sentryProvider(environment: string): TelemetryProvider {
+  return {
+    sendCrash: (endpoint, report) => sendSentryCrash(endpoint, report, environment),
+    sendEvent: httpProvider.sendEvent,
+  }
+}
+
 async function post(endpoint: string, body: unknown): Promise<void> {
   await fetch(endpoint, {
     method: 'POST',
@@ -69,6 +83,8 @@ export interface TelemetryOptions {
   readonly getConsent: () => PrivacyChoice
   readonly appVersion: () => string
   readonly os: string
+  /** Sentry environment tag, e.g. "production" or "development". */
+  readonly environment?: string
   readonly provider?: TelemetryProvider
 }
 
@@ -80,7 +96,11 @@ export interface Telemetry {
 }
 
 export function createTelemetry(options: TelemetryOptions): Telemetry {
-  const provider = options.provider ?? httpProvider
+  const provider =
+    options.provider ??
+    (options.config.crashBackend === 'sentry'
+      ? sentryProvider(options.environment ?? 'production')
+      : httpProvider)
   const crashOn = () => options.getConsent().crashReports && options.config.crashEndpoint !== ''
   const usageOn = () => options.getConsent().usageStats && options.config.analyticsEndpoint !== ''
   // The same error from a render loop must not flood the endpoint.

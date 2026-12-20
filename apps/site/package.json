@@ -2,7 +2,7 @@
   "name": "@cirku/site",
   "version": "0.1.0",
   "private": true,
-  "description": "Landing page and docs site (Phase 7.7). Static source only, not deployed.",
+  "description": "Landing page and docs site (Phase 7.7). Deployed to GitHub Pages by .github/workflows/pages.yml.",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
