@@ -17,7 +17,11 @@ pub const BUNDLE_META: &str = "cirku-bundle.json";
 /// Unpacks `archive` into `dest`, calling `progress(percent)` (0-99) as entries are written.
 /// Entries that would leave `dest` are refused; unix permission bits are restored so the bundled
 /// compiler binaries stay executable. The meta file is skipped (the caller copies it last).
-pub fn unpack(archive: &Path, dest: &Path, progress: &mut dyn FnMut(u8)) -> Result<(), String> {
+pub fn unpack(
+    archive: &Path,
+    dest: &Path,
+    progress: &mut dyn FnMut(u8),
+) -> Result<(), String> {
     let file = File::open(archive).map_err(|e| format!("Failed to open the AVR bundle: {e}"))?;
     let mut zip = zip::ZipArchive::new(BufReader::new(file))
         .map_err(|e| format!("The AVR bundle is damaged: {e}"))?;
@@ -95,13 +99,8 @@ mod tests {
             fs::read(dest.join("packages/arduino/hardware/avr/1.8.6/boards.txt")).unwrap(),
             b"uno"
         );
-        assert!(dest
-            .join("packages/arduino/tools/avr-gcc/bin/avr-gcc")
-            .is_file());
-        assert!(
-            !dest.join(BUNDLE_META).exists(),
-            "the meta is the caller's last step"
-        );
+        assert!(dest.join("packages/arduino/tools/avr-gcc/bin/avr-gcc").is_file());
+        assert!(!dest.join(BUNDLE_META).exists(), "the meta is the caller's last step");
         assert_eq!(seen.last(), Some(&99));
         let _ = fs::remove_dir_all(&root);
     }
