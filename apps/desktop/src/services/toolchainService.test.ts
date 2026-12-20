@@ -60,7 +60,7 @@ describe('toolchainService', () => {
     expect(isListedInSettings({ id: 'esp32:esp32', installed: false })).toBe(false)
     expect(isListedInSettings({ id: 'esp32:esp32', installed: true })).toBe(true)
     expect(isListedInSettings({ id: 'cirku:zig', installed: false })).toBe(true)
-    expect(canUpdate('esp32:esp32')).toBe(false)
+    expect(canUpdate('esp32:esp32')).toBe(true)
     expect(canUpdate('cirku:zig')).toBe(false)
     expect(canUpdate('rp2040:rp2040')).toBe(true)
   })

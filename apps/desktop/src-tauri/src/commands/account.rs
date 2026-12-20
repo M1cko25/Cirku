@@ -50,7 +50,9 @@ pub fn enqueue_or_emit_deep_link(app: &AppHandle, url: String) {
     if !is_cirku_deep_link(&url) {
         return;
     }
-    let should_emit = app.state::<PendingDeepLinks>().record_or_should_emit(url.clone());
+    let should_emit = app
+        .state::<PendingDeepLinks>()
+        .record_or_should_emit(url.clone());
     if should_emit {
         let _ = app.emit(DEEP_LINK_EVENT, url);
     }
@@ -142,7 +144,9 @@ pub fn secure_store_set(key: String, value: String) -> Result<(), String> {
     if chunks.len() > MAX_CHUNKS {
         return Err("Value too large for the secure store".into());
     }
-    let previous = read_one(&key)?.and_then(|h| parse_chunk_header(&h)).unwrap_or(0);
+    let previous = read_one(&key)?
+        .and_then(|h| parse_chunk_header(&h))
+        .unwrap_or(0);
     for (i, chunk) in chunks.iter().enumerate() {
         entry(&format!("{key}#{i}"))?
             .set_password(chunk)
@@ -159,7 +163,9 @@ pub fn secure_store_set(key: String, value: String) -> Result<(), String> {
 #[tauri::command]
 pub fn secure_store_delete(key: String) -> Result<(), String> {
     valid_key(&key)?;
-    let count = read_one(&key)?.and_then(|h| parse_chunk_header(&h)).unwrap_or(0);
+    let count = read_one(&key)?
+        .and_then(|h| parse_chunk_header(&h))
+        .unwrap_or(0);
     for i in 0..count {
         delete_one(&format!("{key}#{i}"))?;
     }
@@ -169,7 +175,10 @@ pub fn secure_store_delete(key: String) -> Result<(), String> {
 /// The PC name shown in version history and the conflict prompt ("changed on LAPTOP-2").
 #[tauri::command]
 pub fn get_device_name() -> String {
-    let name = gethostname::gethostname().to_string_lossy().trim().to_string();
+    let name = gethostname::gethostname()
+        .to_string_lossy()
+        .trim()
+        .to_string();
     if name.is_empty() {
         "This PC".into()
     } else {

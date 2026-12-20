@@ -42,6 +42,9 @@ tar = "0.4"
 lzma-rs = "0.3"
 # Real-internet bridge (Phase 8, ADR-077): MQTT to real brokers, TLS through the OS (native-tls).
 rumqttc = { version = "0.25", default-features = false, features = ["use-native-tls"] }
+# Real boards over USB (ADR-085): the Serial Monitor reads real ports. No libudev (port list
+# comes from `arduino-cli board list`).
+serialport = { version = "4", default-features = false }
 
 [features]
 # Release builds only (ADR-076): the signed-update plugin needs `plugins.updater` from

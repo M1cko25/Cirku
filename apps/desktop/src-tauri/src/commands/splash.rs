@@ -32,7 +32,9 @@ impl Default for SplashState {
 /// Runs the JS `window.__cirkuSplash.<call>` in the splash page, if it is open.
 fn splash_eval(app: &AppHandle, call: &str) {
     if let Some(w) = app.get_webview_window("splash") {
-        let _ = w.eval(format!("window.__cirkuSplash && window.__cirkuSplash.{call}"));
+        let _ = w.eval(format!(
+            "window.__cirkuSplash && window.__cirkuSplash.{call}"
+        ));
     }
 }
 

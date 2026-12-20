@@ -76,8 +76,9 @@ const KNOWN_CORES: &[KnownCoreSpec] = &[
         id: "esp32:esp32",
         vendor: "esp32",
         arch: "esp32",
-        // No longer used: ESP32 builds with Zig (ADR-052). Listed while installed so it can be removed.
-        name: "ESP32 Boards (old arduino-cli core, not used)",
+        // The simulator builds ESP32 sketches with Zig (ADR-052); this core is only for uploading
+        // to a real ESP32 over USB (ADR-085), downloaded on first upload.
+        name: "ESP32 Boards (for uploading to a real ESP32)",
         bundled: false,
         approx_download_mb: 300,
         pinned_version: None,
@@ -561,7 +562,9 @@ fn write_arduino_cli_config(app: &AppHandle, data_dir: &Path) -> Result<PathBuf,
     Ok(cfg_path)
 }
 
-fn ensure_avr_toolchain_sync(app: &AppHandle) -> Result<(ToolchainStatus, PathBuf), String> {
+pub(crate) fn ensure_avr_toolchain_sync(
+    app: &AppHandle,
+) -> Result<(ToolchainStatus, PathBuf), String> {
     let target_data = toolchain_dirs::arduino_data_dir(app)?;
 
     let bundled_dir = find_bundled_arduino_data(app);
