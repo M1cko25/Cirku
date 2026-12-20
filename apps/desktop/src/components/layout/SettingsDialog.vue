@@ -10,12 +10,14 @@ import {
   MonitorCog,
   ShieldCheck,
   Sparkles,
+  Usb,
   RefreshCw,
   Trash2,
   UserRound,
   X,
 } from '@lucide/vue'
 import { usePlatform, type BoardCoreId } from '@cirku/ui'
+import HardwareSettingsSection from '@/components/hardware/HardwareSettingsSection.vue'
 import AiSettingsSection from '@/components/assistant/AiSettingsSection.vue'
 import AccountSettingsSection from '@/components/account/AccountSettingsSection.vue'
 import { GRAPHICS_SETTING_OPTIONS } from '@/services/graphicsQuality'
@@ -39,6 +41,7 @@ const SECTIONS: readonly { id: SettingsSection; label: string }[] = [
   { id: 'compilers', label: 'Compilers' },
   { id: 'ai', label: 'AI' },
   { id: 'graphics', label: 'Graphics' },
+  { id: 'hardware', label: 'Hardware' },
   { id: 'privacy', label: 'Privacy' },
   { id: 'account', label: 'Account' },
 ]
@@ -100,6 +103,10 @@ async function onRemove(coreId: BoardCoreId) {
               <Cpu v-if="editorStore.settingsSection === 'compilers'" class="size-4 text-brand" />
               <Sparkles
                 v-else-if="editorStore.settingsSection === 'ai'"
+                class="size-4 text-brand"
+              />
+              <Usb
+                v-else-if="editorStore.settingsSection === 'hardware'"
                 class="size-4 text-brand"
               />
               <ShieldCheck
@@ -284,6 +291,9 @@ async function onRemove(coreId: BoardCoreId) {
 
         <!-- Body: AI (Phase 6, step 6.2) -->
         <AiSettingsSection v-else-if="editorStore.settingsSection === 'ai'" />
+
+        <!-- Body: Hardware (Real Boards over USB, ADR-085) -->
+        <HardwareSettingsSection v-else-if="editorStore.settingsSection === 'hardware'" />
 
         <!-- Body: Graphics (World and Custom Parts v1 F, ADR-027) -->
         <section
