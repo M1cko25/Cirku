@@ -20,6 +20,8 @@ import {
 import { buildOccupancyProblems } from '@/services/wireService'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { usePrivacyStore } from '@/stores/privacy'
+import { useRealNetStore } from '@/stores/realNet'
+import { clearForeignRealNetwork } from '@/services/realNet/settings'
 import { getTemplate } from '@/services/templates'
 import type { TemplateId } from '@/types/templates'
 import { useEditorStore } from '@/stores/editor'
@@ -159,7 +161,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   ): Promise<boolean> {
     if (!(await confirmDiscardIfDirty(platform))) return false
     customPartsStore.registerEmbedded(doc)
-    projectStore.load(doc)
+    projectStore.load(clearForeignRealNetwork(doc).doc)
+    useRealNetStore().foreignBanner = true
     projectStore.setReadOnly(true)
     readOnlyShare.value = info
     editorStore.selectPart(null)
@@ -214,10 +217,13 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   async function newProjectFromTemplate(platform: Platform, id: TemplateId): Promise<boolean> {
     const template = getTemplate(id)
     if (!template) return false
-    const doc = template.build({ id: crypto.randomUUID(), now: new Date().toISOString() })
+    const doc = clearForeignRealNetwork(
+      template.build({ id: crypto.randomUUID(), now: new Date().toISOString() }),
+    ).doc
     const opened = await openUnsavedDocument(platform, doc)
     if (opened) {
       newProjectOpen.value = false
+      useRealNetStore().foreignBanner = true
       usePrivacyStore().track('project_from_template', { template: id })
     }
     return opened
@@ -253,6 +259,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     leaveReadOnly()
     customPartsStore.registerEmbedded(result.project)
     projectStore.load(result.project)
+    useRealNetStore().foreignBanner = false
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
     editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))
@@ -276,6 +283,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
     leaveReadOnly()
     customPartsStore.registerEmbedded(doc)
     projectStore.load(doc, { dirty: true })
+    useRealNetStore().foreignBanner = false
     editorStore.selectPart(null)
     editorStore.cancelPlacing()
     editorStore.setWiringProblems(buildOccupancyProblems(projectStore.project))

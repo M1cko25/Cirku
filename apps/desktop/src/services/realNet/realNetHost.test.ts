@@ -110,7 +110,9 @@ describe('real network host (main thread)', () => {
       expect(invoke).toHaveBeenCalledWith('realnet_mqtt_open', expect.anything()),
     )
     const sessionId = (
-      invoke.mock.calls.find((c) => c[0] === 'realnet_mqtt_open')![1] as unknown as {
+      (invoke.mock.calls as unknown[][]).find(
+        (c) => c[0] === 'realnet_mqtt_open',
+      )![1] as unknown as {
         sessionId: number
       }
     ).sessionId

@@ -195,10 +195,7 @@ describe('real network rows (8.5)', () => {
       .findAll('button')
       .find((b) => b.text() === 'Real only')!
       .trigger('click')
-    expect(wrapper.findAll('[role="row"]').map((r) => r.attributes('data-seq'))).toEqual([
-      '2',
-      '3',
-    ])
+    expect(wrapper.findAll('[role="row"]').map((r) => r.attributes('data-seq'))).toEqual(['2', '3'])
   })
 
   it('shows the error reason and elapsed time of a failed real call', async () => {

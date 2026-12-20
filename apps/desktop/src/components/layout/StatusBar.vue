@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Globe } from '@lucide/vue'
 import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import CloudSyncIndicator from '@/components/cloud/CloudSyncIndicator.vue'
 import { useCompilerStore } from '@/stores/compiler'
@@ -7,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useEditorStore } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
+import { useRealNetStore } from '@/stores/realNet'
 import { useSimulationStore } from '@/stores/simulation'
 import { describeCpuBudget } from '@/services/cpuBudget'
 import { isArduinoBoardPartId } from '@/services/compilerService'
@@ -17,6 +19,7 @@ const projectStore = useProjectStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
 const graphicsStore = useGraphicsStore()
+const realNet = useRealNetStore()
 
 const boardStatusText = computed(() => {
   const board = compilerStore.resolvedActiveBoard
@@ -95,6 +98,18 @@ const cpuBudget = computed(() =>
         Diagnostics
       </button>
       <span class="text-cirku-border-strong" aria-hidden="true">·</span>
+      <template v-if="realNet.chipVisible">
+        <button
+          type="button"
+          data-testid="status-real-network"
+          class="inline-flex items-center gap-1 rounded bg-status-warn/20 px-1.5 py-0.5 text-[11px] font-medium text-status-warn transition-colors hover:bg-status-warn/30"
+          @click="editorStore.openNetworkPanel()"
+        >
+          <Globe class="size-3" aria-hidden="true" />
+          Real network · {{ realNet.realCallCount }}
+        </button>
+        <span class="text-cirku-border-strong" aria-hidden="true">·</span>
+      </template>
       <Tooltip v-if="simStore.isRunning">
         <TooltipTrigger as-child>
           <span

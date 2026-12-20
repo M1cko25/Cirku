@@ -14,6 +14,7 @@ import VersionHistoryDialog from '@/components/cloud/VersionHistoryDialog.vue'
 import FirstRunTour from '@/components/onboarding/FirstRunTour.vue'
 import LessonPanel from '@/components/onboarding/LessonPanel.vue'
 import FeedbackDialog from '@/components/layout/FeedbackDialog.vue'
+import RealNetPromptDialog from '@/components/network/RealNetPromptDialog.vue'
 import NewProjectDialog from '@/components/layout/NewProjectDialog.vue'
 import AssistantPanel from '@/components/assistant/AssistantPanel.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
@@ -291,6 +292,7 @@ watch(
       <SettingsDialog />
       <NewProjectDialog />
       <FeedbackDialog />
+      <RealNetPromptDialog />
       <LessonPanel />
       <FirstRunTour />
       <ConnectAiDialog />
