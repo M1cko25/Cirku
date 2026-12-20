@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — Updater feed + update prompt for the v0.1.0 test release
+- **Steps:** 7.6 follow-up, ADR-079, PR 70 (`ci/updater-feed`) and PR 71 (`feat/update-prompt`).
+- **Changed:** `release.yml` job `updater-feed`, `apps/desktop/scripts/updater-feed.mjs`, `src-tauri/src/commands/updates.rs` (+ `mod.rs`, `lib.rs`).
+- **Left:** after both merge, tag `v0.1.0`, check the draft has installers + `latest.json`, Mico publishes it. Real updater test = ship v0.1.1 and relaunch v0.1.0.
+- **Gotchas:** `cargo check` locally needs placeholder `binaries/arduino-cli-<triple>` and the resource folders. Draft or pre-release = no feed for the app.
+- **Verify:** `cargo clippy --features updater` passes; CI green on both PRs.
 ## 2026-12-20 — Claude (Opus 5.5) — App e2e green on Windows and Linux
 - **Steps:** 7.4 follow-up, branch `fix/e2e` (PR 69).
 - **Changed:** `e2e/wdio.conf.mjs` (classic WebDriver, `CIRKU_E2E=1`, page dump on failure), spec (skip first-run card, "Uno R3 compatible", waits for enabled), `data-testid="viewport-3d"`, `aria-label="Compile"`, splash skipped under e2e, `ci.yml` (LFS model for `check`, verbose msedgedriver + diagnostics on Windows failure).
