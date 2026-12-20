@@ -6,6 +6,8 @@ import {
   ESP8266_HAL_PROFILE,
   GuestEmulator,
   NullMcuEmulator,
+  type RealNetLink,
+  type RealNetTransport,
   PI_TIER1_PROFILE,
   Rp2040Emulator,
   type AvrCoreLoop,
@@ -23,6 +25,7 @@ import {
   makePinKey,
   MqttBroker,
   NetworkModel,
+  RateLimiter,
   SimScheduler,
   solveCircuit,
   type BenchSupplyEvaluation,
@@ -71,6 +74,11 @@ export interface SimSessionCoreOptions {
   readonly guestLauncher?: GuestLauncher
   /** Starts the locked-down workers that run custom part behaviour scripts (7.9, ADR-071). */
   readonly scriptLauncher?: ScriptWorkerLauncher
+  /**
+   * Carries real-internet calls out of the simulation (Phase 8, ADR-077): the main thread and the
+   * Rust bridge in the app, a local server in tests. Without it every call stays simulated.
+   */
+  readonly realNetTransport?: RealNetTransport
 }
 
 /**
@@ -272,8 +280,16 @@ export class SimSessionCore {
       })
     }
 
+    const realNet: RealNetLink | null =
+      config.realNetwork?.enabled && options.realNetTransport && this.network
+        ? {
+            policy: config.realNetwork,
+            transport: options.realNetTransport,
+            limiter: new RateLimiter(),
+          }
+        : null
     for (const board of config.boards) {
-      const emulator = createBoardEmulator(board, options, this.network, config)
+      const emulator = createBoardEmulator(board, options, this.network, config, realNet)
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
       this.#boards.push({
         id: board.id,
@@ -931,6 +947,7 @@ function createBoardEmulator(
   options: SimSessionCoreOptions,
   network: SimNetwork | null,
   config: SimSessionConfig,
+  realNet: RealNetLink | null = null,
 ): McuEmulator {
   if (board.mcu === 'esp32-hal' || board.mcu === 'esp8266-hal' || board.mcu === 'pi') {
     if (!options.guestLauncher) throw new Error(`Board ${board.id} needs a guest worker launcher`)
@@ -962,7 +979,9 @@ function createBoardEmulator(
       files: board.files,
       launcher: options.guestLauncher,
       seed: config.seed,
-      network: network ? { net: network.net, stationId: board.id, autoConnect } : undefined,
+      network: network
+        ? { net: network.net, stationId: board.id, autoConnect, real: realNet ?? undefined }
+        : undefined,
     })
   }
   if (board.mcu === 'rp2040') {

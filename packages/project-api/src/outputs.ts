@@ -7,6 +7,7 @@ import {
   partInstanceSchema,
   sceneModelSchema,
   transformSchema,
+  realNetworkSchema,
   walkingPersonSchema,
   wireSchema,
 } from '@cirku/project-format'
@@ -46,6 +47,7 @@ export const documentOutputs: Record<string, z.ZodType> = {
   update_dashboard_widget: z.object({ widget: dashboardWidgetSchema }),
   move_dashboard_widget: z.object({ widget: dashboardWidgetSchema }),
   remove_dashboard_widget: none,
+  set_real_network: z.object({ realNetwork: realNetworkSchema.nullable() }),
 }
 
 /** The command table's names (Architecture.md) mapped to the command that does the job. */

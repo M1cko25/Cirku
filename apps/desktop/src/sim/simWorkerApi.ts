@@ -1,4 +1,6 @@
+import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
 import type { BenchSupplySettings } from '@cirku/sim-core'
+import { transportFromHost, type RealNetHostApi } from './realNetBridge'
 import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
 
@@ -16,6 +18,11 @@ const SLICES_PER_CHECK = 4
 const RATIO_WINDOW_MS = 300
 
 export type SimSnapshotListener = (snapshot: SimSnapshot) => void
+
+export interface SimWorkerTargetOptions extends SimSessionCoreOptions {
+  /** Makes MQTT callbacks callable from the main thread (`Comlink.proxy` in the worker). */
+  readonly wrapRealNetEvents?: (events: RealMqttEvents) => RealMqttEvents
+}
 
 /** Clock and timers, injectable so tests can run the loop with a fake clock. */
 export interface SimRunnerClock {
@@ -92,6 +99,11 @@ export interface SimWorkerApi {
   setStationLinkCut(boardId: string, cut: boolean): number
   scheduleRouterOutage(routerId: string, startNs: bigint | null, durationNs: bigint): number
   setRouterEnabled(routerId: string, enabled: boolean): number
+  /**
+   * Real-internet bridge (Phase 8, ADR-077) used by the next `init`; null = none. Over the worker
+   * boundary `host` is a `Comlink.proxy` of the main thread's `RealNetHostApi`.
+   */
+  setRealNetHost(host: RealNetHostApi | null): void
   dispose(): void
 }
 
@@ -101,9 +113,10 @@ export interface SimWorkerApi {
  */
 export function createSimWorkerTarget(
   clock: SimRunnerClock = createDefaultClock(),
-  sessionOptions: SimSessionCoreOptions = {},
+  sessionOptions: SimWorkerTargetOptions = {},
 ): SimWorkerApi {
   let core: SimSessionCore | null = null
+  let realNetTransport: RealNetTransport | undefined
   let listener: SimSnapshotListener | null = null
   let running = false
   let speed = 1
@@ -182,11 +195,16 @@ export function createSimWorkerTarget(
     subscribe(next) {
       listener = next
     },
+    setRealNetHost(host) {
+      realNetTransport = host
+        ? transportFromHost(host, sessionOptions.wrapRealNetEvents ?? ((e) => e))
+        : undefined
+    },
     async init(config) {
       stopLoop()
       core?.dispose()
       core = null
-      const next = new SimSessionCore(config, sessionOptions)
+      const next = new SimSessionCore(config, { ...sessionOptions, realNetTransport })
       core = next
       await next.bootGuests()
       if (core !== next) return -1

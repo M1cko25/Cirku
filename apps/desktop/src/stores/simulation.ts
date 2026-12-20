@@ -45,6 +45,7 @@ import {
   type ZoneSparklineSample,
 } from '@/services/worldService'
 import { createSimEngine, type SimEngine } from '@/sim/simEngine'
+import { createRealNetSession, type RealNetSession } from '@/services/realNet/realNetSession'
 import { isPiPartId, piFilesOf, PI_HOME } from '@/services/piFiles'
 import { useNetworkStore } from '@/stores/network'
 import type { SimBoardConfig, SimSessionConfig, SimSnapshot } from '@/sim/simTypes'
@@ -145,6 +146,8 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   /** The running session: emulators, part bridges, world and solver in a Web Worker (ADR-031). */
   let engine: SimEngine | null = null
+  /** Real-internet bridge of the running session (Phase 8, ADR-077); null when off. */
+  let realNet: RealNetSession | null = null
   /**
    * Program a Pi runs instead of main.py on the next Run (`/home/pi/<file>`), set by the
    * Terminal's `python3 <file>`; cleared by `setPiEntry(id, null)`.
@@ -612,6 +615,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   function teardownSession() {
     engine?.dispose()
     engine = null
+    realNet?.dispose()
+    realNet = null
     buzzerAudio.silence()
     activeWorld = null
     lastSparklineRecordSec = -1
@@ -650,6 +655,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       dipStates: plain(dipStates.value),
       pressedKeypadKeys: {},
       touchedParts: [],
+      realNetwork: project.realNetwork?.enabled ? plain(project.realNetwork) : undefined,
     }
   }
 
@@ -761,7 +767,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     touchedPartIds.value = new Set()
     pressedIrKeyByPartId.value = {}
 
+    realNet?.dispose()
+    realNet = createRealNetSession(projectStore)
     const nextEngine = createSimEngine({
+      realNetHost: realNet?.host,
       onSnapshot: (snap) => {
         if (engine === nextEngine) applySnapshot(snap)
       },

@@ -37,6 +37,7 @@ pub fn run() {
         .manage(commands::ai::AiState::keychain())
         .manage(commands::mcp::McpState::default())
         .manage(commands::splash::SplashState::default())
+        .manage(commands::realnet::RealNetState::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -109,6 +110,14 @@ pub fn run() {
             commands::splash::splash_error,
             commands::splash::splash_quit,
             commands::splash::app_ready,
+            commands::realnet::realnet_http,
+            commands::realnet::realnet_secret_status,
+            commands::realnet::realnet_secret_set,
+            commands::realnet::realnet_mqtt_open,
+            commands::realnet::realnet_mqtt_publish,
+            commands::realnet::realnet_mqtt_subscribe,
+            commands::realnet::realnet_mqtt_unsubscribe,
+            commands::realnet::realnet_mqtt_close,
         ])
         .build(context)
         .expect("error while building Cirku");

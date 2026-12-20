@@ -1,5 +1,6 @@
 import * as Comlink from 'comlink'
 import type { BenchSupplySettings } from '@cirku/sim-core'
+import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
 
@@ -43,6 +44,11 @@ export interface SimEngineOptions {
   readonly onError?: (message: string) => void
   /** Force the in-process engine (tests). Default: use a worker when `Worker` exists. */
   readonly inProcess?: boolean
+  /**
+   * Real-internet bridge on the main thread (Phase 8, ADR-077). Used only when the session's
+   * config has `realNetwork.enabled`.
+   */
+  readonly realNetHost?: RealNetHostApi
 }
 
 type MaybePromise<T> = T | Promise<T>
@@ -90,6 +96,7 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     })
     const remote = Comlink.wrap<SimWorkerApi>(worker)
     void remote.subscribe(Comlink.proxy(handleSnapshot))
+    if (options.realNetHost) void remote.setRealNetHost(Comlink.proxy(options.realNetHost))
     api = remote as unknown as AsyncApi
     teardown = () => {
       remote[Comlink.releaseProxy]()
@@ -98,6 +105,7 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
   } else {
     const target = createSimWorkerTarget()
     target.subscribe(handleSnapshot)
+    if (options.realNetHost) target.setRealNetHost(options.realNetHost)
     api = target
     teardown = () => target.dispose()
   }

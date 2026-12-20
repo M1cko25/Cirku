@@ -4,7 +4,7 @@ import type { ChangeSummary } from './changes'
 import type { ProjectApi } from './api'
 import type { CircuitProblem, ProjectHost } from './host'
 import { commandAliases } from './outputs'
-import { registry } from './registry'
+import { USER_ONLY_COMMANDS, registry } from './registry'
 
 export type AccessMode = 'read' | 'read-write'
 
@@ -50,7 +50,9 @@ export function createCommandRunner(options: RunnerOptions): CommandRunner {
     async invoke(requested, input = {}, opts) {
       const name = commandAliases[requested] ?? requested
       const def = registry.get(name)
-      if (!def) throw new CommandError(`Unknown command "${requested}".`)
+      if (!def || USER_ONLY_COMMANDS.has(name)) {
+        throw new CommandError(`Unknown command "${requested}".`)
+      }
       if (access === 'read' && !def.readOnly) {
         throw new CommandError(`${name} changes things, and this connection is read-only.`)
       }

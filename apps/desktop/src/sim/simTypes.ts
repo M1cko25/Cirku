@@ -1,3 +1,4 @@
+import type { RealNetPolicy } from '@cirku/sim-core'
 import type { SupportedMcu } from '@cirku/emulators'
 import type { BreadboardPinContact } from '@cirku/parts/breadboard'
 import type { CustomPartPackage } from '@cirku/parts/custom'
@@ -71,6 +72,12 @@ export interface SimSessionConfig {
   readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
   readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
   readonly touchedParts?: readonly string[]
+  /**
+   * Real-internet bridge rules (Phase 8, ADR-077). Absent or `enabled: false` = every call stays
+   * on the built-in broker and HTTP mock. The calls themselves go through the session's
+   * `realNetTransport`.
+   */
+  readonly realNetwork?: RealNetPolicy
 }
 
 export interface SimBadgeEvent {
@@ -160,6 +167,10 @@ export interface SimPacketRow {
     readonly url?: string
     readonly status?: number
     readonly headers?: Readonly<Record<string, string>>
+    /** Real-internet call (8.5): REAL badge in the packet inspector. */
+    readonly real?: boolean
+    readonly error?: string
+    readonly elapsedMs?: number
   }
 }
 

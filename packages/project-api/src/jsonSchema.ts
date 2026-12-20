@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { commands } from './registry'
+import { USER_ONLY_COMMANDS, commands } from './registry'
 import { commandAliases } from './outputs'
 import type { CommandGroup } from './command'
 
@@ -25,7 +25,7 @@ function toJson(schema: z.ZodType, io: 'input' | 'output'): Record<string, unkno
  * server (6.5). Commands the AI should not call directly (restore_part) are left out.
  */
 export function listCommandSchemas(): CommandJsonSchema[] {
-  const internal = new Set(['restore_part'])
+  const internal = new Set(['restore_part', ...USER_ONLY_COMMANDS])
   return commands
     .filter((c) => !internal.has(c.name))
     .map((c) => ({

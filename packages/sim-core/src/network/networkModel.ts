@@ -135,6 +135,12 @@ export interface PacketDetail {
   readonly url?: string
   readonly status?: number
   readonly headers?: Readonly<Record<string, string>>
+  /** Sent to or received from the real internet through the bridge (8.5), not the simulation. */
+  readonly real?: boolean
+  /** Why a real call failed, as the firmware sees it ("dns", "timeout", "tls", "refused", ...). */
+  readonly error?: string
+  /** Wall-clock time of a real call, request to response. */
+  readonly elapsedMs?: number
 }
 
 export interface PacketLogEntry {
@@ -542,6 +548,18 @@ export class NetworkModel implements SimDevice {
     return [...this.#stations.keys()].sort(compareAscii).map((id) => this.station(id))
   }
 
+  /**
+   * True if `name` is a node of the simulated network: a named host, a station's hostname or the
+   * IP of a host, station or AP gateway. The real-network bridge (8.1) never takes those.
+   */
+  knowsHost(name: string): boolean {
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(name)) return this.resolve(name) !== null
+    for (const h of this.#hosts.values()) if (h.ip === name) return true
+    for (const st of this.#stations.values()) if (st.ip === name) return true
+    for (const ap of this.#aps.values()) if (`192.168.${ap.subnet}.1` === name) return true
+    return false
+  }
+
   /** DNS: hosts, `<hostname>.local` for stations, or a dotted IP as is. */
   resolve(name: string): string | null {
     if (/^\d+\.\d+\.\d+\.\d+$/.test(name)) return name
@@ -741,6 +759,21 @@ export class NetworkModel implements SimDevice {
   }
 
   // ---------------------------------------------------------------- packet log
+
+  /**
+   * Logs a packet that did not travel through the model, such as a real-internet call (8.5), so
+   * the packet inspector shows it with the simulated ones. `delivered` false = it failed.
+   */
+  logExternal(
+    from: string,
+    to: string,
+    port: number,
+    size: number,
+    meta: PacketMeta,
+    delivered: boolean,
+  ): void {
+    this.#logPacket(from, to, 'tcp', port, size, meta, delivered ? this.#nowNs : null, 0)
+  }
 
   packetLog(): readonly PacketLogEntry[] {
     return this.#log

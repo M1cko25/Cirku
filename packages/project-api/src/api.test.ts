@@ -143,6 +143,17 @@ const cases: [string, Invocation][] = [
   ['rename_file', { name: 'rename_file', input: { from: 'main.ino', to: 'uno-1/app.ino' } }],
   ['unregister_device', { name: 'unregister_device', input: { partInstanceId: 'uno-1' } }],
   [
+    'set_real_network',
+    {
+      name: 'set_real_network',
+      input: {
+        enabled: true,
+        defaultRoute: 'mock',
+        hosts: [{ host: 'localhost:3000', route: 'real' }],
+      },
+    },
+  ],
+  [
     'update_environment',
     {
       name: 'update_environment',
