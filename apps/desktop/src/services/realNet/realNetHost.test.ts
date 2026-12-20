@@ -55,8 +55,8 @@ describe('real network safety gate (8.6)', () => {
 describe('real network host (main thread)', () => {
   function setup(allowed: string[]) {
     let handler: ((e: { payload: unknown }) => void) | null = null
-    const invoke = vi.fn(async (cmd: string) =>
-      cmd === 'realnet_http'
+    const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) =>
+      cmd === 'realnet_http' && args !== null
         ? { ok: true, status: 200, headers: {}, body: 'ok', elapsedMs: 5 }
         : undefined,
     )
@@ -110,11 +110,7 @@ describe('real network host (main thread)', () => {
       expect(invoke).toHaveBeenCalledWith('realnet_mqtt_open', expect.anything()),
     )
     const sessionId = (
-      (invoke.mock.calls as unknown[][]).find(
-        (c) => c[0] === 'realnet_mqtt_open',
-      )![1] as unknown as {
-        sessionId: number
-      }
+      invoke.mock.calls.find((c) => c[0] === 'realnet_mqtt_open')![1] as { sessionId: number }
     ).sessionId
     emit({ sessionId, kind: 'connect', data: null })
     emit({
