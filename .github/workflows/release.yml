@@ -98,7 +98,17 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           case "$GITHUB_REF_TYPE" in tag) ;; *) echo "Not a tag run: skipping the release upload."; exit 0;; esac
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Cirku $tag" --notes "Draft: review, then publish."
-          find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.tar.gz' -o -name '*.zip' \) -print0 | xargs -0 -n1 gh release upload "$tag" --clobber
+          # Only the finished installers and updater bundles, one level below bundle/<type>/. Deeper
+          # files (deb control/data archives, AppDir contents) and linuxdeploy tools are build leftovers.
+          b=apps/desktop/src-tauri/target/release/bundle
+          shopt -s nullglob
+          files=( "$b"/nsis/*-setup.exe "$b"/msi/*.msi "$b"/dmg/*.dmg "$b"/macos/*.app.tar.gz \
+                  "$b"/deb/*.deb "$b"/rpm/*.rpm "$b"/appimage/*.AppImage )
+          for f in "${files[@]}"; do
+            case "$(basename "$f")" in linuxdeploy*) continue;; esac
+            gh release upload "$tag" "$f" --clobber
+            if [ -f "$f.sig" ]; then gh release upload "$tag" "$f.sig" --clobber; fi
+          done
 
   # The update feed: once every installer is on the draft release, write latest.json from the
   # .sig files and attach it. The app reads it from /releases/latest/download/latest.json, so it
