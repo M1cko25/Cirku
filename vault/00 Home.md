@@ -17,7 +17,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Product Plan]] — vision, users, desktop-only platform, features, MVP
 - [[Tech Stack]] — Tauri + Vue + Three.js (TresJS) + Supabase, desktop-only, local compile, with reasons
 - [[Architecture]] — monorepo layout, local compile, simulation engine, Raspberry Pi levels, data model, local MCP
-- [[Implementation Phases]] — Phase 0 to Phase 8 with concrete steps and exit gates
+- [[Implementation Phases]] — Phase 0 to Phase 12 with concrete steps and exit gates
 - [[Open Questions]] — decisions still waiting on Mico
 - [[ERD]] — Supabase database ERD in DBML, schema as built in Phase 4 (source: `01 Plan/cirku.dbml`, view on dbdiagram.io)
 
@@ -36,7 +36,7 @@ Root entry point for agents: `../AGENTS.md`.
 ## 05 Research
 - [[Competitors]] — Wokwi, Tinkercad, Packet Tracer, Proteus
 - [[Market Analysis]] — market size, 13 competitors, users, pricing, recommendations (by Ken bot; figures unverified)
-- [[Custom Chip Support]] — can users add chips Cirku cannot emulate (STM32, nRF52, RISC-V)? Yes, via a chip-plugin interface with Renode/WASM backends; ~5–7 person-weeks (by Ken bot, draft). Planned in Phase 8 (ADR-068)
+- [[Custom Chip Support]] — can users add chips Cirku cannot emulate (STM32, nRF52, RISC-V)? Yes, via a chip-plugin interface with Renode/WASM backends; ~5–7 person-weeks (by Ken bot, draft). Planned in Phase 12 (ADR-068, moved by ADR-086)
 - [[Perf Check 50 Parts]] — step 1.8 frame-rate check: Windows passes (144 fps with 50 parts); macOS and Linux still to run. Step 3.10 world check: High 104/67 fps idle, but 23–35 fps while the simulation runs (CPU-bound main thread); UHD 620 not tested
 
 ## 06 Design

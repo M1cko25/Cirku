@@ -1,6 +1,9 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — Custom chips moved to Phase 12
+- **Steps:** plan change only. Mico moved the chip plugin slot out of Phase 8 into a new Phase 12 (after the marketplace), ADR-086. Phase 12 steps 12.1–12.4 drafted from ADR-068 and [[Custom Chip Support]]; scope unchanged.
+- **Next:** Mico to pick the next Phase 8 item (suggested: ESP32 in Espressif QEMU); nothing started.
 ## 2026-12-20 — Claude (Opus 5.5) — Real boards over USB: backend, 8.12, 8.13, template fixes
 - **Steps:** 8.8–8.13 done ([[Real Boards USB v1]], ADR-085). Backend `commands/hardware.rs` + Joshua's UI merged in PR 78; this branch adds 8.12 and 8.13. Also fixed: save prompt hidden behind New project (PR 79); templates blocked by "5 V wired into a 3.3 V pin" and shared 3V3/GND pins (PR 80: ERC caps a module's output at its supply; `TemplateBuilder.powerRails` breadboard rails; test that every template opens with no Problems).
 - **Changed (8.12/8.13):** new read-only `read_real_serial` host command (project-api, `projectHost.ts`, tools.json): returns lines only while the user has a real port open in the Serial Monitor. `hw_list_ports` also lists `CIRKU_EXTRA_SERIAL_PORTS` (e2e only). New `e2e/specs/usb-serial.e2e.mjs` (Linux, socat pair: port listed, Source = real, board text shows, typed text reaches the board); CI installs socat.
