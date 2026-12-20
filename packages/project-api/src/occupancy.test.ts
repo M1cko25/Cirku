@@ -246,7 +246,7 @@ describe('step 3.0 pin and breadboard hole occupancy', () => {
   })
 })
 
-describe('7.12 board header sockets (ADR-079)', () => {
+describe('7.12 board header sockets (ADR-080)', () => {
   function makeUnoLedProject() {
     const api = createProjectApi(createEmptyProject({ id: 'occ-s', name: 'Sockets', now: NOW }))
     api.run('add_part', {

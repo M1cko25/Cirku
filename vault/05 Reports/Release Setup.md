@@ -13,7 +13,7 @@ Pipeline built in chunk E (ADR-076): `.github/workflows/release.yml` runs on a `
 2. GitHub repo → Settings → Secrets → Actions: `TAURI_SIGNING_PRIVATE_KEY` (key file content), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 3. Repo → Settings → Variables: `TAURI_UPDATER_PUBKEY` = the **public** key (content of the `.pub` file). The workflow puts it into `tauri.release.conf.json` (`REPLACE_WITH_PUBLIC_KEY` stays in the repo).
 4. Never commit the private key. Without these, releases build without the updater.
-5. Still open: the update feed `latest.json` (the updater endpoint) is not generated yet; use `tauri-apps/tauri-action` or a small script once signing works. No "update available" UI exists; it needs a design first (ADR-015).
+5. The update feed `latest.json` is written by the `updater-feed` job in release.yml (script `apps/desktop/scripts/updater-feed.mjs`) from the `.sig` files and attached to the draft release. It goes live only when the draft is **published** (not as a pre-release), because the app reads `/releases/latest/download/latest.json`. Still open: nothing in the app checks for updates yet; that prompt needs Mico's OK first (ADR-015).
 
 ## 2. Windows signing (SignPath Foundation, free for open source)
 Apply at signpath.org/foundation, create the project and signing policy, add secret `SIGNPATH_API_TOKEN` and variable `SIGNPATH_ENABLED=true`, then wire the `signpath/github-action-submit-signing-request` step in the marked placeholder. Also needs a code signing policy page (can live on the site, `apps/site`).

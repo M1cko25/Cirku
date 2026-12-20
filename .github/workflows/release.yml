@@ -99,3 +99,25 @@ jobs:
           case "$GITHUB_REF_TYPE" in tag) ;; *) echo "Not a tag run: skipping the release upload."; exit 0;; esac
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Cirku $tag" --notes "Draft: review, then publish."
           find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.tar.gz' -o -name '*.zip' \) -print0 | xargs -0 -n1 gh release upload "$tag" --clobber
+
+  # The update feed: once every installer is on the draft release, write latest.json from the
+  # .sig files and attach it. The app reads it from /releases/latest/download/latest.json, so it
+  # only goes live when the draft is published (not as a pre-release).
+  updater-feed:
+    name: Update feed (latest.json)
+    needs: build
+    if: github.ref_type == 'tag' && vars.TAURI_UPDATER_PUBKEY != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write and attach latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p feed
+          gh release download "$TAG" --dir feed --pattern '*.sig'
+          ls -l feed
+          node apps/desktop/scripts/updater-feed.mjs feed "$TAG" "${{ github.repository }}" > latest.json
+          cat latest.json
+          gh release upload "$TAG" latest.json --clobber

@@ -12,7 +12,7 @@ import { yawToQuaternion } from './placementMath'
 import { snapHoleWorldPositions } from './wiringFeel'
 import { defaultWireEndType } from './wireGeometry'
 
-/** Female header sockets on the Uno and Mega (7.12, ADR-079). */
+/** Female header sockets on the Uno and Mega (7.12, ADR-080). */
 describe('board female header sockets', () => {
   const uno: PlacedBreadboardRef = {
     id: 'uno-1',

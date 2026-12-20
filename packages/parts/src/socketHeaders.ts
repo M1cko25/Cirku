@@ -1,5 +1,5 @@
 /**
- * Female header sockets of the boards (7.12, ADR-079). Each socket is named after the board pin it
+ * Female header sockets of the boards (7.12, ADR-080). Each socket is named after the board pin it
  * carries, so a male leg pushed into socket `D13` touches the Uno's `D13` pin directly. Positions
  * are board-local metres taken from the `pin_*` nodes of the board models (the top of each
  * socket); ICSP pins are male and are left out. Pure data: used for snapping, net solving and

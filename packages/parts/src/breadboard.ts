@@ -159,7 +159,7 @@ function buildSocketGrid(partId: string): BreadboardGridSpec {
 }
 
 /**
- * Boards with female headers (7.12, ADR-079): male legs snap into their sockets like into
+ * Boards with female headers (7.12, ADR-080): male legs snap into their sockets like into
  * breadboard holes. A socket's hole id is the board pin id (`D13`), so a leg touches that pin.
  */
 export const SOCKET_HOST_GRIDS: Readonly<Record<string, BreadboardGridSpec>> = Object.fromEntries(
