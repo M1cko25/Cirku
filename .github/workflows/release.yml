@@ -84,10 +84,24 @@ jobs:
         run: node -e "const f='apps/desktop/src-tauri/tauri.release.conf.json',c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.plugins.updater.pubkey=process.env.UPDATER_PUBKEY;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
       - name: Build installers (signed updater)
         if: steps.sign.outputs.updater == 'true'
-        run: npm run build -- --ci --config src-tauri/tauri.release.conf.json --features updater
+        shell: bash
+        run: |
+          # Tauri tries to sign as soon as an APPLE_* variable exists, even an empty one (a missing
+          # secret becomes ""), and then fails to import the certificate. Drop the empty ones.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npm run build -- --ci --config src-tauri/tauri.release.conf.json --features updater
       - name: Build installers (unsigned, no updater)
         if: steps.sign.outputs.updater != 'true'
-        run: npm run build -- --ci
+        shell: bash
+        run: |
+          # Tauri tries to sign as soon as an APPLE_* variable exists, even an empty one (a missing
+          # secret becomes ""), and then fails to import the certificate. Drop the empty ones.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npm run build -- --ci
       - name: Windows code signing (SignPath)
         if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
         # Placeholder (set repository variable SIGNPATH_ENABLED=true once ready): needs a SignPath Foundation project (vault/05 Reports/Release Setup.md). Wire the
