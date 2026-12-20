@@ -10,6 +10,7 @@ updated: 2026-12-20
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-20 — Claude (Opus 5.5): **App e2e fixed** (PR 69, branch `fix/e2e`): all 6 flows pass on Windows and Linux CI. See the Handoff Log for the WebView2 browser-args gotcha.
 2026-12-20 — Claude (Opus 5.5): **Sentry crash reports + Pages deploy** (ADR-078, branch `feat/sentry-and-pages`). Opt-in crash reports go to Sentry when the build has `VITE_SENTRY_DSN` (Actions secret `SENTRY_DSN`); `pages.yml` deploys `apps/site` to https://m1cko25.github.io/Cirku/. Telemetry tests, lint, typecheck pass. Mico: add the secret, set Pages source to GitHub Actions.
 
 2026-12-19 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 7 chunk C** (ADR-074, branch `phase-7/wiring-perf`): 7.12 slide-in + glow on target holes + sink check, status-bar CPU budget chip (7.3 partly), splash bar fed by the first-launch compiler copy, Part Builder undo covers the pins table. Lint, typecheck, touched tests pass; **Rust not compiled, not seen in the app, full suite for Andrei.** Open: female-header snapping (no part has sockets), instancing/LODs/AVR idle skipping (7.3), "Opening last project…" (no such behaviour).
