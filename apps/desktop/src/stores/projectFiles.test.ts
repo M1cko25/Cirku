@@ -144,6 +144,31 @@ describe('useProjectFilesStore', () => {
     expect(await loadRecoveryBackup(platform)).toBeNull()
   })
 
+  it('hides the New project dialog while asking to save, so the prompt is not covered', async () => {
+    const platform = createMockPlatform()
+    const projectStore = useProjectStore()
+    const filesStore = useProjectFilesStore()
+    projectStore.run('rename_project', { name: 'Draft' })
+
+    // Cancel: the save prompt shows alone, then New project comes back.
+    filesStore.openNewProjectDialog()
+    const cancelled = filesStore.newProjectFromTemplate(platform, 'plant-monitor')
+    expect(filesStore.unsavedPrompt?.projectName).toBe('Draft')
+    expect(filesStore.newProjectOpen).toBe(false)
+    filesStore.resolveUnsavedPrompt('cancel')
+    expect(await cancelled).toBe(false)
+    expect(filesStore.newProjectOpen).toBe(true)
+    expect(projectStore.project.name).toBe('Draft')
+
+    // Don't save: the template opens and the dialog stays closed.
+    const opened = filesStore.newProjectFromTemplate(platform, 'plant-monitor')
+    expect(filesStore.newProjectOpen).toBe(false)
+    filesStore.resolveUnsavedPrompt('dont-save')
+    expect(await opened).toBe(true)
+    expect(filesStore.newProjectOpen).toBe(false)
+    expect(projectStore.project.name).not.toBe('Draft')
+  })
+
   it('offers to remove missing recent files when clicked', async () => {
     const platform = createMockPlatform()
     const filesStore = useProjectFilesStore()

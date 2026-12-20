@@ -111,8 +111,15 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
   async function confirmDiscardIfDirty(platform: Platform): Promise<boolean> {
     // A read-only shared project has no file; World panel experiments are simply dropped.
     if (!projectStore.isDirty || readOnlyShare.value) return true
+    // Dialogs at the same level stack in mount order, so the save prompt would open hidden
+    // behind the New project dialog (only the dimmed backdrop showed). Hide it while asking.
+    const hadNewProjectDialog = newProjectOpen.value
+    newProjectOpen.value = false
     const choice = await askUnsavedChanges()
-    if (choice === 'cancel') return false
+    if (choice === 'cancel') {
+      newProjectOpen.value = hadNewProjectDialog
+      return false
+    }
     if (choice === 'dont-save') return true
     return saveProject(platform)
   }
