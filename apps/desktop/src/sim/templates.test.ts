@@ -75,11 +75,12 @@ async function start(cfg: SimSessionConfig) {
 }
 
 describe('project templates (step 7.1)', () => {
-  it('has the three templates, each a valid project with firmware, an environment and a dashboard', () => {
+  it('has the four templates, each a valid project with firmware, an environment and a dashboard', () => {
     expect(projectTemplates.map((t) => t.meta.id)).toEqual([
       'smart-room',
       'greenhouse',
       'parking-sensor',
+      'plant-monitor',
     ])
     for (const t of projectTemplates) {
       const doc = t.build({ id: `tpl-${t.meta.id}`, now: '2026-12-19T00:00:00.000Z' })

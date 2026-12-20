@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the prebuilt firmware the headless template tests read (step 7.1):
-//   packages/emulators/src/fixtures/templates/{smart-room,greenhouse}.wasm (ESP32 HAL, needs Zig)
+//   packages/emulators/src/fixtures/templates/{smart-room,greenhouse,plant-monitor}.wasm (ESP32 HAL, needs Zig)
 //   packages/emulators/src/fixtures/templates/parking-uno.hex (Uno, needs the offline arduino-cli)
 // Sources are the strings in apps/desktop/src/services/templates/firmware.ts.
 //   node tools/templates/build-fixtures.mjs
@@ -28,6 +28,7 @@ mkdirSync(SCRATCH, { recursive: true })
 for (const [name, src] of [
   ['smart-room', fw.SMART_ROOM_ESP32],
   ['greenhouse', fw.GREENHOUSE_ESP32],
+  ['plant-monitor', fw.PLANT_MONITOR_ESP32],
 ]) {
   const ino = join(SCRATCH, `${name}.ino`)
   writeFileSync(ino, src)

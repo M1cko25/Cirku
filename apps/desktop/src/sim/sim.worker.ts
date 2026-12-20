@@ -55,4 +55,11 @@ const scriptLauncher: ScriptWorkerLauncher = ({ source, sab, onError }) => {
   return { terminate: () => worker.terminate() }
 }
 
-Comlink.expose(createSimWorkerTarget(undefined, { guestLauncher, scriptLauncher }))
+Comlink.expose(
+  createSimWorkerTarget(undefined, {
+    guestLauncher,
+    scriptLauncher,
+    // Real-internet MQTT events come back from the main thread (Phase 8, ADR-077).
+    wrapRealNetEvents: (events) => Comlink.proxy(events),
+  }),
+)

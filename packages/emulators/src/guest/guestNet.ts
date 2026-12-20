@@ -1,11 +1,18 @@
 import {
+  BROKER_HOST,
+  MQTT_PORT,
   MqttClient,
   httpRequest,
+  parseHttpUrl,
+  routeFor,
+  utf8Encode,
+  utf8Length,
   type MqttQos,
   type NetworkModel,
   type TcpConnection,
 } from '@cirku/sim-core'
 import type { GuestMessage } from './channel'
+import { RealMqttClient, type GuestMqttClient, type RealNetLink } from './realNet'
 
 /**
  * Network system calls of a guest (ESP32 HAL sketch or Pi Python script) on the sim-core network
@@ -31,7 +38,8 @@ interface Stamped<T> {
 }
 
 interface MqttHandle {
-  readonly client: MqttClient
+  /** Sim-core's client, or a `RealMqttClient` when the broker is on the real internet (8.2). */
+  client: GuestMqttClient
   inbox: Stamped<{ topic: string; payload: number[]; qos: number; retain: boolean }>[]
   connectResult: Stamped<{ rc: number; reason: string }> | null
   lostAt: Stamped<string> | null
@@ -68,13 +76,26 @@ function readyAt<T>(stamp: Stamped<T> | null, guestNs: bigint): bigint | null {
 export class GuestNetStack {
   readonly #net: NetworkModel
   readonly #station: string
+  readonly #real: RealNetLink | null
   readonly #mqtt = new Map<number, MqttHandle>()
   readonly #tcp = new Map<number, TcpHandle>()
   #nextHandle = 1
 
-  constructor(net: NetworkModel, stationId: string) {
+  /** `real`: the real-internet bridge (Phase 8, ADR-077); absent = everything stays simulated. */
+  constructor(net: NetworkModel, stationId: string, real: RealNetLink | null = null) {
     this.#net = net
     this.#station = stationId
+    this.#real = real
+  }
+
+  /** True if a call to `host:port` goes to the real internet. */
+  #isReal(host: string, port: number): boolean {
+    if (!this.#real) return false
+    return routeFor(this.#real.policy, host, port, this.#net.knowsHost(host)) === 'real'
+  }
+
+  #online(): boolean {
+    return this.#net.station(this.#station).status === 'connected'
   }
 
   get stationId(): string {
@@ -220,6 +241,14 @@ export class GuestNetStack {
     const id = this.#nextHandle++
     const client = new MqttClient(this.#net, this.#station)
     const handle: MqttHandle = { client, inbox: [], connectResult: null, lostAt: null }
+    this.#bindMqtt(handle, client)
+    this.#mqtt.set(id, handle)
+    return id
+  }
+
+  /** Points `handle` at `client`: arrivals are stamped with the simulated time they come in. */
+  #bindMqtt(handle: MqttHandle, client: GuestMqttClient): void {
+    handle.client = client
     client.onMessage = (m) => {
       handle.inbox.push({
         atNs: this.#net.nowNs,
@@ -238,8 +267,6 @@ export class GuestNetStack {
         }
       } else handle.lostAt = stamp
     }
-    this.#mqtt.set(id, handle)
-    return id
   }
 
   #mqttConnect(req: GuestMessage, guestNs: bigint): GuestOpResult {
@@ -247,6 +274,21 @@ export class GuestNetStack {
     if (!h) return { kind: 'reply', reply: { rc: -2, reason: 'bad_handle' } }
     h.connectResult = null
     h.lostAt = null
+    const host = str(req.host) || BROKER_HOST
+    const port = typeof req.port === 'number' ? req.port : MQTT_PORT
+    const real = this.#isReal(host, port)
+    if (real !== h.client instanceof RealMqttClient) {
+      h.client.disconnect()
+      this.#bindMqtt(
+        h,
+        real
+          ? new RealMqttClient(this.#real!, this.#net, this.#station)
+          : new MqttClient(this.#net, this.#station),
+      )
+    }
+    if (real && !this.#online()) {
+      return { kind: 'reply', reply: { rc: -1, reason: 'no_network' } }
+    }
     const will =
       typeof req.willTopic === 'string'
         ? {
@@ -266,13 +308,14 @@ export class GuestNetStack {
       password: typeof req.password === 'string' ? req.password : undefined,
       will,
     })
-    const deadline = guestNs + DEFAULT_CONNECT_TIMEOUT_NS
+    // A real broker answers in wall-clock time; the bridge's own timeout ends the wait.
+    const deadline = real ? null : guestNs + DEFAULT_CONNECT_TIMEOUT_NS
     return {
       kind: 'block',
       poll(limitNs) {
         const at = readyAt(h.connectResult, guestNs)
         if (at !== null && h.connectResult) return { atNs: at, reply: { ...h.connectResult.value } }
-        if (deadline < limitNs) {
+        if (deadline !== null && deadline < limitNs) {
           h.client.disconnect()
           return { atNs: deadline, reply: { rc: -4, reason: 'timeout' } }
         }
@@ -309,6 +352,10 @@ export class GuestNetStack {
             Object.entries(req.headers as Record<string, unknown>).map(([k, v]) => [k, String(v)]),
           )
         : undefined
+    const target = parseHttpUrl(str(req.url))
+    if (target && this.#isReal(target.host, target.port)) {
+      return this.#realHttp(req, headers ?? {}, target, guestNs)
+    }
     httpRequest(
       this.#net,
       this.#station,
@@ -321,6 +368,95 @@ export class GuestNetStack {
       },
       num(req.timeoutMs, 5000),
     )
+    return {
+      kind: 'block',
+      poll() {
+        const done = result as Stamped<GuestMessage> | null
+        if (!done) return null
+        return { atNs: done.atNs > guestNs ? done.atNs : guestNs, reply: done.value }
+      },
+    }
+  }
+
+  /** An HTTP(S) call to the real internet through the bridge (8.1–8.3). */
+  #realHttp(
+    req: GuestMessage,
+    headers: Record<string, string>,
+    target: { host: string; port: number; path: string },
+    guestNs: bigint,
+  ): GuestOpResult {
+    const link = this.#real!
+    const net = this.#net
+    const station = this.#station
+    const method = str(req.method, 'GET').toUpperCase()
+    const url = str(req.url)
+    const body = str(req.body)
+    const remote = `${target.host}:${target.port}`
+    const log = (
+      summary: string,
+      delivered: boolean,
+      incoming: boolean,
+      size: number,
+      detail: Record<string, unknown>,
+    ) =>
+      net.logExternal(
+        incoming ? remote : station,
+        incoming ? station : remote,
+        target.port,
+        size,
+        {
+          app: 'HTTP',
+          summary,
+          detail: { method, url, real: true, ...(incoming ? { incoming: true } : {}), ...detail },
+        },
+        delivered,
+      )
+    const fail = (error: string): GuestOpResult => {
+      log(`${method} ${target.host}${target.path}`, false, false, 0, { headers, error })
+      return { kind: 'reply', reply: { error } }
+    }
+    if (!this.#online()) return fail('no_network')
+    if (!link.limiter.take(station, net.nowNs)) return fail('rate_limited')
+
+    log(`${method} ${target.host}${target.path}`, true, false, utf8Length(body) + 64, {
+      headers,
+      payload: Array.from(utf8Encode(body).subarray(0, 1024)),
+    })
+    let result: Stamped<GuestMessage> | null = null
+    const finish = (value: GuestMessage) => {
+      result = { atNs: net.nowNs, value }
+    }
+    const timeoutMs = num(req.timeoutMs, 5000)
+    link.transport
+      .http(station, { method, url, headers, body, timeoutMs })
+      .then((r) => {
+        if (r.ok) {
+          log(
+            `${r.status} ${method} ${target.host}${target.path}`,
+            true,
+            true,
+            utf8Length(r.body) + 64,
+            {
+              status: r.status,
+              headers: r.headers,
+              elapsedMs: r.elapsedMs,
+              payload: Array.from(utf8Encode(r.body).subarray(0, 1024)),
+            },
+          )
+          finish({ status: r.status, headers: r.headers, body: r.body })
+        } else {
+          log(`${method} ${target.host}${target.path} failed`, false, true, 0, {
+            error: r.error,
+            elapsedMs: r.elapsedMs,
+          })
+          finish({ error: r.error })
+        }
+      })
+      .catch((err: unknown) => {
+        const error = `bridge: ${err instanceof Error ? err.message : String(err)}`
+        log(`${method} ${target.host}${target.path} failed`, false, true, 0, { error })
+        finish({ error })
+      })
     return {
       kind: 'block',
       poll() {

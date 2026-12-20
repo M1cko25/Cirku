@@ -24,6 +24,7 @@ import {
   updateDashboardWidget,
 } from './commands/dashboard'
 import { addModel, removeModel, updateModel } from './commands/models'
+import { setRealNetwork, setSensorCurve } from './commands/network'
 import { addWire, removeWire, updateWire } from './commands/wires'
 import {
   addPerson,
@@ -36,6 +37,7 @@ import {
 } from './commands/world'
 
 const WORLD_COMMANDS = new Set([
+  'set_sensor_curve',
   'update_environment',
   'add_zone',
   'update_zone',
@@ -81,8 +83,16 @@ const baseDocumentCommands = [
   updateDashboardWidget,
   moveDashboardWidget,
   removeDashboardWidget,
+  setRealNetwork,
+  setSensorCurve,
   batch,
 ] as CommandDef[]
+
+/**
+ * Commands only the user may run from the app's own screens: never the assistant or an MCP
+ * client, and not listed as tools. Turning on the real-internet bridge is one (8.6).
+ */
+export const USER_ONLY_COMMANDS: ReadonlySet<string> = new Set(['set_real_network'])
 
 /** Commands that change or read the document only. The Project API runs these with undo. */
 export const documentCommands: readonly CommandDef[] = baseDocumentCommands.map((def) => {
@@ -130,4 +140,5 @@ export const registry: ReadonlyMap<string, AnyCommandDef> = new Map(
 export const documentRegistry: ReadonlyMap<string, CommandDef> = new Map(
   documentCommands.map((c) => [c.name, c]),
 )
-bindBatchLookup((name) => documentRegistry.get(name))
+// A batch can hold only commands the caller could run one by one (no user-only ones).
+bindBatchLookup((name) => (USER_ONLY_COMMANDS.has(name) ? undefined : documentRegistry.get(name)))

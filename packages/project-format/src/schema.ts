@@ -268,6 +268,69 @@ export const dashboardSchema = z.object({
   widgets: z.array(dashboardWidgetSchema),
 })
 
+export const realNetRouteSchema = z.enum(['real', 'mock'])
+
+/** One host rule of the real-network bridge (8.1). `host` may carry a port (`localhost:3000`). */
+export const realNetHostSchema = z.object({
+  host: z.string().min(1).max(253),
+  route: realNetRouteSchema,
+  /** Set by "Always for this project" (8.6). Cleared when someone else's project is opened. */
+  allowed: z.boolean().optional(),
+})
+
+/**
+ * Real-internet bridge settings (Phase 8, ADR-077). Off by default; when off every call goes to
+ * the built-in broker and HTTP mock. Secret values are never stored here, only their names.
+ */
+export const realNetworkSchema = z.object({
+  enabled: z.boolean(),
+  /** Route for hosts that have no rule ("Everything else"). */
+  defaultRoute: realNetRouteSchema,
+  hosts: z.array(realNetHostSchema).max(200),
+  /** Names of `{{NAME}}` secrets this project uses; values live in the OS keychain. */
+  secretNames: z
+    .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/))
+    .max(50)
+    .optional(),
+})
+
+export const sensorFieldSchema = z.enum([
+  'temperatureC',
+  'humidityPct',
+  'lightLux',
+  'soilMoisturePct',
+])
+
+export const sensorCurveSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('dayNight'),
+    min: z.number(),
+    max: z.number(),
+    peakHour: z.number().min(0).max(24).optional(),
+  }),
+  z.object({
+    kind: z.literal('dryingSoil'),
+    start: z.number(),
+    ratePerHour: z.number().min(0),
+    min: z.number().optional(),
+  }),
+  z.object({ kind: z.literal('noise'), base: z.number(), amount: z.number().min(0) }),
+  z.object({
+    kind: z.literal('steps'),
+    steps: z.array(z.object({ atHour: z.number().min(0), value: z.number() })).max(200),
+    loop: z.boolean().optional(),
+  }),
+])
+
+/** A scripted curve driving one field of one sensor while running (Phase 8, 8.4). */
+export const sensorCurveEntrySchema = z.object({
+  partInstanceId: z.string().min(1).max(64),
+  field: sensorFieldSchema,
+  curve: sensorCurveSchema,
+  /** Simulated seconds one curve day lasts: 86400, 3600, 600 or 60 in the UI. */
+  dayLengthSec: z.number().positive().max(86400),
+})
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(PROJECT_SCHEMA_VERSION),
   id,
@@ -283,6 +346,10 @@ export const projectSchema = z.object({
   customParts: z.array(embeddedCustomPartSchema).optional(),
   /** MQTT dashboard (Phase 5, step 5.6). Optional, so older files stay valid. */
   dashboard: dashboardSchema.optional(),
+  /** Real-internet bridge (Phase 8, 8.1). Optional, so older files stay valid; absent = off. */
+  realNetwork: realNetworkSchema.optional(),
+  /** Sensor curves (Phase 8, 8.4). Optional, so older files stay valid. */
+  sensorCurves: z.array(sensorCurveEntrySchema).max(200).optional(),
 })
 
 export type Transform = z.infer<typeof transformSchema>
@@ -320,4 +387,10 @@ export type EmbeddedCustomPart = z.infer<typeof embeddedCustomPartSchema>
 export type DashboardWidgetType = z.infer<typeof dashboardWidgetTypeSchema>
 export type DashboardWidget = z.infer<typeof dashboardWidgetSchema>
 export type Dashboard = z.infer<typeof dashboardSchema>
+export type SensorFieldName = z.infer<typeof sensorFieldSchema>
+export type SensorCurveRecord = z.infer<typeof sensorCurveSchema>
+export type SensorCurveEntry = z.infer<typeof sensorCurveEntrySchema>
+export type RealNetRoute = z.infer<typeof realNetRouteSchema>
+export type RealNetHost = z.infer<typeof realNetHostSchema>
+export type RealNetworkSettings = z.infer<typeof realNetworkSchema>
 export type ProjectDocument = z.infer<typeof projectSchema>

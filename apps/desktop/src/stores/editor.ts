@@ -123,6 +123,13 @@ export const useEditorStore = defineStore('editor', () => {
     persistLayout()
   }
 
+  /** Opens the Network panel (status bar chip, 8.1). */
+  function openNetworkPanel() {
+    activeLeftTab.value = 'network'
+    leftCollapsed.value = false
+    persistLayout()
+  }
+
   function setLeftCollapsed(collapsed: boolean) {
     leftCollapsed.value = collapsed
     persistLayout()
@@ -644,6 +651,7 @@ export const useEditorStore = defineStore('editor', () => {
     partsSearchFocusTick,
     cameraRequest,
     selectLeftTab,
+    openNetworkPanel,
     setLeftCollapsed,
     setLeftWidth,
     toggleRightCollapsed,

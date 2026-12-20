@@ -5,6 +5,8 @@ import type { PartInstance } from '@cirku/project-format'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
+import SensorCurveSection from '@/components/inspector/SensorCurveSection.vue'
+import { sensorFieldsOf } from '@/services/sensorCurves/sensorCurveUi'
 import NetworkInspectorSection from '@/components/inspector/NetworkInspectorSection.vue'
 import PartPinsSection from '@/components/inspector/PartPinsSection.vue'
 import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.vue'
@@ -30,6 +32,7 @@ const simStore = useSimulationStore()
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 
 const liveSensorTelemetry = computed(() => simStore.getSensorTelemetry(props.part))
+const hasSensorCurves = computed(() => sensorFieldsOf(props.part.partId).length > 0)
 
 /** Bench power supply (3.11): Output section at the top; its settings leave the Properties list. */
 const isBenchSupply = computed(() =>
@@ -415,6 +418,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
         </div>
       </section>
 
+      <Separator class="bg-cirku-border" />
+    </template>
+
+    <!-- Sensor sliders and curves (Real Network UI v1 E, Phase 8 step 8.4) -->
+    <template v-if="hasSensorCurves">
+      <SensorCurveSection :part="part" />
       <Separator class="bg-cirku-border" />
     </template>
 

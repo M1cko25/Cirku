@@ -9,7 +9,12 @@ updated: 2026-12-20
 ## Current phase
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
+## Phase 8 (started 2026-12-20)
+Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the plant monitor template are on branch `phase-8/real-network` (ADR-082, ADR-083). UI A–D by Joshua on `phase-8/real-network-ui`; UI E (sensor slider + curve box, `SensorCurveSection.vue`) done on the same branch. See the 2026-12-20 Handoff Log entry.
+
 ## Last session
+2026-12-20 — Claude (Opus 5.5): **Phase 8 real-internet bridge engine** (ADR-082/083, branch `phase-8/real-network`). Not seen in the app yet.
+2026-12-20 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 8 UI sections A–D** (ADR-084, branch `phase-8/real-network-ui`): Real network section + secrets in the Network panel, status bar chip, first-time prompt, shared/template banner, packet inspector badges/filter/cURL. Lint, typecheck and touched tests pass; Andrei: lint, typecheck, format, 956 tests and the Windows debug build pass. E and F were built by the engine session; the UI branch is merged into `phase-8/real-network`.
 2026-12-20 — Claude (Opus 5.5): **Female header sockets on the Uno and Mega** (ADR-080, branch `feat/header-sockets`). LEDs and other male-leg parts snap into the board sockets and connect to that pin; 7.12 is done. Not seen in the app.
 2026-12-20 — Claude (Opus 5.5): **Updater feed + update prompt** (ADR-079, PRs 70 and 71) so the v0.1.0 test release can be checked end to end. Next: merge both, tag `v0.1.0`, publish the draft.
 2026-12-20 — Claude (Opus 5.5): **App e2e fixed** (PR 69, branch `fix/e2e`): all 6 flows pass on Windows and Linux CI. See the Handoff Log for the WebView2 browser-args gotcha.

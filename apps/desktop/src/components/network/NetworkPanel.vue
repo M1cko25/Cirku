@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ChevronDown, ChevronRight, PanelLeftClose, Router, Server } from '@lucide/vue'
 import MqttPublishForm from '@/components/network/MqttPublishForm.vue'
 import MqttTopicTree from '@/components/network/MqttTopicTree.vue'
+import RealNetworkSection from '@/components/network/RealNetworkSection.vue'
 import RouterOutageControl from '@/components/network/RouterOutageControl.vue'
 import SignalBars from '@/components/network/SignalBars.vue'
 import { Separator } from '@/components/ui/separator'
@@ -48,6 +49,10 @@ const dotClass: Record<StationDot, string> = {
     </div>
 
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+      <RealNetworkSection />
+
+      <Separator class="bg-cirku-border" />
+
       <!-- Routers (A, with E's Outage control) -->
       <section class="space-y-2" aria-label="Routers">
         <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Routers</h3>

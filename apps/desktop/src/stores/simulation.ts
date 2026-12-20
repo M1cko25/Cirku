@@ -9,6 +9,8 @@ import {
   resolveBenchSupplySettings,
   type BenchSupplyEvaluation,
   type BenchSupplySettings,
+  SensorCurveRunner,
+  type SensorField,
   type WalkingPersonState,
   type WorldSimulation,
 } from '@cirku/sim-core'
@@ -45,6 +47,7 @@ import {
   type ZoneSparklineSample,
 } from '@/services/worldService'
 import { createSimEngine, type SimEngine } from '@/sim/simEngine'
+import { createRealNetSession, type RealNetSession } from '@/services/realNet/realNetSession'
 import { isPiPartId, piFilesOf, PI_HOME } from '@/services/piFiles'
 import { useNetworkStore } from '@/stores/network'
 import type { SimBoardConfig, SimSessionConfig, SimSnapshot } from '@/sim/simTypes'
@@ -145,6 +148,8 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   /** The running session: emulators, part bridges, world and solver in a Web Worker (ADR-031). */
   let engine: SimEngine | null = null
+  /** Real-internet bridge of the running session (Phase 8, ADR-077); null when off. */
+  let realNet: RealNetSession | null = null
   /**
    * Program a Pi runs instead of main.py on the next Run (`/home/pi/<file>`), set by the
    * Terminal's `python3 <file>`; cleared by `setPiEntry(id, null)`.
@@ -270,12 +275,25 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   function getSensorTelemetry(part: PartInstance): SensorInspectorTelemetry | null {
     void worldEvalTick.value
+    void manualSensorValues.value
     if (!activeWorld || status.value === 'idle') return null
+    const mirror = sensorMirror
+    if (mirror) {
+      // The worker refills drying soil while a pump turns; the inspector follows the same rule.
+      const pumping = projectStore.project.parts.some(
+        (p) =>
+          p.partId === 'pump_mini' &&
+          Number((partVisualByPartId.value[p.id] as { speed?: number } | undefined)?.speed ?? 0) >
+            0.2,
+      )
+      mirror.setWatering(pumping, simTimeNs.value)
+    }
     return evaluateSensorInspectorTelemetry(
       part,
       activeWorld,
       projectStore.project,
       simTimeNs.value,
+      mirror ? (id, sample, t) => mirror.apply(id, sample, t) : undefined,
     )
   }
 
@@ -609,9 +627,33 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
   }
 
+  /**
+   * Sensor sliders (Phase 8, 8.4): `partId|field` → value while running. The inspector reads
+   * through `sensorMirror`, a main-thread copy of the worker's curve runner.
+   */
+  const manualSensorValues = ref<Record<string, number>>({})
+  let sensorMirror: SensorCurveRunner | null = null
+
+  /** Sensor slider while running (Phase 8, 8.4); `null` gives the sensor back to its curve. */
+  async function setSensorValue(
+    partInstanceId: string,
+    field: SensorField,
+    value: number | null,
+  ): Promise<void> {
+    const key = `${partInstanceId}|${field}`
+    const next = { ...manualSensorValues.value }
+    if (value === null) delete next[key]
+    else next[key] = value
+    manualSensorValues.value = next
+    sensorMirror?.setManual(partInstanceId, field, value)
+    await engine?.setSensorValue(partInstanceId, field, value)
+  }
+
   function teardownSession() {
     engine?.dispose()
     engine = null
+    realNet?.dispose()
+    realNet = null
     buzzerAudio.silence()
     activeWorld = null
     lastSparklineRecordSec = -1
@@ -650,6 +692,8 @@ export const useSimulationStore = defineStore('simulation', () => {
       dipStates: plain(dipStates.value),
       pressedKeypadKeys: {},
       touchedParts: [],
+      realNetwork: project.realNetwork?.enabled ? plain(project.realNetwork) : undefined,
+      sensorCurves: project.sensorCurves ? plain(project.sensorCurves) : undefined,
     }
   }
 
@@ -761,7 +805,12 @@ export const useSimulationStore = defineStore('simulation', () => {
     touchedPartIds.value = new Set()
     pressedIrKeyByPartId.value = {}
 
+    realNet?.dispose()
+    realNet = createRealNetSession(projectStore)
+    manualSensorValues.value = {}
+    sensorMirror = new SensorCurveRunner(projectStore.project.sensorCurves ?? [], 1)
     const nextEngine = createSimEngine({
+      realNetHost: realNet?.host,
       onSnapshot: (snap) => {
         if (engine === nextEngine) applySnapshot(snap)
       },
@@ -869,6 +918,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   return {
+    setSensorValue,
+    manualSensorValues,
     status,
     speed,
     simTimeNs,

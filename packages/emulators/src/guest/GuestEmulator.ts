@@ -3,6 +3,7 @@ import type { NetworkModel, PinDriverMode, SimEvent } from '@cirku/sim-core'
 import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
 import { createGuestChannelBuffer, GuestChannelHost, type GuestMessage } from './channel'
 import { GuestNetStack, type GuestOpResult } from './guestNet'
+import type { RealNetLink } from './realNet'
 
 /**
  * A board whose firmware is not emulated instruction by instruction but runs as a guest program
@@ -57,6 +58,8 @@ export interface GuestNetworkBinding {
    * `WiFi.begin` itself).
    */
   readonly autoConnect?: { readonly ssid: string; readonly password?: string }
+  /** Real-internet bridge (Phase 8, ADR-077); absent = every call stays simulated. */
+  readonly real?: RealNetLink
 }
 
 export interface GuestEmulatorOptions {
@@ -297,8 +300,8 @@ export class GuestEmulator implements McuEmulator {
     const sab = createGuestChannelBuffer()
     this.#channel = new GuestChannelHost(sab)
     if (this.#opts.network) {
-      const { net, stationId, autoConnect } = this.#opts.network
-      this.#net = new GuestNetStack(net, stationId)
+      const { net, stationId, autoConnect, real } = this.#opts.network
+      this.#net = new GuestNetStack(net, stationId, real ?? null)
       if (autoConnect) net.wifiBegin(stationId, autoConnect.ssid, autoConnect.password ?? '')
     }
     this.#process = this.#opts.launcher({

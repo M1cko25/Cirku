@@ -100,3 +100,13 @@ export {
 } from './world/worldSimulation'
 
 export * from './network'
+export {
+  SENSOR_FIELDS,
+  SensorCurveRunner,
+  curveHours,
+  evaluateCurve,
+  type SensorCurve,
+  type SensorCurveSpec,
+  type SensorEnvironmentSample,
+  type SensorField,
+} from './world/sensorCurves'

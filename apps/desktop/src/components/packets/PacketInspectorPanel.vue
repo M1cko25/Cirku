@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { Ban, Pause, Play, Search, X } from '@lucide/vue'
+import { Ban, Copy, Pause, Play, Search, X } from '@lucide/vue'
 import {
+  copyAsCurl,
   filterPackets,
   formatDelay,
   formatPacketTime,
@@ -11,6 +12,7 @@ import {
   packetTarget,
   payloadHex,
   payloadText,
+  realErrorText,
 } from '@/services/packetFormat'
 import type { SimPacketRow } from '@/sim/simTypes'
 import { useNetworkStore } from '@/stores/network'
@@ -30,6 +32,8 @@ const simStore = useSimulationStore()
 const query = ref('')
 const activeTypes = ref<Set<string>>(new Set())
 const selectedSeq = ref<number | null>(null)
+const realOnly = ref(false)
+const curlCopied = ref(false)
 
 const scrollEl = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
@@ -37,7 +41,11 @@ const viewportHeight = ref(0)
 const followTail = ref(true)
 
 const rows = computed(() =>
-  filterPackets(networkStore.packets, { query: query.value, types: activeTypes.value }),
+  filterPackets(networkStore.packets, {
+    query: query.value,
+    types: activeTypes.value,
+    realOnly: realOnly.value,
+  }),
 )
 
 const visibleCount = computed(() =>
@@ -71,6 +79,20 @@ const selected = computed<SimPacketRow | null>(() => {
 })
 
 const selectedPayload = computed(() => selected.value?.detail?.payload ?? null)
+
+const curl = computed(() => (selected.value ? copyAsCurl(selected.value) : null))
+
+/** MQTT and HTTP rows get a REAL / MOCK badge (8.5). */
+function isNetCall(row: SimPacketRow): boolean {
+  return row.type === 'HTTP' || row.type === 'MQTT'
+}
+
+async function copyCurl() {
+  if (!curl.value) return
+  await navigator.clipboard?.writeText(curl.value)
+  curlCopied.value = true
+  setTimeout(() => (curlCopied.value = false), 1500)
+}
 
 function toggleType(type: string) {
   const next = new Set(activeTypes.value)
@@ -159,6 +181,19 @@ const emptyMessage = computed(() => {
           >
             {{ type }}
           </button>
+          <button
+            type="button"
+            :aria-pressed="realOnly"
+            :class="[
+              'h-5.5 rounded-full border px-2 text-[10px] font-medium transition-colors',
+              realOnly
+                ? 'border-status-warn bg-status-warn/10 text-status-warn'
+                : 'border-cirku-border text-cirku-muted hover:text-cirku-text',
+            ]"
+            @click="realOnly = !realOnly"
+          >
+            Real only
+          </button>
         </div>
       </div>
 
@@ -190,7 +225,7 @@ const emptyMessage = computed(() => {
       <!-- Table -->
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
-          class="grid h-6 shrink-0 grid-cols-[76px_minmax(70px,1fr)_minmax(70px,1fr)_48px_minmax(120px,2.5fr)_60px_60px] items-center gap-2 border-b border-cirku-border bg-cirku-subtle/50 px-3 text-[10px] font-medium tracking-wide text-cirku-muted uppercase"
+          class="grid h-6 shrink-0 grid-cols-[76px_minmax(70px,1fr)_minmax(70px,1fr)_92px_minmax(120px,2.5fr)_60px_60px] items-center gap-2 border-b border-cirku-border bg-cirku-subtle/50 px-3 text-[10px] font-medium tracking-wide text-cirku-muted uppercase"
         >
           <span>Time</span>
           <span>From</span>
@@ -223,7 +258,7 @@ const emptyMessage = computed(() => {
               :data-failed="isFailedPacket(row) || undefined"
               :aria-selected="row.seq === selectedSeq"
               :class="[
-                'grid h-6 cursor-default grid-cols-[76px_minmax(70px,1fr)_minmax(70px,1fr)_48px_minmax(120px,2.5fr)_60px_60px] items-center gap-2 px-3 whitespace-nowrap',
+                'grid h-6 cursor-default grid-cols-[76px_minmax(70px,1fr)_minmax(70px,1fr)_92px_minmax(120px,2.5fr)_60px_60px] items-center gap-2 px-3 whitespace-nowrap',
                 row.seq === selectedSeq
                   ? 'bg-brand/10'
                   : isFailedPacket(row)
@@ -236,7 +271,20 @@ const emptyMessage = computed(() => {
               <span class="text-cirku-muted">{{ formatPacketTime(row.sentNs) }}</span>
               <span class="truncate">{{ row.from }}</span>
               <span class="truncate">{{ row.to }}</span>
-              <span class="font-semibold">{{ row.type }}</span>
+              <span class="flex items-center gap-1 font-semibold">
+                {{ row.type }}
+                <span
+                  v-if="isNetCall(row)"
+                  data-testid="route-badge"
+                  :class="[
+                    'rounded px-1 text-[9px] leading-3.5 font-semibold',
+                    row.detail?.real
+                      ? 'bg-status-warn/20 text-status-warn'
+                      : 'bg-cirku-subtle text-cirku-muted',
+                  ]"
+                  >{{ row.detail?.real ? 'REAL' : 'MOCK' }}</span
+                >
+              </span>
               <span class="truncate" :title="packetTarget(row)">{{ packetTarget(row) }}</span>
               <span class="text-right">{{ formatSize(row.size) }}</span>
               <span class="text-right">{{ formatDelay(row) }}</span>
@@ -272,7 +320,11 @@ const emptyMessage = computed(() => {
             v-if="isFailedPacket(selected)"
             class="rounded bg-status-error/10 px-2 py-1 font-medium text-status-error"
           >
-            Not delivered (failed, dropped or disconnected)
+            {{
+              selected.detail?.real && selected.detail.error
+                ? `Failed: ${realErrorText(selected.detail.error, selected.detail.elapsedMs)}`
+                : 'Not delivered (failed, dropped or disconnected)'
+            }}
           </p>
           <dl class="grid grid-cols-[72px_1fr] gap-x-2 gap-y-1">
             <dt class="text-cirku-muted">From</dt>
@@ -315,11 +367,37 @@ const emptyMessage = computed(() => {
               <dt class="text-cirku-muted">Status</dt>
               <dd class="font-mono">{{ selected.detail.status }}</dd>
             </template>
+            <template v-if="selected.detail?.real">
+              <dt class="text-cirku-muted">Route</dt>
+              <dd class="font-mono text-status-warn">REAL internet</dd>
+              <template v-if="selected.detail.elapsedMs !== undefined">
+                <dt class="text-cirku-muted">Took</dt>
+                <dd class="font-mono" data-testid="real-elapsed">
+                  {{ Math.round(selected.detail.elapsedMs) }} ms
+                </dd>
+              </template>
+              <template v-if="selected.detail.error">
+                <dt class="text-cirku-muted">Error</dt>
+                <dd class="font-mono break-all" data-testid="real-error">
+                  {{ realErrorText(selected.detail.error, selected.detail.elapsedMs) }}
+                </dd>
+              </template>
+            </template>
             <template v-if="!selected.detail">
               <dt class="text-cirku-muted">Summary</dt>
               <dd class="break-all">{{ selected.summary }}</dd>
             </template>
           </dl>
+
+          <button
+            v-if="curl"
+            type="button"
+            class="inline-flex h-6 items-center gap-1 rounded border border-cirku-border bg-cirku-panel px-2 text-[11px] text-cirku-text select-none hover:bg-cirku-subtle"
+            @click="copyCurl"
+          >
+            <Copy class="size-3" />
+            {{ curlCopied ? 'Copied' : 'Copy as cURL' }}
+          </button>
 
           <section v-if="headerEntries(selected.detail?.headers).length > 0">
             <h4 class="mb-1 font-medium text-cirku-muted">Headers</h4>

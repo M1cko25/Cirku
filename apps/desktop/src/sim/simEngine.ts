@@ -1,5 +1,6 @@
 import * as Comlink from 'comlink'
-import type { BenchSupplySettings } from '@cirku/sim-core'
+import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
+import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
 
@@ -23,6 +24,7 @@ export interface SimEngine {
   setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void>
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): Promise<void>
   setTouchActive(partInstanceId: string, active: boolean): Promise<void>
+  setSensorValue(partInstanceId: string, field: SensorField, value: number | null): Promise<void>
   triggerIrKey(address: number, command: number): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
   syncWorld(input: SimWorldInput): Promise<void>
@@ -43,6 +45,11 @@ export interface SimEngineOptions {
   readonly onError?: (message: string) => void
   /** Force the in-process engine (tests). Default: use a worker when `Worker` exists. */
   readonly inProcess?: boolean
+  /**
+   * Real-internet bridge on the main thread (Phase 8, ADR-077). Used only when the session's
+   * config has `realNetwork.enabled`.
+   */
+  readonly realNetHost?: RealNetHostApi
 }
 
 type MaybePromise<T> = T | Promise<T>
@@ -90,6 +97,7 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     })
     const remote = Comlink.wrap<SimWorkerApi>(worker)
     void remote.subscribe(Comlink.proxy(handleSnapshot))
+    if (options.realNetHost) void remote.setRealNetHost(Comlink.proxy(options.realNetHost))
     api = remote as unknown as AsyncApi
     teardown = () => {
       remote[Comlink.releaseProxy]()
@@ -98,6 +106,7 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
   } else {
     const target = createSimWorkerTarget()
     target.subscribe(handleSnapshot)
+    if (options.realNetHost) target.setRealNetHost(options.realNetHost)
     api = target
     teardown = () => target.dispose()
   }
@@ -136,6 +145,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setKeypadKeyPressed(partInstanceId, key, pressed) {
       await waitApplied(await api.setKeypadKeyPressed(partInstanceId, key, pressed))
+    },
+    async setSensorValue(partInstanceId, field, value) {
+      await waitApplied(await api.setSensorValue(partInstanceId, field, value))
     },
     async setTouchActive(partInstanceId, active) {
       await waitApplied(await api.setTouchActive(partInstanceId, active))
