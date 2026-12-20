@@ -246,8 +246,8 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 - [x] 8.13 Tests: Rust unit tests with fake ports, UI tests with mocked invoke, a real Uno on Mico's PC. *(done 2026-12-20: Rust unit tests + pty pair, UI tests with mocked invoke, Linux e2e `usb-serial.e2e.mjs` with a socat pair; the real Uno test on Mico's PC is still to do)*
 
 **Other Phase 8 items:**
-- **Custom chips (chip plugin slot)**, added by Mico 2026-12-18, ADR-068, research [[Custom Chip Support]]: a "chip backend" plugin interface so users add chips Cirku can't emulate (STM32, nRF52, SAMD, RISC-V) without changing Cirku. Backends: Renode (MIT) as a sidecar first, WASM emulator plugins in a worker, QEMU forks only out of process (GPL-2.0). Users bring their own compiler for those chips. **Prove it on one board first (STM32 Blue Pill)**: blink, a sensor over I2C, SPI display and serial at usable speed, before more boards. Not covered: Wi-Fi/BLE radios, timing-exact tricks, big scenes with many plugin boards. Effort (~5–7 person-weeks) and speed are Ken's estimates, not checked.
-- **Pi level 2, full Linux:** `qemu-system-aarch64` sidecar on the `virt` machine with a Cirku Debian image and `cirku-bridge` (gpio-sim, virtio-serial, virtio-net), serial console in the terminal, snapshots for fast start ([[Linux Board Simulation]] Tier 2, ADR-007). Images downloaded on demand.
+- Custom chips (chip plugin slot): moved to **Phase 12** (Mico, 2026-12-20, ADR-086).
+- Pi level 2, full Linux: moved to **Phase 12** (Mico, 2026-12-20: "the current setup for raspberry pi is ok for now", ADR-086).
 - ESP32 through Espressif QEMU as a sidecar (GPL check), WiFi via virtual network.
 - Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
 - BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward (sensor curves start in 8.4).
@@ -293,3 +293,17 @@ Added by Mico 2026-12-17 ("the app is free and have use my own supabase feature.
 - [ ] 11.8 Legal and operations: terms for creators and buyers, privacy policy, DMCA/takedown contact, creator payout terms; moderation queue tooling; backups.
 
 **Exit gate:** a creator publishes a paid part and a free part from Cirku; another user on a different PC finds both in the app's Marketplace tab, gets the free one, buys the paid one (test mode) and uses both in a project; the creator sees the sale minus Cirku's share.
+
+## Phase 12 — Advanced emulation: custom chips and full Linux on Pi
+Both moved here from Phase 8 by Mico on 2026-12-20 ("lets put it in phase 12"; "also put the full linux in pi in phase 12, the current setup for raspberry pi is ok for now"), after the marketplace (Phase 11). [[Decisions]] ADR-086.
+
+**Custom chips (chip plugin slot).** Originally added by Mico 2026-12-18, ADR-068, research [[Custom Chip Support]]: a "chip backend" plugin interface so users add chips Cirku can't emulate (STM32, nRF52, SAMD, RISC-V) without changing Cirku. Backends: Renode (MIT) as a sidecar first, WASM emulator plugins in a worker, QEMU forks only out of process (GPL-2.0). Users bring their own compiler for those chips. **Prove it on one board first (STM32 Blue Pill)**: blink, a sensor over I2C, SPI display and serial at usable speed, before more boards. Not covered: Wi-Fi/BLE radios, timing-exact tricks, big scenes with many plugin boards. Effort (~5–7 person-weeks) and speed are Ken's estimates, not checked. [[Decisions]] ADR-068, ADR-086.
+- [ ] 12.1 Chip backend plugin interface (how a backend loads firmware, exposes pins, buses and serial to the sim).
+- [ ] 12.2 Renode sidecar backend, proved on one board: STM32 Blue Pill (blink, an I2C sensor, an SPI display, serial at usable speed).
+- [ ] 12.3 Bring-your-own compiler for those chips; UI described for Mico's approval first (ADR-015).
+- [ ] 12.4 More boards (nRF52, SAMD, RISC-V) and WASM emulator plugins only after the Blue Pill proof.
+
+**Pi level 2, full Linux.** `qemu-system-aarch64` sidecar on the `virt` machine with a Cirku Debian image and `cirku-bridge` (gpio-sim, virtio-serial, virtio-net), serial console in the terminal, snapshots for fast start ([[Linux Board Simulation]] Tier 2, ADR-007). Images downloaded on demand. Until then Pi boards stay on Tier 1 (Pyodide + GPIO shims), which Mico finds enough for now.
+- [ ] 12.5 QEMU aarch64 `virt` sidecar + Cirku Debian guest image, downloaded on demand (licence check for the image).
+- [ ] 12.6 `cirku-bridge`: GPIO via gpio-sim, virtio-serial, virtio-net into the simulated network.
+- [ ] 12.7 Serial console in the terminal, snapshots for fast start; UI described for Mico's approval first (ADR-015).

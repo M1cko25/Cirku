@@ -48,7 +48,7 @@ the runtime in the board's settings.
 - **Limits:** not real Linux. There is no apt, no systemd, no C programs and no other languages. The
   board's properties say `fidelity: behavioural`.
 
-### Tier 2: "Full Linux" (VM, desktop first). Target: Phase 8
+### Tier 2: "Full Linux" (VM, desktop first). Target: Phase 12 (moved from Phase 8 by ADR-086)
 
 - **Emulator:** QEMU aarch64 (`qemu-system-aarch64`) runs as a separate process. It is GPL, so it
   stays out of process, the same plan as the ESP32 QEMU.
