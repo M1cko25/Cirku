@@ -37,6 +37,7 @@ import { useCompilerStore } from '@/stores/compiler'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
+import HwUploadStrip from '@/components/hardware/HwUploadStrip.vue'
 import type { BottomTab, EditorProblem } from '@/types/layout'
 
 const platform = usePlatform()
@@ -373,32 +374,35 @@ function onProblemClick(problem: EditorProblem) {
     <!-- Expanded body -->
     <div v-if="!editorStore.bottomCollapsed" class="min-h-0 flex-1 overflow-hidden">
       <!-- Code tab (+ side-by-side Serial monitor per 04-running-serial.png) -->
-      <div v-if="editorStore.activeBottomTab === 'code'" class="flex h-full min-h-0">
-        <PiCodePanel v-if="activePi" :pi-id="activePi.id" class="w-full" />
+      <div v-if="editorStore.activeBottomTab === 'code'" class="flex h-full min-h-0 flex-col">
+        <div class="flex min-h-0 flex-1">
+          <PiCodePanel v-if="activePi" :pi-id="activePi.id" class="w-full" />
 
-        <div v-else-if="!activeBoard" class="flex h-full w-full items-center justify-center p-4">
-          <div class="flex flex-col items-center gap-1.5 text-center text-cirku-muted">
-            <Code2 class="size-4.5 opacity-60" />
-            <p class="text-xs">
-              Place an Arduino board to write C++ code, or a Raspberry Pi to write Python
-            </p>
+          <div v-else-if="!activeBoard" class="flex h-full w-full items-center justify-center p-4">
+            <div class="flex flex-col items-center gap-1.5 text-center text-cirku-muted">
+              <Code2 class="size-4.5 opacity-60" />
+              <p class="text-xs">
+                Place an Arduino board to write C++ code, or a Raspberry Pi to write Python
+              </p>
+            </div>
           </div>
+
+          <template v-else>
+            <div class="min-h-0 min-w-0 flex-[3]">
+              <MonacoCodeEditor
+                :model-value="activeSource"
+                :diagnostics="activeBuild?.diagnostics ?? []"
+                :read-only="simStore.isEditingLocked"
+                :reveal-location="editorStore.codeRevealRequest"
+                @update:model-value="onSourceChange"
+              />
+            </div>
+            <div class="min-h-0 min-w-0 flex-[2] border-l border-cirku-border">
+              <SerialMonitorPanel compact />
+            </div>
+          </template>
         </div>
-
-        <template v-else>
-          <div class="min-h-0 min-w-0 flex-[3]">
-            <MonacoCodeEditor
-              :model-value="activeSource"
-              :diagnostics="activeBuild?.diagnostics ?? []"
-              :read-only="simStore.isEditingLocked"
-              :reveal-location="editorStore.codeRevealRequest"
-              @update:model-value="onSourceChange"
-            />
-          </div>
-          <div class="min-h-0 min-w-0 flex-[2] border-l border-cirku-border">
-            <SerialMonitorPanel compact />
-          </div>
-        </template>
+        <HwUploadStrip />
       </div>
 
       <!-- Dedicated Serial monitor tab -->
