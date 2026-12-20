@@ -39,6 +39,16 @@ jobs:
       VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
     steps:
       - uses: actions/checkout@v7
+      # Part thumbnails and 3D models are Git LFS files (ADR-006). Without this the app ships the
+      # LFS pointer text instead and every part image and model is broken (v0.1.0 first build).
+      # Only packages/ is pulled (~26 MB), not the .blend sources in assets-src/.
+      - name: Fetch LFS part images and models
+        shell: bash
+        run: |
+          git lfs pull --include="packages/**"
+          if grep -rlI --include='*.png' --include='*.glb' '^version https://git-lfs' packages/ ; then
+            echo "::error::LFS pointer files left in packages/ (listed above)"; exit 1
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -74,10 +84,24 @@ jobs:
         run: node -e "const f='apps/desktop/src-tauri/tauri.release.conf.json',c=JSON.parse(require('fs').readFileSync(f,'utf8'));c.plugins.updater.pubkey=process.env.UPDATER_PUBKEY;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
       - name: Build installers (signed updater)
         if: steps.sign.outputs.updater == 'true'
-        run: npm run build -- --ci --config src-tauri/tauri.release.conf.json --features updater
+        shell: bash
+        run: |
+          # Tauri tries to sign as soon as an APPLE_* variable exists, even an empty one (a missing
+          # secret becomes ""), and then fails to import the certificate. Drop the empty ones.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npm run build -- --ci --config src-tauri/tauri.release.conf.json --features updater
       - name: Build installers (unsigned, no updater)
         if: steps.sign.outputs.updater != 'true'
-        run: npm run build -- --ci
+        shell: bash
+        run: |
+          # Tauri tries to sign as soon as an APPLE_* variable exists, even an empty one (a missing
+          # secret becomes ""), and then fails to import the certificate. Drop the empty ones.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npm run build -- --ci
       - name: Windows code signing (SignPath)
         if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
         # Placeholder (set repository variable SIGNPATH_ENABLED=true once ready): needs a SignPath Foundation project (vault/05 Reports/Release Setup.md). Wire the
@@ -98,7 +122,17 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           case "$GITHUB_REF_TYPE" in tag) ;; *) echo "Not a tag run: skipping the release upload."; exit 0;; esac
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Cirku $tag" --notes "Draft: review, then publish."
-          find apps/desktop/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.tar.gz' -o -name '*.zip' \) -print0 | xargs -0 -n1 gh release upload "$tag" --clobber
+          # Only the finished installers and updater bundles, one level below bundle/<type>/. Deeper
+          # files (deb control/data archives, AppDir contents) and linuxdeploy tools are build leftovers.
+          b=apps/desktop/src-tauri/target/release/bundle
+          shopt -s nullglob
+          files=( "$b"/nsis/*-setup.exe "$b"/msi/*.msi "$b"/dmg/*.dmg "$b"/macos/*.app.tar.gz \
+                  "$b"/deb/*.deb "$b"/rpm/*.rpm "$b"/appimage/*.AppImage )
+          for f in "${files[@]}"; do
+            case "$(basename "$f")" in linuxdeploy*) continue;; esac
+            gh release upload "$tag" "$f" --clobber
+            if [ -f "$f.sig" ]; then gh release upload "$tag" "$f.sig" --clobber; fi
+          done
 
   # The update feed: once every installer is on the draft release, write latest.json from the
   # .sig files and attach it. The app reads it from /releases/latest/download/latest.json, so it
