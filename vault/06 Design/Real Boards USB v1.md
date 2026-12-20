@@ -1,6 +1,6 @@
 ---
 tags: [design, ui, phase-8]
-status: draft, waiting for Mico's OK
+status: approved by Mico 2026-12-20
 updated: 2026-12-20
 ---
 # Real Boards over USB v1 (Phase 8 steps 8.8–8.13)
@@ -67,3 +67,17 @@ Raspberry Pi 4/5 boards are not flashed over USB (they run Linux). Not in v1; se
 - Raspberry Pi over SSH / copying Python files to a real Pi.
 - ESP32 over-the-air (OTA) upload, ESP8266.
 - Burning bootloaders, fuses, or using an external programmer.
+
+## H. Backend contract (for the UI work)
+
+Rust module `apps/desktop/src-tauri/src/commands/hardware.rs` (ADR-085). All commands are user-only (not in MCP).
+
+- `hw_list_ports() -> HwPort[]`, from `arduino-cli board list --format json`:
+  `{ address: string, label: string, protocol: 'serial' | string, vid?: string, pid?: string, detectedFqbn?: string, detectedName?: string }`
+- `hw_upload({ uploadId, fqbn, source, sketchName, port }) -> HwUploadResult`. `fqbn` is the real-hardware FQBN (the Cirku ESP32 HAL FQBN maps to `esp32:esp32:esp32`). Progress events on `cirku://hw-upload`:
+  `{ uploadId, phase: 'compiling' | 'uploading' | 'done' | 'error', percent?: number, message?: string }`.
+  Result: `{ ok: boolean, errorKind?: 'busy' | 'permission' | 'no_answer' | 'compile' | 'core_missing' | 'no_port' | 'other', message?: string, diagnostics?: CompileDiagnostic[], log: string }`.
+  `core_missing` carries the core id in `message` (e.g. `esp32:esp32`); the UI then offers the existing `install_board_core`.
+- `hw_serial_open({ port, baud }) -> sessionId: string`, `hw_serial_write({ sessionId, data: string })`, `hw_serial_reset({ sessionId })` (DTR pulse), `hw_serial_close({ sessionId })`.
+  Events on `cirku://hw-serial`: `{ sessionId, kind: 'data' | 'closed' | 'error', data?: string }` (`data` is UTF-8 text, lossy).
+- An upload to a port that has an open serial session closes the session first and emits `closed`; the UI reopens it after `done`.
