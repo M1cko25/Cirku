@@ -238,12 +238,12 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 **Exit gate (bridge):** a plant monitor built in Cirku posts soil moisture and temperature to the user's local dev server and to a public MQTT broker; the user's web page shows the live values, its button turns the simulated pump on, the soil curve rises again, and every call shows in the packet inspector as "real".
 
 **Real boards over USB** (Mico picked 2026-12-20, [[Real Boards USB v1]], ADR-085):
-- [ ] 8.8 Port list and board detection (`arduino-cli board list`), Settings → Hardware.
-- [ ] 8.9 Upload to board for AVR (Uno, Nano, Mega, Pro Mini) and Pico: toolbar button, confirm, progress, plain errors.
-- [ ] 8.10 Real serial source in the Serial Monitor and Plotter (Rust `serialport`, baud, DTR reset).
-- [ ] 8.11 ESP32 real build + upload (`esp32:esp32` core on first use, esptool).
-- [ ] 8.12 User-only commands; AI reads real serial only while the user has it open.
-- [ ] 8.13 Tests: Rust unit tests with fake ports, UI tests with mocked invoke, a real Uno on Mico's PC.
+- [x] 8.8 Port list and board detection (`arduino-cli board list`), Settings → Hardware. *(done 2026-12-20: PR 78)*
+- [x] 8.9 Upload to board for AVR (Uno, Nano, Mega, Pro Mini) and Pico: toolbar button, confirm, progress, plain errors. *(done 2026-12-20: PR 78)*
+- [x] 8.10 Real serial source in the Serial Monitor and Plotter (Rust `serialport`, baud, DTR reset). *(done 2026-12-20: PR 78)*
+- [x] 8.11 ESP32 real build + upload (`esp32:esp32` core on first use, esptool). *(done 2026-12-20: PR 78; not yet tried on a real ESP32)*
+- [x] 8.12 User-only commands; AI reads real serial only while the user has it open. *(done 2026-12-20: `read_real_serial` MCP tool, read-only, open ports only)*
+- [x] 8.13 Tests: Rust unit tests with fake ports, UI tests with mocked invoke, a real Uno on Mico's PC. *(done 2026-12-20: Rust unit tests + pty pair, UI tests with mocked invoke, Linux e2e `usb-serial.e2e.mjs` with a socat pair; the real Uno test on Mico's PC is still to do)*
 
 **Other Phase 8 items:**
 - **Custom chips (chip plugin slot)**, added by Mico 2026-12-18, ADR-068, research [[Custom Chip Support]]: a "chip backend" plugin interface so users add chips Cirku can't emulate (STM32, nRF52, SAMD, RISC-V) without changing Cirku. Backends: Renode (MIT) as a sidecar first, WASM emulator plugins in a worker, QEMU forks only out of process (GPL-2.0). Users bring their own compiler for those chips. **Prove it on one board first (STM32 Blue Pill)**: blink, a sensor over I2C, SPI display and serial at usable speed, before more boards. Not covered: Wi-Fi/BLE radios, timing-exact tricks, big scenes with many plugin boards. Effort (~5–7 person-weeks) and speed are Ken's estimates, not checked.

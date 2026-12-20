@@ -210,6 +210,25 @@ export const readSerial = defineHostCommand({
   }),
 })
 
+export const readRealSerial = defineHostCommand({
+  name: 'read_real_serial',
+  description:
+    "Lines a REAL board (plugged in by USB) printed on Serial. Read-only, and only while the user has that port open in the Serial Monitor (Source = Real); otherwise open is false: ask the user to open it. You can't open ports or upload.",
+  group: 'observe',
+  ...readOnlyBase,
+  input: z.object({
+    afterId: z.number().int().optional(),
+    limit: z.number().int().min(1).max(500).default(100),
+  }),
+  output: z.object({
+    open: z.boolean(),
+    port: z.string().nullable(),
+    baud: z.number().int().nullable(),
+    lines: z.array(z.object({ id: z.number().int(), timeSeconds: z.number(), text: z.string() })),
+  }),
+  execute: (host, { afterId, limit }) => host.readRealSerial({ afterId, limit }),
+})
+
 export const readTerminal = defineHostCommand({
   name: 'read_terminal',
   description: 'Recent output lines of a Raspberry Pi (or other Linux board) terminal.',

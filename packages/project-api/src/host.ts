@@ -50,6 +50,14 @@ export interface SerialLineInfo {
   text: string
 }
 
+/** A real board's serial output (ADR-085). Only readable while the user has the port open. */
+export interface RealSerialInfo {
+  open: boolean
+  port: string | null
+  baud: number | null
+  lines: SerialLineInfo[]
+}
+
 export type PinTone = 'high' | 'low' | 'pwm' | 'analog' | 'conflict' | 'floating'
 
 export interface PinReadingInfo {
@@ -125,6 +133,7 @@ export interface ProjectHost {
 
   readSerial(boardId: string, options: { afterId?: number; limit: number }): SerialLineInfo[]
   readTerminal(partId: string, options: { limit: number }): string[]
+  readRealSerial(options: { afterId?: number; limit: number }): RealSerialInfo
   readPins(partId?: string): Record<string, Record<string, PinReadingInfo>>
   mqttMessages(options: { topic?: string; limit: number }): MqttMessageInfo[]
   sensorValues(): SensorValueInfo[]

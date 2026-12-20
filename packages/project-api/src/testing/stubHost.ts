@@ -39,6 +39,7 @@ export function stubHost(getProject: () => ProjectApi['project']) {
     status: () => sim,
     readSerial: () => [{ id: 1, timeSeconds: 0.5, text: 'blink' }],
     readTerminal: () => [],
+    readRealSerial: () => ({ open: false, port: null, baud: null, lines: [] }),
     readPins(partId) {
       const all = {
         'uno-1': { D13: { label: '5 V', tone: 'high' as const } },

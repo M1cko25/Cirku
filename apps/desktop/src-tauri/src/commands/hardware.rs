@@ -165,9 +165,39 @@ async fn arduino_cli_config(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(cfg)
 }
 
+/// Extra ports from `CIRKU_EXTRA_SERIAL_PORTS` (comma-separated). The e2e test uses it for a
+/// virtual serial pair (socat), which arduino-cli doesn't list. Unset in normal use.
+pub fn extra_ports_from_env(value: Option<&str>) -> Vec<HwPort> {
+    value
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|p| validate_port(p).ok())
+        .map(|address| HwPort {
+            label: format!("{address} · Virtual serial port"),
+            address,
+            protocol: "serial".to_string(),
+            vid: None,
+            pid: None,
+            detected_fqbn: None,
+            detected_name: None,
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub async fn hw_list_ports(app: AppHandle) -> Result<Vec<HwPort>, String> {
-    if let Ok(cfg) = arduino_cli_config(&app).await {
+    let mut ports = list_ports_detected(&app).await;
+    let extra = std::env::var("CIRKU_EXTRA_SERIAL_PORTS").ok();
+    for p in extra_ports_from_env(extra.as_deref()) {
+        if !ports.iter().any(|q| q.address == p.address) {
+            ports.push(p);
+        }
+    }
+    Ok(ports)
+}
+
+async fn list_ports_detected(app: &AppHandle) -> Vec<HwPort> {
+    if let Ok(cfg) = arduino_cli_config(app).await {
         if let Ok(cmd) = app.shell().sidecar("arduino-cli") {
             let output = cmd
                 .args([
@@ -182,16 +212,14 @@ pub async fn hw_list_ports(app: AppHandle) -> Result<Vec<HwPort>, String> {
                 .await;
             if let Ok(output) = output {
                 if output.status.success() {
-                    return Ok(parse_board_list(&String::from_utf8_lossy(&output.stdout)));
+                    return parse_board_list(&String::from_utf8_lossy(&output.stdout));
                 }
             }
         }
     }
-    Ok(
-        tauri::async_runtime::spawn_blocking(ports_from_serialport_crate)
-            .await
-            .unwrap_or_default(),
-    )
+    tauri::async_runtime::spawn_blocking(ports_from_serialport_crate)
+        .await
+        .unwrap_or_default()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -823,6 +851,14 @@ mod tests {
         assert_eq!(ports[0].label, "COM3");
         assert!(parse_board_list("not json").is_empty());
         assert!(parse_board_list("{}").is_empty());
+    }
+
+    #[test]
+    fn reads_extra_ports_from_env() {
+        let ports = extra_ports_from_env(Some("/tmp/cirku-tty0, --bad ,COM9"));
+        let names: Vec<_> = ports.iter().map(|p| p.address.as_str()).collect();
+        assert_eq!(names, ["/tmp/cirku-tty0", "COM9"]);
+        assert!(extra_ports_from_env(None).is_empty());
     }
 
     #[test]
