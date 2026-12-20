@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — App e2e green on Windows and Linux
+- **Steps:** 7.4 follow-up, branch `fix/e2e` (PR 69).
+- **Changed:** `e2e/wdio.conf.mjs` (classic WebDriver, `CIRKU_E2E=1`, page dump on failure), spec (skip first-run card, "Uno R3 compatible", waits for enabled), `data-testid="viewport-3d"`, `aria-label="Compile"`, splash skipped under e2e, `ci.yml` (LFS model for `check`, verbose msedgedriver + diagnostics on Windows failure).
+- **Gotchas:** WebView2 ignores `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` when the app passes its own browser args (wry always does), so msedgedriver's `--remote-debugging-port` never arrived ("DevToolsActivePort file doesn't exist"). `commands/splash.rs::apply_env_browser_args` copies the variable into every window's args. Also: CI checks out without Git LFS.
+- **Verify:** CI `App e2e` both OSes: 6 passing.
+
 ## 2026-12-19 — Claude (Opus 5.5) — Real-internet IoT bridge added to Phase 8 (plan only)
 - **Steps:** none done; new steps 8.1–8.7 + exit gate at the start of Phase 8 (Mico: "yup, put it in phase 8"). ADR-077. Branch `plan/real-internet-bridge`.
 - **Changed:** [[Implementation Phases]] (Phase 8 section, phase table; "bridge to real MQTT brokers" folded into 8.2), [[Decisions]] ADR-077, [[Project State]] note. No code.
