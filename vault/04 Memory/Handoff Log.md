@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — Female header sockets (Uno, Mega)
+- **Steps:** finishes 7.12, ADR-080, branch `feat/header-sockets`.
+- **Changed:** new `packages/parts/src/socketHeaders.ts` (socket tables from the board GLBs), `breadboard.ts` (socket hosts in snapping, explain chip and contacts), `wiringFeel.ts` (glow on sockets), `SceneRig.vue` (boards count as snap hosts), `wireGeometry.ts` (`isSocketPin`), `occupancy.ts` (socket messages). Tests: `scene/headerSockets.test.ts`, occupancy and netSolver additions.
+- **Left:** not seen in the app. LCD backpack has no female header to snap into (see ADR-080).
+- **Mico, try:** place an Uno, drag an LED over D13 and the GND next to it (green chip "Plugs into header sockets D13, GND_3"), drop it, run Blink: the LED lights. Try to wire D13 while the LED is in it (refused).
+
 ## 2026-12-20 — Claude (Opus 5.5) — Updater feed + update prompt for the v0.1.0 test release
 - **Steps:** 7.6 follow-up, ADR-079, PR 70 (`ci/updater-feed`) and PR 71 (`feat/update-prompt`).
 - **Changed:** `release.yml` job `updater-feed`, `apps/desktop/scripts/updater-feed.mjs`, `src-tauri/src/commands/updates.rs` (+ `mod.rs`, `lib.rs`).

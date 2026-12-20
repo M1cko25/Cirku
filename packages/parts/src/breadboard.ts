@@ -1,3 +1,5 @@
+import { BOARD_SOCKETS, SOCKET_HEADER_TOP_Y } from './socketHeaders'
+
 export type Vec3Tuple = [number, number, number]
 export type QuatTuple = [number, number, number, number]
 
@@ -141,6 +143,47 @@ export function isBreadboardPartId(partId: string): boolean {
 
 export function getBreadboardGrid(partId: string): BreadboardGridSpec | null {
   return BREADBOARD_GRIDS[partId] ?? null
+}
+
+function buildSocketGrid(partId: string): BreadboardGridSpec {
+  const sockets = BOARD_SOCKETS[partId] ?? []
+  const halfWidth = Math.max(...sockets.map((s) => Math.abs(s.x))) + BREADBOARD_PITCH_M
+  const halfDepth = Math.max(...sockets.map((s) => Math.abs(s.z))) + BREADBOARD_PITCH_M
+  return {
+    partId,
+    holeTopY: SOCKET_HEADER_TOP_Y,
+    halfWidth,
+    halfDepth,
+    holes: sockets.map((s) => ({ holeId: s.holeId, x: s.x, y: SOCKET_HEADER_TOP_Y, z: s.z })),
+  }
+}
+
+/**
+ * Boards with female headers (7.12, ADR-080): male legs snap into their sockets like into
+ * breadboard holes. A socket's hole id is the board pin id (`D13`), so a leg touches that pin.
+ */
+export const SOCKET_HOST_GRIDS: Readonly<Record<string, BreadboardGridSpec>> = Object.fromEntries(
+  Object.keys(BOARD_SOCKETS).map((partId) => [partId, buildSocketGrid(partId)]),
+)
+
+/** True for boards whose female header sockets take male legs (Uno, Mega). */
+export function isSocketHostPartId(partId: string): boolean {
+  return Object.hasOwn(SOCKET_HOST_GRIDS, partId)
+}
+
+/** True when pin `pinId` of `partId` is a female header socket. */
+export function isSocketPin(partId: string, pinId: string): boolean {
+  return SOCKET_HOST_GRIDS[partId]?.holes.some((h) => h.holeId === pinId) ?? false
+}
+
+/** Anything a male leg can be pushed into: breadboards and boards with female headers. */
+export function isSnapHostPartId(partId: string): boolean {
+  return isBreadboardPartId(partId) || isSocketHostPartId(partId)
+}
+
+/** Hole grid of a breadboard or of a board's female headers. */
+export function getSnapHostGrid(partId: string): BreadboardGridSpec | null {
+  return BREADBOARD_GRIDS[partId] ?? SOCKET_HOST_GRIDS[partId] ?? null
 }
 
 /**
@@ -309,7 +352,7 @@ export function snapPartToBreadboards(options: {
   const margin = 0.006
 
   for (const bb of options.breadboards) {
-    const grid = getBreadboardGrid(bb.partId)
+    const grid = getSnapHostGrid(bb.partId)
     if (!grid) continue
 
     const bbYaw = yawRadFromQuat(bb.rotation)
@@ -419,10 +462,19 @@ export function explainBreadboardSnap(
         }
       }
     }
+    const host = options.breadboards.find((b) => b.id === match.breadboardId)
+    if (host && isSocketHostPartId(host.partId)) {
+      const sockets = match.contacts.map((c) => c.holeId)
+      return {
+        state: 'ok',
+        match,
+        reason: `Plugs into header ${sockets.length === 1 ? 'socket' : 'sockets'} ${sockets.join(', ')}`,
+      }
+    }
     return { state: 'ok', match, reason: `Snaps to ${match.contacts.length} holes` }
   }
   for (const bb of options.breadboards) {
-    const grid = getBreadboardGrid(bb.partId)
+    const grid = getSnapHostGrid(bb.partId)
     if (!grid) continue
     const bbYaw = yawRadFromQuat(bb.rotation)
     const [lx, lz] = rotateXZ(
@@ -469,7 +521,7 @@ export function computeBreadboardContacts(
 ): BreadboardPinContact[] {
   const breadboards: PlacedBreadboardRef[] = []
   for (const part of parts) {
-    if (isBreadboardPartId(part.partId)) {
+    if (isSnapHostPartId(part.partId)) {
       breadboards.push(part)
     }
   }
@@ -485,7 +537,8 @@ export function computeBreadboardContacts(
     const partYaw = yawRadFromQuat(part.rotation)
 
     for (const bb of breadboards) {
-      const grid = getBreadboardGrid(bb.partId)
+      if (bb.id === part.id) continue
+      const grid = getSnapHostGrid(bb.partId)
       if (!grid) continue
 
       const verticalDelta = Math.abs(part.position[1] - (bb.position[1] + grid.holeTopY))

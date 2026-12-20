@@ -84,6 +84,7 @@ import {
   findNearestHoleLocal,
   getBreadboardGrid,
   isBreadboardPartId,
+  isSnapHostPartId,
   KNOWN_THROUGH_HOLE_PINS,
   explainBreadboardSnap,
   rotateXZ,
@@ -677,7 +678,7 @@ function getPlacedBreadboards(excludeId?: string): PlacedBreadboardRef[] {
   const result: PlacedBreadboardRef[] = []
   for (const entry of partEntries.values()) {
     if (entry.id === excludeId || !entry.group.visible) continue
-    if (!isBreadboardPartId(entry.partId)) continue
+    if (!isSnapHostPartId(entry.partId)) continue
     const t = readGroupTransform(entry.group)
     result.push({
       id: entry.id,

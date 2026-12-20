@@ -1,4 +1,4 @@
-import { computeBreadboardContacts, isBreadboardPartId } from '@cirku/parts/breadboard'
+import { computeBreadboardContacts, isBreadboardPartId, isSocketPin } from '@cirku/parts/breadboard'
 import type { PinRef, ProjectDocument } from '@cirku/project-format'
 
 /** Canonical tooltip shown when the wire tool hovers an occupied pin or breadboard hole (step 3.0). */
@@ -134,15 +134,22 @@ export function findOccupancyViolations(
     const legOccupants = occupants.filter((o) => o.kind === 'part_leg')
     const wireIds = [...new Set(wireOccupants.map((o) => o.wireId))]
 
+    const isSocket = part ? isSocketPin(part.partId, pinId) : false
+
     let message: string
-    if (isBb && legOccupants.length > 0 && wireOccupants.length > 0) {
+    if (isSocket && legOccupants.length > 0) {
+      message =
+        wireOccupants.length > 0
+          ? `${partName} socket ${pinId} has both a part leg and a wire — a header socket takes one.`
+          : `${partName} socket ${pinId} has ${legOccupants.length} part legs plugged into it.`
+    } else if (isBb && legOccupants.length > 0 && wireOccupants.length > 0) {
       message = `${partName} hole ${pinId} has both a part leg and a wire — use another hole in this row.`
     } else if (isBb && wireOccupants.length > 1) {
       message = `${partName} hole ${pinId} has ${wireOccupants.length} wire ends connected — use another hole in this row.`
     } else if (isBb && legOccupants.length > 1) {
       message = `${partName} hole ${pinId} has ${legOccupants.length} part legs plugged into the same hole.`
     } else if (!isBb && legOccupants.length > 0 && wireOccupants.length > 0) {
-      message = `${partName} pin ${pinId} is plugged into a breadboard hole and also has a wire — use another hole in this row.`
+      message = `${partName} pin ${pinId} is plugged into a hole and also has a wire — use another hole in this row.`
     } else {
       message = `${partName} pin ${pinId} has ${wireOccupants.length} wire ends connected — only one wire end is allowed per pin.`
     }

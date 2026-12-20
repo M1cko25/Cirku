@@ -10,6 +10,7 @@ updated: 2026-12-20
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Last session
+2026-12-20 — Claude (Opus 5.5): **Female header sockets on the Uno and Mega** (ADR-080, branch `feat/header-sockets`). LEDs and other male-leg parts snap into the board sockets and connect to that pin; 7.12 is done. Not seen in the app.
 2026-12-20 — Claude (Opus 5.5): **Updater feed + update prompt** (ADR-079, PRs 70 and 71) so the v0.1.0 test release can be checked end to end. Next: merge both, tag `v0.1.0`, publish the draft.
 2026-12-20 — Claude (Opus 5.5): **App e2e fixed** (PR 69, branch `fix/e2e`): all 6 flows pass on Windows and Linux CI. See the Handoff Log for the WebView2 browser-args gotcha.
 2026-12-20 — Claude (Opus 5.5): **Sentry crash reports + Pages deploy** (ADR-078, branch `feat/sentry-and-pages`). Opt-in crash reports go to Sentry when the build has `VITE_SENTRY_DSN` (Actions secret `SENTRY_DSN`); `pages.yml` deploys `apps/site` to https://m1cko25.github.io/Cirku/. Telemetry tests, lint, typecheck pass. Mico: add the secret, set Pages source to GitHub Actions.
@@ -74,7 +75,7 @@ Before that:
 ## Next step
 Paused 2026-12-19 after the first half of Phase 7 (Mico is short on tokens; they said "do the half of phase 7 first").
 1. Mico: PRs 52, 53 and 48 (input parts) are merged; try in the app: splash and logo loader (chunk A, PR 52), Part Builder scroll/drag fields and undo, a behaviour script part (Test, Save, place, run; a `throw` shows "Script stopped"), and breadboard snapping (green/amber chip, Alt). Checklists in the 2026-12-19 [[Handoff Log]] entries.
-2. Chunk C (ADR-074) did the slide-in, hole glow, splash feed and pins undo. Still open: 7.12 snapping onto female headers (decide which parts get sockets), 7.3 instancing / LODs / AVR idle skipping, and "Opening last project…" (the app has no reopen-last).
+2. Chunk C (ADR-074) did the slide-in, hole glow, splash feed and pins undo. Female header snapping done (ADR-080). Still open: 7.3 instancing / LODs / AVR idle skipping, and "Opening last project…" (the app has no reopen-last).
 3. Second half of Phase 7: 7.1 templates, 7.2 onboarding (with the ADR-069 privacy card), 7.3 performance, 7.4 app e2e, 7.5 crash reports and feedback, 7.6 release pipeline, 7.7 landing page, 7.8 install budget. UI for these is in [[Phase 7 UI v1]] section F (approved 2026-12-19).
 4. Known flaky: `phase3ExitGate` DHT22+PIR and SSD1306 tests can hit the 30 s timeout when the machine is busy (Andrei, 2026-12-19); raise the timeout if it repeats.
 ## Settled for Phase 5 (coordinator, 2026-12-17)
