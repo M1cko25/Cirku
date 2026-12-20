@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { SimPacketRow } from '@/sim/simTypes'
@@ -153,5 +153,75 @@ describe('PacketInspectorPanel', () => {
     expect(rendered).toBeGreaterThan(0)
     expect(rendered).toBeLessThan(100)
     expect(wrapper.get('[data-testid="packet-count"]').text()).toBe('5000')
+  })
+})
+
+describe('real network rows (8.5)', () => {
+  const realRows: SimPacketRow[] = [
+    row(1),
+    row(2, {
+      type: 'HTTP',
+      from: 'esp32-1',
+      to: 'myapp.com:443',
+      summary: 'POST /readings',
+      detail: {
+        method: 'POST',
+        url: 'https://myapp.com/readings',
+        real: true,
+        headers: { 'X-Api-Key': '{{PLANT_API_KEY}}', 'Content-Type': 'text/plain' },
+        payload: enc("it's 41"),
+      },
+    }),
+    row(3, {
+      type: 'HTTP',
+      deliveredNs: null,
+      summary: 'GET /x',
+      detail: {
+        method: 'GET',
+        url: 'http://localhost:3000/x',
+        real: true,
+        error: 'timeout',
+        elapsedMs: 5000,
+      },
+    }),
+  ]
+
+  it('badges HTTP and MQTT rows REAL or MOCK and filters Real only', async () => {
+    const { wrapper } = setup(realRows)
+    const badges = wrapper.findAll('[data-testid="route-badge"]').map((b) => b.text())
+    expect(badges).toEqual(['MOCK', 'REAL', 'REAL'])
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Real only')!
+      .trigger('click')
+    expect(wrapper.findAll('[role="row"]').map((r) => r.attributes('data-seq'))).toEqual([
+      '2',
+      '3',
+    ])
+  })
+
+  it('shows the error reason and elapsed time of a failed real call', async () => {
+    const { wrapper } = setup(realRows)
+    await wrapper.findAll('[role="row"]')[2]!.trigger('click')
+    const pane = wrapper.get('aside[aria-label="Packet details"]')
+    expect(pane.get('[data-testid="real-error"]').text()).toBe('timeout after 5000 ms')
+    expect(pane.get('[data-testid="real-elapsed"]').text()).toBe('5000 ms')
+  })
+
+  it('copies a cURL command that keeps {{NAME}} placeholders', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { wrapper } = setup(realRows)
+    await wrapper.findAll('[role="row"]')[1]!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Copy as cURL')!
+      .trigger('click')
+    expect(writeText).toHaveBeenCalledWith(
+      "curl -X POST 'https://myapp.com/readings' -H 'X-Api-Key: {{PLANT_API_KEY}}' " +
+        "-H 'Content-Type: text/plain' --data-raw 'it'\\''s 41'",
+    )
+    vi.unstubAllGlobals()
   })
 })
