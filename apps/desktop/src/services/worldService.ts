@@ -1,4 +1,4 @@
-import { computeForwardVector } from '@cirku/parts/sdk'
+import { computeForwardVector, type EnvironmentSample } from '@cirku/parts/sdk'
 import type {
   DayLengthPreset,
   DayNightSettings,
@@ -418,11 +418,18 @@ export function evaluateSensorInspectorTelemetry(
   world: WorldSimulation,
   project: ProjectDocument,
   simTimeNs: bigint,
+  /** Sensor sliders and curves (Phase 8, 8.4): what the sensor reads instead of the room. */
+  override?: (
+    partInstanceId: string,
+    sample: EnvironmentSample,
+    timeNs: bigint,
+  ) => EnvironmentSample,
 ): SensorInspectorTelemetry | null {
   if (!isSensorPartId(part.partId)) return null
 
   const pos = part.transform.position
-  const sample = world.sampleEnvironment(pos, simTimeNs)
+  const room = world.sampleEnvironment(pos, simTimeNs)
+  const sample = override ? override(part.id, room, simTimeNs) : room
   const matchedZone =
     sample.zoneId === 'global'
       ? null

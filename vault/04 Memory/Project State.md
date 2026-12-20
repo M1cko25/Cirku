@@ -10,7 +10,7 @@ updated: 2026-12-20
 **Phase 6 — AI: closed 2026-12-17.** All steps 6.0–6.8 merged to `main` (PRs #35–#41, including the Connect an AI dialog fix). Mico tested an outside AI over MCP ("its good"), which covers 6.7 and the exit gate. Phase 5 is complete (PRs #26–#34, incl. ESP8266/ESP-01 code support).
 
 ## Phase 8 (started 2026-12-20)
-Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the plant monitor template are on branch `phase-8/real-network` (ADR-082, ADR-083). UI A–D by Joshua on `phase-8/real-network-ui`; UI E (sensor slider + curve box) next. See the 2026-12-20 Handoff Log entry.
+Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the plant monitor template are on branch `phase-8/real-network` (ADR-082, ADR-083). UI A–D by Joshua on `phase-8/real-network-ui`; UI E (sensor slider + curve box, `SensorCurveSection.vue`) done on the same branch. See the 2026-12-20 Handoff Log entry.
 
 ## Last session
 2026-12-20 — Claude (Opus 5.5): **Phase 8 real-internet bridge engine** (ADR-082/083, branch `phase-8/real-network`). Not seen in the app yet.
