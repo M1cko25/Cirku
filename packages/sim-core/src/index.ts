@@ -38,6 +38,7 @@ export {
   type BenchSupplySettings,
   DEFAULT_SUPPLY_VOLTAGE,
   LED_MIN_LIT_CURRENT_MA,
+  isPowerSourcePin,
   makePinKey,
   solveCircuit,
   type CircuitDiagnostic,

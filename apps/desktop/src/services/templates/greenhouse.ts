@@ -21,13 +21,17 @@ export const greenhouseTemplate: ProjectTemplate = {
       .part('soil-1', 'soil_module', 'Soil moisture', -0.2, 0.3)
       .part('ldr-1', 'ldr_module', 'Light sensor', 0.2, 0.3)
       .part('relay-1', 'relay_1ch', 'Pump relay', 0.3, 0.0)
-      .wire('soil-1.VCC', 'esp-1.3V3', WIRE.power)
-      .wire('soil-1.GND', 'esp-1.GND_2', WIRE.ground)
+      .powerRails(
+        'bb-1',
+        0,
+        0.18,
+        'esp-1.3V3',
+        'esp-1.GND_2',
+        ['soil-1.VCC', 'ldr-1.VCC', 'relay-1.VCC'],
+        ['soil-1.GND', 'ldr-1.GND'],
+      )
       .wire('soil-1.AO', 'esp-1.D34', WIRE.data)
-      .wire('ldr-1.VCC', 'esp-1.3V3', WIRE.power)
-      .wire('ldr-1.GND', 'esp-1.GND_2', WIRE.ground)
       .wire('ldr-1.AO', 'esp-1.D35', WIRE.data)
-      .wire('relay-1.VCC', 'esp-1.3V3', WIRE.power)
       .wire('relay-1.GND', 'esp-1.GND_1', WIRE.ground)
       .wire('relay-1.IN', 'esp-1.D26', WIRE.signal)
       .firmware('esp-1', 'arduino', GREENHOUSE_ESP32)

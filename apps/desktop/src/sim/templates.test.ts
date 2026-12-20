@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createNodeGuestLauncher } from '@cirku/emulators/node-guest-launcher'
-import { partCatalog } from '@cirku/parts'
+import { isValidPartPin, partCatalog } from '@cirku/parts'
 import { serializeProject, parseProject, type ProjectDocument } from '@cirku/project-format'
 import { afterEach, describe, expect, it } from 'vitest'
+import { evaluateCircuitErc } from '@/services/ercService'
 import { getTemplate, projectTemplates } from '@/services/templates'
+import { buildOccupancyProblems } from '@/services/wireService'
 import type { TemplateId } from '@/types/templates'
 import { SimSessionCore } from './simSessionCore'
 import type { SimBoardConfig, SimSessionConfig } from './simTypes'
@@ -94,16 +96,28 @@ describe('project templates (step 7.1)', () => {
           const p = doc.parts.find((x) => x.id === end.partInstanceId)
           expect(p, `${t.meta.id}: ${end.partInstanceId}`).toBeDefined()
           const m = partCatalog.get(p!.partId)
-          if (m)
-            expect(
-              m.pins.some((x) => x.id === end.pinId),
-              `${p!.partId}.${end.pinId}`,
-            ).toBe(true)
+          // Breadboard holes count as pins too.
+          if (m) expect(isValidPartPin(m, end.pinId), `${p!.partId}.${end.pinId}`).toBe(true)
         }
       }
     }
     // One of them uses a Pi gateway.
     expect(build('parking-sensor').parts.some((p) => p.partId === 'pi4b')).toBe(true)
+  })
+
+  it('every template opens with no Problems: Run is not blocked, one wire end per pin', () => {
+    for (const t of projectTemplates) {
+      const doc = build(t.meta.id)
+      const erc = evaluateCircuitErc(doc.parts, doc.wires)
+      expect(
+        erc.problems.map((p) => p.message),
+        t.meta.id,
+      ).toEqual([])
+      expect(
+        buildOccupancyProblems(doc).map((p) => p.message),
+        t.meta.id,
+      ).toEqual([])
+    }
   })
 
   it('smart room: reports light and motion, the lamp follows dark + motion, the switch overrides', async () => {

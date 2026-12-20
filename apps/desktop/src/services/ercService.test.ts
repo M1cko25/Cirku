@@ -35,6 +35,29 @@ function makeWire(
 }
 
 describe('ercService', () => {
+  it('lets a 5 V-rated sensor run from 3.3 V feed a 3.3 V pin, but not one run from 5 V', () => {
+    const parts = [
+      makePart('esp-1', 'esp32_devkit_v1', 'ESP32'),
+      makePart('soil-1', 'soil_module', 'Soil'),
+    ]
+    const at3v3 = [
+      makeWire('w1', 'soil-1', 'VCC', 'esp-1', '3V3'),
+      makeWire('w2', 'soil-1', 'GND', 'esp-1', 'GND_1'),
+      makeWire('w3', 'soil-1', 'AO', 'esp-1', 'D34'),
+    ]
+    expect(evaluateCircuitErc(parts, at3v3).blockingErrors).toEqual([])
+
+    const unoParts = [...parts, makePart('uno-1', 'uno', 'Uno')]
+    const at5v = [
+      makeWire('w1', 'soil-1', 'VCC', 'uno-1', '5V'),
+      makeWire('w2', 'soil-1', 'GND', 'uno-1', 'GND_1'),
+      makeWire('w3', 'soil-1', 'AO', 'esp-1', 'D34'),
+    ]
+    expect(evaluateCircuitErc(unoParts, at5v).blockingErrors.map((p) => p.message)).toEqual([
+      '5 V wired into a 3.3 V pin (ESP32 D34)',
+    ])
+  })
+
   it('flags direct 5V-to-GND short as a blocking error', () => {
     const parts = [makePart('uno-1', 'uno', 'Uno 1')]
     const wires = [makeWire('w1', 'uno-1', '5V', 'uno-1', 'GND_3')]
