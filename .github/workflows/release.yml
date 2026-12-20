@@ -39,6 +39,16 @@ jobs:
       VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
     steps:
       - uses: actions/checkout@v7
+      # Part thumbnails and 3D models are Git LFS files (ADR-006). Without this the app ships the
+      # LFS pointer text instead and every part image and model is broken (v0.1.0 first build).
+      # Only packages/ is pulled (~26 MB), not the .blend sources in assets-src/.
+      - name: Fetch LFS part images and models
+        shell: bash
+        run: |
+          git lfs pull --include="packages/**"
+          if grep -rlI --include='*.png' --include='*.glb' '^version https://git-lfs' packages/ ; then
+            echo "::error::LFS pointer files left in packages/ (listed above)"; exit 1
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
