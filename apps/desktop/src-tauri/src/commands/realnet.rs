@@ -506,7 +506,7 @@ pub fn realnet_mqtt_close(state: State<'_, RealNetState>, session_id: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
 
     fn secrets(name: &str) -> Result<Option<String>, String> {
@@ -691,6 +691,79 @@ mod tests {
         assert_eq!(events.len(), 1, "{events:?}");
         assert_eq!(events[0].0, "connectFailed");
         assert_eq!(events[0].1["reason"], "refused");
+    }
+
+    /// Reads one MQTT packet (fixed header + remaining length) from `s`.
+    fn read_packet(s: &mut std::net::TcpStream) -> (u8, Vec<u8>) {
+        let mut b = [0u8; 1];
+        s.read_exact(&mut b).unwrap();
+        let kind = b[0];
+        let (mut len, mut mul) = (0usize, 1usize);
+        loop {
+            s.read_exact(&mut b).unwrap();
+            len += (b[0] & 0x7f) as usize * mul;
+            mul *= 128;
+            if b[0] & 0x80 == 0 {
+                break;
+            }
+        }
+        let mut body = vec![0u8; len];
+        s.read_exact(&mut body).unwrap();
+        (kind, body)
+    }
+
+    #[test]
+    fn mqtt_connects_subscribes_and_receives_from_a_local_broker() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // A tiny broker: CONNACK, SUBACK, then one PUBLISH "plant/pump" = "on".
+        let broker = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let (kind, connect) = read_packet(&mut s);
+            assert_eq!(kind >> 4, 1, "CONNECT");
+            let text = String::from_utf8_lossy(&connect).to_string();
+            s.write_all(&[0x20, 0x02, 0x00, 0x00]).unwrap();
+            let (kind, sub) = read_packet(&mut s);
+            assert_eq!(kind >> 4, 8, "SUBSCRIBE");
+            s.write_all(&[0x90, 0x03, sub[0], sub[1], 0x00]).unwrap();
+            let topic = b"plant/pump";
+            let mut publish = vec![0x30, (2 + topic.len() + 2) as u8, 0x00, topic.len() as u8];
+            publish.extend_from_slice(topic);
+            publish.extend_from_slice(b"on");
+            s.write_all(&publish).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            text
+        });
+        let opts = MqttOpen {
+            host: "127.0.0.1".into(),
+            port,
+            tls: false,
+            client_id: "plant".into(),
+            keep_alive_s: 15,
+            clean_session: true,
+            username: Some("user".into()),
+            password: Some("{{API_KEY}}".into()),
+            will: None,
+        };
+        let (client, mut conn) = rumqttc::Client::new(mqtt_options(&opts, &secrets).unwrap(), 8);
+        client
+            .subscribe("plant/pump", rumqttc::QoS::AtMostOnce)
+            .unwrap();
+        let closing = AtomicBool::new(false);
+        let events = Mutex::new(Vec::new());
+        run_mqtt(&mut conn, &closing, &|kind, data| {
+            events.lock().unwrap().push((kind.to_string(), data));
+        });
+        let seen = broker.join().unwrap();
+        // The password placeholder was filled in from the keychain before it left.
+        assert!(seen.contains("s3cret"), "{seen:?}");
+        assert!(!seen.contains("{{API_KEY}}"));
+        let events = events.into_inner().unwrap();
+        assert_eq!(events[0].0, "connect", "{events:?}");
+        let msg = events.iter().find(|e| e.0 == "message").expect("message");
+        assert_eq!(msg.1["topic"], "plant/pump");
+        assert_eq!(msg.1["payload"], json!([111, 110]));
+        assert_eq!(events.last().unwrap().0, "closed");
     }
 
     #[test]

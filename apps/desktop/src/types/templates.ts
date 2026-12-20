@@ -1,6 +1,6 @@
 import type { ProjectDocument } from '@cirku/project-format'
 
-export type TemplateId = 'smart-room' | 'greenhouse' | 'parking-sensor'
+export type TemplateId = 'smart-room' | 'greenhouse' | 'parking-sensor' | 'plant-monitor'
 
 /** What a template card in the New project dialog shows (Phase 7 UI v1, section F). */
 export interface TemplateMeta {

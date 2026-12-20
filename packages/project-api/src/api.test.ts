@@ -143,6 +143,18 @@ const cases: [string, Invocation][] = [
   ['rename_file', { name: 'rename_file', input: { from: 'main.ino', to: 'uno-1/app.ino' } }],
   ['unregister_device', { name: 'unregister_device', input: { partInstanceId: 'uno-1' } }],
   [
+    'set_sensor_curve',
+    {
+      name: 'set_sensor_curve',
+      input: {
+        partInstanceId: 'uno-1',
+        field: 'temperatureC',
+        curve: { kind: 'dayNight', min: 18, max: 30 },
+        dayLengthSec: 600,
+      },
+    },
+  ],
+  [
     'set_real_network',
     {
       name: 'set_real_network',

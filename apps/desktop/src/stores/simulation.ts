@@ -9,6 +9,7 @@ import {
   resolveBenchSupplySettings,
   type BenchSupplyEvaluation,
   type BenchSupplySettings,
+  type SensorField,
   type WalkingPersonState,
   type WorldSimulation,
 } from '@cirku/sim-core'
@@ -612,6 +613,15 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
   }
 
+  /** Sensor slider while running (Phase 8, 8.4); `null` gives the sensor back to its curve. */
+  async function setSensorValue(
+    partInstanceId: string,
+    field: SensorField,
+    value: number | null,
+  ): Promise<void> {
+    await engine?.setSensorValue(partInstanceId, field, value)
+  }
+
   function teardownSession() {
     engine?.dispose()
     engine = null
@@ -656,6 +666,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       pressedKeypadKeys: {},
       touchedParts: [],
       realNetwork: project.realNetwork?.enabled ? plain(project.realNetwork) : undefined,
+      sensorCurves: project.sensorCurves ? plain(project.sensorCurves) : undefined,
     }
   }
 
@@ -878,6 +889,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   return {
+    setSensorValue,
     status,
     speed,
     simTimeNs,

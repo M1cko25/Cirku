@@ -8,6 +8,7 @@ import {
   sceneModelSchema,
   transformSchema,
   realNetworkSchema,
+  sensorCurveEntrySchema,
   walkingPersonSchema,
   wireSchema,
 } from '@cirku/project-format'
@@ -48,6 +49,7 @@ export const documentOutputs: Record<string, z.ZodType> = {
   move_dashboard_widget: z.object({ widget: dashboardWidgetSchema }),
   remove_dashboard_widget: none,
   set_real_network: z.object({ realNetwork: realNetworkSchema.nullable() }),
+  set_sensor_curve: z.object({ entry: sensorCurveEntrySchema.nullable() }),
 }
 
 /** The command table's names (Architecture.md) mapped to the command that does the job. */

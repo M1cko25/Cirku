@@ -1,4 +1,4 @@
-import type { RealNetPolicy } from '@cirku/sim-core'
+import type { RealNetPolicy, SensorCurveSpec } from '@cirku/sim-core'
 import type { SupportedMcu } from '@cirku/emulators'
 import type { BreadboardPinContact } from '@cirku/parts/breadboard'
 import type { CustomPartPackage } from '@cirku/parts/custom'
@@ -78,6 +78,8 @@ export interface SimSessionConfig {
    * `realNetTransport`.
    */
   readonly realNetwork?: RealNetPolicy
+  /** Sensor curves saved in the project (Phase 8, 8.4). */
+  readonly sensorCurves?: readonly SensorCurveSpec[]
 }
 
 export interface SimBadgeEvent {

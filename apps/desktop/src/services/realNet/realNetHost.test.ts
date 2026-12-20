@@ -55,7 +55,7 @@ describe('real network safety gate (8.6)', () => {
 describe('real network host (main thread)', () => {
   function setup(allowed: string[]) {
     let handler: ((e: { payload: unknown }) => void) | null = null
-    const invoke = vi.fn(async (cmd: string) =>
+    const invoke = vi.fn<(cmd: string, args?: unknown) => Promise<unknown>>(async (cmd) =>
       cmd === 'realnet_http'
         ? { ok: true, status: 200, headers: {}, body: 'ok', elapsedMs: 5 }
         : undefined,

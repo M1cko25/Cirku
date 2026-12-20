@@ -26,7 +26,9 @@ import {
   MqttBroker,
   NetworkModel,
   RateLimiter,
+  SensorCurveRunner,
   SimScheduler,
+  type SensorField,
   solveCircuit,
   type BenchSupplyEvaluation,
   type BenchSupplySettings,
@@ -66,6 +68,8 @@ const UART_LED_PULSE_NS = 60_000_000n
 const MAX_BADGES_PER_SNAPSHOT = 8
 /** Packet inspector rows kept between two snapshots (older ones are dropped while busy). */
 const MAX_PACKETS_PER_SNAPSHOT = 500
+
+type EnvironmentSampleLike = Parameters<SensorCurveRunner['apply']>[1]
 
 export interface SimSessionCoreOptions {
   readonly avrCore?: AvrCoreLoop
@@ -288,6 +292,8 @@ export class SimSessionCore {
             limiter: new RateLimiter(),
           }
         : null
+    this.#sensorCurves = new SensorCurveRunner(config.sensorCurves ?? [], config.seed)
+    this.#watchPumps(config)
     for (const board of config.boards) {
       const emulator = createBoardEmulator(board, options, this.network, config, realNet)
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
@@ -311,6 +317,7 @@ export class SimSessionCore {
         registry,
         seed: config.seed,
         userInputs: this.#bridgeUserInputs,
+        environmentOverride: this.#environmentOverride,
       })
       this.#addBridge(bridge, board.id)
     }
@@ -330,6 +337,7 @@ export class SimSessionCore {
           registry,
           seed: config.seed,
           userInputs: this.#bridgeUserInputs,
+          environmentOverride: this.#environmentOverride,
         }),
         null,
       )
@@ -352,6 +360,41 @@ export class SimSessionCore {
     touchedParts: this.#touchedParts,
     irSignal: this.#irSignal,
   })
+
+  /** Sensor sliders and curves (Phase 8, 8.4); empty when the project has none. */
+  #sensorCurves = new SensorCurveRunner([])
+  readonly #environmentOverride = <S extends EnvironmentSampleLike>(
+    partInstanceId: string,
+    sample: S,
+    timeNs: bigint,
+  ): S => this.#sensorCurves.apply(partInstanceId, sample, timeNs)
+
+  /** Slider value for a sensor while running; `null` gives it back to its curve or the room. */
+  setSensorValue(partInstanceId: string, field: SensorField, value: number | null): void {
+    this.#sensorCurves.setManual(partInstanceId, field, value)
+    this.#inputsVersion++
+  }
+
+  /** Drying-soil curves refill while a pump runs (checked every 100 ms of sim time). */
+  #watchPumps(config: SimSessionConfig): void {
+    const curves = config.sensorCurves ?? []
+    if (!curves.some((c) => c.curve.kind === 'dryingSoil')) return
+    const pumps = config.parts.filter((p) => p.partId === 'pump_mini').map((p) => p.id)
+    if (pumps.length === 0) return
+    let slices = 0
+    this.scheduler.registerAfterSliceHook({
+      id: 'sensor-curves-pumps',
+      onAfterSlice: (ctx) => {
+        if (++slices % 100 !== 0) return
+        let running = false
+        for (const bridge of this.#bridges) {
+          const visuals = bridge.getAllVisualStates() as Record<string, { speed?: unknown }>
+          if (pumps.some((id) => Number(visuals[id]?.speed ?? 0) > 0.2)) running = true
+        }
+        this.#sensorCurves.setWatering(running, ctx.endNs)
+      },
+    })
+  }
 
   #addBridge(bridge: AvrPartRuntimeBridge, boardId: string | null): void {
     this.#bridges.push(bridge)

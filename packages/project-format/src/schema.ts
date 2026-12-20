@@ -294,6 +294,43 @@ export const realNetworkSchema = z.object({
     .optional(),
 })
 
+export const sensorFieldSchema = z.enum([
+  'temperatureC',
+  'humidityPct',
+  'lightLux',
+  'soilMoisturePct',
+])
+
+export const sensorCurveSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('dayNight'),
+    min: z.number(),
+    max: z.number(),
+    peakHour: z.number().min(0).max(24).optional(),
+  }),
+  z.object({
+    kind: z.literal('dryingSoil'),
+    start: z.number(),
+    ratePerHour: z.number().min(0),
+    min: z.number().optional(),
+  }),
+  z.object({ kind: z.literal('noise'), base: z.number(), amount: z.number().min(0) }),
+  z.object({
+    kind: z.literal('steps'),
+    steps: z.array(z.object({ atHour: z.number().min(0), value: z.number() })).max(200),
+    loop: z.boolean().optional(),
+  }),
+])
+
+/** A scripted curve driving one field of one sensor while running (Phase 8, 8.4). */
+export const sensorCurveEntrySchema = z.object({
+  partInstanceId: z.string().min(1).max(64),
+  field: sensorFieldSchema,
+  curve: sensorCurveSchema,
+  /** Simulated seconds one curve day lasts: 86400, 3600, 600 or 60 in the UI. */
+  dayLengthSec: z.number().positive().max(86400),
+})
+
 export const projectSchema = z.object({
   schemaVersion: z.literal(PROJECT_SCHEMA_VERSION),
   id,
@@ -311,6 +348,8 @@ export const projectSchema = z.object({
   dashboard: dashboardSchema.optional(),
   /** Real-internet bridge (Phase 8, 8.1). Optional, so older files stay valid; absent = off. */
   realNetwork: realNetworkSchema.optional(),
+  /** Sensor curves (Phase 8, 8.4). Optional, so older files stay valid. */
+  sensorCurves: z.array(sensorCurveEntrySchema).max(200).optional(),
 })
 
 export type Transform = z.infer<typeof transformSchema>
@@ -348,6 +387,9 @@ export type EmbeddedCustomPart = z.infer<typeof embeddedCustomPartSchema>
 export type DashboardWidgetType = z.infer<typeof dashboardWidgetTypeSchema>
 export type DashboardWidget = z.infer<typeof dashboardWidgetSchema>
 export type Dashboard = z.infer<typeof dashboardSchema>
+export type SensorFieldName = z.infer<typeof sensorFieldSchema>
+export type SensorCurveRecord = z.infer<typeof sensorCurveSchema>
+export type SensorCurveEntry = z.infer<typeof sensorCurveEntrySchema>
 export type RealNetRoute = z.infer<typeof realNetRouteSchema>
 export type RealNetHost = z.infer<typeof realNetHostSchema>
 export type RealNetworkSettings = z.infer<typeof realNetworkSchema>

@@ -1,5 +1,5 @@
 import * as Comlink from 'comlink'
-import type { BenchSupplySettings } from '@cirku/sim-core'
+import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
 import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -24,6 +24,7 @@ export interface SimEngine {
   setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void>
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): Promise<void>
   setTouchActive(partInstanceId: string, active: boolean): Promise<void>
+  setSensorValue(partInstanceId: string, field: SensorField, value: number | null): Promise<void>
   triggerIrKey(address: number, command: number): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
   syncWorld(input: SimWorldInput): Promise<void>
@@ -144,6 +145,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setKeypadKeyPressed(partInstanceId, key, pressed) {
       await waitApplied(await api.setKeypadKeyPressed(partInstanceId, key, pressed))
+    },
+    async setSensorValue(partInstanceId, field, value) {
+      await waitApplied(await api.setSensorValue(partInstanceId, field, value))
     },
     async setTouchActive(partInstanceId, active) {
       await waitApplied(await api.setTouchActive(partInstanceId, active))

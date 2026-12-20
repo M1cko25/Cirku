@@ -221,3 +221,116 @@ while True:
         client.publish("parking/occupied", "1" if now else "0", retain=True)
         print("spot", "occupied" if now else "free", cm, "cm")
 `
+
+export const PLANT_MONITOR_ESP32 = `// Plant monitor (real API): posts soil moisture, temperature and humidity to YOUR server and
+// turns the pump on when your app says so. Phase 8 real-internet bridge.
+//
+// 1. Run the sample server from the docs: node plant-server.mjs (it listens on localhost:3000).
+// 2. Network panel: turn on "Send to the real internet". Allow localhost:3000 when asked.
+// 3. Run. Open http://localhost:3000 in your browser and press "Water now".
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <PubSubClient.h>
+#include <DHT.h>
+
+const char *API_URL = "http://localhost:3000";  // your API (https:// works too)
+const char *MQTT_HOST = "";                     // optional public broker, e.g. "broker.hivemq.com"
+const char *PLANT_ID = "plant-1";
+
+const int SOIL_PIN = 34;
+const int DHT_PIN = 4;
+const int PUMP_PIN = 26;
+const int DRY_PCT = 30;   // "auto" waters below this
+const int WET_PCT = 60;   // and stops above this
+
+DHT dht(DHT_PIN, DHT22);
+WiFiClient net;
+PubSubClient mqtt(net);
+String mode = "auto";     // "on", "off" or "auto", set by your app
+bool pumpOn = false;
+unsigned long lastPost = 0;
+
+void setPump(bool on) {
+  if (on == pumpOn) return;
+  pumpOn = on;
+  digitalWrite(PUMP_PIN, on ? HIGH : LOW);
+  Serial.println(on ? "pump ON" : "pump OFF");
+}
+
+void applyCommand(const String &cmd) {
+  if (cmd == "on" || cmd == "off" || cmd == "auto") {
+    if (cmd != mode) Serial.println("command: " + cmd);
+    mode = cmd;
+  }
+}
+
+void onMessage(char *topic, uint8_t *payload, unsigned int length) {
+  String msg;
+  for (unsigned int i = 0; i < length; i++) msg += (char)payload[i];
+  applyCommand(msg);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PUMP_PIN, OUTPUT);
+  dht.begin();
+  WiFi.begin("Home", "secret");
+  while (WiFi.status() != WL_CONNECTED) delay(100);
+  Serial.println("wifi connected");
+  if (strlen(MQTT_HOST) > 0) {
+    mqtt.setServer(MQTT_HOST, 1883);
+    mqtt.setCallback(onMessage);
+  }
+}
+
+void loop() {
+  if (strlen(MQTT_HOST) > 0) {
+    if (!mqtt.connected()) {
+      String id = String("cirku-") + PLANT_ID;
+      if (mqtt.connect(id.c_str())) {
+        mqtt.subscribe((String("cirku/plant/") + PLANT_ID + "/pump").c_str());
+      }
+    }
+    mqtt.loop();
+  }
+
+  int soilRaw = analogRead(SOIL_PIN);
+  int soil = constrain(100 - soilRaw * 100 / 4095, 0, 100);
+  if (mode == "on") setPump(true);
+  else if (mode == "off") setPump(false);
+  else if (soil < DRY_PCT) setPump(true);
+  else if (soil > WET_PCT) setPump(false);
+
+  if (millis() - lastPost < 2000) {
+    delay(20);
+    return;
+  }
+  lastPost = millis();
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  String json = String("{\\"id\\":\\"") + PLANT_ID + "\\",\\"soil\\":" + soil +
+                ",\\"temperature\\":" + (isnan(t) ? String("null") : String(t, 1)) +
+                ",\\"humidity\\":" + (isnan(h) ? String("null") : String(h, 1)) +
+                ",\\"pump\\":" + (pumpOn ? "true" : "false") + "}";
+
+  HTTPClient http;
+  http.begin(String(API_URL) + "/api/readings");
+  http.addHeader("Content-Type", "application/json");
+  int status = http.POST(json);
+  if (status > 0) {
+    String body = http.getString();
+    Serial.println(String("POST ") + status + " " + body);
+    int at = body.indexOf("\\"pump\\":\\"");
+    if (at >= 0) applyCommand(body.substring(at + 8, body.indexOf('"', at + 8)));
+  } else {
+    Serial.println(String("POST failed: ") + http.errorToString(status));
+  }
+  http.end();
+
+  if (mqtt.connected()) {
+    String base = String("cirku/plant/") + PLANT_ID;
+    mqtt.publish((base + "/soil").c_str(), String(soil).c_str());
+    if (!isnan(t)) mqtt.publish((base + "/temperature").c_str(), String(t, 1).c_str());
+  }
+}
+`

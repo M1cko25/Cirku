@@ -4,6 +4,7 @@ import {
   computeForwardVector,
   EMPTY_WORLD_CONTEXT,
   type DigitalEdgeEvent,
+  type EnvironmentSample,
   type I2cTransaction,
   type PartBehaviourInstance,
   type PartBehaviourRegistry,
@@ -69,6 +70,15 @@ export interface AvrPartRuntimeBridgeOptions {
   readonly registry?: PartBehaviourRegistry
   /** Base RNG seed for deterministic per-part PRNG streams (default: 1). */
   readonly seed?: number
+  /**
+   * Replaces what a part reads from the room (sensor sliders and curves, Phase 8 step 8.4).
+   * Returns the sample unchanged for parts it does not drive.
+   */
+  readonly environmentOverride?: (
+    partInstanceId: string,
+    sample: EnvironmentSample,
+    timeNs: bigint,
+  ) => EnvironmentSample
   /** Live buttons, pots and bench supplies (default: none, so parts see the manifest defaults). */
   readonly userInputs?: () => BridgeUserInputs
 }
@@ -132,6 +142,13 @@ export class AvrPartRuntimeBridge {
   #partPinToBoardPins = new Map<string, string[]>()
   #partPinToAdcChannels = new Map<string, number[]>()
 
+  #envOverride: AvrPartRuntimeBridgeOptions['environmentOverride'] | null = null
+
+  #sampleEnv(part: PartInstance, timeNs: bigint): EnvironmentSample {
+    const raw = this.#world.sampleEnvironment(part.transform.position, timeNs)
+    return this.#envOverride ? this.#envOverride(part.id, raw, timeNs) : raw
+  }
+
   constructor(options: AvrPartRuntimeBridgeOptions) {
     this.#emulator = options.emulator
     this.#boardId = options.boardPartInstanceId
@@ -139,6 +156,7 @@ export class AvrPartRuntimeBridge {
     this.#wires = options.wires
     this.#catalog = options.catalog
     this.#world = options.world ?? EMPTY_WORLD_CONTEXT
+    this.#envOverride = options.environmentOverride ?? null
     this.#seed = (options.seed ?? 1) >>> 0
     this.#userInputs = options.userInputs ?? null
     this.#baseContacts =
@@ -217,7 +235,7 @@ export class AvrPartRuntimeBridge {
 
     for (const entry of this.#managed) {
       const pins = this.#buildPartPinStates(entry)
-      const env = this.#world.sampleEnvironment(entry.part.transform.position, timeNs)
+      const env = this.#sampleEnv(entry.part, timeNs)
       const partI2c: I2cTransaction[] | undefined =
         entry.i2cAddress !== null
           ? i2cTransactions.filter((t) => t.address === entry.i2cAddress)
@@ -389,7 +407,7 @@ export class AvrPartRuntimeBridge {
         if (entry.isImmediatePulse) {
           // Immediately evaluate pulse-responding sensor mid-slice so exact µs pulses hit the CPU clock
           const pins = this.#buildPartPinStates(entry)
-          const env = this.#world.sampleEnvironment(entry.part.transform.position, ev.timeNs)
+          const env = this.#sampleEnv(entry.part, ev.timeNs)
           const out = entry.instance.step({
             timeNs: ev.timeNs,
             dtNs: 0n,

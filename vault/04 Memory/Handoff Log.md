@@ -1,6 +1,14 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-20 — Claude (Opus 5.5) — Phase 8 real-internet bridge: engine, Rust bridge, sensor curves, plant monitor
+- **Steps:** 8.1–8.7 engine side (ADR-082, ADR-083), branch `phase-8/real-network`. UI per [[Real Network UI v1]] (approved by Mico 2026-12-20): sections A–D by Orca worker Joshua on `phase-8/real-network-ui`; E (sensor slider/curve box in the inspector) still to build.
+- **Changed:** sim-core `network/realNet.ts` (routing, `RateLimiter`, URL parse), `NetworkModel.knowsHost` / `logExternal`, `world/sensorCurves.ts`; emulators `guest/realNet.ts` (`RealNetTransport`, `RealMqttClient`), `guestNet.ts` (real HTTP/MQTT paths), part bridge `environmentOverride`; project-format `realNetwork`, `sensorCurves`; project-api `set_real_network` (user-only, hidden from MCP/batch) and `set_sensor_curve`; desktop `sim/realNetBridge.ts`, worker `setRealNetHost` / `setSensorValue`, `services/realNet/` (gate + host + session), store wiring; Rust `commands/realnet.rs` (ureq HTTP, rumqttc MQTT, keychain secrets `realnet.<projectId>.<NAME>`); ESP32 HAL `Arduino.h` (interrupts stubs for DHT); template `plantMonitor.ts` + fixture + `examples/plant-monitor/`.
+- **Verified here (Linux cloud):** `cargo test --lib realnet` 9/9 (localhost HTTP, a tiny local MQTT broker, secrets), vue-tsc, eslint, the new unit tests and `plantMonitor.realnet.test.ts` (real firmware ↔ sample server on 127.0.0.1; DHT22 reads; Water now turns the pump on).
+- **Not verified:** nothing seen in the running app; no real public host or broker reached (sandbox); Windows build (Andrei).
+- **Left:** UI E; per-template lesson text for the plant monitor (the lesson panel is smart-room only); raw sockets to real hosts; "non-deterministic" mark in test reports for real runs; Pico W has no Wi-Fi emulation.
+- **Mico, try (after the UI lands):** run `node examples/plant-monitor/plant-server.mjs`, New project → Plant monitor (real API), Network panel → switch on, Run, Always for `localhost:3000`, open http://localhost:3000, press Water now.
+
 ## 2026-12-20 — Claude (Opus 5.5) — Wire hop-overs, stacking, corner choice, bend handles
 - **Steps:** Mico's wire overlap request, ADR-081, branch `feat/wire-hop-overs`.
 - **Changed:** new `packages/scene/src/wireLayout.ts` (+ test), `wireGeometry.ts` (batch uses the layout, `WIRE_RADIUS_M` now lives in wireLayout), `SceneRig.vue` (bend handles, drag, double-click, right-click), `schema.ts` + `update_wire` (`bendCorner`), `WireInspector.vue` (Corner row + hint), `breadboard2dLayout.ts` (`buildWireSvgPathsWithHops`), `Breadboard2DView.vue`, editor store (`selectedWireBendIndex`), `useEditorShortcuts.ts` (Delete removes a picked bend), `ViewportContainer.vue`, MCP `tools.json`.

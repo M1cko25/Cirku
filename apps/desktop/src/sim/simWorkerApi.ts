@@ -1,5 +1,5 @@
 import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
-import type { BenchSupplySettings } from '@cirku/sim-core'
+import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
 import { transportFromHost, type RealNetHostApi } from './realNetBridge'
 import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -90,6 +90,8 @@ export interface SimWorkerApi {
   setDipSwitch(partInstanceId: string, index: number, on: boolean): number
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): number
   setTouchActive(partInstanceId: string, active: boolean): number
+  /** Sensor slider while running (8.4); `null` gives the sensor back to its curve or the room. */
+  setSensorValue(partInstanceId: string, field: SensorField, value: number | null): number
   triggerIrKey(address: number, command: number): number
   /** Queue bytes for a board's UART RX. Returns the snapshot seq, or -1 if there is no such board. */
   sendUart(boardId: string, bytes: number[]): number
@@ -257,6 +259,10 @@ export function createSimWorkerTarget(
     },
     setKeypadKeyPressed(partInstanceId, key, pressed) {
       requireCore().setKeypadKeyPressed(partInstanceId, key, pressed)
+      return emit()
+    },
+    setSensorValue(partInstanceId, field, value) {
+      requireCore().setSensorValue(partInstanceId, field, value)
       return emit()
     },
     setTouchActive(partInstanceId, active) {

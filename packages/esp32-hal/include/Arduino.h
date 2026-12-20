@@ -63,6 +63,13 @@ class __FlashStringHelper; // F("x") is a plain `const char*` here; libraries on
 #define radians(deg) ((deg) * DEG_TO_RAD)
 #define degrees(rad) ((rad) * RAD_TO_DEG)
 #define sq(x) ((x) * (x))
+// Timing-critical libraries (Adafruit DHT) block interrupts and size loops in clock cycles. A
+// simulated ESP32 has no interrupts to block; the clock is the nominal 240 MHz.
+#define clockCyclesPerMicrosecond() (240L)
+#define microsecondsToClockCycles(a) ((a) * clockCyclesPerMicrosecond())
+#define clockCyclesToMicroseconds(a) ((a) / clockCyclesPerMicrosecond())
+inline void interrupts() {}
+inline void noInterrupts() {}
 
 // Port registers for libraries with a fast-pin path (Adafruit BusIO software SPI): there are no
 // registers in the simulation, so these point at one scratch word.

@@ -24,7 +24,7 @@ import {
   updateDashboardWidget,
 } from './commands/dashboard'
 import { addModel, removeModel, updateModel } from './commands/models'
-import { setRealNetwork } from './commands/network'
+import { setRealNetwork, setSensorCurve } from './commands/network'
 import { addWire, removeWire, updateWire } from './commands/wires'
 import {
   addPerson,
@@ -37,6 +37,7 @@ import {
 } from './commands/world'
 
 const WORLD_COMMANDS = new Set([
+  'set_sensor_curve',
   'update_environment',
   'add_zone',
   'update_zone',
@@ -83,6 +84,7 @@ const baseDocumentCommands = [
   moveDashboardWidget,
   removeDashboardWidget,
   setRealNetwork,
+  setSensorCurve,
   batch,
 ] as CommandDef[]
 
