@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import { Ban, Send } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Ban, RotateCcw, Send } from '@lucide/vue'
+import SerialSourceSelect from '@/components/hardware/SerialSourceSelect.vue'
+import { useHardwareStore } from '@/stores/hardware'
 import {
   SERIAL_BAUD_RATES,
   type SerialLineEnding,
@@ -25,6 +27,13 @@ const props = withDefaults(
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
 const projectStore = useProjectStore()
+const hw = useHardwareStore()
+
+/** Real source (a USB port) instead of a simulated board (Real Boards USB v1, section C). */
+const isReal = computed(() => hw.serialSource.kind === 'real')
+
+onMounted(() => hw.retainSerial())
+onBeforeUnmount(() => hw.releaseSerial())
 
 const txDraft = ref('')
 const outputEl = ref<HTMLElement | null>(null)
@@ -39,14 +48,27 @@ const activeBoard = computed(() => {
 })
 
 const lines = computed<readonly SerialOutputLine[]>(() => {
+  if (isReal.value) return hw.realLines
   const board = activeBoard.value
   if (!board) return []
   return simStore.serialLinesByBoardId[board.id] ?? []
 })
 
-const canSend = computed(
-  () => activeBoard.value !== null && simStore.isLive && txDraft.value.length > 0,
+const canSend = computed(() =>
+  isReal.value
+    ? hw.realStatus === 'open' && txDraft.value.length > 0
+    : activeBoard.value !== null && simStore.isLive && txDraft.value.length > 0,
 )
+const inputDisabled = computed(() =>
+  isReal.value ? hw.realStatus !== 'open' : !activeBoard.value || !simStore.isLive,
+)
+
+/** The standard rates, plus a sketch's unusual one so the picker can show it. */
+const baudOptions = computed<readonly number[]>(() => {
+  const rates: number[] = [...SERIAL_BAUD_RATES]
+  if (isReal.value && !rates.includes(hw.realBaud)) rates.push(hw.realBaud)
+  return rates.sort((a, b) => a - b)
+})
 
 const lineEndingOptions: readonly { value: SerialLineEnding; label: string }[] = [
   { value: 'none', label: 'No line ending' },
@@ -74,7 +96,9 @@ watch(
 
 function onBaudChange(event: Event) {
   const val = Number((event.target as HTMLSelectElement).value)
-  if (Number.isFinite(val)) simStore.setBaudRate(val)
+  if (!Number.isFinite(val)) return
+  if (isReal.value) void hw.setRealBaud(val)
+  else simStore.setBaudRate(val)
 }
 
 function onLineEndingChange(event: Event) {
@@ -83,12 +107,26 @@ function onLineEndingChange(event: Event) {
 }
 
 function clearOutput() {
+  if (isReal.value) {
+    hw.clearRealLines()
+    userScrolledUp.value = false
+    return
+  }
   if (!activeBoard.value) return
   simStore.clearSerial(activeBoard.value.id)
   userScrolledUp.value = false
 }
 
 async function submitTx() {
+  if (isReal.value) {
+    if (hw.realStatus !== 'open') return
+    const text = txDraft.value
+    const ending = simStore.lineEnding === 'none' ? '' : simStore.lineEnding
+    if (!text && !ending) return
+    txDraft.value = ''
+    await hw.sendReal(text + ending)
+    return
+  }
   const board = activeBoard.value
   if (!board || !simStore.isLive) return
   const payload = txDraft.value
@@ -108,23 +146,46 @@ async function submitTx() {
         <span
           :class="[
             'size-2 shrink-0 rounded-full',
-            simStore.isRunning ? 'bg-status-run' : 'bg-cirku-muted/40',
+            (isReal ? hw.realStatus === 'open' : simStore.isRunning)
+              ? 'bg-status-run'
+              : 'bg-cirku-muted/40',
           ]"
           aria-hidden="true"
         />
-        <span class="truncate"> Serial{{ activeBoard ? ` · ${activeBoard.name}` : '' }} </span>
+        <span v-if="props.compact" class="truncate">
+          Serial{{ activeBoard && !isReal ? ` · ${activeBoard.name}` : '' }}
+        </span>
+        <span v-else>Serial</span>
+        <SerialSourceSelect :sim-board-id="props.boardId" />
+        <span
+          v-if="isReal"
+          data-testid="real-board-badge"
+          class="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700"
+        >
+          Real board
+        </span>
       </div>
 
       <div class="flex items-center gap-1.5">
+        <button
+          v-if="isReal"
+          type="button"
+          title="Reset board (toggles DTR)"
+          aria-label="Reset board"
+          :disabled="hw.realStatus !== 'open'"
+          class="inline-flex h-6 items-center gap-1 rounded border border-cirku-border px-1.5 text-[11px] text-cirku-text transition-colors hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-45"
+          @click="void hw.resetBoard()"
+        >
+          <RotateCcw class="size-3" />
+          <span v-if="!props.compact">Reset board</span>
+        </button>
         <select
-          :value="simStore.baudRate"
+          :value="isReal ? hw.realBaud : simStore.baudRate"
           aria-label="Serial baud rate"
           class="h-6 rounded border border-cirku-border bg-cirku-subtle/70 px-1.5 font-mono text-[11px] text-cirku-text outline-none focus:border-brand"
           @change="onBaudChange"
         >
-          <option v-for="rate in SERIAL_BAUD_RATES" :key="rate" :value="rate">
-            {{ rate }} baud
-          </option>
+          <option v-for="rate in baudOptions" :key="rate" :value="rate">{{ rate }} baud</option>
         </select>
 
         <button
@@ -146,7 +207,19 @@ async function submitTx() {
       @scroll="onScroll"
     >
       <div
-        v-if="!activeBoard"
+        v-if="isReal && lines.length === 0"
+        data-testid="real-serial-empty"
+        class="flex h-full items-center justify-center text-center font-sans text-xs text-cirku-muted"
+      >
+        {{
+          hw.realStatus === 'waiting'
+            ? `Waiting for ${hw.realPort} to come back…`
+            : (hw.realError ?? `Listening on ${hw.realPort}…`)
+        }}
+      </div>
+
+      <div
+        v-else-if="!isReal && !activeBoard"
         class="flex h-full items-center justify-center text-center font-sans text-xs text-cirku-muted"
       >
         Place a programmable board to view Serial output
@@ -183,7 +256,7 @@ async function submitTx() {
       <input
         v-model="txDraft"
         type="text"
-        :disabled="!activeBoard || !simStore.isLive"
+        :disabled="inputDisabled"
         placeholder="Send to board…"
         aria-label="Send to board"
         class="h-7 min-w-0 flex-1 rounded-md border border-cirku-border bg-cirku-panel px-2 font-mono text-xs text-cirku-text outline-none placeholder:font-sans placeholder:text-cirku-muted focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-cirku-subtle/70 disabled:opacity-60"
