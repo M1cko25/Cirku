@@ -46,8 +46,50 @@ fn show_main_and_close_splash(app: &AppHandle) {
     }
 }
 
-/// Creates the splash window. If that fails the main window is shown straight away.
+/// True when the app runs under WebDriver tests (`e2e/wdio.conf.mjs` sets `CIRKU_E2E=1`, which
+/// tauri-driver and the native driver pass on to the app). A second window confuses the driver,
+/// so the splash is left out there.
+fn under_e2e() -> bool {
+    std::env::var_os("CIRKU_E2E").is_some_and(|v| v == "1")
+        // msedgedriver always passes --enable-automation to WebView2.
+        || std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
+            .is_ok_and(|v| v.contains("--enable-automation"))
+}
+
+/// The Chromium flags wry uses when a window sets none (wry `webview2::create_environment`).
+const WRY_DEFAULT_BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+/// WebView2 ignores `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` when the app passes its own
+/// browser arguments, and wry always does. So msedgedriver's `--remote-debugging-port` never
+/// reached the webview and WebDriver could not attach ("DevToolsActivePort file doesn't exist").
+/// When the variable is set, add it after wry's defaults for every window.
+/// All webviews of one app share a WebView2 environment, so the splash gets the same flags.
+pub fn apply_env_browser_args(config: &mut tauri::Config) {
+    let Some(args) = env_browser_args() else {
+        return;
+    };
+    for window in &mut config.app.windows {
+        window.additional_browser_args = Some(args.clone());
+    }
+}
+
+fn env_browser_args() -> Option<String> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let extra = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").ok()?;
+    let extra = extra.trim();
+    (!extra.is_empty()).then(|| format!("{WRY_DEFAULT_BROWSER_ARGS} {extra}"))
+}
+
+/// Creates the splash window. If that fails (or under e2e tests) the main window is shown
+/// straight away.
 pub fn open(app: &AppHandle) {
+    if under_e2e() {
+        show_main_and_close_splash(app);
+        return;
+    }
     let builder = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
         .title("Cirku")
         .inner_size(480.0, 300.0)
@@ -60,6 +102,10 @@ pub fn open(app: &AppHandle) {
     // a plain rectangle.
     #[cfg(not(target_os = "macos"))]
     let builder = builder.transparent(true).shadow(false);
+    let builder = match env_browser_args() {
+        Some(args) => builder.additional_browser_args(&args),
+        None => builder,
+    };
 
     if builder.build().is_err() {
         show_main_and_close_splash(app);

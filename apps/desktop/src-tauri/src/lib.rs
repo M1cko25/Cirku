@@ -14,6 +14,8 @@ pub fn run_mcp_bridge() -> i32 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    commands::splash::apply_env_browser_args(context.config_mut());
     let builder = tauri::Builder::default();
 
     // single-instance must be the first plugin. With its `deep-link` feature, a `cirku://` link
@@ -106,7 +108,7 @@ pub fn run() {
             commands::splash::splash_quit,
             commands::splash::app_ready,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Cirku");
 
     app.run(|app_handle, event| {

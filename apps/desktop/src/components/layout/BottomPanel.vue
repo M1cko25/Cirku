@@ -293,6 +293,7 @@ function onProblemClick(problem: EditorProblem) {
 
           <button
             type="button"
+            aria-label="Compile"
             :disabled="compilerStore.isCompiling || simStore.isEditingLocked"
             :title="
               simStore.isEditingLocked

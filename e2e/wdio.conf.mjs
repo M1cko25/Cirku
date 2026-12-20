@@ -27,7 +27,16 @@ export const config = {
   port: 4444,
   specs: ['./specs/**/*.e2e.mjs'],
   maxInstances: 1,
-  capabilities: [{ maxInstances: 1, 'tauri:options': { application } }],
+  capabilities: [
+    {
+      maxInstances: 1,
+      'tauri:options': { application },
+      // WebdriverIO 9 asks for a WebDriver BiDi session by default; msedgedriver then waits for a
+      // browser it launched itself and fails with "DevToolsActivePort file doesn't exist".
+      // tauri-driver only speaks classic WebDriver.
+      'wdio:enforceWebDriverClassic': true,
+    },
+  ],
   reporters: ['spec'],
   framework: 'mocha',
   // The first launch unpacks the AVR bundle and the 3D scene boots: be generous.
@@ -51,6 +60,9 @@ export const config = {
 
   // tauri-driver proxies to the OS webview driver: msedgedriver on Windows, WebKitWebDriver on Linux.
   beforeSession: () => {
+    // Inherited by tauri-driver, the native driver and the app: the app skips its splash window
+    // (commands/splash.rs), which would otherwise be the window the driver talks to.
+    process.env.CIRKU_E2E = '1'
     const driver = process.env.TAURI_DRIVER ?? join(homedir(), '.cargo', 'bin', 'tauri-driver')
     const args = process.env.EDGE_DRIVER ? ['--native-driver', process.env.EDGE_DRIVER] : []
     tauriDriver = spawn(driver, args, { stdio: [null, process.stdout, process.stderr] })
@@ -64,6 +76,23 @@ export const config = {
         process.exit(1)
       }
     })
+  },
+  // On failure, print what the app shows so the CI log is enough to debug it.
+  afterTest: async (test, _context, { passed }) => {
+    if (passed) return
+    try {
+      const info = await browser.execute(() => ({
+        url: location.href,
+        title: document.title,
+        windows: 0,
+        text: document.body?.innerText.slice(0, 1500) ?? '',
+        top: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.outerHTML.slice(0, 300),
+      }))
+      info.windows = (await browser.getWindowHandles()).length
+      console.log(`[e2e debug] ${test.title}\n${JSON.stringify(info, null, 2)}`)
+    } catch (error) {
+      console.log(`[e2e debug] could not read the page: ${error}`)
+    }
   },
   afterSession: () => shutdown(),
 }
