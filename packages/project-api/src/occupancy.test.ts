@@ -245,3 +245,62 @@ describe('step 3.0 pin and breadboard hole occupancy', () => {
     ).toBe(true)
   })
 })
+
+describe('7.12 board header sockets (ADR-079)', () => {
+  function makeUnoLedProject() {
+    const api = createProjectApi(createEmptyProject({ id: 'occ-s', name: 'Sockets', now: NOW }))
+    api.run('add_part', {
+      id: 'uno-1',
+      partId: 'uno',
+      name: 'Uno 1',
+      transform: { ...IDENTITY_TRANSFORM, position: [0, 0, 0] },
+    })
+    // LED legs in D13 and GND_3.
+    api.run('add_part', {
+      id: 'led-1',
+      partId: 'led_5mm',
+      name: 'LED 1',
+      transform: { ...IDENTITY_TRANSFORM, position: [-0.006604, 0.0101, -0.02413] },
+    })
+    return api
+  }
+
+  it('marks a socket with a leg in it as occupied and refuses a wire there', () => {
+    const api = makeUnoLedProject()
+    expect(isPinOccupied(api.project, { partInstanceId: 'uno-1', pinId: 'D13' })).toBe(true)
+    expect(isPinOccupied(api.project, { partInstanceId: 'uno-1', pinId: 'D12' })).toBe(false)
+    expect(() =>
+      api.run('add_wire', {
+        id: 'w1',
+        from: { partInstanceId: 'uno-1', pinId: 'D13' },
+        to: { partInstanceId: 'uno-1', pinId: 'D12' },
+      }),
+    ).toThrow(CommandError)
+  })
+
+  it('explains a wire and a leg in the same socket', () => {
+    const api = createProjectApi(createEmptyProject({ id: 'occ-s2', name: 'Sockets', now: NOW }))
+    api.run('add_part', {
+      id: 'uno-1',
+      partId: 'uno',
+      name: 'Uno 1',
+      transform: IDENTITY_TRANSFORM,
+    })
+    api.run('add_wire', {
+      id: 'w1',
+      from: { partInstanceId: 'uno-1', pinId: 'D13' },
+      to: { partInstanceId: 'uno-1', pinId: 'D12' },
+    })
+    // Pushing an LED into D13 afterwards leaves a leg and a wire in one socket.
+    api.run('add_part', {
+      id: 'led-1',
+      partId: 'led_5mm',
+      name: 'LED 1',
+      transform: { ...IDENTITY_TRANSFORM, position: [-0.006604, 0.0101, -0.02413] },
+    })
+    const messages = findOccupancyViolations(api.project).map((v) => v.message)
+    expect(messages).toContain(
+      'Uno 1 socket D13 has both a part leg and a wire — a header socket takes one.',
+    )
+  })
+})

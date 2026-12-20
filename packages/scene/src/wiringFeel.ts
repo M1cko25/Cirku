@@ -1,7 +1,7 @@
 import {
   breadboardHoleToWorld,
   explainBreadboardSnap,
-  getBreadboardGrid,
+  getSnapHostGrid,
   type BreadboardSnapExplanation,
   type BreadboardSnapMatch,
   type PlacedBreadboardRef,
@@ -78,7 +78,7 @@ export function snapHoleWorldPositions(
 ): [number, number, number][] {
   if (!match) return []
   const bb = breadboards.find((b) => b.id === match.breadboardId)
-  const grid = bb ? getBreadboardGrid(bb.partId) : null
+  const grid = bb ? getSnapHostGrid(bb.partId) : null
   if (!bb || !grid) return []
   const out: [number, number, number][] = []
   for (const c of match.contacts) {

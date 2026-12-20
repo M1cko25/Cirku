@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { computeBreadboardContacts } from '@cirku/parts/breadboard'
 import type { PartManifest } from '@cirku/parts/types'
 import type { PartInstance, Wire } from '@cirku/project-format'
 import unoJson from '../../../parts/src/boards/uno/part.json'
@@ -384,6 +385,30 @@ describe('solveCircuit — conflict and short-circuit diagnostics', () => {
     })
     expect(halfPwm.leds[0]!.lit).toBe(true)
     expect(halfPwm.leds[0]!.brightness).toBeCloseTo(full.leds[0]!.brightness * 0.5, 4)
+  })
+
+  it('lights an LED pushed straight into the Uno header sockets D13 and GND (7.12)', () => {
+    const uno = makePart('uno', 'uno')
+    const led: PartInstance = {
+      ...makePart('led', 'led_5mm', { forward_voltage: 2.0, max_current_ma: 20 }),
+      transform: { position: [-0.006604, 0.0101, -0.02413], rotation: [0, 0, 0, 1], scale: 1 },
+    }
+    const contacts = computeBreadboardContacts(
+      [uno, led].map((p) => ({
+        id: p.id,
+        partId: p.partId,
+        position: p.transform.position,
+        rotation: p.transform.rotation,
+      })),
+    )
+    const result = solveCircuit({
+      parts: [uno, led],
+      wires: [],
+      contacts,
+      catalog: TEST_CATALOG,
+      pinDrivers: [{ partInstanceId: 'uno', pinId: 'D13', mode: 'output_high' }],
+    })
+    expect(result.leds[0]!.lit).toBe(true)
   })
 
   it('closes push button contacts when pressed, solves potentiometer wiper voltage, and detects 5V into 3.3V pin', () => {

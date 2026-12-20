@@ -24,7 +24,7 @@ import {
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { isBreadboardPartId } from './breadboardSnap'
+import { isBreadboardPartId, isSocketPin } from './breadboardSnap'
 import type { Intersection } from 'three'
 import type { Vec3, WireVisualStyle } from './camera'
 
@@ -47,16 +47,13 @@ const FEMALE_SEAT_M = 0.006
 /** Straight cable run behind each housing before the cable may bend. */
 const STRAIGHT_STUB_M = 0.004
 
-/** Boards whose female headers take a male jumper pin (their ICSP pins are male). */
-const FEMALE_HEADER_PART_IDS: ReadonlySet<string> = new Set(['uno', 'mega2560'])
-
 /**
  * Pick the end a jumper needs automatically (Jumper Wires v1): a breadboard hole or a female
  * header takes a male pin; a male pin (module headers, ICSP) takes a female socket.
  */
 export function defaultWireEndType(partId: string, pinId: string): WireEndType {
   if (isBreadboardPartId(partId)) return 'male'
-  if (FEMALE_HEADER_PART_IDS.has(partId) && !pinId.startsWith('ICSP_')) return 'male'
+  if (isSocketPin(partId, pinId)) return 'male'
   return 'female'
 }
 
