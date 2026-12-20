@@ -1,6 +1,6 @@
 # Cirku Privacy Policy
 
-_Last updated: 20 December 2026_
+_Last updated: 20 December 2026 (Real network)_
 
 Cirku is a free, open-source desktop IoT simulator (GPL-3.0). This page explains, in plain
 language, what data Cirku handles, where it goes and how you control it. Because Cirku is open
@@ -18,7 +18,8 @@ These never leave your computer unless you choose a cloud feature described belo
 - **Custom parts** you make or import, until you choose to upload one.
 - **Settings**: layout, graphics quality, onboarding progress and your privacy choices.
 - **Compiling and simulation**: sketches are compiled on your computer with a bundled
-  `arduino-cli`. Simulated boards, Wi-Fi, MQTT and sensors run inside the app.
+  `arduino-cli`. Simulated boards, Wi-Fi, MQTT and sensors run inside the app, unless you
+  turn on **Real network** for a project (see section 5).
 - **Your AI API key** (if you add one): stored in your operating system's keychain (Windows
   Credential Manager, macOS Keychain or the Linux Secret Service). Cirku never uploads it,
   never puts it in your projects and never shows it again after you save it.
@@ -86,7 +87,8 @@ Reports are sent without cookies or login details.
 ## 5. Other network requests
 
 Cirku makes a few requests to download things it needs. These go to the listed providers, which
-see your IP address as with any download, but no project data is sent:
+see your IP address as with any download, but no project data is sent (except with Real
+network, which you turn on yourself):
 
 - **Updates**: release builds may check GitHub Releases
   (`github.com/M1cko25/Cirku/releases`) for a newer, signed version.
@@ -94,6 +96,15 @@ see your IP address as with any download, but no project data is sent:
   (for example `ziglang.org`, `github.com` and `espressif.github.io`).
 - **Python packages** for simulated Raspberry Pi boards: package details from `pypi.org` when
   you install one.
+- **Real network** (off by default, per project): when you turn it on in the Network panel,
+  your simulated boards' HTTP and MQTT calls go from your computer to the hosts you allow, for
+  example your own server on `localhost` or a public MQTT broker. Those hosts receive whatever
+  your firmware sends and see your IP address, as with any request from your computer. The first
+  call to each new host asks you to allow it once, always for this project, or block it. Cirku
+  does not send this traffic to us. Secrets you add for it (API keys, broker passwords) are kept
+  in your operating system's keychain and are never written into your project files. A project
+  someone shares with you, or a template, opens with Real network off. An AI assistant cannot
+  turn it on.
 - **Feedback**: Help → Send feedback opens a prefilled issue on GitHub in your browser. Nothing is
   sent until you submit it there, and anything you post on GitHub is public.
 
