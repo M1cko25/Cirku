@@ -272,6 +272,26 @@ A HAT on an Uno or ESP32 is "does not fit" in `check_circuit`.
 - Python libraries on the Pi: `sense_hat`, `board`, `busio`, `adafruit_pca9685`,
   `adafruit_motor`, `adafruit_motorkit`.
 
+## 3e. Cameras: ESP32-CAM and Raspberry Pi Camera
+
+Three camera parts (category `sensors` / `boards`), each with a lens, a field of view and a resolution. Call
+`get_part_datasheet` for pins and properties.
+
+- `esp32_cam`: ESP32-CAM (OV2640, AI-Thinker pinout) with a flash LED and a microSD slot. It has no USB:
+  mount it on `base_esp32cam_mb` (`mountOn: { "hostId": "<base id>" }`, header `esp32cam_mb`), feed the
+  base input, then use `add_device` style firmware as for other ESP32 boards. Firmware: Arduino
+  `esp_camera.h` (`esp_camera_init`, `esp_camera_fb_get`, `esp_camera_fb_return`, `sensor_t`), `WiFiServer`,
+  `WebServer`, `SD_MMC` (virtual card, kept per run). Use the AI-Thinker pin map exactly (`PWDN 32`, `XCLK 0`,
+  `SIOD 26`, `SIOC 27`, `Y9..Y2 35 34 39 36 21 19 18 5`, `VSYNC 25`, `HREF 23`, `PCLK 22`); any other
+  pin map fails with `Camera probe failed with error 0x105` on UART0, as on hardware. The flash LED is GPIO4.
+  Example: `examples/esp32-cam-stream` (MJPEG on `/stream`, JPEG on `/capture`, photo to SD on `/save`).
+- `picam_v2` (IMX219, 62.2 deg) and `picam_v3` (IMX708, 66 deg): Raspberry Pi Camera Modules on a CSI ribbon. Mount
+  them on `pi4b` or `pi5` with `mountOn` (header `pi_csi`, mount flag `ribbon`: joined to the Pi, not snapped,
+  move it where the lens should look). The picture pipeline for the Pi (OpenCV) comes in a later step.
+- Properties: `fov_deg` (20..120), `resolution` (ESP32-CAM default picture size), `camera_mode` (Pi). The
+  picture is the 3D scene seen from the lens, or a test pattern when the app has not rendered one (headless).
+- The Ethernet shield SD slot is not connected to the virtual SD card yet.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
