@@ -2781,14 +2781,15 @@ function setBoxCursor() {
   renderer.domElement.style.cursor = 'crosshair'
 }
 
-/** Left button: Hand pans, Alt orbits, every other tool leaves it to selection and gizmos. */
+/** Left button: Hand pans, Alt and the read-only View tool orbit, every other tool leaves it to selection and gizmos. */
 function applyLeftButtonMapping(event: PointerEvent) {
   if (!controls || event.button !== 0) return
-  controls.mouseButtons.LEFT = event.altKey
-    ? MOUSE.ROTATE
-    : props.activeTool === 'hand' && !props.placing
-      ? MOUSE.PAN
-      : NO_MOUSE_ACTION
+  controls.mouseButtons.LEFT =
+    event.altKey || props.activeTool === 'view'
+      ? MOUSE.ROTATE
+      : props.activeTool === 'hand' && !props.placing
+        ? MOUSE.PAN
+        : NO_MOUSE_ACTION
 }
 
 function onCanvasPointerDown(event: PointerEvent) {
@@ -3083,6 +3084,7 @@ function onCanvasPointerDown(event: PointerEvent) {
   // Dragging on empty space draws a selection box (Select, Move and Rotate tools).
   if (
     props.activeTool !== 'wire' &&
+    props.activeTool !== 'view' &&
     !hitId &&
     !hitWireId &&
     !hitPersonId &&
