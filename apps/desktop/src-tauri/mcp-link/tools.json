@@ -45,6 +45,21 @@
     }
   },
   {
+    "name": "get_building_guide",
+    "title": "get building guide",
+    "description": "How to build a clean, correctly connected circuit in Cirku: breadboard hole coordinates, rail numbering, which parts seat in holes, wire ends, colours, custom parts and the checks to run. Read it once before placing or wiring parts.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "rename_project",
     "title": "rename project",
     "description": "Rename the open project. (Changes the project.)",

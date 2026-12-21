@@ -32,9 +32,14 @@ supabase/              local Supabase config, migrations and Edge Functions
 assets-src/            Blender sources of the 3D parts (Git LFS)
 tools/blender/         the pipeline that builds parts into packages/parts
 vault/                 plan, architecture, decisions and agent skills (an Obsidian vault in plain Markdown)
+skills/                skills for AI apps that build circuits in Cirku over MCP
 ```
 
 Contributors and AI agents: start with [AGENTS.md](AGENTS.md) and [vault/00 Home.md](vault/00%20Home.md).
+
+AI apps connected to Cirku (Claude, Codex, Cursor, ...): read
+[skills/cirku-circuit-builder/SKILL.md](skills/cirku-circuit-builder/SKILL.md) before building a
+circuit. The MCP server serves the same text as the `get_building_guide` tool.
 
 ## License
 
