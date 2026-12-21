@@ -56,12 +56,13 @@ async function onDelete() {
           class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-sm font-semibold text-white"
         >
           <img
-            v-if="auth.avatarUrl"
-            :src="auth.avatarUrl"
+            v-if="auth.avatarSrc"
+            :src="auth.avatarSrc"
             alt=""
             class="size-full object-cover"
             referrerpolicy="no-referrer"
             crossorigin="anonymous"
+            @error="auth.markAvatarBroken()"
           />
           <span v-else>{{ auth.initials }}</span>
         </div>

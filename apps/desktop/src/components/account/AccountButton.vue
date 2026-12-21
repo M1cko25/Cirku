@@ -49,12 +49,13 @@ function showMyParts() {
         class="inline-flex size-7.5 items-center justify-center overflow-hidden rounded-full bg-brand text-[11px] font-semibold text-white ring-offset-1 transition-shadow hover:ring-2 hover:ring-brand/30 data-[state=open]:ring-2 data-[state=open]:ring-brand/40"
       >
         <img
-          v-if="auth.avatarUrl"
-          :src="auth.avatarUrl"
+          v-if="auth.avatarSrc"
+          :src="auth.avatarSrc"
           alt=""
           class="size-full object-cover"
           referrerpolicy="no-referrer"
           crossorigin="anonymous"
+          @error="auth.markAvatarBroken()"
         />
         <span v-else>{{ auth.initials }}</span>
       </button>
