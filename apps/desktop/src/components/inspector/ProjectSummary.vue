@@ -9,7 +9,7 @@ const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 
 const environment = computed(() => projectStore.project.environment)
-const nets = computed(() => buildProjectNetsSummary(projectStore.project))
+const nets = computed(() => buildProjectNetsSummary(projectStore.circuit))
 </script>
 
 <template>

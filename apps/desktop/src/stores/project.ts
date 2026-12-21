@@ -53,6 +53,23 @@ export const useProjectStore = defineStore('project', () => {
     version.value++
   })
 
+  /**
+   * Stable slices of the document. Camera moves (every mouse-wheel zoom step) replace `project`
+   * but keep `parts`/`wires` as the same arrays, and a computed only wakes the code that reads it
+   * when its value really changed. Read these in anything costly (nets, occupancy, the 3D parts
+   * and wires) so zooming does not rebuild the whole scene.
+   */
+  const parts = computed(() => project.value.parts)
+  const wires = computed(() => project.value.wires)
+  const environment = computed(() => project.value.environment)
+  const sceneModels = computed(() => project.value.scene.models)
+  /** `{ parts, wires }`: a new object only when the parts or wires change. */
+  const circuit = computed<Pick<ProjectDocument, 'parts' | 'wires'>>((prev) =>
+    prev && prev.parts === parts.value && prev.wires === wires.value
+      ? prev
+      : { parts: parts.value, wires: wires.value },
+  )
+
   const canUndo = computed(() => (version.value, api.canUndo))
   const canRedo = computed(() => (version.value, api.canRedo))
   const isDirty = computed(() => (version.value, api.isDirty))
@@ -105,6 +122,11 @@ export const useProjectStore = defineStore('project', () => {
   return {
     createRunner,
     project,
+    parts,
+    wires,
+    environment,
+    sceneModels,
+    circuit,
     version: computed(() => version.value),
     editCount: computed(() => editCount.value),
     canUndo,
