@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "cirku"
-version = "0.1.2"
+version = "1.0.0"
 dependencies = [
  "cirku-mcp-link",
  "gethostname",
