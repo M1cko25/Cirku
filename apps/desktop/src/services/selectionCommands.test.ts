@@ -74,6 +74,63 @@ describe('group move and rotate', () => {
   })
 })
 
+describe('group move with mounted boards', () => {
+  const t = (x: number, z = 0) => ({
+    position: [x, 0, z] as [number, number, number],
+    rotation: [0, 0, 0, 1] as [number, number, number, number],
+    scale: 1,
+  })
+
+  it('moves only the host: the mounted board is skipped and goes with it, in one undo step', () => {
+    const { project } = setup()
+    project.run('add_part', {
+      id: 's1',
+      partId: 'shield_lcd_keypad',
+      name: 'Shield',
+      transform: t(0),
+      mountOn: { hostId: 'u1' },
+    })
+    const shieldBefore = project.project.parts.find((p) => p.id === 's1')!.transform.position
+    const steps = buildMoveSteps(
+      [
+        { id: 'u1', transform: t(0.1) },
+        // What the scene reports for a board dragged in the group: the same rigid move.
+        {
+          id: 's1',
+          transform: { ...t(0.1), position: [shieldBefore[0] + 0.1, shieldBefore[1], 0] },
+        },
+      ],
+      project.project.parts,
+    )
+    expect(steps.map((x) => (x.input as { id: string }).id)).toEqual(['u1'])
+    project.run('batch', { steps })
+    const shield = project.project.parts.find((p) => p.id === 's1')!
+    expect(shield.mount?.hostId).toBe('u1')
+    expect(shield.transform.position[0]).toBeCloseTo(shieldBefore[0] + 0.1, 6)
+    project.undo()
+    expect(project.project.parts.find((p) => p.id === 's1')!.transform.position[0]).toBeCloseTo(
+      shieldBefore[0],
+      6,
+    )
+  })
+
+  it('align leaves a mounted board out and does not fail', () => {
+    const { project, editor } = setup()
+    project.run('add_part', {
+      id: 's1',
+      partId: 'shield_proto',
+      name: 'Proto',
+      transform: t(0),
+      mountOn: { hostId: 'u1' },
+    })
+    editor.setPartSelection(['u1', 'u2', 'u3', 's1'])
+    alignSelection(project, editor, 'front')
+    expect(project.project.parts.find((p) => p.id === 'u1')!.transform.position[2]).toBe(0.2)
+    expect(project.project.parts.find((p) => p.id === 's1')!.transform.position[2]).toBeCloseTo(0.2)
+    expect(project.project.parts.find((p) => p.id === 's1')!.mount?.hostId).toBe('u1')
+  })
+})
+
 describe('align and distribute commands', () => {
   it('align runs as one undo step', () => {
     const { project, editor } = setup()
