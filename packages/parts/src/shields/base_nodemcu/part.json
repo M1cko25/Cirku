@@ -1,0 +1,395 @@
+{
+  "id": "base_nodemcu",
+  "name": "NodeMCU base board",
+  "category": "shields",
+  "fidelity": "logic-level",
+  "properties": {
+    "regulator": true,
+    "vin_range": [
+      6,
+      24
+    ],
+    "dropout_v": 1.0,
+    "outputs": [
+      5.0,
+      3.3
+    ],
+    "family": "nodemcu"
+  },
+  "description": "Base board for the ESP8266 NodeMCU: the usable GPIOs (A0, D0-D8, RX, TX, SD2, SD3) as G-V-S 3-pin headers, a DC jack and a screw terminal for 6-24 V in, and a 5 V and a 3.3 V rail. The NodeMCU plugs into the two socket rows.",
+  "info": {
+    "function": "Base board for the ESP8266 NodeMCU: the usable GPIOs (A0, D0-D8, RX, TX, SD2, SD3) as G-V-S 3-pin headers, a DC jack and a screw terminal for 6-24 V in, and a 5 V and a 3.3 V rail. The NodeMCU plugs into the two socket rows.",
+    "package": "NodeMCU base board expansion base",
+    "notes": [
+      "The NodeMCU mounts INTO the base (the base is the host); header nodemcu_30.",
+      "S is the GPIO (D1 is the S pin of the D1 header), V is the 5 V rail, G is ground. The flash pins SD0, SD1, CMD and CLK have no header.",
+      "Power in: DC jack or screw terminal (6-24 V, both are the same net). The base makes the 5 V rail and the 3.3 V rail; the mounted NodeMCU takes both from the base (its VIN is the 5 V rail). Without input power the mounted board is unpowered."
+    ]
+  },
+  "connectivity": {
+    "kind": "groups",
+    "groups": [
+      [
+        "DC_IN",
+        "TERM_VIN"
+      ],
+      [
+        "GND_1",
+        "GND_JACK",
+        "TERM_GND",
+        "A0_G",
+        "SD3_G",
+        "SD2_G",
+        "D0_G",
+        "D1_G",
+        "D2_G",
+        "D3_G",
+        "D4_G",
+        "D5_G",
+        "D6_G",
+        "D7_G",
+        "D8_G",
+        "RX_G",
+        "TX_G"
+      ],
+      [
+        "5V",
+        "A0_V",
+        "SD3_V",
+        "SD2_V",
+        "D0_V",
+        "D1_V",
+        "D2_V",
+        "D3_V",
+        "D4_V",
+        "D5_V",
+        "D6_V",
+        "D7_V",
+        "D8_V",
+        "RX_V",
+        "TX_V"
+      ]
+    ]
+  },
+  "pins": [
+    {
+      "id": "DC_IN",
+      "label": "DC IN +",
+      "type": "power",
+      "voltage": 12,
+      "direction": "input"
+    },
+    {
+      "id": "TERM_VIN",
+      "label": "VIN +",
+      "type": "power",
+      "voltage": 12,
+      "direction": "input"
+    },
+    {
+      "id": "GND_JACK",
+      "label": "DC IN -",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "TERM_GND",
+      "label": "VIN -",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "output"
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "direction": "output"
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 3.3
+    },
+    {
+      "id": "A0_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A0_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "SD3",
+      "label": "SD3",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "SD3_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SD3_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "SD2",
+      "label": "SD2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "SD2_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SD2_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D0_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D0_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "D0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D1_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D1_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "D1",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D2_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D2_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D2",
+      "label": "D2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D3_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D3_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "D3",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D4_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D4_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "D4",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D5_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D5_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "D5",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D6_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D6_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "D6",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D7_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D7_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "D7",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "D8_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D8_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "D8",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "RX_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "RX_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "RX",
+      "label": "RX",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "TX_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "TX_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "TX",
+      "label": "TX",
+      "type": "digital",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

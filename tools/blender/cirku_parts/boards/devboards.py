@@ -167,12 +167,18 @@ class Board:
         mb.decal((ax, y, self.top + 0.81), (al, mod_w), f"M_{self.part_id}_Antenna", facing="+z")
 
 
-def _done(b, name, family, mcu, extra_props=None, fidelity="cycle-accurate"):
+def _done(b, name, family, mcu, extra_props=None, fidelity="cycle-accurate", mount=None):
     meta = b.build()
     props = {"mcu": mcu, "family": family, "logic_v": b.voltage}
     props.update(extra_props or {})
     budget = "large_board" if b.L > 70 else "small_board"
-    return b.root, dict(category="boards", name=name, budget=budget, pins=meta, fidelity=fidelity, properties=props)
+    out = dict(category="boards", name=name, budget=budget, pins=meta, fidelity=fidelity, properties=props)
+    if mount:
+        # Boards that plug into a base board (9.13, ADR-093): every pin joins the base pin of its name
+        # (or the one pinMap names); the base powers the board (`hostPowered`).
+        out["mount"] = dict(header=mount["header"], voltage=b.voltage, headerPins=[p["id"] for p in meta],
+                           pinMap=mount["pinMap"], hostPowered=True)
+    return b.root, out
 
 
 # --------------------------------------------------------------------------- ESP32 DevKit V1 (30 pin)
@@ -202,7 +208,8 @@ def build_esp32_devkit(part_id="esp32_devkit_v1", tex_dir=None):
     b.led("power", -3.0, -9.0, "#ff3020")
     b.led("gpio2", -3.0, 9.0, "#2a7aff")
     return _done(b, "ESP32 DevKit V1 (30-pin)", "esp32", "esp32",
-                 {"flash_mb": 4, "wifi": True, "bluetooth": True, "builtin_led": "D2"})
+                 {"flash_mb": 4, "wifi": True, "bluetooth": True, "builtin_led": "D2"},
+                 mount={"header": "esp32_devkit_30", "pinMap": {"VIN": "5V", "GND_2": "GND_1"}})
 
 
 # --------------------------------------------------------------------------- ESP8266 dev board
@@ -231,7 +238,10 @@ def build_esp8266_dev(part_id="esp8266_nodemcu", tex_dir=None):
     passives(b.mb, [(-2.0, 5.0), (-4.0, 7.5), (-14.0, 5.0)], b.top)
     b.led("gpio2", L / 2 - 4.0, -6.5, "#2a7aff")
     return _done(b, "ESP8266 dev board (NodeMCU v2 style)", "esp8266", "esp8266",
-                 {"flash_mb": 4, "wifi": True, "builtin_led": "D4"})
+                 {"flash_mb": 4, "wifi": True, "builtin_led": "D4"},
+                 mount={"header": "nodemcu_30",
+                        "pinMap": {"VIN": "5V", "3V3_1": "3V3", "3V3_2": "3V3", "3V3_3": "3V3",
+                                   "GND_2": "GND_1", "GND_3": "GND_1", "GND_4": "GND_1"}})
 
 
 # --------------------------------------------------------------------------- ESP-01

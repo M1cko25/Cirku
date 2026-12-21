@@ -23,6 +23,8 @@ export const transformSchema = z.object({
 export const partMountSchema = z.object({
   hostId: id,
   header: z.string().min(1).max(64),
+  /** Joined by a ribbon cable (the GPIO breakout): it keeps its own position and does not follow the host. */
+  ribbon: z.boolean().optional(),
 })
 
 /** One placed component. `partId` points at a part.json in the parts library. */

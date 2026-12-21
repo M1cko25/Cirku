@@ -192,7 +192,7 @@ table and notes from `get_part_datasheet` (`info`), and use its pin ids
 ## 3b. Shields: mount them, do not wire them
 
 An Arduino shield (category `shields`: `shield_sensor_v5`, `shield_proto`,
-`shield_lcd_keypad`, `shield_motor_l293d`, `shield_relay_4ch`) plugs onto the
+`shield_lcd_keypad`, `shield_motor_l293d`, `shield_relay_4ch`, `shield_ethernet`) plugs onto the
 header of an Uno or Mega. **Mount it instead of wiring each pin**: the board's
 pins join the host's pins, so the circuit has one net per pin and needs no
 wires.
@@ -214,12 +214,63 @@ wires.
   second board or move the load to a different shield. A 3.3 V board on a 5 V
   shield (or the reverse) is flagged too.
 - Shield pins are named like the host's (`D4`, `A0`, `5V`, `GND_1`). The sensor
-  shield names its G-V-S headers `Dn_S` (signal), `Dn_V` (5 V) and `Dn_G`
-  (ground), plus `I2C_*` and `SER_*`. Wire a sensor to `D7_S` / `D7_V` / `D7_G`.
+  shield names its G-V-S headers `Dn` (signal, the S pin), `Dn_V` (5 V) and `Dn_G`
+  (ground), plus `I2C_*` and `SER_*`. Wire a sensor to `D7` / `D7_V` / `D7_G`.
 - The prototype shield carries a mini breadboard (`a1` ... `j17`); parts snap
   into it like into `breadboard_170`.
 - Motor shield: the motors need power on `EXT_PWR_PLUS` / `EXT_PWR_GND` (4.5 V
   or more), not from the Uno. Relay shield: `K1` is D7 ... `K4` is D4.
+- Ethernet shield (`shield_ethernet`, W5100): uses D10 (chip select) and D11-D13 (SPI),
+  so it conflicts with the LCD keypad and the motor shield. Write the sketch with the
+  stock `Ethernet` library (`Ethernet.begin(mac)`, `EthernetClient`, `EthernetServer`,
+  PubSubClient). It needs a `wifi_router` in the project: the router gives it DHCP, DNS
+  and the broker/HTTP mock, so no wires and no cable part. Its pass-through headers let
+  another shield stack on top (a sensor shield cannot).
+
+## 3c. Base boards: plug the DevKit in, power the base
+
+ESP32 and ESP8266 boards can sit in a base board (category `shields`) the same way a
+shield sits on an Uno, but the **board is mounted into the base** (the base is the
+host): `add_part` the DevKit with `mountOn: { "hostId": "<base id>" }`, or `mount_part`.
+
+- `base_esp32_38`: ESP32 expansion base. Takes `esp32_devkit_v1` (the 30-pin DevKit
+  sits in the middle of the 38-pin sockets; header `esp32_devkit_30`). Every GPIO has a
+  G-V-S header: signal `D4`, 5 V `D4_V`, ground `D4_G` (same for `VP`, `D34`, `TX2`...).
+- `base_nodemcu`: base for `esp8266_nodemcu` (header `nodemcu_30`), G-V-S for `A0`,
+  `D0`-`D8`, `RX`, `TX`, `SD2`, `SD3`. Input 6-24 V.
+- `base_esp32cam_mb`: USB programmer base for the ESP32-CAM (header `esp32cam_mb`,
+  5 V from USB). The ESP32-CAM part itself comes with the camera parts.
+- **Power the base, not the board.** The DC jack (`DC_IN` +, `GND_JACK` -) and the screw
+  terminal (`TERM_VIN` +, `TERM_GND` -) are the same input (ESP32 base 6-16 V). A
+  regulator makes the `5V` rail and the `3V3` rail; the mounted board takes both from the
+  base (its `VIN` is the 5 V rail). A `bench_psu` at 12 V: `positive` to `DC_IN`,
+  `negative` to `GND_JACK`. With no input the rails are off and the board is unpowered.
+- Servos and 5 V modules go on the G-V-S headers (V is the 5 V rail), signal pin is the
+  GPIO. No jumpers from the DevKit to the base: mounting joins the pins.
+- A board that does not fit (an ESP32 on the NodeMCU base, a DevKit on an Uno) is
+  reported by `check_circuit` as "does not fit".
+
+## 3d. Raspberry Pi HATs: mount them on the 40-pin header
+
+A Pi 4 B or Pi 5 hosts HATs on its `pi_40pin` header: `add_part` the HAT with
+`mountOn: { "hostId": "<pi id>" }`, or `mount_part`. All HATs are category `shields`, 3.3 V logic.
+A HAT on an Uno or ESP32 is "does not fit" in `check_circuit`.
+
+- `hat_sense`: Sense HAT. 8x8 RGB matrix, 5-way joystick (click it in 3D while running),
+  temperature, humidity, pressure and IMU on I2C. It follows the world temperature and
+  humidity and the sensor curves. Python: `from sense_hat import SenseHat`; `SenseHat()`,
+  `get_temperature/humidity/pressure`, `get_orientation`, `get_accelerometer_raw`,
+  `set_pixel(s)`, `clear`, `show_message`, `show_letter`, `stick.get_events/wait_for_event`.
+- `hat_relay_3ch`: 3 relays on BCM 26, 20, 21, **active low** (LOW closes). Power the load
+  through COM/NO/NC like any relay module.
+- `hat_motor_pca9685`: PCA9685 + TB6612 at I2C 0x60. Motors on M1/M2, one stepper. Needs a
+  supply on `VM` (4.5 V or more). Python: `from adafruit_motorkit import MotorKit`;
+  `kit.motor1.throttle = 0.5`, `kit.stepper1.onestep()`.
+- `hat_gpio_breakout`: 40-pin breakout on a ribbon (mount flag `ribbon`). It is joined to the
+  Pi pins but is not snapped to it: move it onto a breadboard, its legs (pin n and n+1 share
+  a column, 7.62 mm between the rows) put e.g. GPIO17 on that column's strip.
+- Python libraries on the Pi: `sense_hat`, `board`, `busio`, `adafruit_pca9685`,
+  `adafruit_motor`, `adafruit_motorkit`.
 
 ## 4. Clean wiring rules
 
@@ -287,6 +338,7 @@ When a component is missing from `list_parts`:
 ## Common mistakes
 
 - **Wiring a shield pin by pin.** Mount it (`mountOn` / `mount_part`) and let the pins join the host.
+- **Powering an ESP32 on a base board from its own pins.** Feed the base input (`DC_IN` / `TERM_VIN`); a mounted DevKit gets no power otherwise.
 - **Assuming rail number = column number.** `bottom_pos_31` is beside column
   39, not 31. Use `column(n) = n + 2 + floor((n - 1) / 5)`.
 - **Passives off the breadboard.** Wastes the board and adds jumpers.

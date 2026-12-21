@@ -150,6 +150,7 @@ export const PASS_THROUGH_SHIELD_IDS = [
   'shield_lcd_keypad',
   'shield_motor_l293d',
   'shield_relay_4ch',
+  'shield_ethernet',
 ] as const
 
 export const BOARD_SOCKETS: Readonly<Record<string, readonly SocketHole[]>> = {

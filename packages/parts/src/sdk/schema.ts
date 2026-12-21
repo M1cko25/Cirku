@@ -166,6 +166,8 @@ export const partMountSpecSchema = z.object({
   passThrough: z.boolean().optional(),
   uses: z.record(z.string(), z.string()).optional(),
   shares: z.array(z.string().min(1)).optional(),
+  hostPowered: z.boolean().optional(),
+  ribbon: z.boolean().optional(),
 })
 
 /** Formal Part SDK v1 Zod schema for `part.json` manifests. */

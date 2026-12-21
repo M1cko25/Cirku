@@ -1,0 +1,273 @@
+{
+  "id": "shield_ethernet",
+  "name": "Ethernet shield (W5100)",
+  "category": "shields",
+  "fidelity": "behavioural",
+  "properties": {
+    "chip": "W5100",
+    "sd_slot": false
+  },
+  "description": "Uno/Mega Ethernet shield: a W5100 on SPI (CS D10) that joins the virtual network through the router.",
+  "info": {
+    "function": "WIZnet W5100 Ethernet controller on SPI (chip select D10, MOSI D11, MISO D12, SCK D13). The standard Arduino Ethernet library runs on it unchanged: DHCP (Ethernet.begin(mac)), a static IP, EthernetClient, EthernetServer, HTTP and MQTT through PubSubClient. In the simulation the RJ45 jack is plugged into the first Wi-Fi router of the project (its LAN port), so the shield gets that router's address range and reaches the built-in broker and HTTP mock like a Wi-Fi board does.",
+    "package": "Arduino Uno / Mega shield",
+    "notes": [
+      "Pins used: D10 (chip select), D11, D12, D13 (SPI). A shield that uses D10 as well (LCD keypad backlight, motor shield servo 2) is reported as a pin conflict.",
+      "The SD card slot (chip select D4) is a stub: there is no virtual SD card yet, so SD.begin(4) fails like an empty slot. D4 is not reported as used.",
+      "Needs a Wi-Fi router in the project: it supplies DHCP, DNS and the gateway. With no router Ethernet.begin(mac) returns 0, like a cable that goes nowhere.",
+      "On a Mega the SPI bus is the hardware SPI (pins 50, 51, 52) as on the real shield; chip select is still D10.",
+      "The real-internet bridge applies when switched on: HTTP and MQTT calls to hosts routed to the real internet go out through it. There is no TLS, as on the real W5100.",
+      "Pass-through headers: another shield can stack on top."
+    ]
+  },
+  "mount": {
+    "header": "arduino_r3",
+    "voltage": 5,
+    "headerPins": [
+      "SCL",
+      "SDA",
+      "AREF",
+      "GND_3",
+      "D13",
+      "D12",
+      "D11",
+      "D10",
+      "D9",
+      "D8",
+      "D7",
+      "D6",
+      "D5",
+      "D4",
+      "D3",
+      "D2",
+      "D1",
+      "D0",
+      "NC",
+      "IOREF",
+      "RESET",
+      "3V3",
+      "5V",
+      "GND_1",
+      "GND_2",
+      "VIN",
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5"
+    ],
+    "passThrough": true,
+    "uses": {
+      "D10": "Ethernet chip select",
+      "D11": "SPI MOSI (Ethernet)",
+      "D12": "SPI MISO (Ethernet)",
+      "D13": "SPI clock (Ethernet)"
+    }
+  },
+  "pins": [
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "AREF",
+      "label": "AREF",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D13",
+      "label": "13",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D12",
+      "label": "12",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D11",
+      "label": "~11",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D10",
+      "label": "~10",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D9",
+      "label": "~9",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "8",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "7",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "~6",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "~5",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "~3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D2",
+      "label": "2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "TX 1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "RX 0",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "IOREF",
+      "label": "IOREF",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "RESET",
+      "label": "RESET",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "direction": "input"
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "type": "power",
+      "voltage": 9,
+      "direction": "input"
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A4",
+      "label": "A4",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A5",
+      "label": "A5",
+      "type": "analog",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

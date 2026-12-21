@@ -44,6 +44,7 @@ export const DEFAULT_SOIL_MOISTURE_PCT = 40
 export const SENSOR_PART_IDS = new Set([
   'dht22',
   'dht11',
+  'hat_sense',
   'ldr_module',
   'ldr_bare',
   'pir_hcsr501',

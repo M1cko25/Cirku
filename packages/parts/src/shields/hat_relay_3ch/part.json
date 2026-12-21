@@ -1,0 +1,129 @@
+{
+  "id": "hat_relay_3ch",
+  "name": "3-relay HAT",
+  "category": "shields",
+  "fidelity": "behavioural",
+  "properties": {
+    "trigger": "low",
+    "coil_v": 5,
+    "contact_a": 10
+  },
+  "description": "Pi HAT with three relays on BCM 26, 20 and 21 (active low).",
+  "info": {
+    "function": "Three 5 V relays on BCM 26 (K1), 20 (K2) and 21 (K3), like the usual 3-channel relay HAT. Each relay has COM, NO and NC on a screw terminal.",
+    "package": "Raspberry Pi HAT (40-pin, Pi 4 B / Pi 5)",
+    "notes": [
+      "Active low, like the usual board: the relay closes COM to NO when the GPIO is LOW (property trigger: set it to high for an active-high board).",
+      "In RPi.GPIO: GPIO.setup(26, GPIO.OUT, initial=GPIO.HIGH) keeps it off, GPIO.output(26, GPIO.LOW) switches K1 on. A pin that is still an input leaves the relay off.",
+      "The coils are fed from the Pi's 5 V and ground."
+    ]
+  },
+  "mount": {
+    "header": "pi_40pin",
+    "voltage": 3.3,
+    "headerPins": [
+      "5V_1",
+      "GND_1",
+      "GPIO26",
+      "GPIO20",
+      "GPIO21"
+    ],
+    "uses": {
+      "GPIO26": "relay K1",
+      "GPIO20": "relay K2",
+      "GPIO21": "relay K3"
+    }
+  },
+  "pins": [
+    {
+      "id": "5V_1",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "GPIO26",
+      "label": "GPIO26",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GPIO20",
+      "label": "GPIO20",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GPIO21",
+      "label": "GPIO21",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "K1_NC",
+      "label": "K1 NC",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K1_NO",
+      "label": "K1 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K1_COM",
+      "label": "K1 COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K2_NC",
+      "label": "K2 NC",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K2_NO",
+      "label": "K2 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K2_COM",
+      "label": "K2 COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K3_NC",
+      "label": "K3 NC",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K3_NO",
+      "label": "K3 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K3_COM",
+      "label": "K3 COM",
+      "type": "terminal",
+      "voltage": 250
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

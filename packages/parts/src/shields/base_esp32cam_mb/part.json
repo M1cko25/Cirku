@@ -1,0 +1,56 @@
+{
+  "id": "base_esp32cam_mb",
+  "name": "ESP32-CAM-MB USB base",
+  "category": "shields",
+  "fidelity": "logic-level",
+  "properties": {
+    "family": "esp32-cam"
+  },
+  "description": "USB programmer base for the ESP32-CAM.",
+  "info": {
+    "function": "USB programmer base for the ESP32-CAM: the camera board plugs into two 8-pin socket rows, the micro USB socket gives it 5 V, and a serial chip with auto-reset lets it upload and open Serial like a normal board.",
+    "package": "ESP32-CAM-MB",
+    "notes": [
+      "Header esp32cam_mb. The ESP32-CAM part comes with the camera job; it declares the mount (5V, GND_1, U0R, U0T, IO0 map to the base pins of the same name).",
+      "USB power is implicit, like on the other boards: the 5 V pin is always on."
+    ]
+  },
+  "pins": [
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "output"
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "IO0",
+      "label": "IO0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "U0R",
+      "label": "U0R",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "U0T",
+      "label": "U0T",
+      "type": "digital",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}
