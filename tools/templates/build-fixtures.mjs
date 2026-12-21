@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Builds the prebuilt firmware the headless template tests read (step 7.1):
-//   packages/emulators/src/fixtures/templates/{smart-room,greenhouse,plant-monitor}.wasm (ESP32 HAL, needs Zig)
-//   packages/emulators/src/fixtures/templates/parking-uno.hex (Uno, needs the offline arduino-cli)
-// Sources are the strings in apps/desktop/src/services/templates/firmware.ts.
+// Builds the prebuilt firmware the headless template tests read (steps 7.1 and 9.16):
+//   packages/emulators/src/fixtures/templates/*.wasm (ESP32 HAL, needs Zig)
+//   packages/emulators/src/fixtures/templates/*.hex (Uno, needs the offline arduino-cli)
+// Sources are the strings in apps/desktop/src/services/templates/firmware.ts and firmwarePhase9.ts.
 //   node tools/templates/build-fixtures.mjs
 // Env: CIRKU_ZIG = zig executable (else the bundled/PATH one, see packages/esp32-hal/build.mjs);
 //      CIRKU_TAURI = a src-tauri folder that has binaries/ and resources/arduino-data (a full
@@ -18,9 +18,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TAURI = process.env.CIRKU_TAURI ?? join(ROOT, 'apps', 'desktop', 'src-tauri')
 const OUT = join(ROOT, 'packages', 'emulators', 'src', 'fixtures', 'templates')
 const SCRATCH = join(ROOT, 'apps', 'desktop', 'build', 'template-build')
-const fw = await createJiti(import.meta.url).import(
-  '../../apps/desktop/src/services/templates/firmware.ts',
-)
+const jiti = createJiti(import.meta.url)
+const fw = {
+  ...(await jiti.import('../../apps/desktop/src/services/templates/firmware.ts')),
+  ...(await jiti.import('../../apps/desktop/src/services/templates/firmwarePhase9.ts')),
+}
 rmSync(SCRATCH, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
 mkdirSync(SCRATCH, { recursive: true })
@@ -29,6 +31,8 @@ for (const [name, src] of [
   ['smart-room', fw.SMART_ROOM_ESP32],
   ['greenhouse', fw.GREENHOUSE_ESP32],
   ['plant-monitor', fw.PLANT_MONITOR_ESP32],
+  ['esp32-pump-servo', fw.ESP32_PUMP_SERVO],
+  ['esp32-cam-stream', fw.ESP32_CAM_STREAM],
 ]) {
   const ino = join(SCRATCH, `${name}.ino`)
   writeFileSync(ino, src)
@@ -44,20 +48,40 @@ const cli = join(
   'binaries',
   process.platform === 'win32' ? 'arduino-cli-x86_64-pc-windows-msvc.exe' : 'arduino-cli',
 )
-const sketch = join(SCRATCH, 'parking-uno')
-mkdirSync(join(sketch, 'out'), { recursive: true })
 mkdirSync(join(SCRATCH, 'user'), { recursive: true })
-writeFileSync(join(sketch, 'parking-uno.ino'), fw.PARKING_UNO)
 const y = (p) => p.replace(/\\/g, '/')
 const cfg = join(SCRATCH, 'arduino-cli.yaml')
 writeFileSync(
   cfg,
   `directories:\n  data: "${y(join(TAURI, 'resources', 'arduino-data'))}"\n  downloads: "${y(join(SCRATCH, 'dl'))}"\n  user: "${y(join(SCRATCH, 'user'))}"\n`,
 )
-execFileSync(
-  cli,
-  ['--config-file', cfg, 'compile', '--fqbn', 'arduino:avr:uno', '--build-path', join(sketch, 'out'), sketch],
-  { stdio: 'inherit' },
-)
-copyFileSync(join(sketch, 'out', 'parking-uno.ino.hex'), join(OUT, 'parking-uno.hex'))
+// Uno sketches; the vendored libraries (DHT, Ethernet, ...) come from resources/arduino-libraries.
+for (const [name, src] of [
+  ['parking-uno', fw.PARKING_UNO],
+  ['sensor-shield-servo-uno', fw.SENSOR_SHIELD_SERVO_UNO],
+  ['lcd-menu-uno', fw.LCD_MENU_UNO],
+  ['motor-car-uno', fw.MOTOR_CAR_UNO],
+  ['ethernet-dht-uno', fw.ETHERNET_DHT_UNO],
+]) {
+  const sketch = join(SCRATCH, name)
+  mkdirSync(join(sketch, 'out'), { recursive: true })
+  writeFileSync(join(sketch, `${name}.ino`), src)
+  execFileSync(
+    cli,
+    [
+      '--config-file',
+      cfg,
+      'compile',
+      '--fqbn',
+      'arduino:avr:uno',
+      '--libraries',
+      join(TAURI, 'resources', 'arduino-libraries'),
+      '--build-path',
+      join(sketch, 'out'),
+      sketch,
+    ],
+    { stdio: 'inherit' },
+  )
+  copyFileSync(join(sketch, 'out', `${name}.ino.hex`), join(OUT, `${name}.hex`))
+}
 console.log('wrote fixtures/templates/*')
