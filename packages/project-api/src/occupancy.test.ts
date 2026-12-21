@@ -304,3 +304,38 @@ describe('7.12 board header sockets (ADR-080)', () => {
     )
   })
 })
+
+describe('capacitor legs occupy their breadboard holes', () => {
+  it('refuses a wire end on the hole under a capacitor leg', () => {
+    const api = createProjectApi(createEmptyProject({ id: 'occ-cap', name: 'Cap', now: NOW }))
+    api.run('add_part', {
+      id: 'bb',
+      partId: 'breadboard_830',
+      name: 'BB',
+      transform: IDENTITY_TRANSFORM,
+    })
+    api.run('add_part', {
+      id: 'c1',
+      partId: 'cap_elec_10uf',
+      name: 'C1',
+      // Between columns 22 and 23, row c.
+      transform: {
+        ...IDENTITY_TRANSFORM,
+        position: [-9.5 * 0.00254, BREADBOARD_HOLE_TOP_Y, 0.00889],
+      },
+    })
+    expect(isPinOccupied(api.project, { partInstanceId: 'bb', pinId: 'c22' })).toBe(true)
+    expect(() =>
+      api.run('connect_pins', {
+        from: { partInstanceId: 'bb', pinId: 'c22' },
+        to: { partInstanceId: 'bb', pinId: 'bottom_neg_17' },
+      }),
+    ).toThrow(CommandError)
+    // A free hole in the same strip still takes the jumper.
+    api.run('connect_pins', {
+      from: { partInstanceId: 'bb', pinId: 'b22' },
+      to: { partInstanceId: 'bb', pinId: 'bottom_neg_17' },
+    })
+    expect(api.project.wires).toHaveLength(1)
+  })
+})

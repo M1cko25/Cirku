@@ -123,3 +123,39 @@ describe('breadboardSnap', () => {
     expect(match).toBeNull()
   })
 })
+
+describe('capacitors, diodes and transistors seat in breadboard holes', () => {
+  const bb830: PlacedBreadboardRef = {
+    id: 'bb',
+    partId: 'breadboard_830',
+    position: [0, 0, 0],
+    rotation: [0, 0, 0, 1],
+  }
+  const x = (col: number) => (col - 32) * BREADBOARD_PITCH_M
+  const contactsOf = (partId: string, position: [number, number, number]) =>
+    computeBreadboardContacts([bb830, { id: 'p', partId, position, rotation: [0, 0, 0, 1] }])
+      .map((c) => `${c.from.pinId}:${c.to.pinId}`)
+      .sort()
+
+  it('a 10 µF capacitor between columns 22 and 23 touches c22 and c23', () => {
+    expect(contactsOf('cap_elec_10uf', [x(22.5), BREADBOARD_HOLE_TOP_Y, 0.00889])).toEqual([
+      'negative:c22',
+      'positive:c23',
+    ])
+  })
+
+  it('a 1N4007 spans 4 columns like a resistor', () => {
+    expect(contactsOf('diode_1n4007', [x(10), BREADBOARD_HOLE_TOP_Y, 0.00381])).toEqual([
+      'anode:e8',
+      'cathode:e12',
+    ])
+  })
+
+  it('a 2N2222 puts E, B, C in three neighbouring columns', () => {
+    expect(contactsOf('npn_2n2222', [x(30), BREADBOARD_HOLE_TOP_Y, -0.00381])).toEqual([
+      'B:f30',
+      'C:f31',
+      'E:f29',
+    ])
+  })
+})

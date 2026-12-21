@@ -255,6 +255,81 @@ export const KNOWN_THROUGH_HOLE_PINS: Readonly<Record<string, readonly LocalPinO
     { pinId: '1', x: -0.00127, y: -0.006, z: 0 },
     { pinId: '2', x: 0.00127, y: -0.006, z: 0 },
   ],
+  // Capacitors, diodes, transistors, RGB LEDs, buzzers and the 7805: offsets read from the
+  // `pin_*` nodes of each model.glb, so they seat electrically like the parts above.
+  cap_ceramic_100nf: [
+    { pinId: '1', x: -0.00127, y: -0.006, z: 0 },
+    { pinId: '2', x: 0.00127, y: -0.006, z: 0 },
+  ],
+  cap_elec_10uf: [
+    { pinId: 'negative', x: -0.00127, y: -0.006, z: 0 },
+    { pinId: 'positive', x: 0.00127, y: -0.006, z: 0 },
+  ],
+  cap_elec_100uf: [
+    { pinId: 'negative', x: -0.00127, y: -0.006, z: 0 },
+    { pinId: 'positive', x: 0.00127, y: -0.006, z: 0 },
+  ],
+  cap_elec_1000uf: [
+    { pinId: 'negative', x: -0.00254, y: -0.006, z: 0 },
+    { pinId: 'positive', x: 0.00254, y: -0.006, z: 0 },
+  ],
+  diode_1n4148: [
+    { pinId: 'anode', x: -0.00381, y: -0.006, z: 0 },
+    { pinId: 'cathode', x: 0.00381, y: -0.006, z: 0 },
+  ],
+  diode_1n4007: [
+    { pinId: 'anode', x: -0.00508, y: -0.006, z: 0 },
+    { pinId: 'cathode', x: 0.00508, y: -0.006, z: 0 },
+  ],
+  zener_5v1: [
+    { pinId: 'anode', x: -0.00381, y: -0.006, z: 0 },
+    { pinId: 'cathode', x: 0.00381, y: -0.006, z: 0 },
+  ],
+  npn_2n2222: [
+    { pinId: 'E', x: -0.00254, y: -0.006, z: 0 },
+    { pinId: 'B', x: 0, y: -0.006, z: 0 },
+    { pinId: 'C', x: 0.00254, y: -0.006, z: 0 },
+  ],
+  pnp_2n2907: [
+    { pinId: 'E', x: -0.00254, y: -0.006, z: 0 },
+    { pinId: 'B', x: 0, y: -0.006, z: 0 },
+    { pinId: 'C', x: 0.00254, y: -0.006, z: 0 },
+  ],
+  tip120: [
+    { pinId: 'B', x: -0.00254, y: -0.006, z: 0 },
+    { pinId: 'C', x: 0, y: -0.006, z: 0 },
+    { pinId: 'E', x: 0.00254, y: -0.006, z: 0 },
+  ],
+  mosfet_irlz44n: [
+    { pinId: 'G', x: -0.00254, y: -0.006, z: 0 },
+    { pinId: 'D', x: 0, y: -0.006, z: 0 },
+    { pinId: 'S', x: 0.00254, y: -0.006, z: 0 },
+  ],
+  rgb_led_cc: [
+    { pinId: 'red', x: -0.00381, y: -0.006, z: 0 },
+    { pinId: 'common', x: -0.00127, y: -0.006, z: 0 },
+    { pinId: 'green', x: 0.00127, y: -0.006, z: 0 },
+    { pinId: 'blue', x: 0.00381, y: -0.006, z: 0 },
+  ],
+  rgb_led_ca: [
+    { pinId: 'red', x: -0.00381, y: -0.006, z: 0 },
+    { pinId: 'common', x: -0.00127, y: -0.006, z: 0 },
+    { pinId: 'green', x: 0.00127, y: -0.006, z: 0 },
+    { pinId: 'blue', x: 0.00381, y: -0.006, z: 0 },
+  ],
+  buzzer_active: [
+    { pinId: 'negative', x: -0.00381, y: -0.006, z: 0 },
+    { pinId: 'positive', x: 0.00381, y: -0.006, z: 0 },
+  ],
+  buzzer_passive: [
+    { pinId: 'negative', x: -0.00381, y: -0.006, z: 0 },
+    { pinId: 'positive', x: 0.00381, y: -0.006, z: 0 },
+  ],
+  regulator_7805: [
+    { pinId: 'IN', x: -0.00254, y: -0.006, z: 0 },
+    { pinId: 'GND', x: 0, y: -0.006, z: 0 },
+    { pinId: 'OUT', x: 0.00254, y: -0.006, z: 0 },
+  ],
 }
 
 /** Return true if a part's local pins point downward into breadboard holes (`y <= 0.001`). */
