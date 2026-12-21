@@ -1,0 +1,71 @@
+{
+  "id": "picam_v3",
+  "name": "Pi Camera Module 3 (12 MP, autofocus)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "sensor": "imx708",
+    "fov_deg": 66,
+    "resolution": "2304x1296",
+    "camera_mode": "2304x1296"
+  },
+  "description": "Raspberry Pi camera module on a ribbon.",
+  "info": {
+    "function": "Raspberry Pi camera on a 15-way flat ribbon to the Pi 4 / Pi 5 camera (CSI) connector. 12 MP IMX708 sensor with autofocus, 66 degree horizontal field of view.",
+    "package": "25 x 24 mm board, 150 mm ribbon (15-way, 1 mm pitch)",
+    "notes": [
+      "Mount it on the Pi (the ribbon, header pi_csi): it keeps its own place and does not sit on the Pi; the ribbon end is at the Pi's camera connector. Power comes from the Pi.",
+      "The lens looks along the board's top (+Y in the 3D view). Aim it by rotating the part; `fov_deg` is the horizontal field of view.",
+      "picamera2 modes: 1536x864 @120, 2304x1296 @56, 4608x2592 @14.",
+      "The picamera2 / OpenCV side runs in the Pi layer (Pyodide); this part gives the lens, the field of view and the picture size."
+    ]
+  },
+  "mount": {
+    "header": "pi_csi",
+    "voltage": 3.3,
+    "headerPins": [
+      "3V3_1",
+      "GND_1"
+    ],
+    "ribbon": true
+  },
+  "camera": {
+    "sensor": "imx708",
+    "lens": {
+      "position": [
+        0.002,
+        0.0109,
+        0.0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        -1
+      ]
+    }
+  },
+  "pins": [
+    {
+      "id": "3V3_1",
+      "label": "3V3",
+      "type": "passive",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}
