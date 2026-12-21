@@ -43,21 +43,36 @@ export function detectOs(userAgent: string): DetectedOs {
   return null
 }
 
-/** Calls the public `get_share_info` function with the publishable key (no sign-in needed). */
-export async function fetchShareInfo(
+/** What `GET /functions/v1/share?slug=` returns (see supabase/functions/share). */
+export interface SharePayload extends ShareInfo {
+  document: unknown
+  /** `cirku-asset:` ref -> path relative to the Supabase URL (`/storage/v1/...`). */
+  signed_paths: Record<string, string>
+}
+
+/** Messages shown on the error screen; the first three are the original landing-page texts. */
+export const MESSAGES = {
+  invalid: 'This share link is not valid.',
+  notSetUp: 'This page is not set up yet (missing Supabase settings).',
+  gone: 'This share link was switched off or does not exist.',
+  failed: 'The project could not be loaded.',
+} as const
+
+/** Calls the public share Edge Function with the publishable key (no sign-in, no cookies). */
+export async function fetchShare(
   supabaseUrl: string,
   publishableKey: string,
   slug: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<ShareInfo | null> {
-  const res = await fetchImpl(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/get_share_info`, {
-    method: 'POST',
-    headers: {
-      apikey: publishableKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ p_slug: slug }),
-  })
+): Promise<SharePayload> {
+  const res = await fetchImpl(
+    `${supabaseUrl.replace(/\/$/, '')}/functions/v1/share?slug=${encodeURIComponent(slug)}`,
+    { headers: { apikey: publishableKey }, credentials: 'omit' },
+  )
+  if (res.status === 404) throw new Error(MESSAGES.gone)
+  if (res.status === 400) throw new Error(MESSAGES.invalid)
   if (!res.ok) throw new Error(`The project could not be loaded (${res.status}).`)
-  return (await res.json()) as ShareInfo | null
+  const body = (await res.json()) as SharePayload | null
+  if (!body || typeof body !== 'object' || !body.document) throw new Error(MESSAGES.gone)
+  return { ...body, signed_paths: body.signed_paths ?? {} }
 }
