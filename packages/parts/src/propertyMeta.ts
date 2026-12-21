@@ -505,6 +505,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   vout_range: { kind: 'read-only', label: 'Output voltage', unit: 'V' },
   vs_range: { kind: 'read-only', label: 'Supply voltage', unit: 'V' },
   vcc_range: { kind: 'read-only', label: 'Supply voltage', unit: 'V' },
+  t_pd_ns: { kind: 'read-only', label: 'Propagation delay', unit: 'ns' },
   temp_range: { kind: 'read-only', label: 'Temperature range', unit: '°C' },
   humidity_range: { kind: 'read-only', label: 'Humidity range', unit: '%' },
   outputs: { kind: 'read-only', label: 'Output rails', unit: 'V' },

@@ -49,6 +49,8 @@ function toDatasheet(m: PartManifest): PartDatasheet {
     name: m.name,
     category: m.category,
     fidelity: m.fidelity,
+    ...(m.description ? { description: m.description } : {}),
+    ...(m.info ? { info: m.info } : {}),
     properties: m.properties ?? {},
     pins: m.pins.map((p) => ({
       id: p.id,

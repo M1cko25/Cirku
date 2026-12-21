@@ -15,6 +15,16 @@ export interface PartSummary {
 }
 
 export interface PartDatasheet extends PartSummary {
+  /** One-line description, when the part has one. */
+  description?: string
+  /** Datasheet-style reference (pinout, truth table, notes) of parts that carry one, e.g. logic ICs. */
+  info?: {
+    function: string
+    package?: string
+    pinout?: { pin: number; id: string; label: string }[]
+    truthTable?: { headers: string[]; rows: (string | number)[][] }
+    notes?: string[]
+  }
   properties: Record<string, unknown>
   pins: { id: string; label: string; type: string; voltage?: number; direction?: string }[]
 }

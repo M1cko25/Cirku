@@ -186,6 +186,32 @@ export function getSnapHostGrid(partId: string): BreadboardGridSpec | null {
   return BREADBOARD_GRIDS[partId] ?? SOCKET_HOST_GRIDS[partId] ?? null
 }
 
+
+/**
+ * Leg offsets of a DIP package (ADR-090): pins 1..N/2 run left to right along the +Z row (row e of a
+ * breadboard), pins N/2+1..N come back right to left along the -Z row (row f), 7.62 mm apart, so the
+ * chip straddles the centre gap. Legs end 3.6 mm below the seating plane. Matches the `pin_*` nodes
+ * of the `ic_*` models (tools/blender/cirku_parts/dip.py).
+ */
+function dipPins(order: readonly string[]): LocalPinOffset[] {
+  const perRow = order.length / 2
+  return order.map((pinId, i) => {
+    const onFirstRow = i < perRow
+    const col = onFirstRow ? i : order.length - 1 - i
+    return {
+      pinId,
+      x: roundM((col - (perRow - 1) / 2) * BREADBOARD_PITCH_M),
+      y: -0.0036,
+      z: onFirstRow ? 0.00381 : -0.00381,
+    }
+  })
+}
+
+const DIP14_QUAD_2IN = ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC']
+const DIP14_QUAD_NOR = ['1Y', '1A', '1B', '2Y', '2A', '2B', 'GND', '3A', '3B', '3Y', '4A', '4B', '4Y', 'VCC']
+const DIP14_HEX_NOT = ['1A', '1Y', '2A', '2Y', '3A', '3Y', 'GND', '4Y', '4A', '5Y', '5A', '6Y', '6A', 'VCC']
+const DIP16_595 = ['QB', 'QC', 'QD', 'QE', 'QF', 'QG', 'QH', 'GND', 'QHS', 'SRCLR', 'SRCLK', 'RCLK', 'OE', 'SER', 'QA', 'VCC']
+
 /**
  * Exact local pin offsets (matching Blender GLB `pin_*` nodes) for common through-hole /
  * breadboard-mountable parts. Used as a deterministic fallback when GLB models have not loaded
@@ -330,6 +356,15 @@ export const KNOWN_THROUGH_HOLE_PINS: Readonly<Record<string, readonly LocalPinO
     { pinId: 'GND', x: 0, y: -0.006, z: 0 },
     { pinId: 'OUT', x: 0.00254, y: -0.006, z: 0 },
   ],
+  // Logic ICs (9.7): two rows 7.62 mm apart, so they straddle the breadboard centre gap.
+  ic_74hc00: dipPins(DIP14_QUAD_2IN),
+  ic_74hc02: dipPins(DIP14_QUAD_NOR),
+  ic_74hc04: dipPins(DIP14_HEX_NOT),
+  ic_74hc08: dipPins(DIP14_QUAD_2IN),
+  ic_74hc14: dipPins(DIP14_HEX_NOT),
+  ic_74hc32: dipPins(DIP14_QUAD_2IN),
+  ic_74hc86: dipPins(DIP14_QUAD_2IN),
+  ic_74hc595: dipPins(DIP16_595),
 }
 
 /** Return true if a part's local pins point downward into breadboard holes (`y <= 0.001`). */

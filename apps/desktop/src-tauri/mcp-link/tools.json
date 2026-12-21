@@ -2884,7 +2884,7 @@
   {
     "name": "get_part_datasheet",
     "title": "get part datasheet",
-    "description": "Pins (ids, labels, types, voltage) and default properties of a library part. Read it before wiring so you use real pin ids.",
+    "description": "Pins (ids, labels, types, voltage) and default properties of a library part; ICs also carry info (package pinout by pin number, truth table, notes). Read it before wiring so you use real pin ids.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3733,6 +3733,7 @@
             "boards",
             "displays",
             "drivers",
+            "ics",
             "input",
             "lights",
             "network",

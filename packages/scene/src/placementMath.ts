@@ -150,6 +150,8 @@ export function estimateStandInSize(partId?: string, category?: string): Vec3 {
   switch (category) {
     case 'boards':
       return [0.058, 0.012, 0.03]
+    case 'ics':
+      return [0.02, 0.0045, 0.0095]
     case 'prototyping':
       return [0.083, 0.0085, 0.055]
     case 'displays':

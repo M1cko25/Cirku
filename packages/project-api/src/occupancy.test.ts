@@ -157,6 +157,50 @@ describe('step 3.0 pin and breadboard hole occupancy', () => {
     ).toThrow(/to itself/)
   })
 
+  it('occupies two holes per column for a DIP chip across the centre gap, one leg per hole', () => {
+    const api = makeBreadboardProject()
+    const snap = snapPartToBreadboards({
+      partId: 'ic_74hc00',
+      worldPosition: [0, BREADBOARD_HOLE_TOP_Y, 0],
+      yawRad: 0,
+      breadboards: [
+        { id: 'bb-1', partId: 'breadboard_400', position: [0, 0, 0], rotation: [0, 0, 0, 1] },
+      ],
+    })!
+    api.run('add_part', {
+      id: 'ic-1',
+      partId: 'ic_74hc00',
+      name: 'U1',
+      transform: { ...IDENTITY_TRANSFORM, position: snap.snappedPosition },
+    })
+    const keys = getOccupiedPinKeys(api.project)
+    for (const c of snap.contacts) {
+      expect(keys.has(`bb-1:${c.holeId}`)).toBe(true)
+      expect(keys.has(`ic-1:${c.pinId}`)).toBe(true)
+    }
+    expect(snap.contacts).toHaveLength(14)
+    expect(new Set(snap.contacts.map((c) => c.holeId)).size).toBe(14)
+    const vcc = snap.contacts.find((c) => c.pinId === 'VCC')!.holeId
+    const gnd = snap.contacts.find((c) => c.pinId === 'GND')!.holeId
+    expect(vcc[0]).toBe('f')
+    expect(gnd[0]).toBe('e')
+    // Wiring into a hole with a chip leg is refused; the free holes of the strip still work.
+    expect(() =>
+      api.run('add_wire', {
+        id: 'w-bad',
+        from: { partInstanceId: 'uno-1', pinId: 'D13' },
+        to: { partInstanceId: 'bb-1', pinId: vcc },
+      }),
+    ).toThrow(/occupied by a part leg/)
+    const free = `j${vcc.slice(1)}`
+    api.run('add_wire', {
+      id: 'w-ok',
+      from: { partInstanceId: 'uno-1', pinId: 'D13' },
+      to: { partInstanceId: 'bb-1', pinId: free },
+    })
+    expect(api.project.wires).toHaveLength(1)
+  })
+
   it('opens older projects with doubled holes cleanly and reports occupancy violations', () => {
     const legacy = createEmptyProject({ id: 'legacy-1', name: 'Old Phase 2 Project', now: NOW })
     const ledSnap = snapPartToBreadboards({

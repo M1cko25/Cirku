@@ -39,11 +39,22 @@ export interface InternalGroupsConnectivity {
 
 export type PartConnectivity = BreadboardConnectivity | InternalGroupsConnectivity
 
+/** Datasheet-style reference of a part (pinout, truth table, notes); see `partInfoSchema`. */
+export interface PartInfo {
+  function: string
+  package?: string
+  pinout?: { pin: number; id: string; label: string }[]
+  truthTable?: { headers: string[]; rows: (string | number)[][] }
+  notes?: string[]
+}
+
 export interface PartManifest {
   id: string
   name: string
   category: string
   fidelity: string
+  description?: string
+  info?: PartInfo
   properties?: Record<string, unknown>
   connectivity?: PartConnectivity
   pins: PartPin[]

@@ -1,0 +1,250 @@
+{
+  "id": "ic_74hc595",
+  "name": "74HC595 8-bit shift register with output latch",
+  "category": "ics",
+  "fidelity": "logic-level",
+  "properties": {
+    "vcc_range": [
+      2,
+      6
+    ],
+    "t_pd_ns": 10
+  },
+  "description": "8-bit serial-in, parallel-out shift register with an 8-bit output latch and tri-state outputs (DIP-16). SER is shifted in on the rising edge of SRCLK; RCLK copies the shift register to the outputs QA..QH on its rising edge; OE (active low) releases the outputs; SRCLR (active low) clears the shift register; QH' (pin 9) is the last shift stage for daisy-chaining.",
+  "info": {
+    "function": "8-bit serial-in, parallel-out shift register with an 8-bit output latch and tri-state outputs (DIP-16). SER is shifted in on the rising edge of SRCLK; RCLK copies the shift register to the outputs QA..QH on its rising edge; OE (active low) releases the outputs; SRCLR (active low) clears the shift register; QH' (pin 9) is the last shift stage for daisy-chaining.",
+    "package": "DIP-16",
+    "pinout": [
+      {
+        "pin": 1,
+        "id": "QB",
+        "label": "QB"
+      },
+      {
+        "pin": 2,
+        "id": "QC",
+        "label": "QC"
+      },
+      {
+        "pin": 3,
+        "id": "QD",
+        "label": "QD"
+      },
+      {
+        "pin": 4,
+        "id": "QE",
+        "label": "QE"
+      },
+      {
+        "pin": 5,
+        "id": "QF",
+        "label": "QF"
+      },
+      {
+        "pin": 6,
+        "id": "QG",
+        "label": "QG"
+      },
+      {
+        "pin": 7,
+        "id": "QH",
+        "label": "QH"
+      },
+      {
+        "pin": 8,
+        "id": "GND",
+        "label": "GND"
+      },
+      {
+        "pin": 9,
+        "id": "QHS",
+        "label": "QH'"
+      },
+      {
+        "pin": 10,
+        "id": "SRCLR",
+        "label": "SRCLR"
+      },
+      {
+        "pin": 11,
+        "id": "SRCLK",
+        "label": "SRCLK"
+      },
+      {
+        "pin": 12,
+        "id": "RCLK",
+        "label": "RCLK"
+      },
+      {
+        "pin": 13,
+        "id": "OE",
+        "label": "OE"
+      },
+      {
+        "pin": 14,
+        "id": "SER",
+        "label": "SER"
+      },
+      {
+        "pin": 15,
+        "id": "QA",
+        "label": "QA"
+      },
+      {
+        "pin": 16,
+        "id": "VCC",
+        "label": "VCC"
+      }
+    ],
+    "truthTable": {
+      "headers": [
+        "OE",
+        "SRCLR",
+        "SRCLK",
+        "RCLK",
+        "Effect"
+      ],
+      "rows": [
+        [
+          "H",
+          "x",
+          "x",
+          "x",
+          "QA..QH high-impedance (off)"
+        ],
+        [
+          "L",
+          "x",
+          "x",
+          "rising",
+          "latch: QA..QH = shift register"
+        ],
+        [
+          "x",
+          "L",
+          "x",
+          "x",
+          "shift register cleared (outputs change on the next RCLK)"
+        ],
+        [
+          "x",
+          "H",
+          "rising",
+          "x",
+          "shift: QA stage = SER, every stage moves one place toward QH"
+        ]
+      ]
+    },
+    "notes": [
+      "Supply 2 V to 6 V between VCC and GND; the outputs only work while both are connected.",
+      "Input thresholds: LOW below 0.3 x VCC, HIGH above 0.7 x VCC (HC levels). Between them the input keeps its last level.",
+      "Outputs drive about 25 mA at a level of about VCC (high) or 0 V (low); propagation delay about 10 ns.",
+      "Tie every unused input to GND or VCC; a floating CMOS input is undefined on real hardware.",
+      "On a breadboard the chip straddles the centre gap: pin 1 (by the notch) in row e or f at the left, the other row across the gap.",
+      "Arduino: shiftOut(dataPin, clockPin, MSBFIRST, value) on SER and SRCLK, then pulse RCLK HIGH then LOW.",
+      "Wire OE to GND and SRCLR to VCC for normal use; QH' feeds the next chip's SER to daisy-chain."
+    ]
+  },
+  "pins": [
+    {
+      "id": "QB",
+      "label": "QB",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "QC",
+      "label": "QC",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "QD",
+      "label": "QD",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "QE",
+      "label": "QE",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "QF",
+      "label": "QF",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "QG",
+      "label": "QG",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "QH",
+      "label": "QH",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "passive",
+      "direction": "ground"
+    },
+    {
+      "id": "QHS",
+      "label": "QH'",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "SRCLR",
+      "label": "SRCLR",
+      "type": "digital",
+      "direction": "input"
+    },
+    {
+      "id": "SRCLK",
+      "label": "SRCLK",
+      "type": "digital",
+      "direction": "input"
+    },
+    {
+      "id": "RCLK",
+      "label": "RCLK",
+      "type": "digital",
+      "direction": "input"
+    },
+    {
+      "id": "OE",
+      "label": "OE",
+      "type": "digital",
+      "direction": "input"
+    },
+    {
+      "id": "SER",
+      "label": "SER",
+      "type": "digital",
+      "direction": "input"
+    },
+    {
+      "id": "QA",
+      "label": "QA",
+      "type": "digital",
+      "direction": "output"
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "direction": "input"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}
