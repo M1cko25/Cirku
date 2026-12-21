@@ -9,6 +9,7 @@ import {
   type SelectMode,
   type Vec3,
   type ViewportDayNightState,
+  type ViewportMountHit,
   type ViewportPartItem,
   type ViewportPersonItem,
   type ViewportPinHighlight,
@@ -31,6 +32,7 @@ import { createAddPartPayload } from '@/services/partPlacement'
 import { viewportLiveState } from '@/services/viewportVisuals'
 import { describeLogicPinById } from '@/services/logicIcView'
 import { buildMoveSteps } from '@/services/selectionActions'
+import { computeMountTargets, mountLinksOf } from '@/services/mountTargets'
 import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   buildProjectNetsSummary,
@@ -377,7 +379,13 @@ function onPartTransformPreview(id: string, transform: PartTransform) {
 }
 
 function onPartTransformCommit(id: string, transform: PartTransform) {
-  projectStore.run('move_part', { id, transform })
+  const part = projectStore.project.parts.find((p) => p.id === id)
+  if (part?.mount) {
+    // Dragging a mounted board off its host (Alt held) lifts it off where it was let go.
+    projectStore.run('unmount_part', { id, transform })
+  } else {
+    projectStore.run('move_part', { id, transform })
+  }
   editorStore.clearLiveTransform()
 }
 
@@ -387,7 +395,8 @@ function onPartTransformEnd() {
 
 /** Move or Rotate of several parts: ONE batch, so one Ctrl+Z undoes the whole group. */
 function onPartsTransformCommit(items: { id: string; transform: PartTransform }[]) {
-  projectStore.run('batch', { steps: buildMoveSteps(items) })
+  // A mounted board travels with its host: it is skipped here.
+  projectStore.run('batch', { steps: buildMoveSteps(items, projectStore.project.parts) })
   editorStore.clearLiveTransform()
 }
 
@@ -405,6 +414,24 @@ function onSelectParts(ids: string[], mode: SelectMode) {
 function onPlacingPoseChange(pose: { position: Vec3; yawRad: number } | null) {
   editorStore.setPlacingLandingPose(pose)
 }
+
+function onPlacingMountChange(hit: ViewportMountHit | null) {
+  editorStore.setPlacingMount(hit)
+}
+
+/** Parts a dragged expansion board could land on (empty for any other part). */
+const mountTargets = computed(() =>
+  editorStore.placing
+    ? computeMountTargets(editorStore.placing.partId, projectStore.project.parts)
+    : [],
+)
+const mountLinks = computed(() => mountLinksOf(projectStore.project.parts))
+/** Red tip beside the cursor over a host the dragged board does not fit. */
+const mountTip = computed(() => {
+  const hit = editorStore.placingMount
+  return hit && hit.state !== 'fits' ? (hit.tip ?? null) : null
+})
+const mountSnapped = computed(() => editorStore.placingMount?.state === 'fits')
 
 /** Green/amber hint while a part is placed or slid near a breadboard (7.12). */
 const snapPreview = ref<SnapPreview | null>(null)
@@ -617,6 +644,8 @@ watch(
         :active-tool="editorStore.activeTool"
         :grid-snap-m="projectStore.project.scene.gridSnapM"
         :placing="viewportPlacing"
+        :mount-targets="mountTargets"
+        :mount-links="mountLinks"
         :locked="simStore.isEditingLocked"
         @camera-change="onCameraChange"
         @camera-move-start="editorStore.dismissCameraHint()"
@@ -648,6 +677,7 @@ watch(
         @part-transform-commit="onPartTransformCommit"
         @part-transform-end="onPartTransformEnd"
         @placing-pose-change="onPlacingPoseChange"
+        @placing-mount-change="onPlacingMountChange"
         @model-error="onModelError"
         @zone-resize-commit="onZoneResizeCommit"
         @person-select="onPersonSelect"
@@ -818,7 +848,13 @@ watch(
       class="pointer-events-none absolute z-20 flex items-center gap-1.5 rounded-lg bg-cirku-inverse/95 px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-white shadow-md select-none"
     >
       <span class="font-semibold text-white">{{ placingCatalogPart.displayName }}</span>
-      <span class="text-white/75">· Release to place · R rotate · Esc cancel</span>
+      <span v-if="mountTip" class="font-semibold text-red-300" data-testid="mount-tip"
+        >· {{ mountTip }} · Release to place beside it</span
+      >
+      <span v-else-if="mountSnapped" class="font-semibold text-orange-300" data-testid="mount-snap"
+        >· Release to mount</span
+      >
+      <span v-else class="text-white/75">· Release to place · R rotate · Esc cancel</span>
     </div>
 
     <!-- Bottom-left counts chip -->
