@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — 9.12–9.14 checked and ticked
+- **Checks (Andrei, 3993c0a):** lint, prettier, full `npm run test` (1171 passed), `cargo check` + `cargo test --lib`, Blender build of the 8 new ids pass. Typecheck and the Windows build failed on two read-only assignments in `simSessionCore.hats.test.ts`; I fixed the test (no product change), then typecheck, that test file (8/8) and the Windows debug build passed. Ticked 9.12, 9.13, 9.14 in [[Implementation Phases]].
+- **Screenshot:** `06 Design/assets/sense-hat.png` (Pi 4 with a Sense HAT seated on the 40-pin header, opened from a project file in the debug build, not run). Review sheet: `06 Design/assets/boards-review-sheet.png` (8 boards, no labels).
+- **Left:** nothing seen running in the app (Ethernet web server, base board servo, Sense HAT matrix); a mounted board without power keeps running its firmware; IMU follows the part rotation only at run start; Ethernet shield untested on the Mega, SD slot a stub; no starter templates yet (9.16). Cameras (9.1–9.6) are the next Phase 9 job.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Raspberry Pi HATs (9.14)
 - **Step:** 9.14, branch `phase-9/boards`, ADR-094. Box in [[Implementation Phases]] **not ticked**. No new screens (mounting UI reused).
 - **Built:** Pi 4 B / Pi 5 host `pi_40pin`; parts `hat_sense`, `hat_relay_3ch`, `hat_motor_pca9685`, `hat_gpio_breakout` with Blender models (`tools/blender/cirku_parts/hats.py`, all `"ok": true`); I2C slave hook in the part bridge; `mount.ribbon`; Python `sense_hat`, `board`, `busio`, `adafruit_pca9685`, `adafruit_motor`, `adafruit_motorkit`; skill section 3d. Review sheet of all new boards: `06 Design/assets/boards-review-sheet.png` (shield_ethernet, three bases, four HATs; no labels).
