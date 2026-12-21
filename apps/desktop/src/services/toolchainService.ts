@@ -39,6 +39,12 @@ const PART_TO_CORE_REQUIREMENT: Readonly<Record<string, BoardCoreRequirement>> =
     approxDownloadMb: 100,
     fqbn: 'cirku:esp32hal:devkit',
   },
+  esp32_cam: {
+    coreId: 'cirku:zig',
+    displayName: 'ESP32',
+    approxDownloadMb: 100,
+    fqbn: 'cirku:esp32hal:devkit',
+  },
   // The ESP8266 boards use the same Zig-built HAL (ADR-054).
   esp8266_nodemcu: {
     coreId: 'cirku:zig',

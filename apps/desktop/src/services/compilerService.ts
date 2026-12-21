@@ -81,6 +81,14 @@ export const ARDUINO_BOARD_SPECS: Readonly<Record<string, ArduinoBoardSpec>> = {
     label: 'ESP32 DevKit',
     languageLabel: 'Arduino C++ · ESP32 (HAL, behavioural)',
   },
+  // The ESP32-CAM is the same HAL guest plus the esp_camera driver and the SD card (9.3, ADR-095).
+  esp32_cam: {
+    partId: 'esp32_cam',
+    fqbn: ESP32_HAL_FQBN,
+    mcu: 'esp32-hal',
+    label: 'ESP32-CAM',
+    languageLabel: 'Arduino C++ · ESP32-CAM (HAL, behavioural)',
+  },
   // The ESP8266 boards run the same HAL guest with ESP8266 pins (ADR-054).
   esp8266_nodemcu: {
     partId: 'esp8266_nodemcu',
@@ -183,8 +191,55 @@ void loop() {
 }
 `
 
+/** First sketch of an ESP32-CAM: starts the camera and prints the size of a picture. */
+export const DEFAULT_ESP32_CAM_SKETCH = `// ESP32-CAM: take a picture and print its size. See examples/esp32-cam-stream for a live stream.
+#include "esp_camera.h"
+
+void setup() {
+  Serial.begin(115200);
+  camera_config_t config = {};
+  config.ledc_channel = LEDC_CHANNEL_0;
+  config.ledc_timer = LEDC_TIMER_0;
+  config.pin_d0 = 5;
+  config.pin_d1 = 18;
+  config.pin_d2 = 19;
+  config.pin_d3 = 21;
+  config.pin_d4 = 36;
+  config.pin_d5 = 39;
+  config.pin_d6 = 34;
+  config.pin_d7 = 35;
+  config.pin_xclk = 0;
+  config.pin_pclk = 22;
+  config.pin_vsync = 25;
+  config.pin_href = 23;
+  config.pin_sccb_sda = 26;
+  config.pin_sccb_scl = 27;
+  config.pin_pwdn = 32;
+  config.pin_reset = -1;
+  config.xclk_freq_hz = 20000000;
+  config.pixel_format = PIXFORMAT_JPEG;
+  config.frame_size = FRAMESIZE_VGA;
+  config.jpeg_quality = 12;
+  config.fb_count = 1;
+  if (esp_camera_init(&config) != ESP_OK) {
+    Serial.println("Camera init failed");
+    return;
+  }
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (fb) {
+    Serial.printf("Picture: %u x %u, %u bytes (JPEG)\\n", (unsigned)fb->width, (unsigned)fb->height, (unsigned)fb->len);
+    esp_camera_fb_return(fb);
+  }
+}
+
+void loop() {
+  delay(1000);
+}
+`
+
 /** The sketch a new board of this part starts with. */
 export function defaultSketchFor(partId: string): string {
+  if (partId === 'esp32_cam') return DEFAULT_ESP32_CAM_SKETCH
   return getArduinoBoardSpec(partId)?.mcu === 'esp8266-hal'
     ? DEFAULT_ESP8266_BLINK_SKETCH
     : DEFAULT_BLINK_SKETCH

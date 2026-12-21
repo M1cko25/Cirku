@@ -6,6 +6,7 @@ import type { SimStationState, SimTopicState } from '@/sim/simTypes'
  */
 export const WIFI_BOARD_PART_IDS: readonly string[] = [
   'esp32_devkit_v1',
+  'esp32_cam',
   'esp8266_nodemcu',
   'esp01',
   'pico_w',
