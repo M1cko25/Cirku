@@ -76,7 +76,8 @@ function isBlockingCode(code: CircuitDiagnostic['code']): boolean {
     code === 'short_vcc_gnd' ||
     code === 'driver_conflict' ||
     code === 'voltage_conflict' ||
-    code === 'overvoltage_pin'
+    code === 'overvoltage_pin' ||
+    code === 'ic_output_short'
   )
 }
 

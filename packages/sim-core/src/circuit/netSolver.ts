@@ -6,6 +6,7 @@ import {
 } from '@cirku/parts/types'
 import type { PartInstance, PinRef, Wire } from '@cirku/project-format'
 import type { PinDriverMode } from '../events'
+import { checkLogicIcs } from './logicIc'
 
 /** Default logic / pull-up supply voltage when a pin manifest does not declare one. */
 export const DEFAULT_SUPPLY_VOLTAGE = 5
@@ -47,6 +48,8 @@ export interface PinDriveInput {
   readonly voltage?: number
   /** Optional PWM duty cycle in `[0, 1]` when driven by hardware PWM. */
   readonly pwmDuty?: number
+  /** Largest current in amps the output can source or sink (HC logic outputs: 25 mA). */
+  readonly currentLimitA?: number
 }
 
 /** Implicit physical electrical contact (e.g. a part lead plugged into a breadboard hole). */
@@ -61,6 +64,8 @@ export interface NetDriver {
   readonly kind: NetDriverKind
   readonly voltage: number
   readonly pwmDuty?: number
+  /** Largest current in amps this output can drive (a logic IC output), when limited. */
+  readonly currentLimitA?: number
   /** True for the output of a current-limited (CV/CC) source such as `bench_psu`. */
   readonly currentLimited?: boolean
 }
@@ -106,6 +111,9 @@ export type CircuitDiagnosticCode =
   | 'led_no_resistor'
   | 'led_overcurrent'
   | 'invalid_pin'
+  | 'ic_no_power'
+  | 'ic_floating_input'
+  | 'ic_output_short'
 
 export type CircuitDiagnosticSeverity = 'error' | 'warning'
 
@@ -683,7 +691,11 @@ export function solveCircuit(input: NetSolverInput): NetSolverResult {
     }
   }
 
-  return { ...result, regulators: evaluations }
+  const withRegulators = { ...result, regulators: evaluations }
+  const icProblems = checkLogicIcs(input, withRegulators)
+  return icProblems.length === 0
+    ? withRegulators
+    : { ...withRegulators, diagnostics: [...withRegulators.diagnostics, ...icProblems] }
 }
 
 function solveWithSupplies(
@@ -1071,6 +1083,8 @@ function solvePass(
           typeof dyn.pwmDuty === 'number' && Number.isFinite(dyn.pwmDuty)
             ? Math.min(1, Math.max(0, dyn.pwmDuty))
             : undefined
+        const limit =
+          typeof dyn.currentLimitA === 'number' ? { currentLimitA: dyn.currentLimitA } : {}
         if (pwmDuty !== undefined && pwmDuty > 0) {
           drivers.push({
             partInstanceId: ref.partInstanceId,
@@ -1078,6 +1092,7 @@ function solvePass(
             kind: 'output_high',
             voltage: nominalV,
             pwmDuty,
+            ...limit,
           })
         } else if (dyn.mode === 'output_high') {
           drivers.push({
@@ -1085,6 +1100,7 @@ function solvePass(
             pinId: ref.pinId,
             kind: 'output_high',
             voltage: nominalV,
+            ...limit,
           })
         } else if (dyn.mode === 'output_low') {
           drivers.push({
@@ -1092,6 +1108,7 @@ function solvePass(
             pinId: ref.pinId,
             kind: 'output_low',
             voltage: 0,
+            ...limit,
           })
         } else if (dyn.mode === 'input_pullup') {
           drivers.push({
@@ -1382,7 +1399,13 @@ function solvePass(
     }
 
     const effectiveDuty = Math.min(anodePath.pwmDuty, cathodePath.pwmDuty)
-    const currentA = ((voltageAcross - forwardVoltage) / totalResistanceOhm) * effectiveDuty
+    let currentA = ((voltageAcross - forwardVoltage) / totalResistanceOhm) * effectiveDuty
+    // A logic IC output (HC, 25 mA) cannot push more than its limit into the LED.
+    for (const netId of [anodePath.netId, cathodePath.netId]) {
+      for (const d of netById.get(netId)?.drivers ?? []) {
+        if (d.currentLimitA !== undefined && currentA > d.currentLimitA) currentA = d.currentLimitA
+      }
+    }
     const currentMa = currentA * 1000
     const lit = currentMa >= LED_MIN_LIT_CURRENT_MA
     const brightness = maxCurrentMa > 0 ? Math.min(1, currentMa / maxCurrentMa) : lit ? 1 : 0

@@ -119,6 +119,7 @@ rotation all their legs lie along X (a row), spaced in whole columns:
 | `mosfet_irlz44n` | `G`, `D`, `S` | 3 neighbouring columns |
 | `regulator_7805` | `IN`, `GND`, `OUT` | 3 neighbouring columns |
 | `rgb_led_cc`, `rgb_led_ca` | `red`, `common`, `green`, `blue` | 4 neighbouring columns |
+| `ic_74hc00` ... `ic_74hc86`, `ic_74hc14` (DIP-14), `ic_74hc595` (DIP-16) | pins 1-7 (or 1-8) along row `e`, the rest back along row `f` | 7 (or 8) columns, **two rows**: see "ICs on a breadboard" |
 
 Buttons, pots, switches, `dip_switch_4` and `touch_ttp223` seat too; read their
 leg layout from `get_part_datasheet`. Other modules and boards do not make
@@ -133,6 +134,39 @@ column 30 puts `E`, `B`, `C` in 29, 30, 31.
 
 A seated leg occupies its hole: Cirku refuses a wire end in that hole or on
 that leg. Run the jumper from a free hole in the same strip instead.
+
+### ICs on a breadboard
+
+Logic ICs (`ic_74hc00` NAND, `ic_74hc02` NOR, `ic_74hc04` inverter,
+`ic_74hc08` AND, `ic_74hc14` Schmitt inverter, `ic_74hc32` OR, `ic_74hc86`
+XOR, `ic_74hc595` shift register) are DIP packages. Read the pinout, truth
+table and notes from `get_part_datasheet` (`info`), and use its pin ids
+(`1A`, `1B`, `1Y`, `VCC`, `GND`, ...).
+
+- **Straddle the centre gap.** A chip has two rows of legs 7.62 mm apart, exactly
+  the gap between rows `e` and `f`. Place it at `z = 0` (relative to the
+  breadboard) so pins 1 to 7 (8 on the 595) land in row `e` and the rest in row
+  `f`; every leg gets its own column, so no two legs of one chip are shorted.
+  A chip placed beside the gap, on one side only, does not snap.
+- **Pin 1 by the notch.** At identity rotation the notch is at the -X end and pin 1
+  is the left leg of row `e`; counting runs left to right along row `e`, then
+  back right to left along row `f`. The DIP-14 spans 7 columns: centre it on a
+  column (columns `c-3` to `c+3`). The DIP-16 spans 8: centre it halfway
+  between two columns (`+ 0.5`).
+- **Power every chip.** VCC (pin 14, or 16 on the 74HC595) to +5 V (2 V to 6 V
+  works), GND (pin 7, or 8) to ground, each from a free hole in the same strip
+  (rows `a`-`d` above the gap for GND of the row-`e` side, `g`-`j` below for
+  VCC). Without both, the outputs stay off and Problems says "U1 has no power".
+- **Tie every unused input** to GND (or VCC): a floating input is reported in
+  Problems ("input pin 2 of U1 is floating"). Inputs from a button need a
+  pull-down resistor to ground, or the input floats while it is not pressed.
+- **Never join two outputs** (Problems: "outputs shorted together"). A gate output
+  drives about 25 mA, so an LED with a 330 ohm resistor is fine.
+- The 74HC02 has its outputs on pins 1, 4, 10 and 13, unlike the other gates.
+- 74HC595: SER, SRCLK, RCLK to three board pins, OE to GND, SRCLR to VCC; QA to QH
+  drive the LEDs. `shiftOut(dataPin, clockPin, MSBFIRST, value)` then a pulse on
+  RCLK (HIGH then LOW) shows `value` with QA as bit 0. QH' (`QHS`) feeds the next
+  chip's SER.
 
 ### Resistors
 

@@ -9,6 +9,12 @@ describe('get_building_guide', () => {
     expect(BUILDING_GUIDE).toContain('column(n) = n + 2 + floor((n - 1) / 5)')
   })
 
+  it('explains how to seat ICs on a breadboard', () => {
+    expect(BUILDING_GUIDE).toContain('### ICs on a breadboard')
+    expect(BUILDING_GUIDE).toContain('Straddle the centre gap')
+    expect(BUILDING_GUIDE).toContain('Tie every unused input')
+  })
+
   it('is a read-only tool every MCP client gets', () => {
     expect(registry.get('get_building_guide')?.readOnly).toBe(true)
     expect(listMcpTools().some((t) => t.name === 'get_building_guide')).toBe(true)
