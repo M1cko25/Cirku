@@ -21,7 +21,7 @@ import bpy  # noqa: E402
 from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact_switch, to_package, wire_end  # noqa: E402,E501
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
-from cirku_parts import dip, network, shields  # noqa: E402
+from cirku_parts import bases, dip, network, shields  # noqa: E402
 from cirku_parts.boards import devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
@@ -140,6 +140,10 @@ REGISTRY = {
     "shield_relay_4ch": (shields.build_relay_shield, dict(tex_dir=TEX)),
     # phase 9: Ethernet shield (9.12)
     "shield_ethernet": (shields.build_ethernet_shield, dict(tex_dir=TEX)),
+    # phase 9: ESP32 / NodeMCU base boards (9.13)
+    "base_esp32_38": (bases.build_esp32_base, dict(tex_dir=TEX)),
+    "base_nodemcu": (bases.build_nodemcu_base, dict(tex_dir=TEX)),
+    "base_esp32cam_mb": (bases.build_esp32cam_mb, dict(tex_dir=TEX)),
 }
 
 
