@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — One thing per hole + zoom FPS (PR 92)
+- **Steps:** bug fixes, no phase step. Branch `fix/shared-holes-zoom-fps`.
+- **Changed:** part legs can no longer go into a breadboard hole / header socket that already has a wire end or another leg (`collectTakenHoles`, `findTakenHoleContacts`, `blockedHoles` option in `packages/parts/src/breadboard.ts`; guards on drop, slide, gizmo and group move in `SceneRig.vue`, toast via `moveRefused`). Zoom FPS: OrbitControls fires start/end per wheel step and each saved the camera, replacing the project and rebuilding nets/occupancy/parts/all wires; camera now saved 300 ms after the view stops, and `projectStore.parts/wires/circuit` are stable slices for costly computeds.
+- **Gotchas:** read `projectStore.circuit` (not `projectStore.project`) in anything costly; camera moves replace `project`. AI `move_part`/`add_part` are not guarded (Problems still flags the overlap).
+- **Verify:** CI green. In the app: scroll-zoom on a busy board stays smooth; dragging a resistor onto a wired hole snaps aside or goes back with a toast.
 ## 2026-12-21 — Claude (Opus 5.5) — 9.12 checked; paused for the day
 - **Checks on `phase-9/boards`:** typecheck, lint, prettier and the full `npm run test` pass (1127 passed). Fixed 3 failures from 9.12: `chip` / `sd_slot` had no property metadata (`propertyMeta.ts`), and the PubSubClient vendored into `arduino-libraries` for the Ethernet shield shadowed the ESP32/ESP8266 HAL's own `PubSubClient.h` (ESP-01 MQTT test failed to compile: no `Client.h`). Both the test build (`esp32-hal/build.mjs`) and the app (`esp32_hal.rs` `collect_libraries`) now skip `HAL_PROVIDED_HEADERS`; `cargo test --lib esp32_hal` passes. Not run: full `cargo check`, Blender build of `shield_ethernet` by Andrei, Windows build, the app.
 - **Next:** 9.13 (stash `9.13-wip` in the Boards worktree holds the multi-output regulator), then 9.14. Mico paused work after 9.12 ("pause it, I will go home"). 9.12 not ticked until Andrei's full run and an in-app look.
