@@ -19,6 +19,9 @@ import type {
   ViewportPartItem,
   ViewportPinHighlight,
   ViewportPinPick,
+  ViewportMountHit,
+  ViewportMountLink,
+  ViewportMountTarget,
   ViewportPlacingSpec,
   ViewportProjectedBadge,
   ViewportToolMode,
@@ -62,6 +65,10 @@ const props = withDefaults(
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
+    /** Parts a board being placed can mount on, with the ghost pose (9.17). */
+    mountTargets?: readonly ViewportMountTarget[]
+    /** Mounted boards (they follow their host while it is dragged). */
+    mountLinks?: readonly ViewportMountLink[]
     locked?: boolean
     /** Graphics quality (step 3.10). Rendering only; never affects the simulation. */
     graphics?: GraphicsProfile
@@ -90,6 +97,8 @@ const props = withDefaults(
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
+    mountTargets: () => [],
+    mountLinks: () => [],
     locked: false,
   },
 )
@@ -129,6 +138,7 @@ const emit = defineEmits<{
   partTransformEnd: []
   moveRefused: [message: string]
   placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
+  placingMountChange: [hit: ViewportMountHit | null]
   modelError: [
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
   ]
@@ -211,6 +221,8 @@ defineExpose({
         :active-tool="activeTool"
         :grid-snap-m="gridSnapM"
         :placing="placing"
+        :mount-targets="mountTargets"
+        :mount-links="mountLinks"
         :locked="locked"
         :graphics="graphics"
         @camera-change="emit('cameraChange', $event)"
@@ -244,6 +256,7 @@ defineExpose({
         @part-transform-end="emit('partTransformEnd')"
         @move-refused="(message: string) => emit('moveRefused', message)"
         @placing-pose-change="emit('placingPoseChange', $event)"
+        @placing-mount-change="emit('placingMountChange', $event)"
         @model-error="emit('modelError', $event)"
         @hover-change="emit('hoverChange', $event)"
         @zone-resize-commit="(zoneId, min, max) => emit('zoneResizeCommit', zoneId, min, max)"

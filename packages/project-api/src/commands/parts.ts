@@ -1,12 +1,23 @@
 import { z } from 'zod'
+import { partCatalog } from '@cirku/parts'
+import {
+  findMountOffer,
+  mountedDescendants,
+  mountedTransform,
+  retargetMounted,
+  type MountOffer,
+} from '@cirku/parts/mounting'
 import {
   IDENTITY_TRANSFORM,
   deviceSchema,
   partInstanceSchema,
+  partMountSchema,
   transformSchema,
   wireSchema,
   type PartInstance,
+  type PartMount,
   type ProjectDocument,
+  type Transform,
 } from '@cirku/project-format'
 import { CommandError, defineCommand } from '../command'
 
@@ -16,14 +27,96 @@ function findPart(project: ProjectDocument, id: string): PartInstance {
   return part
 }
 
+function sameTransform(a: Transform, b: Transform): boolean {
+  return (
+    a.scale === b.scale &&
+    a.position.every((v, i) => Math.abs(v - b.position[i]!) < 1e-7) &&
+    a.rotation.every((v, i) => Math.abs(v - b.rotation[i]!) < 1e-7)
+  )
+}
+
 function replacePart(project: ProjectDocument, part: PartInstance): ProjectDocument {
   return { ...project, parts: project.parts.map((p) => (p.id === part.id ? part : p)) }
+}
+
+/** Where a board of `partId` goes when it is mounted on `host` at `header` (9.10, ADR-091). */
+function planMount(
+  project: ProjectDocument,
+  child: { id: string; partId: string; name: string },
+  hostId: string,
+  headerInput: string | undefined,
+): { mount: PartMount; transform: Transform; fits: boolean; offer: MountOffer | undefined } {
+  const spec = partCatalog.get(child.partId)?.mount
+  if (!spec) {
+    throw new CommandError(
+      `"${child.name}" (${child.partId}) is not an expansion board, so it cannot be mounted on another part.`,
+    )
+  }
+  if (hostId === child.id) throw new CommandError('A part cannot be mounted on itself.')
+  const host = findPart(project, hostId)
+  // A board cannot be mounted on something that sits on it (that would make a loop).
+  for (const part of mountedDescendants(project.parts, child.id)) {
+    if (part.id === hostId) {
+      throw new CommandError(
+        `"${host.name}" is mounted on "${child.name}", so it cannot be its host.`,
+      )
+    }
+  }
+  const header = headerInput ?? spec.header
+  const offer = findMountOffer(host.partId, header, partCatalog)
+  if (offer) {
+    const taken = project.parts.find(
+      (p) => p.id !== child.id && p.mount?.hostId === hostId && p.mount.header === header,
+    )
+    if (taken) {
+      throw new CommandError(
+        `The ${header} header of "${host.name}" already holds "${taken.name}". Mount on "${taken.name}" to stack (if it has pass-through headers) or unmount it first.`,
+      )
+    }
+  }
+  const snapped = mountedTransform(host, offer ?? { origin: [0, 0.0101, 0] })
+  return {
+    mount: { hostId, header },
+    transform: snapped,
+    fits: offer !== undefined && spec.header === header,
+    offer,
+  }
+}
+
+/** Sets a part's world transform and carries everything mounted on it along. */
+function applyTransform(
+  project: ProjectDocument,
+  id: string,
+  transform: Transform,
+): ProjectDocument {
+  const part = findPart(project, id)
+  const carried = retargetMounted(project.parts, id, part.transform, transform)
+  return {
+    ...project,
+    parts: project.parts.map((p) => {
+      if (p.id === id) return { ...p, transform }
+      const next = carried.get(p.id)
+      return next ? { ...p, transform: next } : p
+    }),
+  }
+}
+
+function setMount(project: ProjectDocument, id: string, mount: PartMount | null): ProjectDocument {
+  return {
+    ...project,
+    parts: project.parts.map((p) => {
+      if (p.id !== id) return p
+      const next = { ...p }
+      delete next.mount
+      return mount ? { ...next, mount } : next
+    }),
+  }
 }
 
 export const addPart = defineCommand({
   name: 'add_part',
   description:
-    'Place a part from the library in the scene. partId is a library id such as "uno" or "led_5mm"; id must be new and unique in the project.',
+    'Place a part from the library in the scene. partId is a library id such as "uno" or "led_5mm"; id must be new and unique in the project. An expansion board (a shield such as "shield_lcd_keypad") can be mounted on a host board instead of placed on its own: pass mountOn {hostId, header?}; it snaps onto the host, its pins join the host pins (no wires) and it moves with the host.',
   group: 'build',
   mutates: true,
   costly: false,
@@ -32,18 +125,39 @@ export const addPart = defineCommand({
     partId: z.string().min(1),
     name: z.string().min(1).max(100),
     transform: transformSchema.optional(),
+    mountOn: z
+      .object({
+        hostId: z
+          .string()
+          .min(1)
+          .describe(
+            'Id of the host part instance (a board, or a shield with pass-through headers).',
+          ),
+        header: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Which header of the host; default: the one the board is made for (arduino_r3 for Uno shields).',
+          ),
+      })
+      .optional(),
   }),
   execute(project, input) {
     if (project.parts.some((p) => p.id === input.id)) {
       throw new CommandError(`A part with id "${input.id}" already exists.`)
     }
-    const part: PartInstance = {
+    let part: PartInstance = {
       id: input.id,
       partId: input.partId,
       name: input.name,
       transform: input.transform ?? IDENTITY_TRANSFORM,
       properties: {},
       pinLabels: {},
+    }
+    if (input.mountOn) {
+      const plan = planMount(project, part, input.mountOn.hostId, input.mountOn.header)
+      part = { ...part, transform: plan.transform, mount: plan.mount }
     }
     return {
       project: { ...project, parts: [...project.parts, part] },
@@ -65,17 +179,23 @@ export const restorePart = defineCommand({
     index: z.number().int().min(0),
     wires: z.array(wireSchema),
     device: deviceSchema.nullable(),
+    /** Boards that were mounted on the removed part and are mounted on it again. */
+    childMounts: z.array(z.object({ id: z.string().min(1), mount: partMountSchema })).optional(),
   }),
-  execute(project, { part, index, wires, device }) {
+  execute(project, { part, index, wires, device, childMounts }) {
     if (project.parts.some((p) => p.id === part.id)) {
       throw new CommandError(`A part with id "${part.id}" already exists.`)
     }
     const parts = [...project.parts]
     parts.splice(Math.min(index, parts.length), 0, part)
+    const mounts = new Map((childMounts ?? []).map((c) => [c.id, c.mount]))
     return {
       project: {
         ...project,
-        parts,
+        parts: parts.map((p) => {
+          const mount = mounts.get(p.id)
+          return mount ? { ...p, mount } : p
+        }),
         wires: [...project.wires, ...wires],
         devices: device ? [...project.devices, device] : project.devices,
       },
@@ -87,7 +207,8 @@ export const restorePart = defineCommand({
 
 export const removePart = defineCommand({
   name: 'remove_part',
-  description: 'Delete a placed part. Its wires and its device (firmware link) are removed too.',
+  description:
+    'Delete a placed part. Its wires and its device (firmware link) are removed too. Boards mounted on it stay where they are, unmounted.',
   group: 'build',
   mutates: true,
   costly: false,
@@ -99,30 +220,50 @@ export const removePart = defineCommand({
       w.from.partInstanceId === id || w.to.partInstanceId === id
     const wires = project.wires.filter(touches)
     const device = project.devices.find((d) => d.partInstanceId === id) ?? null
+    const childMounts = project.parts
+      .filter((p) => p.mount?.hostId === id)
+      .map((p) => ({ id: p.id, mount: p.mount! }))
     return {
       project: {
         ...project,
-        parts: project.parts.filter((p) => p.id !== id),
+        parts: project.parts
+          .filter((p) => p.id !== id)
+          .map((p) => {
+            if (p.mount?.hostId !== id) return p
+            const next = { ...p }
+            delete next.mount
+            return next
+          }),
         wires: project.wires.filter((w) => !touches(w)),
         devices: project.devices.filter((d) => d.partInstanceId !== id),
       },
       output: { removedWires: wires.length },
-      inverse: { name: 'restore_part', input: { part, index, wires, device } },
+      inverse: {
+        name: 'restore_part',
+        input: { part, index, wires, device, ...(childMounts.length > 0 ? { childMounts } : {}) },
+      },
     }
   },
 })
 
 export const movePart = defineCommand({
   name: 'move_part',
-  description: 'Set the position (metres), rotation (quaternion x,y,z,w) and scale of a part.',
+  description:
+    'Set the position (metres), rotation (quaternion x,y,z,w) and scale of a part. Boards mounted on it (a shield, a stack of shields) move and turn with it. A mounted board cannot be moved on its own: move its host, or unmount it first.',
   group: 'build',
   mutates: true,
   costly: false,
   input: z.object({ id: z.string().min(1), transform: transformSchema }),
   execute(project, { id, transform }) {
     const part = findPart(project, id)
+    if (part.mount && !sameTransform(part.transform, transform)) {
+      const host = project.parts.find((p) => p.id === part.mount!.hostId)
+      throw new CommandError(
+        `"${part.name}" is mounted on "${host?.name ?? part.mount.hostId}": move the host (the board goes with it), or use unmount_part first.`,
+      )
+    }
     return {
-      project: replacePart(project, { ...part, transform }),
+      project: applyTransform(project, id, transform),
       output: { transform },
       inverse: { name: 'move_part', input: { id, transform: part.transform } },
     }
@@ -232,6 +373,100 @@ export const duplicatePart = defineCommand({
       project: { ...project, parts: [...project.parts, copy] },
       output: { part: copy },
       inverse: { name: 'remove_part', input: { id: copy.id } },
+    }
+  },
+})
+
+export const mountPart = defineCommand({
+  name: 'mount_part',
+  description:
+    "Mount an expansion board (a shield, later a HAT or a board that sits in a base board) on a host part. The board snaps onto the host's header, each of its header pins joins the host pin with the same id (no wires needed), and it moves with the host. A second board can stack on a board that has pass-through headers. Use this instead of wiring when a shield exists for the job. Two boards that use the same host pin, or a board that does not fit its host, show up as Problems (check_circuit).",
+  group: 'build',
+  mutates: true,
+  costly: false,
+  input: z.object({
+    id: z.string().min(1).describe('The expansion board to mount.'),
+    hostId: z
+      .string()
+      .min(1)
+      .describe('The host part instance (a board, or a shield with pass-through headers).'),
+    header: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Which header of the host; default: the one the board is made for.'),
+  }),
+  output: z.object({
+    part: partInstanceSchema,
+    fits: z
+      .boolean()
+      .describe(
+        'False when the host has no such header: the board is placed but flagged as a Problem.',
+      ),
+  }),
+  execute(project, { id, hostId, header }) {
+    const part = findPart(project, id)
+    const plan = planMount(project, part, hostId, header)
+    const moved = setMount(applyTransform(project, id, plan.transform), id, plan.mount)
+    return {
+      project: moved,
+      output: { part: findPart(moved, id), fits: plan.fits },
+      inverse: {
+        name: 'restore_mount',
+        input: { id, mount: part.mount ?? null, transform: part.transform },
+      },
+    }
+  },
+})
+
+export const unmountPart = defineCommand({
+  name: 'unmount_part',
+  description:
+    "Lift a mounted expansion board off its host. Without a transform it is placed 8 cm beside the host (along the host's X axis); boards stacked on it go with it. Wires to the board stay.",
+  group: 'build',
+  mutates: true,
+  costly: false,
+  input: z.object({ id: z.string().min(1), transform: transformSchema.optional() }),
+  execute(project, { id, transform }) {
+    const part = findPart(project, id)
+    if (!part.mount) throw new CommandError(`"${part.name}" is not mounted on anything.`)
+    const host = project.parts.find((p) => p.id === part.mount!.hostId)
+    const beside =
+      transform ?? (host ? mountedTransform(host, { origin: [0.08, 0, 0] }) : part.transform)
+    const moved = setMount(applyTransform(project, id, beside), id, null)
+    return {
+      project: moved,
+      output: { transform: findPart(moved, id).transform },
+      inverse: {
+        name: 'restore_mount',
+        input: { id, mount: part.mount, transform: part.transform },
+      },
+    }
+  },
+})
+
+/** Internal: puts a board back to a mount (or none) and a transform. Inverse of mount_part and unmount_part. */
+export const restoreMount = defineCommand({
+  name: 'restore_mount',
+  description: 'Put a board back on its previous mount and position (used by undo).',
+  group: 'build',
+  mutates: true,
+  costly: false,
+  input: z.object({
+    id: z.string().min(1),
+    mount: partMountSchema.nullable(),
+    transform: transformSchema,
+  }),
+  execute(project, { id, mount, transform }) {
+    const part = findPart(project, id)
+    const moved = setMount(applyTransform(project, id, transform), id, mount)
+    return {
+      project: moved,
+      output: { part: findPart(moved, id) },
+      inverse: {
+        name: 'restore_mount',
+        input: { id, mount: part.mount ?? null, transform: part.transform },
+      },
     }
   },
 })

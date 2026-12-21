@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { computeBreadboardContacts } from '@cirku/parts/breadboard'
+import {
+  BREADBOARD_HOLE_TOP_Y,
+  computeBreadboardContacts,
+  snapPartToBreadboards,
+} from '@cirku/parts/breadboard'
 import type { PartManifest } from '@cirku/parts/types'
 import type { PartInstance, Wire } from '@cirku/project-format'
 import unoJson from '../../../parts/src/boards/uno/part.json'
@@ -143,6 +147,70 @@ describe('solveCircuit — breadboard connectivity', () => {
       catalog: TEST_CATALOG,
     })
     expect(res170.diagnostics.some((d) => d.code === 'invalid_pin')).toBe(true)
+  })
+})
+
+describe('solveCircuit — button seated across the breadboard centre channel', () => {
+  function seatButton() {
+    const bb = makePart('bb', 'breadboard_170')
+    const match = snapPartToBreadboards({
+      partId: 'button_6x6',
+      worldPosition: [0, BREADBOARD_HOLE_TOP_Y, 0],
+      yawRad: 0,
+      breadboards: [
+        { id: 'bb', partId: 'breadboard_170', position: [0, 0, 0], rotation: [0, 0, 0, 1] },
+      ],
+    })
+    if (!match) throw new Error('button did not snap onto the breadboard')
+    const btn = makePart('btn', 'button_6x6')
+    btn.transform = { ...btn.transform, position: [...match.snappedPosition] }
+    const hole = (pin: string) => match.contacts.find((c) => c.pinId === pin)!.holeId
+    return { parts: [makePart('uno', 'uno'), bb, btn], hole }
+  }
+
+  it('puts pins 1+2 and 3+4 on opposite sides of the channel (not shorted)', () => {
+    const { hole } = seatButton()
+    const side = (pin: string) => (/^[a-e]/.test(hole(pin)) ? 'top' : 'bottom')
+    expect(side('1')).toBe(side('2'))
+    expect(side('3')).toBe(side('4'))
+    expect(side('1')).not.toBe(side('3'))
+  })
+
+  it('is open when not pressed and closed when pressed', () => {
+    const { parts, hole } = seatButton()
+    const wires = [
+      makeWire('w1', 'uno', 'D2', 'bb', hole('1')),
+      makeWire('w2', 'uno', 'D3', 'bb', hole('3')),
+    ]
+    const drivers = [
+      { partInstanceId: 'uno', pinId: 'D2', mode: 'output_low' as const },
+      { partInstanceId: 'uno', pinId: 'D3', mode: 'input_pullup' as const },
+    ]
+    const contacts = computeBreadboardContacts(
+      parts.map((p) => ({
+        id: p.id,
+        partId: p.partId,
+        position: p.transform.position,
+        rotation: p.transform.rotation,
+      })),
+    )
+    const open = solveCircuit({
+      parts,
+      wires,
+      contacts,
+      catalog: TEST_CATALOG,
+      pinDrivers: drivers,
+    })
+    expect(open.getPinNet('uno', 'D3')?.digitalValue).toBe(true)
+    const closed = solveCircuit({
+      parts,
+      wires,
+      contacts,
+      catalog: TEST_CATALOG,
+      pinDrivers: drivers,
+      pressedButtons: new Set(['btn']),
+    })
+    expect(closed.getPinNet('uno', 'D3')?.digitalValue).toBe(false)
   })
 })
 

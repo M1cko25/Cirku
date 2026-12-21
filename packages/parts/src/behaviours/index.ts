@@ -13,6 +13,7 @@ import { relayBehaviour } from './relay'
 import { rgbLedBehaviour } from './rgbLed'
 import { seg7OneDigitBehaviour } from './seg7'
 import { servoBehaviour } from './servo'
+import { SHIELD_BEHAVIOURS } from './shields'
 import { soilBehaviour } from './soil'
 import { solenoidBehaviour } from './solenoid'
 import { tm1637Behaviour } from './tm1637'
@@ -49,6 +50,18 @@ export {
 export { countLitOledPixels, getOledPixel, oledSsd1306Behaviour, parseI2cAddress } from './oled'
 export { pirBehaviour } from './pir'
 export { relayBehaviour } from './relay'
+export {
+  DEFAULT_LADDER_OHM,
+  keyLadderVoltage,
+  lcdKeypadShieldBehaviour,
+  MOTOR_SHIELD_BITS,
+  MOTOR_SHIELD_PWM,
+  motorShieldBehaviour,
+  MotorShield595,
+  RELAY_SHIELD_PINS,
+  relayShieldBehaviour,
+  SHIELD_BEHAVIOURS,
+} from './shields'
 export { pulseUsToServoAngleDeg, servoBehaviour } from './servo'
 export { computeSoilMoistureVoltage, computeSoilProbeResistanceOhm, soilBehaviour } from './soil'
 export {
@@ -84,6 +97,7 @@ export const BUILTIN_ACTUATOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   mosfetSwitchBehaviour,
   l298nBehaviour,
   rgbLedBehaviour,
+  ...SHIELD_BEHAVIOURS,
 ]
 
 export const BUILTIN_PART_BEHAVIOURS: readonly PartBehaviourModule[] = [

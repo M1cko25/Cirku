@@ -6,6 +6,7 @@ import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
 import LogicIcSection from '@/components/inspector/LogicIcSection.vue'
+import MountSection from '@/components/inspector/MountSection.vue'
 import SensorCurveSection from '@/components/inspector/SensorCurveSection.vue'
 import { sensorFieldsOf } from '@/services/sensorCurves/sensorCurveUi'
 import NetworkInspectorSection from '@/components/inspector/NetworkInspectorSection.vue'
@@ -43,6 +44,13 @@ const BENCH_SUPPLY_KEYS = ['v_set', 'i_limit', 'output_on'] as const
 
 /** 74HC gate and shift-register chips (Phase 9): pinout drawing with live levels. */
 const isLogicIc = computed(() => isLogicIcPartId(props.part.partId))
+
+/** A mounted board moves with its host: its position and rotation are not edited here (ADR-091). */
+const isMounted = computed(() => props.part.mount !== undefined)
+const carriesMounted = computed(() =>
+  projectStore.project.parts.some((p) => p.mount?.hostId === props.part.id),
+)
+const positionLocked = computed(() => simStore.isEditingLocked || isMounted.value)
 
 const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id
@@ -121,7 +129,7 @@ function revertName(event: KeyboardEvent) {
 }
 
 function commitAxis(axis: 0 | 1 | 2) {
-  if (simStore.isEditingLocked) {
+  if (positionLocked.value) {
     posDraft.value[axis] = formatCm(props.part.transform.position[axis])
     return
   }
@@ -159,7 +167,7 @@ function onRotationInput(value: string) {
 }
 
 function commitRotation() {
-  if (simStore.isEditingLocked) {
+  if (positionLocked.value) {
     rotationDraft.value = formatRotationDeg(quaternionToYawDeg(props.part.transform.rotation))
     return
   }
@@ -599,6 +607,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       <Separator class="bg-cirku-border" />
     </template>
 
+    <!-- Mounted expansion boards: stack, pins used, Unmount (Phase 9 UI v1, section B) -->
+    <template v-if="isMounted || carriesMounted">
+      <MountSection :part="part" />
+      <Separator class="bg-cirku-border" />
+    </template>
+
     <!-- 2. Position (X / Y / Z in cm) & Rotation (vertical axis in degrees) -->
     <section class="space-y-2.5">
       <div class="space-y-2">
@@ -620,7 +634,8 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
               v-model="posDraft[axis.index]"
               type="text"
               inputmode="decimal"
-              :disabled="simStore.isEditingLocked"
+              :disabled="positionLocked"
+              :title="isMounted ? 'Mounted: move the board it sits on, or Unmount it' : undefined"
               :aria-label="`Position ${axis.label} (cm)`"
               class="w-full min-w-0 bg-transparent font-mono text-xs text-cirku-text focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
@@ -637,7 +652,8 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
           type="text"
           inputmode="decimal"
           :value="rotationDraft"
-          :disabled="simStore.isEditingLocked"
+          :disabled="positionLocked"
+          :title="isMounted ? 'Mounted: turn the board it sits on, or Unmount it' : undefined"
           aria-label="Rotation (degrees)"
           :aria-invalid="rotationInvalid"
           :class="[

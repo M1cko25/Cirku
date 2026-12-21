@@ -1,0 +1,343 @@
+{
+  "id": "shield_relay_4ch",
+  "name": "4-relay shield",
+  "category": "shields",
+  "fidelity": "behavioural",
+  "properties": {
+    "trigger": "high",
+    "coil_v": 5,
+    "contact_a": 10
+  },
+  "description": "Uno/Mega 4-channel relay shield on D4-D7.",
+  "info": {
+    "function": "Four 5 V relays driven from D7, D6, D5 and D4 (K1 to K4), like the common 4-channel relay shield. Each relay has COM, NO and NC on a screw terminal.",
+    "package": "Arduino Uno / Mega shield",
+    "notes": [
+      "K1 = D7, K2 = D6, K3 = D5, K4 = D4. A HIGH pin energises the relay (set property trigger to low for an active-low shield).",
+      "The coils are fed from the host 5 V and ground.",
+      "COM joins NO when the relay is energised, NC when it is not."
+    ]
+  },
+  "mount": {
+    "header": "arduino_r3",
+    "voltage": 5,
+    "headerPins": [
+      "SCL",
+      "SDA",
+      "AREF",
+      "GND_3",
+      "D13",
+      "D12",
+      "D11",
+      "D10",
+      "D9",
+      "D8",
+      "D7",
+      "D6",
+      "D5",
+      "D4",
+      "D3",
+      "D2",
+      "D1",
+      "D0",
+      "NC",
+      "IOREF",
+      "RESET",
+      "3V3",
+      "5V",
+      "GND_1",
+      "GND_2",
+      "VIN",
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5"
+    ],
+    "passThrough": true,
+    "uses": {
+      "D7": "relay K1",
+      "D6": "relay K2",
+      "D5": "relay K3",
+      "D4": "relay K4"
+    }
+  },
+  "pins": [
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "AREF",
+      "label": "AREF",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D13",
+      "label": "13",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D12",
+      "label": "12",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D11",
+      "label": "~11",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D10",
+      "label": "~10",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D9",
+      "label": "~9",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "8",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "7",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "~6",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "~5",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "~3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D2",
+      "label": "2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "TX 1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "RX 0",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "IOREF",
+      "label": "IOREF",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "RESET",
+      "label": "RESET",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "direction": "input"
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "type": "power",
+      "voltage": 9,
+      "direction": "input"
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A4",
+      "label": "A4",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A5",
+      "label": "A5",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "K1_COM",
+      "label": "K1 COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K1_NO",
+      "label": "K1 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K1_NC",
+      "label": "K1 NC",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K2_COM",
+      "label": "K2 COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K2_NO",
+      "label": "K2 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K2_NC",
+      "label": "K2 NC",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K3_COM",
+      "label": "K3 COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K3_NO",
+      "label": "K3 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K3_NC",
+      "label": "K3 NC",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K4_COM",
+      "label": "K4 COM",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K4_NO",
+      "label": "K4 NO",
+      "type": "terminal",
+      "voltage": 250
+    },
+    {
+      "id": "K4_NC",
+      "label": "K4 NC",
+      "type": "terminal",
+      "voltage": 250
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

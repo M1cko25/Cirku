@@ -42,8 +42,9 @@ describe('command definitions', () => {
   it('exports JSON Schema for every public command', () => {
     const list = listCommandSchemas()
     expect(list.map((c) => c.name)).not.toContain('restore_part')
+    expect(list.map((c) => c.name)).not.toContain('restore_mount')
     expect(list.map((c) => c.name)).not.toContain('set_real_network')
-    expect(list.length).toBe(commands.length - 2)
+    expect(list.length).toBe(commands.length - 3)
     const connect = list.find((c) => c.name === 'connect_pins')!
     expect(connect.inputSchema.type).toBe('object')
     expect(connect.inputSchema.required).toEqual(expect.arrayContaining(['from', 'to']))

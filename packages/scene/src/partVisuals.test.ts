@@ -138,6 +138,27 @@ describe('partVisuals', () => {
     expect((statusMesh.material as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1)
     for (const m of relayClones) m.dispose()
 
+    // 2b. Relay bank: one LED per channel
+    const bankRoot = new Group()
+    const bankLeds = [1, 2].map((n) => {
+      const led = new Mesh(
+        new BoxGeometry(0.001, 0.001, 0.001),
+        new MeshStandardMaterial({ name: `M_Emit_k${n}` }),
+      )
+      led.name = `light_k${n}`
+      bankRoot.add(led)
+      return led
+    })
+    const bankClones: Material[] = []
+    applyRelayVisual(
+      bankRoot,
+      { powered: true, energized: false, channels: [false, true] },
+      bankClones,
+    )
+    expect((bankLeds[0]!.material as MeshStandardMaterial).emissiveIntensity).toBe(0)
+    expect((bankLeds[1]!.material as MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(1)
+    for (const m of bankClones) m.dispose()
+
     // 3. SSD1306 OLED live DataTexture on `screen`
     const oledRoot = new Group()
     const screenMesh = new Mesh(
@@ -355,6 +376,23 @@ describe('partVisuals — 7-segment, LCD, solenoid and motor', () => {
     applyKeypadState(keypad, ['#'])
     expect(kHash.position.y).toBeCloseTo(0.00035)
     expect(findKeypadKey(kHash)).toBe('#')
+
+    // LCD keypad shield: named keys and the RESET button
+    const shield = new Group()
+    const kLeft = new Group()
+    kLeft.name = 'ctrl_key_LEFT'
+    kLeft.position.y = 0.001
+    const kReset = new Group()
+    kReset.name = 'ctrl_reset'
+    kReset.position.y = 0.001
+    shield.add(kLeft, kReset)
+    applyKeypadState(shield, ['LEFT', 'RST'])
+    expect(kLeft.position.y).toBeCloseTo(0.00055)
+    expect(kReset.position.y).toBeCloseTo(0.00055)
+    applyKeypadState(shield, [])
+    expect(kLeft.position.y).toBeCloseTo(0.001)
+    expect(findKeypadKey(kLeft)).toBe('LEFT')
+    expect(findKeypadKey(kReset)).toBe('RST')
 
     const remote = new Group()
     const kChPlus = new Group()

@@ -120,6 +120,8 @@ export {
   type NeoPixelVisualState,
   type LcdVisualState,
   type MotorVisualState,
+  type MotorShieldVisualState,
+  type RelayBankVisualState,
   type OledVisualState,
   type PinResistiveDrive,
   type Seg7VisualState,

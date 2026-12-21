@@ -1,4 +1,5 @@
 import { partCatalog, type PartManifest } from '@cirku/parts'
+import { mountHostPin } from '@cirku/parts/mounting'
 import type { PartInstance, PinRef } from '@cirku/project-format'
 import {
   BREADBOARD_PITCH_M,
@@ -25,6 +26,8 @@ export interface Pin2DLayout {
   /** World 2D coordinates in millimetres. */
   readonly wx: number
   readonly wy: number
+  /** Set on a mounted board's pin that sits on a pin of its host (the host draws that pin). */
+  readonly onHost?: boolean
 }
 
 export interface Part2DLayout {
@@ -37,6 +40,8 @@ export interface Part2DLayout {
   readonly yawDeg: number
   readonly isBreadboard: boolean
   readonly pins: readonly Pin2DLayout[]
+  /** Set on a board mounted on another: drawn as an outline on top of its host (id of the host). */
+  readonly mountedOn?: string
 }
 
 /** Exact Uno R3 pin coordinates in millimetres (matching `packages/parts/src/boards/uno/model.glb`). */
@@ -214,6 +219,63 @@ export function buildPart2DLayout(
     isBreadboard: isBreadboardPartId(part.partId),
     pins,
   }
+}
+
+/**
+ * A mounted board (Phase 9 UI v1, section B): drawn as an outline over its host. Its header pins
+ * sit exactly on the host's pins, so a wire to a pass-through socket ends where the host's socket is.
+ */
+function buildMountedLayout(
+  part: PartInstance,
+  host: Part2DLayout,
+  catalog: ReadonlyMap<string, PartManifest>,
+): Part2DLayout {
+  const base = buildPart2DLayout(part, catalog)
+  const spec = catalog.get(part.partId)?.mount
+  if (!spec) return base
+  const header = new Set(spec.headerPins)
+  const yaw = (base.yawDeg * Math.PI) / 180
+  const pins = base.pins.map((pin) => {
+    if (!header.has(pin.pinId)) return pin
+    const hostPin = host.pins.find((p) => p.pinId === mountHostPin(spec, pin.pinId))
+    if (!hostPin) return pin
+    const [lx, ly] = rotateXZ(hostPin.wx - base.cx, hostPin.wy - base.cy, -yaw)
+    return { ...pin, lx: round2(lx), ly: round2(ly), wx: hostPin.wx, wy: hostPin.wy, onHost: true }
+  })
+  return { ...base, pins, mountedOn: host.part.id }
+}
+
+/**
+ * Layouts of all parts, in the order given. A mounted board gets an overlay layout on its host's
+ * (hosts are laid out first, so a stack works); a board whose host is not in `parts` is drawn
+ * as a normal part.
+ */
+export function buildPart2DLayouts(
+  parts: readonly PartInstance[],
+  catalog: ReadonlyMap<string, PartManifest> = partCatalog,
+): Part2DLayout[] {
+  const byId = new Map<string, Part2DLayout>()
+  for (const part of parts) {
+    if (!part.mount) byId.set(part.id, buildPart2DLayout(part, catalog))
+  }
+  let pending = parts.filter((p) => p.mount)
+  while (pending.length > 0) {
+    const next: PartInstance[] = []
+    for (const part of pending) {
+      const host = byId.get(part.mount!.hostId)
+      if (host) byId.set(part.id, buildMountedLayout(part, host, catalog))
+      else next.push(part)
+    }
+    if (next.length === pending.length) {
+      for (const part of next) byId.set(part.id, buildPart2DLayout(part, catalog))
+      break
+    }
+    pending = next
+  }
+  return parts.flatMap((p) => {
+    const layout = byId.get(p.id)
+    return layout ? [layout] : []
+  })
 }
 
 /** Resolve world 2D SVG coordinates (mm) for a specific pin reference. */

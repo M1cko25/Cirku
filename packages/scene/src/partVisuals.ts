@@ -329,12 +329,18 @@ export function applyRelayVisual(
     const isPower =
       obj.name === 'light_power' ||
       (!Array.isArray(obj.material) && obj.material.name === 'M_Emit_power')
+    const channel = /^light_k([1-9])$/.exec(obj.name)
     const isStatus =
+      channel !== null ||
       obj.name === 'light_status' ||
       (!Array.isArray(obj.material) && obj.material.name === 'M_Emit_status')
     if (!isPower && !isStatus) return
     matched = true
-    const on = isPower ? powered : energized
+    const on = isPower
+      ? powered
+      : channel
+        ? (state?.channels?.[Number(channel[1]) - 1] ?? false)
+        : energized
     const hex = isPower ? '#22c55e' : '#ef4444'
 
     const updateMat = (mat: Material): Material => {
@@ -939,18 +945,21 @@ export function applyDipSwitchState(root: Group, states: readonly boolean[]): vo
 const KEYPAD_KEY_TO_NODE: Readonly<Record<string, string>> = {
   '*': 'ctrl_key_star',
   '#': 'ctrl_key_hash',
+  // The RESET button of the LCD keypad shield.
+  RST: 'ctrl_reset',
 }
 
 const KEYPAD_NODE_TO_KEY: Readonly<Record<string, string>> = {
   ctrl_key_star: '*',
   ctrl_key_hash: '#',
+  ctrl_reset: 'RST',
 }
 
-/** Depress pressed keys on a 4x4 membrane keypad (`ctrl_key_*`). */
+/** Depress pressed keys on a keypad (`ctrl_key_*`; `ctrl_reset` on the LCD keypad shield). */
 export function applyKeypadState(root: Group, pressedKeys: readonly string[]): void {
   const pressedNodes = new Set(pressedKeys.map((k) => KEYPAD_KEY_TO_NODE[k] ?? `ctrl_key_${k}`))
   root.traverse((obj) => {
-    if (!obj.name.startsWith('ctrl_key_')) return
+    if (!obj.name.startsWith('ctrl_key_') && obj.name !== 'ctrl_reset') return
     if (typeof obj.userData.cirkuRestY !== 'number') {
       obj.userData.cirkuRestY = obj.position.y
     }
@@ -1038,6 +1047,7 @@ export function findDipSwitchIndex(obj: Object3D | null): number | null {
 export function findKeypadKey(obj: Object3D | null): string | null {
   let cur: Object3D | null = obj
   while (cur) {
+    if (cur.name === 'ctrl_reset') return 'RST'
     if (cur.name.startsWith('ctrl_key_')) {
       return KEYPAD_NODE_TO_KEY[cur.name] ?? cur.name.slice('ctrl_key_'.length)
     }

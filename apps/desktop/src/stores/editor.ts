@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { PinRef, Transform } from '@cirku/project-format'
-import { combineSelection, rotateYawStep, type SelectMode, type Vec3 } from '@cirku/scene'
+import {
+  combineSelection,
+  rotateYawStep,
+  type SelectMode,
+  type Vec3,
+  type ViewportMountHit,
+} from '@cirku/scene'
 import { clampLayout, loadLayoutPreferences, saveLayoutPreferences } from '@/services/layoutStorage'
 import type { SelectionSnapshot } from '@/services/selectionActions'
 import type { PickedModelFile } from '@/services/modelImportService'
@@ -86,6 +92,8 @@ export const useEditorStore = defineStore('editor', () => {
 
   const placing = shallowRef<PlacingState | null>(null)
   const placingLandingPose = shallowRef<PlacingLandingPose | null>(null)
+  /** What the placing ghost is over: a header it fits or a host it does not (Phase 9 UI v1 B). */
+  const placingMount = shallowRef<ViewportMountHit | null>(null)
   const quickPlaceRequest = shallowRef<QuickPlaceRequest | null>(null)
   const liveTransform = shallowRef<LiveTransformState | null>(null)
   const hoveredPin = shallowRef<HoveredPinTarget | null>(null)
@@ -505,6 +513,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   function startPlacing(partId: string, clientX: number, clientY: number, freeSnap = false) {
     placingLandingPose.value = null
+    placingMount.value = null
     placing.value = {
       partId,
       rotationY: 0,
@@ -556,9 +565,16 @@ export const useEditorStore = defineStore('editor', () => {
     placingLandingPose.value = pose
   }
 
+  function setPlacingMount(hit: ViewportMountHit | null) {
+    const cur = placingMount.value
+    if (cur?.hostId === hit?.hostId && cur?.state === hit?.state) return
+    placingMount.value = hit
+  }
+
   function cancelPlacing() {
     placing.value = null
     placingLandingPose.value = null
+    placingMount.value = null
   }
 
   function requestQuickPlace(partId: string) {
@@ -644,6 +660,7 @@ export const useEditorStore = defineStore('editor', () => {
     diagnosticsOpen,
     placing,
     placingLandingPose,
+    placingMount,
     quickPlaceRequest,
     liveTransform,
     hoveredPin,
@@ -713,6 +730,7 @@ export const useEditorStore = defineStore('editor', () => {
     setPlacingFreeSnap,
     rotatePlacing90,
     setPlacingLandingPose,
+    setPlacingMount,
     cancelPlacing,
     requestQuickPlace,
     setLiveTransform,

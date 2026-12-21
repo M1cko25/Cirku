@@ -58,6 +58,7 @@ export function usePartDrag() {
   function onPointerUp() {
     const activePlacing = dragging ? editorStore.placing : null
     const landingPose = dragging ? editorStore.placingLandingPose : null
+    const mountHit = dragging ? editorStore.placingMount : null
     resetDrag()
     if (!activePlacing) return
 
@@ -68,7 +69,12 @@ export function usePartDrag() {
         position: landingPose.position,
         yawRad: landingPose.yawRad,
       })
-      projectStore.run('add_part', payload)
+      // Over a header the board fits it plugs in (one undo step); anywhere else it is placed as is.
+      const mountOn =
+        mountHit?.state === 'fits' && mountHit.header
+          ? { hostId: mountHit.hostId, header: mountHit.header }
+          : undefined
+      projectStore.run('add_part', mountOn ? { ...payload, mountOn } : payload)
       editorStore.selectPart(payload.id)
     }
 

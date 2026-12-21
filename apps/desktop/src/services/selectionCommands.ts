@@ -28,6 +28,11 @@ export function selectedParts(project: ProjectStore, editor: EditorStore) {
   return project.project.parts.filter((p) => ids.has(p.id))
 }
 
+/** Selected parts that can be moved on their own: a mounted board goes with its host (ADR-091). */
+function movableSelection(project: ProjectStore, editor: EditorStore) {
+  return selectedParts(project, editor).filter((p) => !p.mount)
+}
+
 export function deleteSelection(project: ProjectStore, editor: EditorStore): void {
   if (editor.selectedPartIds.length === 0) return
   project.run('batch', { steps: buildDeleteSteps(editor.selectedPartIds) })
@@ -64,15 +69,15 @@ export function pasteClipboard(project: ProjectStore, editor: EditorStore): bool
 
 function runChanges(project: ProjectStore, changes: TransformChange[]): void {
   if (changes.length === 0) return
-  project.run('batch', { steps: buildMoveSteps(changes) })
+  project.run('batch', { steps: buildMoveSteps(changes, project.project.parts) })
 }
 
 export function alignSelection(project: ProjectStore, editor: EditorStore, mode: AlignMode): void {
-  runChanges(project, alignParts(selectedParts(project, editor), mode))
+  runChanges(project, alignParts(movableSelection(project, editor), mode))
 }
 
 export function distributeSelection(project: ProjectStore, editor: EditorStore): void {
-  runChanges(project, distributeEvenly(selectedParts(project, editor)))
+  runChanges(project, distributeEvenly(movableSelection(project, editor)))
 }
 
 /** Move the whole selection so its centre is at `target` (metres; leave an axis out to keep it). */
@@ -81,5 +86,5 @@ export function moveSelectionCentreTo(
   editor: EditorStore,
   target: Partial<Record<'x' | 'y' | 'z', number>>,
 ): void {
-  runChanges(project, moveGroupCentreTo(selectedParts(project, editor), target))
+  runChanges(project, moveGroupCentreTo(movableSelection(project, editor), target))
 }

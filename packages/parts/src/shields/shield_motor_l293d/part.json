@@ -1,0 +1,390 @@
+{
+  "id": "shield_motor_l293d",
+  "name": "Motor shield (L293D)",
+  "category": "shields",
+  "fidelity": "behavioural",
+  "properties": {
+    "drop_v": 1.4
+  },
+  "description": "Uno/Mega motor shield: 4 DC motors or 2 steppers and 2 servo headers through two L293D and a 74HC595.",
+  "info": {
+    "function": "Four DC motors (or two steppers) and two servos from an Uno or Mega, through two L293D and a 74HC595 like the common v1 motor shield. AFMotor-style sketches work.",
+    "package": "Arduino Uno / Mega shield",
+    "notes": [
+      "74HC595 direction register: DIR_LATCH D12, DIR_CLK D4, DIR_EN D7 (low = on), DIR_SER D8.",
+      "PWM enables: M1 D11, M2 D3, M3 D6, M4 D5. Servo headers: SERVO 1 = D10, SERVO 2 = D9.",
+      "Motor supply on EXT PWR (5 to 12 V); its ground is the board ground. An output is the supply minus about 1.4 V.",
+      "Two steppers: M1+M2 and M3+M4 (each motor terminal pair is one coil)."
+    ]
+  },
+  "mount": {
+    "header": "arduino_r3",
+    "voltage": 5,
+    "headerPins": [
+      "SCL",
+      "SDA",
+      "AREF",
+      "GND_3",
+      "D13",
+      "D12",
+      "D11",
+      "D10",
+      "D9",
+      "D8",
+      "D7",
+      "D6",
+      "D5",
+      "D4",
+      "D3",
+      "D2",
+      "D1",
+      "D0",
+      "NC",
+      "IOREF",
+      "RESET",
+      "3V3",
+      "5V",
+      "GND_1",
+      "GND_2",
+      "VIN",
+      "A0",
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "SER1_GND",
+      "SER1_VCC",
+      "SER1_SIG",
+      "SER2_GND",
+      "SER2_VCC",
+      "SER2_SIG",
+      "EXT_PWR_GND"
+    ],
+    "pinMap": {
+      "SER1_GND": "GND_1",
+      "SER1_VCC": "5V",
+      "SER1_SIG": "D10",
+      "SER2_GND": "GND_1",
+      "SER2_VCC": "5V",
+      "SER2_SIG": "D9",
+      "EXT_PWR_GND": "GND_1"
+    },
+    "passThrough": true,
+    "uses": {
+      "D3": "M2 PWM",
+      "D4": "direction clock",
+      "D5": "M4 PWM",
+      "D6": "M3 PWM",
+      "D7": "direction enable",
+      "D8": "direction data",
+      "D9": "servo 2",
+      "D10": "servo 1",
+      "D11": "M1 PWM",
+      "D12": "direction latch"
+    }
+  },
+  "pins": [
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "AREF",
+      "label": "AREF",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D13",
+      "label": "13",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D12",
+      "label": "12",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D11",
+      "label": "~11",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D10",
+      "label": "~10",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D9",
+      "label": "~9",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "8",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "7",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "~6",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "~5",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "~3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D2",
+      "label": "2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "TX 1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "RX 0",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "NC",
+      "label": "NC",
+      "type": "nc",
+      "voltage": 0
+    },
+    {
+      "id": "IOREF",
+      "label": "IOREF",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "RESET",
+      "label": "RESET",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "direction": "input"
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "VIN",
+      "label": "VIN",
+      "type": "power",
+      "voltage": 9,
+      "direction": "input"
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A4",
+      "label": "A4",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A5",
+      "label": "A5",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "M1A",
+      "label": "M1A",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M1B",
+      "label": "M1B",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M2A",
+      "label": "M2A",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M2B",
+      "label": "M2B",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M3A",
+      "label": "M3A",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M3B",
+      "label": "M3B",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M4A",
+      "label": "M4A",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M4B",
+      "label": "M4B",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "EXT_PWR_PLUS",
+      "label": "EXT PWR PLUS",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "EXT_PWR_GND",
+      "label": "EXT PWR GND",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "SER1_GND",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "SER1_VCC",
+      "label": "VCC",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SER1_SIG",
+      "label": "SIG",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SER2_GND",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "SER2_VCC",
+      "label": "VCC",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SER2_SIG",
+      "label": "SIG",
+      "type": "passive",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

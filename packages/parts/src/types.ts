@@ -48,6 +48,25 @@ export interface PartInfo {
   notes?: string[]
 }
 
+/**
+ * How an expansion board (shield, HAT, base-board guest) mounts on a host (9.10, ADR-091).
+ * `header` names the host header it plugs into; `headerPins` are its own pin ids that join the
+ * host pin with the same id (`pinMap` renames the others: own pin id to host pin id).
+ */
+export interface PartMountSpec {
+  header: string
+  /** Logic voltage of this board in volts (default 5). */
+  voltage?: number
+  headerPins: string[]
+  pinMap?: Record<string, string>
+  /** The board has female headers on top that re-expose `headerPins` (a second board can stack). */
+  passThrough?: boolean
+  /** Own pin id to what this board uses it for; two boards using one host pin is a Problem. */
+  uses?: Record<string, string>
+  /** Own pin ids that another board may share (a bus such as I2C). */
+  shares?: string[]
+}
+
 export interface PartManifest {
   id: string
   name: string
@@ -57,6 +76,8 @@ export interface PartManifest {
   info?: PartInfo
   properties?: Record<string, unknown>
   connectivity?: PartConnectivity
+  /** Set on expansion boards: how they mount on a host. */
+  mount?: PartMountSpec
   pins: PartPin[]
 }
 
@@ -105,7 +126,11 @@ export function resolveBreadboardHoleNet(
 /** Return true if `pinId` is a valid pin (or breadboard hole) on `manifest`. */
 export function isValidPartPin(manifest: PartManifest, pinId: string): boolean {
   if (manifest.connectivity?.kind === 'breadboard') {
-    return resolveBreadboardHoleNet(manifest.connectivity, pinId) !== null
+    // A shield with a mini breadboard also has its header pins next to the holes.
+    return (
+      resolveBreadboardHoleNet(manifest.connectivity, pinId) !== null ||
+      manifest.pins.some((p) => p.id === pinId)
+    )
   }
   return manifest.pins.some((p) => p.id === pinId)
 }

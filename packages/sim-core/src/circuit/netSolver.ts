@@ -4,6 +4,7 @@ import {
   type PartManifest,
   type PartPin,
 } from '@cirku/parts/types'
+import { checkMounts, computeMountContacts } from '@cirku/parts/mounting'
 import type { PartInstance, PinRef, Wire } from '@cirku/project-format'
 import type { PinDriverMode } from '../events'
 import { checkLogicIcs } from './logicIc'
@@ -114,6 +115,9 @@ export type CircuitDiagnosticCode =
   | 'ic_no_power'
   | 'ic_floating_input'
   | 'ic_output_short'
+  | 'mount_wrong_host'
+  | 'mount_voltage_mismatch'
+  | 'mount_pin_conflict'
 
 export type CircuitDiagnosticSeverity = 'error' | 'warning'
 
@@ -623,7 +627,39 @@ function buildTouchSensorDrivers(
   return drivers
 }
 
-export function solveCircuit(input: NetSolverInput): NetSolverResult {
+export function solveCircuit(rawInput: NetSolverInput): NetSolverResult {
+  // Mounted boards (9.10, ADR-091): each header pin of a shield joins the host pin, so the net
+  // solver sees one net and needs no wires; their Problems join the other diagnostics.
+  const mounted = rawInput.parts.some((p) => p.mount !== undefined)
+  const input = mounted
+    ? {
+        ...rawInput,
+        contacts: [
+          ...(rawInput.contacts ?? []),
+          ...computeMountContacts(rawInput.parts, rawInput.catalog),
+        ],
+      }
+    : rawInput
+  const solved = solveWithRegulators(input)
+  if (!mounted) return solved
+  const problems = checkMounts(rawInput.parts, rawInput.catalog)
+  if (problems.length === 0) return solved
+  return {
+    ...solved,
+    diagnostics: [
+      ...solved.diagnostics,
+      ...problems.map((p): CircuitDiagnostic => ({
+        code: p.code,
+        severity: p.severity,
+        partInstanceId: p.partIds[0],
+        pins: p.pins,
+        message: p.message,
+      })),
+    ],
+  }
+}
+
+function solveWithRegulators(input: NetSolverInput): NetSolverResult {
   const regulatorParts = input.parts
     .filter((p) => isRegulatorManifest(input.catalog.get(p.partId)))
     .sort((a, b) => compareAscii(a.id, b.id))

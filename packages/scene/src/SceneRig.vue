@@ -8,6 +8,7 @@ import {
   type LineSegments,
   type Material,
   Matrix3,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MOUSE,
@@ -51,6 +52,9 @@ import {
   type ViewportPartItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
+  type ViewportMountHit,
+  type ViewportMountLink,
+  type ViewportMountTarget,
   type ViewportPlacingSpec,
   type ViewportRelayVisualState,
   type ViewportProjectedBadge,
@@ -208,6 +212,8 @@ const props = withDefaults(
     activeTool?: ViewportToolMode
     gridSnapM?: number
     placing?: ViewportPlacingSpec | null
+    mountTargets?: readonly ViewportMountTarget[]
+    mountLinks?: readonly ViewportMountLink[]
     locked?: boolean
     graphics?: GraphicsProfile
   }>(),
@@ -233,6 +239,8 @@ const props = withDefaults(
     activeTool: 'select',
     gridSnapM: 0.005,
     placing: null,
+    mountTargets: () => [],
+    mountLinks: () => [],
     locked: false,
   },
 )
@@ -283,6 +291,8 @@ const emit = defineEmits<{
   /** A move was undone because a leg would share a hole with a wire end or another leg. */
   moveRefused: [message: string]
   placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
+  /** The ghost is over a header it fits, or a host it does not fit (9.17); `null` = over nothing. */
+  placingMountChange: [hit: ViewportMountHit | null]
   modelError: [
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
   ]
@@ -550,7 +560,7 @@ function isDipSwitchPartId(partId: string): boolean {
 }
 
 function isKeypadPartId(partId: string): boolean {
-  return partId === 'keypad_4x4'
+  return partId === 'keypad_4x4' || partId === 'shield_lcd_keypad'
 }
 
 function isTouchPartId(partId: string): boolean {
@@ -1962,7 +1972,8 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         }
         if (
           entry.relayState?.powered !== part.relayState?.powered ||
-          entry.relayState?.energized !== part.relayState?.energized
+          entry.relayState?.energized !== part.relayState?.energized ||
+          (entry.relayState?.channels ?? []).join() !== (part.relayState?.channels ?? []).join()
         ) {
           entry.relayState = part.relayState
           if (entry.content && !entry.contentOwned) {
@@ -2150,12 +2161,154 @@ function setGhostVisuals(
   ghostRoot.add(ghostFootprint)
 }
 
+// ---- Mounting expansion boards (9.17) --------------------------------------------------------
+
+/** Ids of boards mounted on a host: they are never moved on their own. */
+function mountedIdSet(): Set<string> {
+  return new Set(props.mountLinks.map((l) => l.id))
+}
+
+function movableIds(ids: readonly string[]): string[] {
+  const mounted = mountedIdSet()
+  return ids.filter((id) => !mounted.has(id))
+}
+
+interface MountFollower {
+  entry: PlacedPartEntry
+  root: PlacedPartEntry
+  /** Pose of the board relative to the dragged root, kept while the drag runs. */
+  rel: Matrix4
+}
+let mountFollowers: MountFollower[] = []
+const followMatrix = new Matrix4()
+
+/** Remember where every board mounted (directly or stacked) on the dragged parts sits on them. */
+function captureMountFollowers(rootIds: readonly string[]) {
+  mountFollowers = []
+  if (props.mountLinks.length === 0) return
+  const roots = new Set(rootIds)
+  for (const rootId of rootIds) {
+    const root = partEntries.get(rootId)
+    if (!root) continue
+    root.group.updateMatrix()
+    const inverse = root.group.matrix.clone().invert()
+    const queue = [rootId]
+    const seen = new Set(queue)
+    while (queue.length > 0) {
+      const current = queue.shift()!
+      for (const link of props.mountLinks) {
+        if (link.hostId !== current || seen.has(link.id)) continue
+        seen.add(link.id)
+        queue.push(link.id)
+        const entry = partEntries.get(link.id)
+        if (!entry || roots.has(link.id)) continue
+        entry.group.updateMatrix()
+        mountFollowers.push({ entry, root, rel: inverse.clone().multiply(entry.group.matrix) })
+      }
+    }
+  }
+}
+
+/** Carry the mounted boards along with their host (call after the host moved). */
+function updateMountFollowers() {
+  for (const f of mountFollowers) {
+    f.root.group.updateMatrix()
+    followMatrix.multiplyMatrices(f.root.group.matrix, f.rel)
+    followMatrix.decompose(f.entry.group.position, f.entry.group.quaternion, f.entry.group.scale)
+  }
+}
+
+let mountOutline: { hostId: string; state: string; line: LineSegments } | null = null
+let lastMountHitKey = ''
+
+function clearMountHighlight() {
+  if (!mountOutline) return
+  partEntries.get(mountOutline.hostId)?.group.remove(mountOutline.line)
+  disposeOwnedVisual(mountOutline.line)
+  mountOutline = null
+}
+
+/** Orange outline on a host the board fits, red on one it does not. */
+function setMountHighlight(target: ViewportMountTarget) {
+  if (mountOutline?.hostId === target.hostId && mountOutline.state === target.state) return
+  clearMountHighlight()
+  const entry = partEntries.get(target.hostId)
+  if (!entry) return
+  const line = createOutlineBox(
+    entry.bounds,
+    target.state === 'fits' ? '#ff8a1f' : '#ef4444',
+    1,
+    0.003,
+  )
+  entry.group.add(line)
+  mountOutline = { hostId: target.hostId, state: target.state, line }
+}
+
+function publishMountHit(hit: ViewportMountHit | null) {
+  const key = hit ? `${hit.hostId}|${hit.state}` : ''
+  if (key === lastMountHitKey) return
+  lastMountHitKey = key
+  emit('placingMountChange', hit)
+}
+
+function clearMountState() {
+  clearMountHighlight()
+  publishMountHit(null)
+}
+
+/**
+ * The ghost of an expansion board over a host (9.17): snaps onto the header it fits, or marks the
+ * host red and stays beside it. Returns true when the pointer is over a mount target.
+ */
+function updateMountGhost(ndcX: number, ndcY: number): boolean {
+  if (props.mountTargets.length === 0) {
+    clearMountState()
+    return false
+  }
+  const hostId = raycastParts(ndcX, ndcY)
+  const target = hostId ? props.mountTargets.find((t) => t.hostId === hostId) : undefined
+  if (!target) {
+    clearMountState()
+    return false
+  }
+  setMountHighlight(target)
+  publishMountHit({
+    hostId: target.hostId,
+    state: target.state,
+    header: target.header,
+    tip: target.tip,
+  })
+  publishSnapPreview(null)
+  showSnapHoleGlow(null)
+  pendingSeatSlide = null
+  if (target.state === 'fits') {
+    const { position, rotation, scale } = target.pose
+    ghostRoot.position.set(position[0], position[1], position[2])
+    ghostRoot.quaternion.set(rotation[0], rotation[1], rotation[2], rotation[3])
+    ghostRoot.scale.setScalar(scale)
+    emit('placingPoseChange', { position, yawRad: yawRadFromQuat(rotation) })
+  } else {
+    ghostRoot.position.set(
+      target.besidePosition[0],
+      target.besidePosition[1],
+      target.besidePosition[2],
+    )
+    ghostRoot.rotation.set(0, target.besideYawRad, 0)
+    ghostRoot.scale.setScalar(1)
+    emit('placingPoseChange', { position: target.besidePosition, yawRad: target.besideYawRad })
+  }
+  if (ghostFootprint) ghostFootprint.visible = target.state !== 'fits'
+  ghostRoot.visible = true
+  return true
+}
+
 function syncGhostModel(spec: ViewportPlacingSpec | null) {
   if (!spec) {
     lastGhostKey = ''
     ghostLoadToken++
     ghostRoot.visible = false
     clearGhostVisuals()
+    clearMountState()
     emit('placingPoseChange', null)
     updateCursor()
     return
@@ -2360,6 +2513,7 @@ function updateGhostPose() {
   if (!spec || !spec.pointer) {
     ghostRoot.visible = false
     showSnapHoleGlow(null)
+    clearMountState()
     emit('placingPoseChange', null)
     return
   }
@@ -2368,12 +2522,16 @@ function updateGhostPose() {
   if (rect.width <= 0 || rect.height <= 0) {
     ghostRoot.visible = false
     showSnapHoleGlow(null)
+    clearMountState()
     emit('placingPoseChange', null)
     return
   }
 
   const ndcX = (spec.pointer.x / rect.width) * 2 - 1
   const ndcY = -(spec.pointer.y / rect.height) * 2 + 1
+  if (updateMountGhost(ndcX, ndcY)) return
+  ghostRoot.scale.setScalar(1)
+  if (ghostFootprint) ghostFootprint.visible = true
   const hit = raycastSurface(ndcX, ndcY)
   if (!hit) {
     ghostRoot.visible = false
@@ -2462,7 +2620,9 @@ function syncTransformControls() {
   }
 
   let targetGroup: Object3D | null = null
-  const selected = selectionIds()
+  // A mounted board is moved with its host: it gets no gizmo of its own (9.17).
+  const everySelected = selectionIds()
+  const selected = movableIds(everySelected)
   if (selected.length > 1) {
     const groups = selected
       .map((id) => partEntries.get(id)?.group)
@@ -2480,10 +2640,10 @@ function syncTransformControls() {
     } else if (groups.length === 1) {
       targetGroup = groups[0] ?? null
     }
-  } else if (props.selectedPartId) {
-    const entry = partEntries.get(props.selectedPartId)
+  } else if (selected.length === 1) {
+    const entry = partEntries.get(selected[0]!)
     if (entry && entry.group.visible) targetGroup = entry.group
-  } else if (props.selectedModelId) {
+  } else if (everySelected.length === 0 && props.selectedModelId) {
     const modelEntry = sceneModelEntries.get(props.selectedModelId)
     if (modelEntry && modelEntry.group.visible && !modelEntry.locked) {
       targetGroup = modelEntry.group
@@ -2690,7 +2850,7 @@ function setupControls() {
         groupDrag = {
           pivotPos: groupPivot.position.clone(),
           pivotQuat: groupPivot.quaternion.clone(),
-          items: selectionIds().flatMap((id) => {
+          items: movableIds(selectionIds()).flatMap((id) => {
             const entry = partEntries.get(id)
             if (!entry) return []
             return [
@@ -2703,6 +2863,7 @@ function setupControls() {
             ]
           }),
         }
+        captureMountFollowers(groupDrag.items.map((item) => item.id))
       } else {
         finishGroupDrag()
       }
@@ -2719,6 +2880,7 @@ function setupControls() {
       gizmoTargetKind = partId ? 'part' : 'model'
       gizmoTargetId = partId ?? modelId
       gizmoStartTransform = readGroupTransform(attached)
+      if (partId) captureMountFollowers([partId])
     } else if (!dragging && gizmoTargetId) {
       const start = gizmoStartTransform
       const finishedId = gizmoTargetId
@@ -2730,6 +2892,7 @@ function setupControls() {
         const entry = partEntries.get(finishedId)
         if (entry && start) {
           entry.group.position.y = clampAboveFloor(entry.group.position.y)
+          updateMountFollowers()
           const finalTransform = readGroupTransform(entry.group)
           if (!transformsEqual(start, finalTransform)) {
             const shared = sharedHolesAfterMove([finishedId])
@@ -2740,6 +2903,7 @@ function setupControls() {
             }
           }
         }
+        mountFollowers = []
         emit('partTransformEnd')
       } else if (finishedKind === 'model') {
         const modelEntry = sceneModelEntries.get(finishedId)
@@ -2764,6 +2928,7 @@ function setupControls() {
     }
     attached.position.y = clampAboveFloor(attached.position.y)
     if (gizmoTargetKind === 'part') {
+      updateMountFollowers()
       emit('partTransformPreview', gizmoTargetId, readGroupTransform(attached))
     }
   })
@@ -2796,6 +2961,7 @@ function applyGroupDrag() {
     entry.group.position.y = clampAboveFloor(entry.group.position.y)
     entry.group.quaternion.copy(dq).multiply(item.quat)
   }
+  updateMountFollowers()
   const active = props.selectedPartId ? partEntries.get(props.selectedPartId) : undefined
   if (active && props.selectedPartId) {
     emit('partTransformPreview', props.selectedPartId, readGroupTransform(active.group))
@@ -2827,6 +2993,7 @@ function finishGroupDrag() {
       emit('partsTransformCommit', changed)
     }
   }
+  mountFollowers = []
   emit('partTransformEnd')
 }
 
@@ -3170,12 +3337,19 @@ function onCanvasPointerDown(event: PointerEvent) {
     }
   }
 
-  if (!props.locked && props.activeTool === 'move' && hitId) {
+  // A mounted board only slides off its host with Alt held (the app unmounts it then).
+  const hitMounted = hitId !== null && mountedIdSet().has(hitId)
+  if (
+    !props.locked &&
+    props.activeTool === 'move' &&
+    hitId &&
+    (!hitMounted || event.altKey || altHeld)
+  ) {
     const entry = partEntries.get(hitId)
     if (entry) {
       const surfaceHit = raycastSurface(ndc.x, ndc.y, hitId)
       const startTransform = readGroupTransform(entry.group)
-      const selected = selectionIds()
+      const selected = hitMounted ? [hitId] : movableIds(selectionIds())
       const groupItems =
         selected.length > 1 && selected.includes(hitId)
           ? selected.flatMap((id) => {
@@ -3194,6 +3368,7 @@ function onCanvasPointerDown(event: PointerEvent) {
         offsetX: surfaceHit ? entry.group.position.x - surfaceHit[0] : 0,
         offsetZ: surfaceHit ? entry.group.position.z - surfaceHit[2] : 0,
       }
+      captureMountFollowers(groupItems ? groupItems.map((i) => i.id) : [hitId])
       if (controls) controls.enabled = false
       if (transformControls) transformControls.enabled = false
       window.addEventListener('pointermove', onWindowSlideMove)
@@ -3301,6 +3476,7 @@ function onWindowSlideMove(event: PointerEvent) {
       item.startTransform.position[2] + snapped[2] - surfaceSlide.startTransform.position[2],
     )
   }
+  updateMountFollowers()
   emit('partTransformPreview', surfaceSlide.partId, readGroupTransform(entry.group))
 }
 
@@ -3342,6 +3518,8 @@ function onWindowSlideUp() {
     }
   }
   const seatIds = seatLift > 0 ? (slide.group ?? [{ id: slide.partId }]).map((i) => i.id) : []
+  updateMountFollowers()
+  mountFollowers = []
   if (!slide.moved) {
     if (slide.mode === 'replace') emit('selectPart', slide.partId)
     else emit('selectParts', [slide.partId], slide.mode)
@@ -3750,6 +3928,13 @@ watch(
 )
 
 watch(
+  () => props.mountTargets,
+  () => {
+    if (props.placing) updateGhostPose()
+  },
+)
+
+watch(
   () => props.placing,
   (spec) => {
     if (spec) setHoveredPart(null)
@@ -3965,6 +4150,7 @@ const { off } = onBeforeRender(() => {
 onBeforeUnmount(() => {
   flushCameraSave()
   off()
+  clearMountHighlight()
   bendHandleGeometry.dispose()
   bendHandleRingGeometry.dispose()
   bendHandleMaterial.dispose()

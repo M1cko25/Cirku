@@ -37,4 +37,23 @@ describe('viewportLiveState', () => {
     )
     expect(viewportLiveState(undefined, true)).toEqual({})
   })
+
+  it('lights one LED per relay of the 4-relay shield and the motor shield power LED', () => {
+    expect(
+      viewportLiveState(v({ kind: 'relay_bank', energized: [true, false, false, true] }), true),
+    ).toEqual({
+      relayState: { powered: true, energized: false, channels: [true, false, false, true] },
+    })
+    expect(
+      viewportLiveState(
+        v({
+          kind: 'motor_shield',
+          powered: true,
+          register: 0,
+          motors: ['coast', 'coast', 'coast', 'coast'],
+        }),
+        true,
+      ),
+    ).toEqual({ relayState: { powered: true, energized: false } })
+  })
 })

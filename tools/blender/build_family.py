@@ -21,7 +21,7 @@ import bpy  # noqa: E402
 from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact_switch, to_package, wire_end  # noqa: E402,E501
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
-from cirku_parts import dip, network  # noqa: E402
+from cirku_parts import dip, network, shields  # noqa: E402
 from cirku_parts.boards import devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
@@ -132,6 +132,12 @@ REGISTRY = {
     "ic_74hc32": (dip.build, dict(tex_dir=TEX)),
     "ic_74hc86": (dip.build, dict(tex_dir=TEX)),
     "ic_74hc595": (dip.build, dict(tex_dir=TEX)),
+    # phase 9: Arduino shields (9.11)
+    "shield_sensor_v5": (shields.build_sensor_shield, dict(tex_dir=TEX)),
+    "shield_proto": (shields.build_proto_shield, dict(tex_dir=TEX)),
+    "shield_lcd_keypad": (shields.build_lcd_keypad_shield, dict(tex_dir=TEX)),
+    "shield_motor_l293d": (shields.build_motor_shield, dict(tex_dir=TEX)),
+    "shield_relay_4ch": (shields.build_relay_shield, dict(tex_dir=TEX)),
 }
 
 
@@ -151,6 +157,10 @@ def write_part_json(path, part_id, meta):
         data.setdefault("description", meta["description"])
     if meta.get("info"):
         data["info"] = meta["info"]  # generated together with the pin table
+    if meta.get("mount"):
+        data["mount"] = meta["mount"]  # generated together with the pin table (expansion boards)
+    if meta.get("connectivity"):
+        data["connectivity"] = meta["connectivity"]
     data["pins"] = meta["pins"]  # generated: pin ids must match the model
     data["model"] = "model.glb"
     data["thumbnail"] = "thumbnail.png"

@@ -1,4 +1,9 @@
-import { BOARD_SOCKETS, SOCKET_HEADER_TOP_Y } from './socketHeaders'
+import {
+  BOARD_SOCKETS,
+  PROTO_SHIELD_BREADBOARD_CENTER,
+  PROTO_SHIELD_ID,
+  SOCKET_HEADER_TOP_Y,
+} from './socketHeaders'
 
 export type Vec3Tuple = [number, number, number]
 export type QuatTuple = [number, number, number, number]
@@ -149,13 +154,20 @@ function buildSocketGrid(partId: string): BreadboardGridSpec {
   const sockets = BOARD_SOCKETS[partId] ?? []
   const halfWidth = Math.max(...sockets.map((s) => Math.abs(s.x))) + BREADBOARD_PITCH_M
   const halfDepth = Math.max(...sockets.map((s) => Math.abs(s.z))) + BREADBOARD_PITCH_M
-  return {
-    partId,
-    holeTopY: SOCKET_HEADER_TOP_Y,
-    halfWidth,
-    halfDepth,
-    holes: sockets.map((s) => ({ holeId: s.holeId, x: s.x, y: SOCKET_HEADER_TOP_Y, z: s.z })),
+  const holes: BreadboardHole[] = sockets.map((s) => ({
+    holeId: s.holeId,
+    x: s.x,
+    y: SOCKET_HEADER_TOP_Y,
+    z: s.z,
+  }))
+  if (partId === PROTO_SHIELD_ID) {
+    // The mini breadboard is 8.5 mm tall on the 1.6 mm shield, so its holes are as high as the sockets.
+    const [cx, cz] = PROTO_SHIELD_BREADBOARD_CENTER
+    for (const h of buildBreadboardGrid('mini', 17, 0, 0, 0).holes) {
+      holes.push({ holeId: h.holeId, x: roundM(h.x + cx), y: SOCKET_HEADER_TOP_Y, z: roundM(h.z + cz) })
+    }
   }
+  return { partId, holeTopY: SOCKET_HEADER_TOP_Y, halfWidth, halfDepth, holes }
 }
 
 /**
@@ -231,16 +243,16 @@ export const KNOWN_THROUGH_HOLE_PINS: Readonly<Record<string, readonly LocalPinO
     { pinId: '2', x: 0.00508, y: -0.006, z: 0 },
   ],
   button_6x6: [
-    { pinId: '1', x: -0.00381, y: -0.006, z: -0.00254 },
-    { pinId: '2', x: 0.00381, y: -0.006, z: -0.00254 },
-    { pinId: '3', x: -0.00381, y: -0.006, z: 0.00254 },
-    { pinId: '4', x: 0.00381, y: -0.006, z: 0.00254 },
+    { pinId: '1', x: -0.00381, y: -0.006, z: -0.00381 },
+    { pinId: '2', x: 0.00381, y: -0.006, z: -0.00381 },
+    { pinId: '3', x: -0.00381, y: -0.006, z: 0.00381 },
+    { pinId: '4', x: 0.00381, y: -0.006, z: 0.00381 },
   ],
   button_12x12: [
-    { pinId: '1', x: -0.00381, y: -0.006, z: -0.00254 },
-    { pinId: '2', x: 0.00381, y: -0.006, z: -0.00254 },
-    { pinId: '3', x: -0.00381, y: -0.006, z: 0.00254 },
-    { pinId: '4', x: 0.00381, y: -0.006, z: 0.00254 },
+    { pinId: '1', x: -0.00381, y: -0.006, z: -0.00381 },
+    { pinId: '2', x: 0.00381, y: -0.006, z: -0.00381 },
+    { pinId: '3', x: -0.00381, y: -0.006, z: 0.00381 },
+    { pinId: '4', x: 0.00381, y: -0.006, z: 0.00381 },
   ],
   pot_rotary_10k: [
     { pinId: '1', x: -0.00254, y: -0.006, z: 0.0021 },
@@ -583,7 +595,11 @@ export function explainBreadboardSnap(
       }
     }
     const host = options.breadboards.find((b) => b.id === match.breadboardId)
-    if (host && isSocketHostPartId(host.partId)) {
+    if (
+      host &&
+      isSocketHostPartId(host.partId) &&
+      !match.contacts.some((c) => /^[a-j]\d+$/.test(c.holeId))
+    ) {
       const sockets = match.contacts.map((c) => c.holeId)
       return {
         state: 'ok',

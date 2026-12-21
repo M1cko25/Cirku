@@ -267,6 +267,7 @@ export class AvrPartRuntimeBridge {
         world: this.#world,
         rng: entry.rng,
         irSignal: user?.irSignal ?? null,
+        pressedKeys: user?.pressedKeypadKeys?.[entry.part.id],
       })
 
       entry.lastVisual = out.visual

@@ -167,3 +167,21 @@ describe('editor store selection set (Viewport Tools v1)', () => {
     expect(editor.selectedPartIds).toEqual([])
   })
 })
+
+describe('editor store placing over a host (Phase 9 UI v1, section B)', () => {
+  beforeEach(() => {
+    localStorage.removeItem(LAYOUT_STORAGE_KEY)
+    setActivePinia(createPinia())
+  })
+
+  it('keeps what the ghost is over until placing ends', () => {
+    const editor = useEditorStore()
+    editor.startPlacing('shield_proto', 10, 10)
+    editor.setPlacingMount({ hostId: 'u1', state: 'fits', header: 'arduino_r3' })
+    expect(editor.placingMount?.hostId).toBe('u1')
+    editor.setPlacingMount({ hostId: 'p1', state: 'wrong', tip: 'This shield fits Uno and Mega' })
+    expect(editor.placingMount?.state).toBe('wrong')
+    editor.cancelPlacing()
+    expect(editor.placingMount).toBeNull()
+  })
+})

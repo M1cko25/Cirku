@@ -66,6 +66,8 @@ export interface ViewportBoardLedState {
 export interface ViewportRelayVisualState {
   powered: boolean
   energized: boolean
+  /** A relay bank (4-relay shield): one entry per channel, K1 first; lights `light_k1`..`light_k4`. */
+  channels?: readonly boolean[]
 }
 
 export interface ViewportOledVisualState {
@@ -215,6 +217,37 @@ export interface ViewportPartItem {
   rotation: [number, number, number, number]
   scale: number
   visible: boolean
+}
+
+/**
+ * A part a board being placed could mount on (9.17). `fits`: the ghost snaps onto the header at
+ * `pose` and the host outline glows orange; the other states glow red, show `tip` and place the
+ * board beside the host (`besidePosition`, `besideYawRad`).
+ */
+export interface ViewportMountTarget {
+  hostId: string
+  state: 'fits' | 'wrong' | 'blocked' | 'taken'
+  /** Header the board plugs into (set when `state` is `fits`). */
+  header?: string
+  tip?: string
+  /** World pose of the mounted board (same orientation and scale as the host). */
+  pose: { position: Vec3; rotation: [number, number, number, number]; scale: number }
+  besidePosition: Vec3
+  besideYawRad: number
+}
+
+/** What the placing ghost is over: a header it fits, or a host it does not fit. */
+export interface ViewportMountHit {
+  hostId: string
+  state: ViewportMountTarget['state']
+  header?: string
+  tip?: string
+}
+
+/** A board mounted on a host: it follows the host while the host is dragged. */
+export interface ViewportMountLink {
+  id: string
+  hostId: string
 }
 
 export interface ViewportPlacingSpec {

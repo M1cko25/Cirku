@@ -36,8 +36,18 @@ export function buildDeleteSteps(ids: readonly string[]): BatchStep[] {
   return ids.map((id) => ({ name: 'remove_part', input: { id } }))
 }
 
-export function buildMoveSteps(changes: readonly TransformChange[]): BatchStep[] {
-  return changes.map((c) => ({ name: 'move_part', input: { id: c.id, transform: c.transform } }))
+/**
+ * One `move_part` per change. A mounted board is skipped when `parts` is given: `move_part`
+ * refuses it, and its host carries it (ADR-091), so a group move only moves the hosts.
+ */
+export function buildMoveSteps(
+  changes: readonly TransformChange[],
+  parts?: readonly Pick<PartInstance, 'id' | 'mount'>[],
+): BatchStep[] {
+  const mounted = new Set((parts ?? []).filter((p) => p.mount).map((p) => p.id))
+  return changes
+    .filter((c) => !mounted.has(c.id))
+    .map((c) => ({ name: 'move_part', input: { id: c.id, transform: c.transform } }))
 }
 
 export interface CopyPlan {
@@ -87,10 +97,13 @@ export function buildCopySteps(
         input: { sourceId: part.id, newId: id, name, transform },
       })
     } else {
+      // A pasted copy is never mounted (it is not at the host's header).
+      const unmounted = structuredClone(part)
+      delete unmounted.mount
       steps.push({
         name: 'restore_part',
         input: {
-          part: { ...structuredClone(part), id, name, transform },
+          part: { ...unmounted, id, name, transform },
           index: existingParts.length + i,
           wires: [],
           device: null,

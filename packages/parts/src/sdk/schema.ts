@@ -15,6 +15,7 @@ export const PART_CATEGORIES = [
   'power',
   'prototyping',
   'sensors',
+  'shields',
 ] as const
 
 export const PART_FIDELITIES = [
@@ -156,6 +157,17 @@ export const partInfoSchema = z.object({
   notes: z.array(z.string()).optional(),
 })
 
+/** How an expansion board mounts on a host (9.10, ADR-091); see `PartMountSpec`. */
+export const partMountSpecSchema = z.object({
+  header: z.string().min(1),
+  voltage: z.number().positive().optional(),
+  headerPins: z.array(z.string().min(1)).min(1),
+  pinMap: z.record(z.string(), z.string()).optional(),
+  passThrough: z.boolean().optional(),
+  uses: z.record(z.string(), z.string()).optional(),
+  shares: z.array(z.string().min(1)).optional(),
+})
+
 /** Formal Part SDK v1 Zod schema for `part.json` manifests. */
 export const partManifestSchema = z
   .object({
@@ -170,6 +182,7 @@ export const partManifestSchema = z
     info: partInfoSchema.optional(),
     properties: z.record(z.string(), z.unknown()).optional(),
     connectivity: partConnectivitySchema.optional(),
+    mount: partMountSpecSchema.optional(),
     pins: z.array(partPinSchema),
     model: partModelFieldSchema.optional(),
     thumbnail: z.string().min(1).nullable().optional(),
@@ -192,10 +205,28 @@ export const partManifestSchema = z
       seenPins.add(pin.id)
     }
 
+    if (manifest.mount) {
+      for (const pinId of [
+        ...manifest.mount.headerPins,
+        ...Object.keys(manifest.mount.pinMap ?? {}),
+        ...Object.keys(manifest.mount.uses ?? {}),
+        ...(manifest.mount.shares ?? []),
+      ]) {
+        if (!seenPins.has(pinId)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['mount'],
+            message: `Mount references unknown pin "${pinId}" in part "${manifest.id}"`,
+          })
+        }
+      }
+    }
+
     if (manifest.connectivity?.kind === 'breadboard') {
       for (let i = 0; i < manifest.pins.length; i++) {
         const pin = manifest.pins[i]!
-        if (resolveBreadboardHoleNet(manifest.connectivity, pin.id) === null) {
+        const isHeaderPin = manifest.mount?.headerPins.includes(pin.id) === true
+        if (!isHeaderPin && resolveBreadboardHoleNet(manifest.connectivity, pin.id) === null) {
           ctx.addIssue({
             code: 'custom',
             path: ['pins', i, 'id'],
