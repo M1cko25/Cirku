@@ -524,7 +524,8 @@
       "id": "I2C_GND",
       "label": "GND",
       "type": "passive",
-      "voltage": 5
+      "voltage": 0,
+      "direction": "ground"
     },
     {
       "id": "I2C_VCC",
@@ -548,7 +549,8 @@
       "id": "SER_GND",
       "label": "GND",
       "type": "passive",
-      "voltage": 5
+      "voltage": 0,
+      "direction": "ground"
     },
     {
       "id": "SER_VCC",

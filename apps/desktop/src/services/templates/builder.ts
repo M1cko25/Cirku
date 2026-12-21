@@ -5,6 +5,8 @@ import {
   type ProjectDocument,
   type Wire,
 } from '@cirku/project-format'
+import { partCatalog } from '@cirku/parts'
+import { findMountOffer, mountedTransform } from '@cirku/parts/mounting'
 import type { TemplateBuildOptions } from '@/types/templates'
 
 /** Small helper the templates use to lay out parts and wires by id (positions in metres). */
@@ -38,6 +40,57 @@ export class TemplateBuilder {
       },
       properties,
       pinLabels: {},
+    } satisfies PartInstance)
+    return this
+  }
+
+  /**
+   * An expansion board seated on a host header (a shield on the Uno, a DevKit in its base, a HAT on
+   * the Pi): same orientation as the host, origin on the header, and `mount` saved in the project
+   * (ADR-091). The host must already be added.
+   */
+  mounted(
+    id: string,
+    partId: string,
+    name: string,
+    hostId: string,
+    header: string,
+    properties: Record<string, unknown> = {},
+  ): this {
+    const host = this.doc.parts.find((p) => p.id === hostId)
+    if (!host) throw new Error(`template: host "${hostId}" is not placed yet`)
+    const offer = findMountOffer(host.partId, header, partCatalog)
+    if (!offer) throw new Error(`template: "${host.partId}" has no "${header}" header`)
+    this.doc.parts.push({
+      id,
+      partId,
+      name,
+      transform: { ...IDENTITY_TRANSFORM, ...mountedTransform(host, offer) },
+      properties,
+      pinLabels: {},
+      mount: { hostId, header },
+    } satisfies PartInstance)
+    return this
+  }
+
+  /** A part with a full rotation (quaternion x, y, z, w), e.g. a camera board stood on its edge. */
+  tilted(
+    id: string,
+    partId: string,
+    name: string,
+    position: [number, number, number],
+    rotation: [number, number, number, number],
+    properties: Record<string, unknown> = {},
+    mount?: PartInstance['mount'],
+  ): this {
+    this.doc.parts.push({
+      id,
+      partId,
+      name,
+      transform: { ...IDENTITY_TRANSFORM, position, rotation },
+      properties,
+      pinLabels: {},
+      ...(mount ? { mount } : {}),
     } satisfies PartInstance)
     return this
   }
@@ -99,3 +152,6 @@ export const WIRE = {
   data: '#3b82f6',
   serial: '#f59e0b',
 } as const
+
+/** Quarter turn about X: a board lying flat now faces +Z (the lens of a camera board looks into the room). */
+export const STAND_UP: [number, number, number, number] = [Math.SQRT1_2, 0, 0, Math.SQRT1_2]

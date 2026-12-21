@@ -77,14 +77,15 @@ async function start(cfg: SimSessionConfig) {
 }
 
 describe('project templates (step 7.1)', () => {
-  it('has the four templates, each a valid project with firmware, an environment and a dashboard', () => {
-    expect(projectTemplates.map((t) => t.meta.id)).toEqual([
+  it('has the Phase 7 templates first, each a valid project with firmware, an environment and a dashboard', () => {
+    expect(projectTemplates.slice(0, 4).map((t) => t.meta.id)).toEqual([
       'smart-room',
       'greenhouse',
       'parking-sensor',
       'plant-monitor',
     ])
-    for (const t of projectTemplates) {
+    // The nine Phase 9 templates (9.16) are checked in templates.phase9.test.ts: some have no dashboard.
+    for (const t of projectTemplates.slice(0, 4)) {
       const doc = t.build({ id: `tpl-${t.meta.id}`, now: '2026-12-19T00:00:00.000Z' })
       expect(parseProject(serializeProject(doc)).ok, t.meta.id).toBe(true)
       expect(doc.devices.length, t.meta.id).toBeGreaterThan(0)

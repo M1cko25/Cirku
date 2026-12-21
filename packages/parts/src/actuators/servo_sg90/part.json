@@ -26,7 +26,8 @@
       "id": "SIG",
       "label": "SIG (orange)",
       "type": "digital",
-      "voltage": 5
+      "voltage": 5,
+      "direction": "input"
     }
   ],
   "model": "model.glb",

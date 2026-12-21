@@ -342,7 +342,8 @@
       "id": "EXT_PWR_GND",
       "label": "EXT PWR GND",
       "type": "terminal",
-      "voltage": 12
+      "voltage": 0,
+      "direction": "ground"
     },
     {
       "id": "SER1_GND",
