@@ -3649,7 +3649,7 @@
   {
     "name": "run_test_suite",
     "title": "run test suite",
-    "description": "Evaluate a list of assertions against the current simulation state and keep the report (get_test_report). Typical use: start, wait until the sketch has run for a while, then run the suite. Does not stop the run.",
+    "description": "Evaluate a list of assertions against the current simulation state and keep the report (get_test_report). Typical use: start, wait until the sketch has run for a while, then run the suite. Does not stop the run. The report says `deterministic: false` (and lists `nondeterministicSources`) when a camera uses a webcam or a video / image file: such a run does not repeat.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

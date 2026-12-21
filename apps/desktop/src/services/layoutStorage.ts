@@ -35,6 +35,7 @@ function isBottomTab(value: unknown): value is BottomTab {
   return (
     value === 'code' ||
     value === 'serial' ||
+    value === 'camera' ||
     value === 'plotter' ||
     value === 'network' ||
     value === 'terminal' ||

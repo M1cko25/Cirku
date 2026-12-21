@@ -1,0 +1,72 @@
+{
+  "id": "picam_v2",
+  "name": "Pi Camera Module 2 (8 MP)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "picture_source": "scene",
+    "sensor": "imx219",
+    "fov_deg": 62.2,
+    "resolution": "1920x1080",
+    "camera_mode": "1920x1080"
+  },
+  "description": "Raspberry Pi camera module on a ribbon.",
+  "info": {
+    "function": "Raspberry Pi camera on a 15-way flat ribbon to the Pi 4 / Pi 5 camera (CSI) connector. 8 MP IMX219 sensor, fixed focus, 62.2 degree horizontal field of view.",
+    "package": "25 x 24 mm board, 150 mm ribbon (15-way, 1 mm pitch)",
+    "notes": [
+      "Mount it on the Pi (the ribbon, header pi_csi): it keeps its own place and does not sit on the Pi; the ribbon end is at the Pi's camera connector. Power comes from the Pi.",
+      "The lens looks along the board's top (+Y in the 3D view). Aim it by rotating the part; `fov_deg` is the horizontal field of view.",
+      "picamera2 modes: 640x480 @90, 1640x1232 @40, 1920x1080 @30, 3280x2464 @15.",
+      "The picamera2 / OpenCV side runs in the Pi layer (Pyodide); this part gives the lens, the field of view and the picture size."
+    ]
+  },
+  "mount": {
+    "header": "pi_csi",
+    "voltage": 3.3,
+    "headerPins": [
+      "3V3_1",
+      "GND_1"
+    ],
+    "ribbon": true
+  },
+  "camera": {
+    "sensor": "imx219",
+    "lens": {
+      "position": [
+        0.002,
+        0.0067,
+        0.0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        -1
+      ]
+    }
+  },
+  "pins": [
+    {
+      "id": "3V3_1",
+      "label": "3V3",
+      "type": "passive",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

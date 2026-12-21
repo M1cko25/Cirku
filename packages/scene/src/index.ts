@@ -29,6 +29,8 @@ export {
   type ViewportPlacingSpec,
   type ViewportMountHit,
   type ViewportMountLink,
+  type ViewportCameraItem,
+  type ViewportCameraRequest3D,
   type ViewportMountTarget,
   type ViewportRelayVisualState,
   type ViewportProjectedBadge,
@@ -271,3 +273,11 @@ export {
   type ScreenRect,
   type SelectMode,
 } from './selectionMath'
+export { lensWorldPose, verticalFovDeg, viewConeSegments, type LensPose } from './cameraPose'
+export {
+  CameraFramePump,
+  CameraSceneRenderer,
+  type CameraFrameRenderer,
+  type CameraPumpEntry,
+  type RenderedCameraFrame,
+} from './cameraRenderer'

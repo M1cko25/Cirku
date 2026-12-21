@@ -2,7 +2,8 @@ import type { CameraPreset, PinRef, Transform } from '@cirku/project-format'
 import type { Vec3, ViewportPinPick } from '@cirku/scene'
 
 export type LeftTab = 'parts' | 'scene' | 'world' | 'network'
-export type BottomTab = 'code' | 'serial' | 'plotter' | 'network' | 'terminal' | 'problems'
+export type BottomTab =
+  'code' | 'serial' | 'camera' | 'plotter' | 'network' | 'terminal' | 'problems'
 /** Tabs of the Settings dialog (File → Settings…, Ctrl+,). */
 export type SettingsSection = 'compilers' | 'ai' | 'graphics' | 'privacy' | 'account' | 'hardware'
 export type ViewportTool = 'hand' | 'select' | 'move' | 'rotate' | 'wire'

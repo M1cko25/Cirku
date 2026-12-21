@@ -170,6 +170,16 @@ export const partMountSpecSchema = z.object({
   ribbon: z.boolean().optional(),
 })
 
+/** Camera module: the sensor id (see `CAMERA_SENSORS`) and the lens pose on the part (9.1, ADR-095). */
+export const partCameraSpecSchema = z.object({
+  sensor: z.string().min(1),
+  lens: z.object({
+    position: finiteVec3Schema,
+    direction: finiteVec3Schema,
+    up: finiteVec3Schema.optional(),
+  }),
+})
+
 /** Formal Part SDK v1 Zod schema for `part.json` manifests. */
 export const partManifestSchema = z
   .object({
@@ -185,6 +195,7 @@ export const partManifestSchema = z
     properties: z.record(z.string(), z.unknown()).optional(),
     connectivity: partConnectivitySchema.optional(),
     mount: partMountSpecSchema.optional(),
+    camera: partCameraSpecSchema.optional(),
     pins: z.array(partPinSchema),
     model: partModelFieldSchema.optional(),
     thumbnail: z.string().min(1).nullable().optional(),

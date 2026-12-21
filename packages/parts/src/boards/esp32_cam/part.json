@@ -1,0 +1,164 @@
+{
+  "id": "esp32_cam",
+  "name": "ESP32-CAM (OV2640)",
+  "category": "boards",
+  "fidelity": "behavioural",
+  "properties": {
+    "mcu": "esp32-hal",
+    "family": "esp32-cam",
+    "logic_v": 3.3,
+    "flash_mb": 4,
+    "wifi": true,
+    "bluetooth": true,
+    "builtin_led": "D4",
+    "picture_source": "scene",
+    "sensor": "ov2640",
+    "fov_deg": 55,
+    "resolution": "VGA"
+  },
+  "description": "AI-Thinker style ESP32 camera board with an OV2640 sensor.",
+  "info": {
+    "function": "ESP32-CAM: an ESP32 with Wi-Fi, an OV2640 2 MP camera, a microSD slot and a white flash LED on a 40.5 x 27 mm board. It has no USB: plug it into the ESP32-CAM-MB base (or wire a USB-serial adapter) to upload and open Serial.",
+    "package": "ESP32-CAM (AI-Thinker style), 2 x 8 pin 2.54 mm headers",
+    "notes": [
+      "Camera pins are fixed on the board (GPIO0 XCLK, 5/18/19/21/35/34/39/36 data, 22 PCLK, 23 HREF, 25 VSYNC, 26/27 SCCB, 32 power-down): esp_camera_init needs exactly the AI-Thinker pin map, any other map reports error 0x105 (sensor not found). Those GPIOs are taken: only 2, 4, 12, 13, 14, 15 and 16 are free for your wiring (4 is the flash LED, 12-15 and 2 are the SD card).",
+      "Mount it on the ESP32-CAM-MB base: 5V, GND_1, IO0, U0R and U0T join the base pins; power comes from the base's USB, and the base's USB serial gives upload and Serial Monitor.",
+      "The sensor looks along the board's top (+Y in the 3D view). Rotate the board to aim it. `fov_deg` is the horizontal field of view; the picture size comes from the firmware (framesize, QQVGA to UXGA 1600 x 1200).",
+      "Sketches use esp_camera.h (esp_camera_init, esp_camera_fb_get, esp_camera_fb_return, sensor_t set_framesize / set_quality / set_vflip), WebServer / WiFiServer for the MJPEG stream and SD_MMC for photos: see examples/esp32-cam-stream."
+    ]
+  },
+  "mount": {
+    "header": "esp32cam_mb",
+    "voltage": 3.3,
+    "headerPins": [
+      "5V",
+      "GND_1",
+      "IO0",
+      "U0R",
+      "U0T"
+    ],
+    "hostPowered": true
+  },
+  "camera": {
+    "sensor": "ov2640",
+    "lens": {
+      "position": [
+        0.01575,
+        0.0094,
+        0.0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        -1
+      ]
+    }
+  },
+  "pins": [
+    {
+      "id": "IO4",
+      "label": "IO4",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "IO2",
+      "label": "IO2",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "IO14",
+      "label": "IO14",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "IO15",
+      "label": "IO15",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "IO13",
+      "label": "IO13",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "IO12",
+      "label": "IO12",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "5V",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND_2",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "U0T",
+      "label": "U0T",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "U0R",
+      "label": "U0R",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "passive",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_3",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "IO0",
+      "label": "IO0",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "IO16",
+      "label": "IO16",
+      "type": "digital",
+      "voltage": 3.3
+    },
+    {
+      "id": "3V3",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

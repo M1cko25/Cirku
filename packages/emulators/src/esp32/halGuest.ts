@@ -1,3 +1,4 @@
+import { base64ToBytes, bytesToBase64 } from '../guest/base64'
 import { GuestChannelClient, type GuestMessage } from '../guest/channel'
 import type { GuestInit } from '../guest/GuestEmulator'
 
@@ -19,6 +20,23 @@ import type { GuestInit } from '../guest/GuestEmulator'
  */
 const CLOCK_READ_NS = 1000
 const LOOP_ROUND_NS = 10_000
+
+/** `cirku_cam_set` parameter ids (cirku_host.h). */
+const CAM_PARAMS = [
+  'none',
+  'framesize',
+  'quality',
+  'vflip',
+  'hmirror',
+  'special_effect',
+  'brightness',
+  'contrast',
+  'saturation',
+  'other',
+]
+
+/** A write to a socket goes out in pieces this big (a JPEG frame is far over one message). */
+const TCP_WRITE_CHUNK = 64 * 1024
 
 const WL = { idle: 0, no_ap: 1, connected: 3, wrong_password: 4, connection_lost: 5 } as const
 
@@ -137,6 +155,9 @@ export async function runHalGuest(init: GuestInit): Promise<void> {
     s.buf.push(...((r.data as number[] | undefined) ?? []))
     if (r.closed) s.closed = true
   }
+
+  let camFrame: Uint8Array = new Uint8Array(0)
+  const sdSizes = new Map<number, number>()
 
   const cirku = {
     pin_mode(pin: number, mode: number) {
@@ -389,8 +410,139 @@ export async function runHalGuest(init: GuestInit): Promise<void> {
       return r.h
     },
     tcp_write(h: number, ptr: number, len: number): number {
-      const r = call({ op: 'tcp_send', h, data: bytes(ptr, len) })
-      return r.ok ? len : -1
+      let sent = 0
+      while (sent < len) {
+        const n = Math.min(TCP_WRITE_CHUNK, len - sent)
+        const r = call({
+          op: 'tcp_send',
+          h,
+          dataB64: bytesToBase64(mem().slice(ptr + sent, ptr + sent + n)),
+        })
+        if (!r.ok) return sent > 0 ? sent : -1
+        sent += n
+      }
+      return len
+    },
+    tcp_listen(port: number): number {
+      return Number(call({ op: 'tcp_listen', port }).h ?? -1)
+    },
+    tcp_accept(h: number): number {
+      const conn = Number(call({ op: 'tcp_accept', h }).h ?? -1)
+      if (conn >= 0) tcp.set(conn, { buf: [], closed: false })
+      return conn
+    },
+    tcp_unlisten(h: number) {
+      call({ op: 'tcp_unlisten', h })
+    },
+    cam_init(framesize: number, quality: number, pixformat: number, pinsOk: number): number {
+      return Number(
+        call({ op: 'cam_init', framesize, quality, pixformat, pinsOk: pinsOk !== 0 }).err ?? 0x105,
+      )
+    },
+    cam_deinit() {
+      call({ op: 'cam_deinit' })
+    },
+    cam_set(param: number, value: number): number {
+      return Number(call({ op: 'cam_set', param: CAM_PARAMS[param] ?? 'other', value }).err ?? -1)
+    },
+    // Waits for the next frame; copies its info to `infoPtr` (width, height, format, index) and
+    // keeps the bytes for `cam_copy`. Returns the length, 0 = no picture, -1 = not initialised.
+    cam_capture(infoPtr: number): number {
+      const r = call({ op: 'cam_capture' })
+      const len = Number(r.len ?? -1)
+      camFrame = len > 0 && typeof r.b64 === 'string' ? base64ToBytes(r.b64) : new Uint8Array(0)
+      if (len > 0) {
+        const dv = view()
+        dv.setInt32(infoPtr, Number(r.width ?? 0), true)
+        dv.setInt32(infoPtr + 4, Number(r.height ?? 0), true)
+        dv.setInt32(infoPtr + 8, Number(r.format ?? 4), true)
+        dv.setInt32(infoPtr + 12, Number(r.index ?? 0), true)
+      }
+      return len
+    },
+    cam_copy(ptr: number, cap: number): number {
+      const n = Math.min(cap, camFrame.length)
+      if (n > 0) mem().set(camFrame.subarray(0, n), ptr)
+      return n
+    },
+    sd_begin(): number {
+      return call({ op: 'sd_begin' }).ok ? 1 : 0
+    },
+    sd_end() {
+      call({ op: 'sd_end' })
+    },
+    sd_total(): bigint {
+      return BigInt(Number(call({ op: 'sd_info' }).total ?? 0))
+    },
+    sd_used(): bigint {
+      return BigInt(Number(call({ op: 'sd_info' }).used ?? 0))
+    },
+    sd_exists(pathPtr: number): number {
+      return call({ op: 'sd_exists', path: cstr(pathPtr) }).ok ? 1 : 0
+    },
+    sd_remove(pathPtr: number): number {
+      return call({ op: 'sd_remove', path: cstr(pathPtr) }).ok ? 1 : 0
+    },
+    sd_mkdir(pathPtr: number): number {
+      return call({ op: 'sd_mkdir', path: cstr(pathPtr) }).ok ? 1 : 0
+    },
+    sd_rmdir(pathPtr: number): number {
+      return call({ op: 'sd_rmdir', path: cstr(pathPtr) }).ok ? 1 : 0
+    },
+    // mode: 0 read, 1 write (truncate), 2 append. Returns a handle, -1 on failure, -2 for a folder.
+    sd_open(pathPtr: number, mode: number): number {
+      const r = call({ op: 'sd_open', path: cstr(pathPtr), mode: ['r', 'w', 'a'][mode] ?? 'r' })
+      const h = Number(r.h ?? -1)
+      if (h >= 0) sdSizes.set(h, Number(r.size ?? 0))
+      return r.dir === true ? -2 : h
+    },
+    sd_size(h: number): number {
+      return sdSizes.get(h) ?? 0
+    },
+    sd_read(h: number, ptr: number, cap: number): number {
+      const r = call({ op: 'sd_read', h, max: cap })
+      const n = Number(r.len ?? -1)
+      if (n > 0 && typeof r.b64 === 'string') mem().set(base64ToBytes(r.b64).subarray(0, cap), ptr)
+      return n
+    },
+    sd_write(h: number, ptr: number, len: number): number {
+      let done = 0
+      while (done < len) {
+        const n = Math.min(TCP_WRITE_CHUNK, len - done)
+        const r = call({
+          op: 'sd_write',
+          h,
+          b64: bytesToBase64(mem().slice(ptr + done, ptr + done + n)),
+        })
+        if (Number(r.len ?? 0) !== n) break
+        done += n
+      }
+      return done
+    },
+    sd_seek(h: number, pos: number): number {
+      return call({ op: 'sd_seek', h, pos }).ok ? 1 : 0
+    },
+    sd_flush(h: number) {
+      call({ op: 'sd_flush', h })
+    },
+    sd_close(h: number) {
+      sdSizes.delete(h)
+      call({ op: 'sd_close', h })
+    },
+    sd_list(pathPtr: number): number {
+      return Number(call({ op: 'sd_list', path: cstr(pathPtr) }).h ?? -1)
+    },
+    // Next entry of a folder: copies its name; info = [is_directory, size]. 1 = got one, 0 = done.
+    sd_next(h: number, namePtr: number, cap: number, infoPtr: number): number {
+      const entry = call({ op: 'sd_next', h }).entry
+      if (typeof entry !== 'string') return 0
+      const [kind, size, ...rest] = entry.split(':')
+      const name = encoder.encode(rest.join(':'))
+      const n = put(namePtr, name, Math.max(0, cap - 1))
+      mem()[namePtr + n] = 0
+      view().setInt32(infoPtr, kind === 'd' ? 1 : 0, true)
+      view().setInt32(infoPtr + 4, Number(size), true)
+      return 1
     },
     tcp_available(h: number): number {
       const s = tcp.get(h)

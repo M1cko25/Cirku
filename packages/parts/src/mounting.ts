@@ -56,6 +56,8 @@ export const MOUNT_HEADERS: Readonly<Record<string, MountHeaderInfo>> = {
   esp32_devkit_38: { boardLabel: 'ESP32 DevKit (38-pin)', fits: 'the ESP32 expansion base', voltage: 3.3 },
   nodemcu_30: { boardLabel: 'ESP8266 NodeMCU', fits: 'the NodeMCU base board', voltage: 3.3 },
   esp32cam_mb: { boardLabel: 'ESP32-CAM', fits: 'the ESP32-CAM-MB USB base', voltage: 3.3 },
+  // The Pi's camera (CSI) connector: a Pi Camera Module on its ribbon (9.1, ADR-095).
+  pi_csi: { boardLabel: 'Pi camera', fits: 'the Pi 4 and Pi 5', voltage: 3.3 },
 }
 
 export interface MountOffer {
@@ -76,6 +78,9 @@ const BASE_SOCKET_ORIGIN: Vec3Tuple = [0, SOCKET_HEADER_TOP_Y, 0]
  */
 const PI_HAT_ORIGIN: Vec3Tuple = [-0.01, 0.0151, 0]
 
+/** Where the Pi's camera (CSI) connector is, in the Pi's local coordinates (metres). */
+const PI_CSI_ORIGIN: Vec3Tuple = [0.0145, 0.0115, -0.0145]
+
 /** Hosts that always offer headers (not stackable boards: those come from their manifest). */
 export const BUILTIN_MOUNT_OFFERS: Readonly<Record<string, readonly MountOffer[]>> = {
   uno: [{ header: 'arduino_r3', origin: [0, SOCKET_HEADER_TOP_Y, 0], voltage: 5 }],
@@ -87,8 +92,15 @@ export const BUILTIN_MOUNT_OFFERS: Readonly<Record<string, readonly MountOffer[]
   base_nodemcu: [{ header: 'nodemcu_30', origin: BASE_SOCKET_ORIGIN, voltage: 3.3 }],
   base_esp32cam_mb: [{ header: 'esp32cam_mb', origin: BASE_SOCKET_ORIGIN, voltage: 3.3 }],
   // Pi HATs (9.14, ADR-094)
-  pi4b: [{ header: 'pi_40pin', origin: PI_HAT_ORIGIN, voltage: 3.3 }],
-  pi5: [{ header: 'pi_40pin', origin: PI_HAT_ORIGIN, voltage: 3.3 }],
+  // The camera connector sits between the HDMI and audio ports; the camera ribbon is not rigid (ADR-095).
+  pi4b: [
+    { header: 'pi_40pin', origin: PI_HAT_ORIGIN, voltage: 3.3 },
+    { header: 'pi_csi', origin: PI_CSI_ORIGIN, voltage: 3.3 },
+  ],
+  pi5: [
+    { header: 'pi_40pin', origin: PI_HAT_ORIGIN, voltage: 3.3 },
+    { header: 'pi_csi', origin: PI_CSI_ORIGIN, voltage: 3.3 },
+  ],
 }
 
 /** Pins every board shares (power and reference): never a conflict. */

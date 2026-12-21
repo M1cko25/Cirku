@@ -1,7 +1,9 @@
 import type { I2cTransaction } from '@cirku/parts/sdk'
-import type { NetworkModel, PinDriverMode, SimEvent } from '@cirku/sim-core'
+import type { NetworkModel, PinDriverMode, SimEvent, VirtualSdCard } from '@cirku/sim-core'
 import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
 import { createGuestChannelBuffer, GuestChannelHost, type GuestMessage } from './channel'
+import { ESP_ERR_NOT_FOUND, GuestCamera, GuestSd, type GuestCameraBinding } from './guestCamera'
+import { PiCamera } from './piCamera'
 import { GuestNetStack, type GuestOpResult } from './guestNet'
 import type { RealNetLink } from './realNet'
 
@@ -71,6 +73,10 @@ export interface GuestEmulatorOptions {
   readonly seed?: number
   readonly files?: Readonly<Record<string, string>>
   readonly network?: GuestNetworkBinding
+  /** The board's camera module (ESP32-CAM, 9.3): where its pictures come from. */
+  readonly camera?: GuestCameraBinding
+  /** The run's virtual SD card (`SD_MMC`, 9.3), shared by every board with a slot. */
+  readonly sdCard?: VirtualSdCard
   /** Wall-clock ms to wait for the guest to boot (Pyodide takes seconds). */
   readonly bootTimeoutMs?: number
   /** Wall-clock ms one HAL call may take before the guest counts as hung. */
@@ -93,6 +99,8 @@ interface Pending {
 const DEFAULT_BOOT_TIMEOUT_MS = 120_000
 const DEFAULT_CALL_TIMEOUT_MS = 30_000
 const NS_PER_CYCLE_NOMINAL = 4n // nominal 250 MHz "cycle" for cycle-stamped listeners
+/** Guest channel of a Pi with a camera: raw frames (up to 4 MP, base64) cross it. */
+const PI_CAMERA_CHANNEL_BYTES = 32 << 20
 
 function num(v: unknown, fallback = 0): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback
@@ -109,6 +117,8 @@ export class GuestEmulator implements McuEmulator {
   #channel: GuestChannelHost | null = null
   #process: GuestProcess | null = null
   #net: GuestNetStack | null = null
+  readonly #camera: GuestCamera | PiCamera | null
+  readonly #sd: GuestSd | null
   #booted = false
   #exited: { code: number; error?: string } | null = null
   #pending: Pending | null = null
@@ -134,7 +144,18 @@ export class GuestEmulator implements McuEmulator {
     this.logicVoltage = options.profile.logicVoltage
     this.i2cBusPins = options.profile.i2cBusPins
     this.#pinSet = new Set(options.profile.pins)
+    this.#camera = options.camera
+      ? options.kind === 'pi'
+        ? new PiCamera(options.camera)
+        : new GuestCamera(options.camera)
+      : null
+    this.#sd = options.sdCard ? new GuestSd(options.sdCard) : null
     this.#resetState()
+  }
+
+  /** The camera module of this board, if it has one (frame log for the Camera panel and tests). */
+  get camera(): GuestCamera | PiCamera | null {
+    return this.#camera
   }
 
   get timeNs(): bigint {
@@ -213,6 +234,8 @@ export class GuestEmulator implements McuEmulator {
     this.#channel = null
     this.#net?.dispose()
     this.#net = null
+    this.#camera?.dispose()
+    this.#sd?.dispose()
   }
 
   setPin(pinId: string, high: boolean): void {
@@ -297,7 +320,10 @@ export class GuestEmulator implements McuEmulator {
 
   #start(): void {
     if (this.#channel || this.#exited) return
-    const sab = createGuestChannelBuffer()
+    // A Pi with a camera gets a bigger channel: raw frames cross it (9.4).
+    const sab = createGuestChannelBuffer(
+      this.#opts.kind === 'pi' && this.#opts.camera ? PI_CAMERA_CHANNEL_BYTES : undefined,
+    )
     this.#channel = new GuestChannelHost(sab)
     if (this.#opts.network) {
       const { net, stationId, autoConnect, real } = this.#opts.network
@@ -410,6 +436,24 @@ export class GuestEmulator implements McuEmulator {
         return { kind: 'reply', reply: { data: data.map(() => 0xff) } }
       }
       default: {
+        if (op.startsWith('picam_')) {
+          const cam =
+            this.#camera instanceof PiCamera
+              ? this.#camera.handle(op, req, this.#guestNs)
+              : undefined
+          return cam ?? { kind: 'reply', reply: { ok: false, error: 'no camera' } }
+        }
+        if (op.startsWith('cam_')) {
+          const cam =
+            this.#camera instanceof GuestCamera
+              ? this.#camera.handle(op, req, this.#guestNs)
+              : undefined
+          // A board without a camera module cannot find the sensor.
+          return cam ?? { kind: 'reply', reply: { err: ESP_ERR_NOT_FOUND, len: -1 } }
+        }
+        if (op.startsWith('sd_')) {
+          return this.#sd?.handle(op, req) ?? { kind: 'reply', reply: { ok: false, h: -1 } }
+        }
         const net = this.#net?.handle(op, req, this.#guestNs)
         if (net) return net
         if (

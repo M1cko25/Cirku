@@ -1,5 +1,6 @@
 import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
 import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
+import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { transportFromHost, type RealNetHostApi } from './realNetBridge'
 import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -16,6 +17,8 @@ const MAX_BACKLOG_MS = 20
 const SLICES_PER_CHECK = 4
 /** Window for the real-time ratio shown in the status bar. */
 const RATIO_WINDOW_MS = 300
+/** The simulation waits this long for the viewport to answer a 3D-scene camera request (9.6). */
+export const CAMERA_FRAME_WAIT_MS = 250
 
 export type SimSnapshotListener = (snapshot: SimSnapshot) => void
 
@@ -106,6 +109,29 @@ export interface SimWorkerApi {
    * boundary `host` is a `Comlink.proxy` of the main thread's `RealNetHostApi`.
    */
   setRealNetHost(host: RealNetHostApi | null): void
+  /**
+   * A picture the UI made on its own clock (webcam, video or image file, or the viewport pump when
+   * lockstep is off): RGBA, top row first. Cameras on those sources read the newest one; it is not
+   * repeatable run to run (9.2, 9.6).
+   */
+  pushCameraFrame(
+    cameraId: string,
+    frame: { width: number; height: number; data: Uint8Array },
+    timeNs?: number,
+  ): void
+  /**
+   * Lockstep 3D-scene frames (9.6, ADR-096): when set, every frame request of a camera on the
+   * 3D-scene source is sent to `requester` with its simulated time, and the simulation waits
+   * (at most `CAMERA_FRAME_WAIT_MS`) for `answerCameraFrame`. The firmware gets the newest
+   * answered frame, so the pictures follow simulated time and not the wall clock. `null` turns it off.
+   */
+  setCameraRequester(requester: ((request: CameraFrameRequest) => void) | null): void
+  /** Answers a lockstep request; a `null` frame (no viewport) just lets the simulation go on. */
+  answerCameraFrame(
+    cameraId: string,
+    frame: { width: number; height: number; data: Uint8Array } | null,
+    timeNs: number,
+  ): void
   dispose(): void
 }
 
@@ -129,6 +155,8 @@ export function createSimWorkerTarget(
   let ratioSimMs = 0
   let ratioWallMs = 0
   let pendingRatio: number | undefined
+  let cameraRequester: ((request: CameraFrameRequest) => void) | null = null
+  let awaitingFrameSince: number | null = null
 
   function emit(extra: { realTimeRatio?: number; error?: string } = {}): number {
     if (!core) return 0
@@ -146,9 +174,28 @@ export function createSimWorkerTarget(
     cancelTick = null
   }
 
+  function lockstepRenderer(): ((req: CameraFrameRequest) => null) | null {
+    const send = cameraRequester
+    if (!send) return null
+    return (req) => {
+      awaitingFrameSince = clock.now()
+      send(req)
+      return null
+    }
+  }
+
   function tick() {
     cancelTick = null
     if (!running || !core) return
+    if (awaitingFrameSince !== null) {
+      if (clock.now() - awaitingFrameSince < CAMERA_FRAME_WAIT_MS) {
+        // Hold the simulation until the viewport answers the camera request (lockstep, 9.6).
+        lastTickMs = clock.now()
+        cancelTick = clock.setTimer(tick, 1)
+        return
+      }
+      awaitingFrameSince = null
+    }
     const start = clock.now()
     const dtMs = Math.min(MAX_TICK_DT_MS, Math.max(0, start - lastTickMs))
     lastTickMs = start
@@ -197,6 +244,17 @@ export function createSimWorkerTarget(
     subscribe(next) {
       listener = next
     },
+    pushCameraFrame(cameraId, frame, timeNs = 0) {
+      core?.cameraHub.live.push(cameraId, { kind: 'rgba', ...frame }, timeNs)
+    },
+    setCameraRequester(requester) {
+      cameraRequester = requester
+      core?.cameraHub.setLockstepRenderer(lockstepRenderer())
+    },
+    answerCameraFrame(cameraId, frame, timeNs) {
+      if (frame) core?.cameraHub.lockstep.push(cameraId, { kind: 'rgba', ...frame }, timeNs)
+      awaitingFrameSince = null
+    },
     setRealNetHost(host) {
       realNetTransport = host
         ? transportFromHost(host, sessionOptions.wrapRealNetEvents ?? ((e) => e))
@@ -206,8 +264,13 @@ export function createSimWorkerTarget(
       stopLoop()
       core?.dispose()
       core = null
-      const next = new SimSessionCore(config, { ...sessionOptions, realNetTransport })
+      const next = new SimSessionCore(config, {
+        ...sessionOptions,
+        realNetTransport,
+      })
       core = next
+      awaitingFrameSince = null
+      next.cameraHub.setLockstepRenderer(lockstepRenderer())
       await next.bootGuests()
       if (core !== next) return -1
       return emit()

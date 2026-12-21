@@ -7,6 +7,7 @@ import {
   ESP8266_HAL_PROFILE,
   GuestEmulator,
   NullMcuEmulator,
+  type GuestCameraBinding,
   type RealNetLink,
   type RealNetTransport,
   PI_TIER1_PROFILE,
@@ -21,6 +22,7 @@ import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { mountedDescendants } from '@cirku/parts/mounting'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import type { PartVisualState } from '@cirku/parts/sdk'
+import { cameraPictureSource, getCameraSensor } from '@cirku/parts/camera'
 import type { PartManifest } from '@cirku/parts/types'
 import {
   DEFAULT_SLICE_NS,
@@ -32,6 +34,8 @@ import {
   RateLimiter,
   SensorCurveRunner,
   SimScheduler,
+  CameraFrameHub,
+  VirtualSdCard,
   type SensorField,
   solveCircuit,
   type BenchSupplyEvaluation,
@@ -180,6 +184,10 @@ export class SimSessionCore {
   readonly world: WorldSimulation
   /** Network model, built-in MQTT broker and HTTP mock (null when nothing uses the network). */
   readonly network: SimNetwork | null
+  /** The run's virtual SD card, shared by every board with a slot (ESP32-CAM `SD_MMC`, 9.3). */
+  readonly sdCard = new VirtualSdCard()
+  /** Picture routing of every camera of the run (3D scene in lockstep, webcam, file, test pattern; 9.2, 9.6). */
+  readonly cameraHub: CameraFrameHub
 
   readonly #config: SimSessionConfig
   readonly #catalog: ReadonlyMap<string, PartManifest>
@@ -241,6 +249,7 @@ export class SimSessionCore {
     this.#reuseSolve = options.reuseSolve ?? true
     this.#config = config
     this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
+    this.cameraHub = new CameraFrameHub(config.seed)
     this.#pressedButtons = new Set(config.pressedButtons)
     this.#potRatios = { ...config.potRatios }
     this.#benchSupplies = { ...config.benchSupplies }
@@ -306,7 +315,10 @@ export class SimSessionCore {
     this.#sensorCurves = new SensorCurveRunner(config.sensorCurves ?? [], config.seed)
     this.#watchPumps(config)
     for (const board of config.boards) {
-      const emulator = createBoardEmulator(board, options, this.network, config, realNet)
+      const emulator = createBoardEmulator(board, options, this.network, config, realNet, {
+        sdCard: this.sdCard,
+        camera: this.#cameraBinding(board, config),
+      })
       if (emulator instanceof AvrEmulator && this.network) {
         this.#attachEthernetShields(emulator, board.id, config, this.network, realNet)
       }
@@ -315,7 +327,7 @@ export class SimSessionCore {
         id: board.id,
         partId: board.partId,
         emulator,
-        ledPin: ledPinOf(board.mcu),
+        ledPin: ledPinOf(board.mcu, board.partId),
         ledActiveLow: board.mcu === 'esp8266-hal',
       })
       if (!hasInteractiveParts) continue
@@ -390,6 +402,41 @@ export class SimSessionCore {
   }
 
   /** Drying-soil curves refill while a pump runs (checked every 100 ms of sim time). */
+  /**
+   * The camera module a guest board uses (9.1, 9.4, ADR-095/096): an ESP32 HAL board whose part is a
+   * camera (the ESP32-CAM), or a Pi with a camera part mounted on its CSI ribbon. Its picture source
+   * follows the camera part's `picture_source` property.
+   */
+  #cameraBinding(
+    board: SimSessionConfig['boards'][number],
+    config: SimSessionConfig,
+  ): GuestCameraBinding | undefined {
+    let cameraPartId: string | undefined
+    if (board.mcu === 'esp32-hal') {
+      if (this.#catalog.get(board.partId)?.camera) cameraPartId = board.id
+    } else if (board.mcu === 'pi') {
+      cameraPartId = mountedDescendants(config.parts, board.id).find(
+        (p) => this.#catalog.get(p.partId)?.camera,
+      )?.id
+    }
+    const part = config.parts.find((p) => p.id === cameraPartId)
+    const spec = part ? this.#catalog.get(part.partId)?.camera : undefined
+    if (!part || !spec) return undefined
+    const source = this.cameraHub.sourceFor(part.id, cameraPictureSource(part.properties ?? {}))
+    return {
+      source,
+      cameraId: part.id,
+      modes: getCameraSensor(spec.sensor)?.modes,
+      sensorId: spec.sensor,
+    }
+  }
+
+  /** Camera of a board (frame log for the Camera panel and tests), or `null`. */
+  cameraOf(boardId: string) {
+    const board = this.#boards.find((b) => b.id === boardId)
+    return board?.emulator instanceof GuestEmulator ? board.emulator.camera : null
+  }
+
   #watchPumps(config: SimSessionConfig): void {
     const curves = config.sensorCurves ?? []
     if (!curves.some((c) => c.curve.kind === 'dryingSoil')) return
@@ -1035,9 +1082,10 @@ export class SimSessionCore {
   }
 }
 
-function ledPinOf(mcu: string): string {
+function ledPinOf(mcu: string, partId = ''): string {
   if (mcu === 'rp2040') return 'GP25'
-  if (mcu === 'esp32-hal') return 'D2'
+  // The ESP32-CAM's lit LED is the white flash on GPIO4.
+  if (mcu === 'esp32-hal') return partId === 'esp32_cam' ? 'D4' : 'D2'
   if (mcu === 'esp8266-hal') return 'GPIO2'
   return 'D13'
 }
@@ -1048,6 +1096,7 @@ function createBoardEmulator(
   network: SimNetwork | null,
   config: SimSessionConfig,
   realNet: RealNetLink | null = null,
+  extras: { sdCard?: VirtualSdCard; camera?: GuestCameraBinding } = {},
 ): McuEmulator {
   if (board.mcu === 'esp32-hal' || board.mcu === 'esp8266-hal' || board.mcu === 'pi') {
     if (!options.guestLauncher) throw new Error(`Board ${board.id} needs a guest worker launcher`)
@@ -1082,6 +1131,8 @@ function createBoardEmulator(
       network: network
         ? { net: network.net, stationId: board.id, autoConnect, real: realNet ?? undefined }
         : undefined,
+      camera: extras.camera,
+      sdCard: isPi ? undefined : extras.sdCard,
     })
   }
   if (board.mcu === 'rp2040') {

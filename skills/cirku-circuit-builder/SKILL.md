@@ -272,6 +272,31 @@ A HAT on an Uno or ESP32 is "does not fit" in `check_circuit`.
 - Python libraries on the Pi: `sense_hat`, `board`, `busio`, `adafruit_pca9685`,
   `adafruit_motor`, `adafruit_motorkit`.
 
+## 3e. Cameras: ESP32-CAM and Raspberry Pi Camera
+
+Three camera parts (category `sensors` / `boards`), each with a lens, a field of view and a resolution. Call
+`get_part_datasheet` for pins and properties.
+
+- `esp32_cam`: ESP32-CAM (OV2640, AI-Thinker pinout) with a flash LED and a microSD slot. It has no USB:
+  mount it on `base_esp32cam_mb` (`mountOn: { "hostId": "<base id>" }`, header `esp32cam_mb`), feed the
+  base input, then use `add_device` style firmware as for other ESP32 boards. Firmware: Arduino
+  `esp_camera.h` (`esp_camera_init`, `esp_camera_fb_get`, `esp_camera_fb_return`, `sensor_t`), `WiFiServer`,
+  `WebServer`, `SD_MMC` (virtual card, kept per run). Use the AI-Thinker pin map exactly (`PWDN 32`, `XCLK 0`,
+  `SIOD 26`, `SIOC 27`, `Y9..Y2 35 34 39 36 21 19 18 5`, `VSYNC 25`, `HREF 23`, `PCLK 22`); any other
+  pin map fails with `Camera probe failed with error 0x105` on UART0, as on hardware. The flash LED is GPIO4.
+  Example: `examples/esp32-cam-stream` (MJPEG on `/stream`, JPEG on `/capture`, photo to SD on `/save`).
+- `picam_v2` (IMX219, 62.2 deg) and `picam_v3` (IMX708, 66 deg): Raspberry Pi Camera Modules on a CSI ribbon. Mount
+  them on `pi4b` or `pi5` with `mountOn` (header `pi_csi`, mount flag `ribbon`: joined to the Pi, not snapped,
+  move it where the lens should look). On the Pi, Python uses `picamera2`: `Picamera2()`, `create_preview_configuration` / `create_still_configuration` / `create_video_configuration`, `configure`, `start`, `capture_array` (numpy array, `(height, width, 3)` for `RGB888` which is B,G,R in memory as in libcamera, `(height, width, 4)` for the default `XBGR8888`), `capture_file` (jpg, png, bmp), `capture_metadata`, `stop`. `import cv2` works (OpenCV 4.11 from Pyodide): frame differencing, contours, filters. numpy and opencv-python are **not bundled**: the first run that imports them asks the user to download them (about 14 MB, once). Pictures larger than 4 MP are refused and still configurations default to the sensor's middle mode, not full size. Video recording and encoders are not available.
+- Properties: `fov_deg` (20..120), `resolution` (ESP32-CAM default picture size), `camera_mode` (Pi),
+  `picture_source`: `scene` (default: the 3D scene seen from the lens, a walking person and the day/night light show up),
+  `webcam` (the user's webcam, asked for only when picked) or `file` (an image or a looping video the user picks).
+  Headless (no app) a deterministic test pattern replaces the 3D scene.
+- **Determinism:** with `scene` the same seed gives the same frames. A `webcam` or `file` source is live: `run_test_suite` /
+  `get_test_report` then say `deterministic: false` and list `nondeterministicSources`. Do not build a repeatable test on them.
+- The user sees the picture in the Camera tab (next to Serial monitor); the view cone shows while the camera is selected.
+- The Ethernet shield SD slot is not connected to the virtual SD card yet.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega

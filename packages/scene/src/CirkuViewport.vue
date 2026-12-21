@@ -10,6 +10,7 @@ import {
   type GraphicsProfile,
 } from './graphics'
 import SceneRig from './SceneRig.vue'
+import type { RenderedCameraFrame } from './cameraRenderer'
 import type {
   SceneCameraPose,
   Vec3,
@@ -21,6 +22,8 @@ import type {
   ViewportPinPick,
   ViewportMountHit,
   ViewportMountLink,
+  ViewportCameraItem,
+  ViewportCameraRequest3D,
   ViewportMountTarget,
   ViewportPlacingSpec,
   ViewportProjectedBadge,
@@ -69,6 +72,8 @@ const props = withDefaults(
     mountTargets?: readonly ViewportMountTarget[]
     /** Mounted boards (they follow their host while it is dragged). */
     mountLinks?: readonly ViewportMountLink[]
+    /** Camera parts: view cone while selected, offscreen renders (9.2, 9.5). */
+    cameras?: readonly ViewportCameraItem[]
     locked?: boolean
     /** Graphics quality (step 3.10). Rendering only; never affects the simulation. */
     graphics?: GraphicsProfile
@@ -99,6 +104,7 @@ const props = withDefaults(
     placing: null,
     mountTargets: () => [],
     mountLinks: () => [],
+    cameras: () => [],
     locked: false,
   },
 )
@@ -149,6 +155,7 @@ const emit = defineEmits<{
   personWaypointMove: [personId: string, index: number, point: Vec3]
   personWaypointDelete: [personId: string, index: number]
   fps: [fps: number]
+  cameraFrame: [cameraId: string, frame: RenderedCameraFrame]
 }>()
 
 const lighting = computed(() => {
@@ -171,9 +178,14 @@ function captureThumbnail(width?: number, height?: number): Promise<Blob | null>
   return rigRef.value?.captureThumbnail(width, height) ?? Promise.resolve(null)
 }
 
+function renderCameraFrame(req: ViewportCameraRequest3D): RenderedCameraFrame | null {
+  return rigRef.value?.renderCameraFrame(req) ?? null
+}
+
 defineExpose({
   resolveCenterDropPosition,
   captureThumbnail,
+  renderCameraFrame,
 })
 </script>
 
@@ -223,6 +235,7 @@ defineExpose({
         :placing="placing"
         :mount-targets="mountTargets"
         :mount-links="mountLinks"
+        :cameras="cameras"
         :locked="locked"
         :graphics="graphics"
         @camera-change="emit('cameraChange', $event)"
@@ -267,6 +280,7 @@ defineExpose({
         "
         @person-waypoint-delete="(personId, index) => emit('personWaypointDelete', personId, index)"
         @fps="emit('fps', $event)"
+        @camera-frame="(id, frame) => emit('cameraFrame', id, frame)"
       />
     </TresCanvas>
   </div>

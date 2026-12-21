@@ -1,3 +1,5 @@
+import type { PartCameraSpec } from './camera'
+
 export interface PartPin {
   id: string
   label: string
@@ -53,6 +55,7 @@ export interface PartInfo {
  * `header` names the host header it plugs into; `headerPins` are its own pin ids that join the
  * host pin with the same id (`pinMap` renames the others: own pin id to host pin id).
  */
+
 export interface PartMountSpec {
   header: string
   /** Logic voltage of this board in volts (default 5). */
@@ -89,6 +92,8 @@ export interface PartManifest {
   connectivity?: PartConnectivity
   /** Set on expansion boards: how they mount on a host. */
   mount?: PartMountSpec
+  /** Set on camera modules (9.1): the sensor and where the lens sits and looks. */
+  camera?: PartCameraSpec
   pins: PartPin[]
 }
 

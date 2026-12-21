@@ -1,3 +1,5 @@
+import { IMX219, IMX708, OV2640 } from './camera'
+
 export type LedColorName = 'red' | 'green' | 'blue' | 'yellow' | 'white' | 'orange'
 
 export interface LedColorSwatch {
@@ -524,6 +526,32 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   flash_mb: { kind: 'read-only', label: 'Flash', unit: 'MB' },
   ram_gb: { kind: 'read-only', label: 'RAM', unit: 'GB' },
   builtin_led: { kind: 'read-only', label: 'Built-in LED' },
+  // --- Camera modules (9.1, ADR-095) ---
+  sensor: { kind: 'read-only', label: 'Image sensor' },
+  picture_source: {
+    kind: 'choice',
+    label: 'Picture source',
+    options: [
+      { value: 'scene', label: '3D scene' },
+      { value: 'webcam', label: 'Webcam' },
+      { value: 'file', label: 'Image or video file' },
+    ],
+  },
+  fov_deg: { kind: 'number', label: 'Field of view', unit: '°', min: 20, max: 120 },
+  resolution: {
+    kind: 'choice',
+    label: 'Default picture size',
+    options: OV2640.modes
+      .filter((m) => m.width >= 320)
+      .map((m) => ({ value: m.id, label: `${m.id} (${m.width}x${m.height})` })),
+  },
+  camera_mode: {
+    kind: 'choice',
+    label: 'Camera mode',
+    options: [IMX219, IMX708]
+      .flatMap((s) => s.modes)
+      .map((m) => ({ value: m.id, label: `${m.width}x${m.height} @ ${m.fps} fps` })),
+  },
   wifi: { kind: 'read-only', label: 'Wi-Fi' },
   bluetooth: { kind: 'read-only', label: 'Bluetooth' },
   soc: { kind: 'read-only', label: 'SoC' },

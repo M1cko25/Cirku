@@ -2,6 +2,7 @@ import { GuestChannelClient } from '../guest/channel'
 import type { GuestInit } from '../guest/GuestEmulator'
 import { CIRKU_BOOT_PY, CIRKU_PY_LIB, CIRKU_PYTHON_MODULES } from './python'
 import { PI_SITE_PACKAGES } from './piProfile'
+import { piPackagesFor } from './piPackages'
 
 /**
  * Guest side of a Raspberry Pi (Tier 1, ADR-047): runs inside the Pi's own worker, loads Pyodide,
@@ -13,6 +14,13 @@ import { PI_SITE_PACKAGES } from './piProfile'
 export interface PyodideLike {
   registerJsModule(name: string, module: object): void
   runPython(code: string, options?: { filename?: string }): unknown
+  loadPackage(
+    names: string | string[],
+    options?: {
+      messageCallback?: (message: string) => void
+      errorCallback?: (message: string) => void
+    },
+  ): Promise<unknown>
   setStdout(options: { write: (buffer: Uint8Array) => number }): void
   setStderr(options: { write: (buffer: Uint8Array) => number }): void
   FS: {
@@ -25,6 +33,8 @@ export type LoadPyodide = (options: {
   indexURL?: string
   env?: Record<string, string>
   fullStdLib?: boolean
+  /** Where wheels that are not bundled (numpy, opencv-python) are downloaded from. */
+  packageBaseUrl?: string
 }) => Promise<PyodideLike>
 
 function dirname(path: string): string {
@@ -36,6 +46,7 @@ export async function runPiGuest(
   init: GuestInit,
   loadPyodide: LoadPyodide,
   indexURL?: string,
+  packageBaseUrl?: string,
 ): Promise<void> {
   const client = new GuestChannelClient(init.sab)
   const decoder = new TextDecoder()
@@ -43,6 +54,7 @@ export async function runPiGuest(
   try {
     py = await loadPyodide({
       indexURL,
+      packageBaseUrl,
       env: { PYTHONHASHSEED: '0', HOME: '/home/pi', USER: 'pi' },
     })
   } catch (err) {
@@ -74,7 +86,27 @@ export async function runPiGuest(
   if (!init.files?.['/home/pi/main.py']) py.FS.writeFile('/home/pi/main.py', program)
   py.FS.mkdirTree(PI_SITE_PACKAGES)
 
+  // numpy and opencv-python are separate wheels (not bundled): load what the scripts import (9.4).
+  const needed = piPackagesFor([
+    typeof init.program === 'string' ? init.program : decoder.decode(init.program),
+    ...Object.values(init.files ?? {}),
+  ])
+  const notes: string[] = []
+  if (needed.length > 0) {
+    try {
+      await py.loadPackage(needed, {
+        messageCallback: (m) => {
+          if (/^(?:Loaded|Didn't find|Package .* loaded)/.test(m)) notes.push(m)
+        },
+        errorCallback: (m) => notes.push(m),
+      })
+    } catch (err) {
+      notes.push(`Could not load ${needed.join(', ')}: ${String(err)}`)
+    }
+  }
+
   client.call({ op: 'ready' })
+  for (const line of notes) client.call({ op: 'print', text: `[cirku] ${line}\n` })
   let code = 1
   let error = ''
   try {

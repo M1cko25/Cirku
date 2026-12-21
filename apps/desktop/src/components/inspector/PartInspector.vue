@@ -7,6 +7,8 @@ import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSe
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
 import LogicIcSection from '@/components/inspector/LogicIcSection.vue'
 import MountSection from '@/components/inspector/MountSection.vue'
+import CameraSection from '@/components/inspector/CameraSection.vue'
+import { useCameraStore } from '@/stores/camera'
 import SensorCurveSection from '@/components/inspector/SensorCurveSection.vue'
 import { sensorFieldsOf } from '@/services/sensorCurves/sensorCurveUi'
 import NetworkInspectorSection from '@/components/inspector/NetworkInspectorSection.vue'
@@ -44,6 +46,7 @@ const BENCH_SUPPLY_KEYS = ['v_set', 'i_limit', 'output_on'] as const
 
 /** 74HC gate and shift-register chips (Phase 9): pinout drawing with live levels. */
 const isLogicIc = computed(() => isLogicIcPartId(props.part.partId))
+const isCameraPart = computed(() => useCameraStore().cameras.some((c) => c.id === props.part.id))
 
 /** A mounted board moves with its host: its position and rotation are not edited here (ADR-091). */
 const isMounted = computed(() => props.part.mount !== undefined)
@@ -607,6 +610,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
     <!-- Logic chips: pinout drawing, live level dots, gate table (Phase 9 UI v1, section A) -->
     <template v-if="isLogicIc">
       <LogicIcSection :part="part" />
+      <Separator class="bg-cirku-border" />
+    </template>
+
+    <!-- Camera parts: picture source, file, webcam fallback (Phase 9 UI v1, section C) -->
+    <template v-if="isCameraPart">
+      <CameraSection :part="part" />
       <Separator class="bg-cirku-border" />
     </template>
 

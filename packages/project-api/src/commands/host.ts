@@ -457,13 +457,16 @@ export const testReportSchema = z.object({
   failed: z.number().int(),
   results: z.array(assertionResultSchema),
   simTimeSeconds: z.number(),
+  /** False when a camera uses a webcam or a video / image file: the run is not repeatable. */
+  deterministic: z.boolean(),
+  nondeterministicSources: z.array(z.string()),
 })
 export type TestReport = z.infer<typeof testReportSchema>
 
 export const runTestSuite = defineHostCommand({
   name: 'run_test_suite',
   description:
-    'Evaluate a list of assertions against the current simulation state and keep the report (get_test_report). Typical use: start, wait until the sketch has run for a while, then run the suite. Does not stop the run.',
+    'Evaluate a list of assertions against the current simulation state and keep the report (get_test_report). Typical use: start, wait until the sketch has run for a while, then run the suite. Does not stop the run. The report says `deterministic: false` (and lists `nondeterministicSources`) when a camera uses a webcam or a video / image file: such a run does not repeat.',
   group: 'test',
   ...readOnlyBase,
   input: z.object({
@@ -474,6 +477,7 @@ export const runTestSuite = defineHostCommand({
   execute(host, { name, assertions }, ctx) {
     const results = assertions.map((a) => evaluateAssertion(host, a))
     const failed = results.filter((r) => !r.passed).length
+    const live = (host.cameraSources?.() ?? []).filter((c) => !c.deterministic)
     const report: TestReport = {
       name,
       passed: failed === 0,
@@ -481,6 +485,8 @@ export const runTestSuite = defineHostCommand({
       failed,
       results,
       simTimeSeconds: host.status().simTimeSeconds,
+      deterministic: live.length === 0,
+      nondeterministicSources: live.map((c) => `${c.name} (${c.partId}): ${c.source}`),
     }
     ctx.state.lastTestReport = report
     return report

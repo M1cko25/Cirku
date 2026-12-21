@@ -22,7 +22,7 @@ from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
 from cirku_parts import bases, dip, hats, network, shields  # noqa: E402
-from cirku_parts.boards import devboards, mega, pi, uno  # noqa: E402
+from cirku_parts.boards import cameras, devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
 from cirku_parts.materials import ensure_materials  # noqa: E402
@@ -149,6 +149,10 @@ REGISTRY = {
     "hat_relay_3ch": (hats.build_relay_hat, dict(tex_dir=TEX)),
     "hat_motor_pca9685": (hats.build_motor_hat, dict(tex_dir=TEX)),
     "hat_gpio_breakout": (hats.build_gpio_breakout, dict(tex_dir=TEX)),
+    # phase 9: cameras (9.1)
+    "esp32_cam": (cameras.build_esp32_cam, dict(tex_dir=TEX)),
+    "picam_v2": (cameras.build_picam_v2, dict(tex_dir=TEX)),
+    "picam_v3": (cameras.build_picam_v3, dict(tex_dir=TEX)),
 }
 
 
@@ -170,6 +174,8 @@ def write_part_json(path, part_id, meta):
         data["info"] = meta["info"]  # generated together with the pin table
     if meta.get("mount"):
         data["mount"] = meta["mount"]  # generated together with the pin table (expansion boards)
+    if meta.get("camera"):
+        data["camera"] = meta["camera"]  # sensor + lens pose (camera modules, 9.1)
     if meta.get("connectivity"):
         data["connectivity"] = meta["connectivity"]
     data["pins"] = meta["pins"]  # generated: pin ids must match the model

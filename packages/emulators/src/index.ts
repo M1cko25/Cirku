@@ -61,6 +61,18 @@ export {
   type GuestNetworkBinding,
   type GuestProcess,
 } from './guest/GuestEmulator'
+export {
+  ESP_ERR_INVALID_STATE,
+  ESP_ERR_NOT_FOUND,
+  ESP_ERR_NOT_SUPPORTED,
+  ESP_OK,
+  GuestCamera,
+  GuestSd,
+  type CameraFrameLog,
+  type GuestCameraBinding,
+} from './guest/guestCamera'
+export { PI_CAMERA_MAX_PIXELS, PiCamera } from './guest/piCamera'
+export { piPackagesDownloadMb, piPackagesFor, PI_WHEEL_PACKAGES } from './pi/piPackages'
 export { runGuest, type GuestRuntimeDeps } from './guest/runGuest'
 export {
   MQTT_TLS_PORTS,
