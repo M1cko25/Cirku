@@ -221,7 +221,7 @@ function voltageLabel(v: number): string {
 }
 
 /** Root host pin a used pin of a mounted board ends up on, following a stack down to the base board. */
-function rootPin(
+export function rootPin(
   part: MountablePart,
   pinId: string,
   byId: ReadonlyMap<string, MountablePart>,
