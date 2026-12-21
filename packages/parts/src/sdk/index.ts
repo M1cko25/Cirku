@@ -41,6 +41,7 @@ export {
   type DigitalEdgeEvent,
   type DynamicPinBridge,
   type EnvironmentSample,
+  type I2cSlaveBehaviour,
   type I2cTransaction,
   type LedVisualState,
   type NeoPixelVisualState,

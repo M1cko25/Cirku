@@ -560,7 +560,7 @@ function isDipSwitchPartId(partId: string): boolean {
 }
 
 function isKeypadPartId(partId: string): boolean {
-  return partId === 'keypad_4x4' || partId === 'shield_lcd_keypad'
+  return partId === 'keypad_4x4' || partId === 'shield_lcd_keypad' || partId === 'hat_sense'
 }
 
 function isTouchPartId(partId: string): boolean {

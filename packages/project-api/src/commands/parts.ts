@@ -42,7 +42,7 @@ function replacePart(project: ProjectDocument, part: PartInstance): ProjectDocum
 /** Where a board of `partId` goes when it is mounted on `host` at `header` (9.10, ADR-091). */
 function planMount(
   project: ProjectDocument,
-  child: { id: string; partId: string; name: string },
+  child: { id: string; partId: string; name: string; transform: Transform },
   hostId: string,
   headerInput: string | undefined,
 ): { mount: PartMount; transform: Transform; fits: boolean; offer: MountOffer | undefined } {
@@ -74,9 +74,13 @@ function planMount(
       )
     }
   }
-  const snapped = mountedTransform(host, offer ?? { origin: [0, 0.0101, 0] })
+  const ribbon = spec.ribbon === true
+  // A ribbon-cabled board (the GPIO breakout) is joined electrically but stays where it is.
+  const snapped = ribbon
+    ? child.transform
+    : mountedTransform(host, offer ?? { origin: [0, 0.0101, 0] })
   return {
-    mount: { hostId, header },
+    mount: ribbon ? { hostId, header, ribbon: true } : { hostId, header },
     transform: snapped,
     fits: offer !== undefined && spec.header === header,
     offer,
@@ -256,7 +260,7 @@ export const movePart = defineCommand({
   input: z.object({ id: z.string().min(1), transform: transformSchema }),
   execute(project, { id, transform }) {
     const part = findPart(project, id)
-    if (part.mount && !sameTransform(part.transform, transform)) {
+    if (part.mount && !part.mount.ribbon && !sameTransform(part.transform, transform)) {
       const host = project.parts.find((p) => p.id === part.mount!.hostId)
       throw new CommandError(
         `"${part.name}" is mounted on "${host?.name ?? part.mount.hostId}": move the host (the board goes with it), or use unmount_part first.`,
@@ -432,7 +436,10 @@ export const unmountPart = defineCommand({
     if (!part.mount) throw new CommandError(`"${part.name}" is not mounted on anything.`)
     const host = project.parts.find((p) => p.id === part.mount!.hostId)
     const beside =
-      transform ?? (host ? mountedTransform(host, { origin: [0.08, 0, 0] }) : part.transform)
+      transform ??
+      (host && !part.mount.ribbon
+        ? mountedTransform(host, { origin: [0.08, 0, 0] })
+        : part.transform)
     const moved = setMount(applyTransform(project, id, beside), id, null)
     return {
       project: moved,

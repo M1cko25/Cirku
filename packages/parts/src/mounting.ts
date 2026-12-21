@@ -25,7 +25,14 @@ export interface MountablePart {
     readonly rotation: readonly [number, number, number, number]
     readonly scale: number
   }
-  readonly mount?: { readonly hostId: string; readonly header: string } | undefined
+  readonly mount?:
+    | { readonly hostId: string; readonly header: string; readonly ribbon?: boolean | undefined }
+    | undefined
+}
+
+/** True when the part sits on its host and moves with it (a ribbon-cabled board does not). */
+export function isRigidMount(part: Pick<MountablePart, 'mount'>): boolean {
+  return part.mount !== undefined && part.mount.ribbon !== true
 }
 
 export interface MountHeaderInfo {
@@ -39,8 +46,7 @@ export interface MountHeaderInfo {
 
 /**
  * Header kinds. `arduino_r3` and the base-board headers (`esp32_devkit_30/38`, `nodemcu_30`, `esp32cam_mb`,
- * 9.13) have hosts; `pi_40pin` is data for the Pi HATs (9.14), so a board that declares it is
- * reported as "does not fit" until a host offers it.
+ * 9.13) and `pi_40pin` (the Pi 4 B and Pi 5, 9.14) have hosts.
  */
 export const MOUNT_HEADERS: Readonly<Record<string, MountHeaderInfo>> = {
   arduino_r3: { boardLabel: 'Uno shield', fits: 'the Uno and Mega', voltage: 5 },
@@ -63,6 +69,13 @@ export interface MountOffer {
 /** Sockets of the base boards are 8.5 mm tall on a 1.6 mm board, like the Uno's (9.13, ADR-093). */
 const BASE_SOCKET_ORIGIN: Vec3Tuple = [0, SOCKET_HEADER_TOP_Y, 0]
 
+/**
+ * Pi 4 B / Pi 5: a HAT's PCB underside sits 11 mm above the board top (2.5 mm header plastic + 8.5 mm
+ * socket), its 65 mm length is flush with the Pi's left edge, so the HAT origin is 10 mm towards -X of
+ * the Pi's centre. The Pi model rests on 2.5 mm spacers on a 1.6 mm board (tools/blender boards/pi.py).
+ */
+const PI_HAT_ORIGIN: Vec3Tuple = [-0.01, 0.0151, 0]
+
 /** Hosts that always offer headers (not stackable boards: those come from their manifest). */
 export const BUILTIN_MOUNT_OFFERS: Readonly<Record<string, readonly MountOffer[]>> = {
   uno: [{ header: 'arduino_r3', origin: [0, SOCKET_HEADER_TOP_Y, 0], voltage: 5 }],
@@ -73,6 +86,9 @@ export const BUILTIN_MOUNT_OFFERS: Readonly<Record<string, readonly MountOffer[]
   base_esp32_38: [{ header: 'esp32_devkit_30', origin: BASE_SOCKET_ORIGIN, voltage: 3.3 }],
   base_nodemcu: [{ header: 'nodemcu_30', origin: BASE_SOCKET_ORIGIN, voltage: 3.3 }],
   base_esp32cam_mb: [{ header: 'esp32cam_mb', origin: BASE_SOCKET_ORIGIN, voltage: 3.3 }],
+  // Pi HATs (9.14, ADR-094)
+  pi4b: [{ header: 'pi_40pin', origin: PI_HAT_ORIGIN, voltage: 3.3 }],
+  pi5: [{ header: 'pi_40pin', origin: PI_HAT_ORIGIN, voltage: 3.3 }],
 }
 
 /** Pins every board shares (power and reference): never a conflict. */
@@ -405,6 +421,7 @@ export function retargetMounted(
   const delta = quatMul(to.rotation, [-fx, -fy, -fz, fw])
   const ratio = to.scale / from.scale
   for (const child of mountedDescendants(parts, rootId)) {
+    if (child.mount?.ribbon) continue // a ribbon-cabled board stays where it is
     const rel: Vec3Tuple = [
       child.transform.position[0] - from.position[0],
       child.transform.position[1] - from.position[1],

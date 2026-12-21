@@ -412,8 +412,22 @@ export interface PartInitContext {
   } | null
 }
 
+/**
+ * A part that answers I2C reads (the Pi HATs, ADR-094): the bridge registers each address on the
+ * host's I2C bus and calls these synchronously while the host's program runs, so a read returns
+ * what the part holds at that moment. `write` gets one whole write transaction (register pointer
+ * first), `read` is called once per byte the master reads. Keep them pure: state only.
+ */
+export interface I2cSlaveBehaviour {
+  readonly addresses: readonly number[]
+  write(address: number, data: Uint8Array, timeNs: bigint): void
+  read(address: number, timeNs: bigint): number
+}
+
 /** Live stateful instance of a part's deterministic simulation behaviour. */
 export interface PartBehaviourInstance {
+  /** Present on parts that answer I2C reads: they own their addresses (no `i2c_address` property). */
+  readonly i2c?: I2cSlaveBehaviour
   /** Advance the part by one simulation slice and produce electrical + visual outputs. */
   step(inputs: PartBehaviourInputs): PartBehaviourOutputs
   /** Reset all internal state back to virtual t = 0. */

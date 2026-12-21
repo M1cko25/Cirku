@@ -222,6 +222,23 @@ function dipPins(order: readonly string[]): LocalPinOffset[] {
 const DIP14_QUAD_2IN = ['1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3A', '3B', '4Y', '4A', '4B', 'VCC']
 const DIP14_QUAD_NOR = ['1Y', '1A', '1B', '2Y', '2A', '2B', 'GND', '3A', '3B', '3Y', '4A', '4B', '4Y', 'VCC']
 const DIP14_HEX_NOT = ['1A', '1Y', '2A', '2Y', '3A', '3Y', 'GND', '4Y', '4A', '5Y', '5A', '6Y', '6A', 'VCC']
+/**
+ * The 40-pin GPIO breakout (9.14): the two rows of the Pi header (odd physical pins on the +Z row,
+ * even pins on the -Z row, pin 1 and 2 at the left) straddle the centre gap like a DIP, so GPIO17
+ * (pin 11) lands in the column of pin 11 above the gap and its neighbour GPIO18 (pin 12) in the same
+ * column below it. Ids as on the Pi manifests.
+ */
+const PI_HEADER_NAMES = [
+  '3V3_1', '5V_1', 'GPIO2', '5V_2', 'GPIO3', 'GND_1', 'GPIO4', 'GPIO14', 'GND_2', 'GPIO15',
+  'GPIO17', 'GPIO18', 'GPIO27', 'GND_3', 'GPIO22', 'GPIO23', '3V3_2', 'GPIO24', 'GPIO10', 'GND_4',
+  'GPIO9', 'GPIO25', 'GPIO11', 'GPIO8', 'GND_5', 'GPIO7', 'GPIO0', 'GPIO1', 'GPIO5', 'GND_6',
+  'GPIO6', 'GPIO12', 'GPIO13', 'GND_7', 'GPIO19', 'GPIO16', 'GPIO26', 'GPIO20', 'GND_8', 'GPIO21',
+]
+const GPIO_BREAKOUT_ORDER = [
+  ...PI_HEADER_NAMES.filter((_, i) => i % 2 === 0),
+  ...PI_HEADER_NAMES.filter((_, i) => i % 2 === 1).reverse(),
+]
+
 const DIP16_595 = ['QB', 'QC', 'QD', 'QE', 'QF', 'QG', 'QH', 'GND', 'QHS', 'SRCLR', 'SRCLK', 'RCLK', 'OE', 'SER', 'QA', 'VCC']
 
 /**
@@ -377,6 +394,8 @@ export const KNOWN_THROUGH_HOLE_PINS: Readonly<Record<string, readonly LocalPinO
   ic_74hc32: dipPins(DIP14_QUAD_2IN),
   ic_74hc86: dipPins(DIP14_QUAD_2IN),
   ic_74hc595: dipPins(DIP16_595),
+  // 40-pin GPIO breakout (9.14): two rows of 20 legs, 7.62 mm apart.
+  hat_gpio_breakout: dipPins(GPIO_BREAKOUT_ORDER),
 }
 
 /** Return true if a part's local pins point downward into breadboard holes (`y <= 0.001`). */

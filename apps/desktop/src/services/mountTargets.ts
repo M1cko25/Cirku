@@ -87,5 +87,7 @@ export function computeMountTargets(
 
 /** The mounted boards, for the scene: they follow their host while it is dragged. */
 export function mountLinksOf(parts: readonly PartInstance[]): ViewportMountLink[] {
-  return parts.flatMap((p) => (p.mount ? [{ id: p.id, hostId: p.mount.hostId }] : []))
+  return parts.flatMap((p) =>
+    p.mount && !p.mount.ribbon ? [{ id: p.id, hostId: p.mount.hostId }] : [],
+  )
 }

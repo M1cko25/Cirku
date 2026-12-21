@@ -496,6 +496,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   current_a: { kind: 'read-only', label: 'Current draw', unit: 'A' },
   stall_a: { kind: 'read-only', label: 'Stall current', unit: 'A' },
   drop_v: { kind: 'read-only', label: 'Voltage drop', unit: 'V' },
+  pressure_hpa: { kind: 'read-only', label: 'Air pressure', unit: 'hPa' },
   ladder_pullup_ohm: { kind: 'read-only', label: 'Key ladder pull-up', unit: 'Ω' },
   ladder_ohm: { kind: 'read-only', label: 'Key ladder resistors' },
   dropout_v: { kind: 'read-only', label: 'Dropout voltage', unit: 'V' },

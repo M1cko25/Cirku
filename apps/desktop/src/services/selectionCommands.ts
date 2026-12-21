@@ -30,7 +30,7 @@ export function selectedParts(project: ProjectStore, editor: EditorStore) {
 
 /** Selected parts that can be moved on their own: a mounted board goes with its host (ADR-091). */
 function movableSelection(project: ProjectStore, editor: EditorStore) {
-  return selectedParts(project, editor).filter((p) => !p.mount)
+  return selectedParts(project, editor).filter((p) => !p.mount || p.mount.ribbon)
 }
 
 export function deleteSelection(project: ProjectStore, editor: EditorStore): void {

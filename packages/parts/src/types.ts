@@ -70,6 +70,12 @@ export interface PartMountSpec {
    * its own supply pins (5V, 3V3) stop driving their nets, so it is unpowered when the host is.
    */
   hostPowered?: boolean
+  /**
+   * The board is joined to the header by a ribbon cable (the 40-pin GPIO breakout, 9.14): its pins
+   * join the host pins but it does not sit on the host. It keeps its own position, is not snapped
+   * and does not move with the host.
+   */
+  ribbon?: boolean
 }
 
 export interface PartManifest {
