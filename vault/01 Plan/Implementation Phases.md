@@ -245,11 +245,18 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 - [x] 8.12 User-only commands; AI reads real serial only while the user has it open. *(done 2026-12-20: `read_real_serial` MCP tool, read-only, open ports only)*
 - [x] 8.13 Tests: Rust unit tests with fake ports, UI tests with mocked invoke, a real Uno on Mico's PC. *(done 2026-12-20: Rust unit tests + pty pair, UI tests with mocked invoke, Linux e2e `usb-serial.e2e.mjs` with a socat pair; the real Uno test on Mico's PC is still to do)*
 
+**Read-only web viewer** (Mico picked + approved screens 2026-12-21, [[Web Viewer v1]], ADR-088):
+- [ ] 8.14 Viewer shell: Vue + TresJS in `apps/share-page`, loads the share and draws the scene (Low graphics).
+- [ ] 8.15 Part, Code and Wiring panels; selection and wire highlight.
+- [ ] 8.16 Phone layout, loading screen, no-WebGL fallback.
+- [ ] 8.17 Host on GitHub Pages (`/Cirku/p/?s=<slug>`), LFS models in the Pages build, app Share link points there.
+- [ ] 8.18 Tests: document → view model unit tests, Playwright check on a sample share, PRIVACY.md note.
+
 **Other Phase 8 items:**
 - Custom chips (chip plugin slot): moved to **Phase 12** (Mico, 2026-12-20, ADR-086).
 - Pi level 2, full Linux: moved to **Phase 12** (Mico, 2026-12-20: "the current setup for raspberry pi is ok for now", ADR-086).
 - ESP32 through Espressif QEMU: moved to **Phase 12** (Mico, 2026-12-21, ADR-087).
-- Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
+- Remote MCP for cloud projects. (Read-only web viewer: steps 8.14–8.18 above.)
 - BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward (sensor curves start in 8.4).
 - Community part and model library; classroom features (assignments, auto-graded tests); Realtime collaboration; headless CI runner; STEP import; ngspice analog mode; WebGPU renderer; local AI models.
 

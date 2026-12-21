@@ -1,6 +1,6 @@
 ---
 tags: [design, ui, phase-8]
-status: draft, waiting for Mico's approval
+status: approved by Mico 2026-12-21
 updated: 2026-12-21
 ---
 # Read-only Web Viewer v1 (Phase 8)
@@ -52,7 +52,7 @@ Running in the browser would need the compiled firmware in the share (no cloud c
 - The viewer only shows what the owner shared; switching the link off in the app stops the page working at once.
 - Real network names/rules, keychain secrets, ports and local settings are never in the shared document, so they can't appear.
 
-## F. Steps (proposed numbers)
+## F. Steps (8.14–8.18)
 - 8.14 Viewer shell: Vue + TresJS in `apps/share-page`, loads the share and draws the scene (Low graphics).
 - 8.15 Part, Code and Wiring panels; selection and wire highlight.
 - 8.16 Phone layout, loading screen, no-WebGL fallback.

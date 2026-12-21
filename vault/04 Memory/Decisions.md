@@ -702,3 +702,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Decision:** not built in Phase 8. It joins Phase 12 "Advanced emulation" (ADR-086) as steps 12.8–12.9. ESP32 boards stay on the Cirku HAL simulator (ADR-046/052), which already drives pins, sensors and Wi-Fi.
 - **Consequences:** a QEMU mode is only worth it once pins/sensors/Wi-Fi can be bridged (a Cirku fork in C under GPL-2.0, run out of process, or upstream support). Phase 8 continues with the smaller listed ideas.
 
+## ADR-088 — Read-only web viewer: static Vue + TresJS page on GitHub Pages, view only
+- **Date:** 2026-12-21 · **Status:** accepted · **Decided by:** Mico (picked the item, approved [[Web Viewer v1]]: "yup, good")
+- **Context:** ADR-008 keeps Cirku desktop-only, with a read-only web viewer for shared projects left as a Phase 8 idea. The 4.6 landing page (`apps/share-page`) exists but was never deployed.
+- **Decision:** `apps/share-page` grows into a viewer that reuses `@cirku/scene` and `@cirku/parts`: 3D scene (Low graphics), Part/Code/Wiring panels, phone layout, no-WebGL fallback. No simulation, editing or sign-in in the browser. It reads the existing public `GET /functions/v1/share?slug=` and is built into the GitHub Pages site at `/Cirku/p/?s=<slug>` (Pages has no rewrites). Built-in part models are served from Pages (LFS checkout in the Pages build); uploaded models keep coming through the share function's signed links. No cookies, analytics or trackers.
+- **Consequences:** no new server or cost. The app's default share base URL becomes the Pages address. Running Uno/Pico boards in the browser would need the compiled firmware in the share; kept as a later idea.
+
