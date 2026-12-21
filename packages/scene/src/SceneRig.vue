@@ -87,7 +87,9 @@ import {
   isBreadboardPartId,
   isSnapHostPartId,
   KNOWN_THROUGH_HOLE_PINS,
+  collectTakenHoles,
   explainBreadboardSnap,
+  findTakenHoleContacts,
   rotateXZ,
   yawRadFromQuat,
   type LocalPinOffset,
@@ -278,6 +280,8 @@ const emit = defineEmits<{
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
+  /** A move was undone because a leg would share a hole with a wire end or another leg. */
+  moveRefused: [message: string]
   placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
   modelError: [
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
@@ -725,6 +729,69 @@ function getPlacedBreadboards(excludeId?: string): PlacedBreadboardRef[] {
     })
   }
   return result
+}
+
+/**
+ * Holes already holding a wire end or another part's leg, from the saved project (not the dragged
+ * pose). Cached per set of moving parts; cleared when parts or wires change.
+ */
+let takenHolesCache: { key: string; taken: Set<string> } | null = null
+
+function takenHolesExcept(excludeIds: readonly string[]): Set<string> {
+  const key = [...excludeIds].sort().join(',')
+  if (takenHolesCache?.key === key) return takenHolesCache.taken
+  const pinsByPartId = new Map<string, LocalPinOffset[]>()
+  for (const entry of partEntries.values()) {
+    if (entry.localPins.length > 0) pinsByPartId.set(entry.partId, entry.localPins)
+  }
+  const taken = collectTakenHoles({
+    parts: props.parts,
+    wires: props.wires,
+    excludePartIds: new Set(excludeIds),
+    localPinsByPartId: pinsByPartId,
+  })
+  takenHolesCache = { key, taken }
+  return taken
+}
+
+/** Holes (`"a12"`) the moved parts' legs now share with a wire end or another leg. */
+function sharedHolesAfterMove(ids: readonly string[]): string[] {
+  const taken = takenHolesExcept(ids)
+  if (taken.size === 0) return []
+  const moving = new Set(ids)
+  const hosts = getPlacedBreadboards().filter((b) => !moving.has(b.id))
+  const holes: string[] = []
+  for (const id of ids) {
+    const entry = partEntries.get(id)
+    if (!entry) continue
+    const t = readGroupTransform(entry.group)
+    for (const c of findTakenHoleContacts({
+      part: { id, partId: entry.partId, position: t.position, rotation: t.rotation },
+      breadboards: hosts,
+      taken,
+      localPins: entry.localPins.length > 0 ? entry.localPins : undefined,
+    })) {
+      holes.push(c.to.pinId)
+    }
+  }
+  return holes
+}
+
+function sharedHoleMessage(holes: readonly string[]): string {
+  const list = [...new Set(holes)].join(', ')
+  return `${holes.length === 1 ? 'Hole' : 'Holes'} ${list} already ${holes.length === 1 ? 'has' : 'have'} a wire or a leg in it. One thing per hole: use another hole in the same row.`
+}
+
+/** Put parts back where they started and tell the user why (shared hole). */
+function refuseMove(items: readonly { id: string; transform: PartTransform }[], holes: string[]) {
+  for (const item of items) {
+    const entry = partEntries.get(item.id)
+    if (!entry) continue
+    const { position: p, rotation: r } = item.transform
+    entry.group.position.set(p[0], clampAboveFloor(p[1]), p[2])
+    entry.group.quaternion.set(r[0], r[1], r[2], r[3])
+  }
+  emit('moveRefused', sharedHoleMessage(holes))
 }
 
 function readGroupTransform(group: Object3D): PartTransform {
@@ -2325,6 +2392,7 @@ function updateGhostPose() {
       breadboards: getPlacedBreadboards(),
       localPins: ghostLocalPins.length > 0 ? ghostLocalPins : undefined,
       magnetRadiusM: magnetRadiusAt(hit),
+      blockedHoles: takenHolesExcept([]),
     }
     const explained = explainBreadboardSnap(snapOptions)
     publishSnapPreview(snapPreviewOf(explained))
@@ -2341,6 +2409,27 @@ function updateGhostPose() {
   ghostRoot.position.set(snapped[0], snapped[1] + (pendingSeatSlide ? SEAT_LIFT_M : 0), snapped[2])
   ghostRoot.rotation.set(0, spec.rotationY, 0)
   ghostRoot.visible = true
+  const taken = takenHolesExcept([])
+  const sharedHoles =
+    taken.size > 0
+      ? findTakenHoleContacts({
+          part: {
+            id: '__ghost__',
+            partId: spec.partId,
+            position: snapped,
+            rotation: [0, Math.sin(spec.rotationY / 2), 0, Math.cos(spec.rotationY / 2)],
+          },
+          breadboards: getPlacedBreadboards(),
+          taken,
+          localPins: ghostLocalPins.length > 0 ? ghostLocalPins : undefined,
+        }).map((c) => c.to.pinId)
+      : []
+  if (sharedHoles.length > 0) {
+    // Dropping here would put a leg into a used hole: show why and do not place on release.
+    publishSnapPreview({ tone: 'warn', text: sharedHoleMessage(sharedHoles) })
+    emit('placingPoseChange', null)
+    return
+  }
   emit('placingPoseChange', { position: snapped, yawRad: spec.rotationY })
 }
 
@@ -2438,6 +2527,36 @@ interface CameraTween {
 
 let tween: CameraTween | null = null
 
+/**
+ * Orbit/pan/zoom report the camera once the user has stopped for a moment. OrbitControls fires
+ * start/end on EVERY mouse-wheel step, and each report replaces the project document, so saving
+ * per step made every zoom tick re-run nets, occupancy and the parts/wires sync (FPS drop).
+ */
+const CAMERA_SAVE_DELAY_MS = 300
+let cameraSaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelCameraSave() {
+  if (cameraSaveTimer !== null) {
+    clearTimeout(cameraSaveTimer)
+    cameraSaveTimer = null
+  }
+}
+
+function scheduleCameraSave() {
+  cancelCameraSave()
+  cameraSaveTimer = setTimeout(() => {
+    cameraSaveTimer = null
+    if (!tween) emitCurrentCamera(activePreset)
+  }, CAMERA_SAVE_DELAY_MS)
+}
+
+/** Report a pending camera move now (before unmount, so the last view is still saved). */
+function flushCameraSave() {
+  if (cameraSaveTimer === null) return
+  cancelCameraSave()
+  if (!tween) emitCurrentCamera(activePreset)
+}
+
 function emitCurrentCamera(preset: SceneCameraPreset) {
   const cam = activeCamera.value
   if (!cam || !controls) return
@@ -2464,6 +2583,7 @@ function applyPoseImmediate(pose: SceneCameraPose) {
 function startTween(targetPose: SceneCameraPose) {
   const cam = activeCamera.value
   if (!cam || !controls) return
+  cancelCameraSave()
   tween = {
     startTime: performance.now(),
     durationMs: SCENE_DEFAULTS.cameraAnimationMs,
@@ -2499,6 +2619,7 @@ function setupControls() {
 
   nextControls.addEventListener('start', () => {
     if (isApplyingExternalPose) return
+    cancelCameraSave()
     tween = null
     activePreset = 'orbit'
     emit('cameraMoveStart')
@@ -2506,7 +2627,7 @@ function setupControls() {
 
   nextControls.addEventListener('end', () => {
     if (isApplyingExternalPose || tween) return
-    emitCurrentCamera(activePreset)
+    scheduleCameraSave()
   })
 
   controls = nextControls
@@ -2611,7 +2732,12 @@ function setupControls() {
           entry.group.position.y = clampAboveFloor(entry.group.position.y)
           const finalTransform = readGroupTransform(entry.group)
           if (!transformsEqual(start, finalTransform)) {
-            emit('partTransformCommit', finishedId, finalTransform)
+            const shared = sharedHolesAfterMove([finishedId])
+            if (shared.length > 0) {
+              refuseMove([{ id: finishedId, transform: start }], shared)
+            } else {
+              emit('partTransformCommit', finishedId, finalTransform)
+            }
           }
         }
         emit('partTransformEnd')
@@ -2694,7 +2820,12 @@ function finishGroupDrag() {
         changed.push({ id: item.id, transform: finalTransform })
       }
     }
-    if (changed.length > 0) emit('partsTransformCommit', changed)
+    const shared = changed.length > 0 ? sharedHolesAfterMove(drag.items.map((i) => i.id)) : []
+    if (shared.length > 0) {
+      refuseMove(drag.items, shared)
+    } else if (changed.length > 0) {
+      emit('partsTransformCommit', changed)
+    }
   }
   emit('partTransformEnd')
 }
@@ -3141,6 +3272,9 @@ function onWindowSlideMove(event: PointerEvent) {
       breadboards: getPlacedBreadboards(entry.id),
       localPins: entry.localPins.length > 0 ? entry.localPins : undefined,
       magnetRadiusM: magnetRadiusAt(rawPos),
+      blockedHoles: takenHolesExcept(
+        surfaceSlide.group?.map((item) => item.id) ?? [surfaceSlide.partId],
+      ),
     })
     publishSnapPreview(snapPreviewOf(explained))
     showSnapHoleGlow(explained, entry.id)
@@ -3224,6 +3358,15 @@ function onWindowSlideUp() {
         changed.push({ id: item.id, transform: finalTransform })
       }
     }
+    const shared = changed.length > 0 ? sharedHolesAfterMove(slide.group.map((i) => i.id)) : []
+    if (shared.length > 0) {
+      refuseMove(
+        slide.group.map((i) => ({ id: i.id, transform: i.startTransform })),
+        shared,
+      )
+      emit('partTransformEnd')
+      return
+    }
     if (changed.length > 0) emit('partsTransformCommit', changed)
     startSeatSlides(seatIds)
     emit('partTransformEnd')
@@ -3233,6 +3376,12 @@ function onWindowSlideUp() {
     entry.group.position.y = clampAboveFloor(entry.group.position.y)
     const finalTransform = readGroupTransform(entry.group)
     if (!transformsEqual(slide.startTransform, finalTransform)) {
+      const shared = sharedHolesAfterMove([slide.partId])
+      if (shared.length > 0) {
+        refuseMove([{ id: slide.partId, transform: slide.startTransform }], shared)
+        emit('partTransformEnd')
+        return
+      }
       emit('partTransformCommit', slide.partId, finalTransform)
     }
   }
@@ -3524,6 +3673,13 @@ watch(
 )
 
 watch(
+  () => [props.parts, props.wires] as const,
+  () => {
+    takenHolesCache = null
+  },
+)
+
+watch(
   () => props.occupiedPinKeys,
   (keys) => {
     occupiedPinKeySet = new Set(keys)
@@ -3807,6 +3963,7 @@ const { off } = onBeforeRender(() => {
 })
 
 onBeforeUnmount(() => {
+  flushCameraSave()
   off()
   bendHandleGeometry.dispose()
   bendHandleRingGeometry.dispose()

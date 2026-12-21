@@ -45,7 +45,7 @@ const hoveredPin2d = ref<{
 } | null>(null)
 
 const layouts = computed<Part2DLayout[]>(() =>
-  projectStore.project.parts
+  projectStore.parts
     .filter((p) => !editorStore.isPartHidden(p.id))
     .map((p) => buildPart2DLayout(p)),
 )
@@ -72,7 +72,7 @@ const viewBoxAttr = computed(
   () => `${viewBox.value.x} ${viewBox.value.y} ${viewBox.value.width} ${viewBox.value.height}`,
 )
 
-const projectNets = computed(() => buildProjectNetsSummary(projectStore.project))
+const projectNets = computed(() => buildProjectNetsSummary(projectStore.circuit))
 
 const activeHighlightedNet = computed(() =>
   editorStore.highlightedNetId
@@ -87,7 +87,7 @@ const highlightedNetPinSet = computed(
 )
 
 const renderedWires = computed(() => {
-  const items = projectStore.project.wires
+  const items = projectStore.wires
     .map((wire) => {
       const start = resolve2DPinCoords(layouts.value, wire.from)
       const end = resolve2DPinCoords(layouts.value, wire.to)

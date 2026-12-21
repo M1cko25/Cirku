@@ -127,6 +127,7 @@ const emit = defineEmits<{
   partTransformPreview: [id: string, transform: PartTransform]
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
+  moveRefused: [message: string]
   placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
   modelError: [
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
@@ -241,6 +242,7 @@ defineExpose({
         @part-transform-preview="(id, transform) => emit('partTransformPreview', id, transform)"
         @part-transform-commit="(id, transform) => emit('partTransformCommit', id, transform)"
         @part-transform-end="emit('partTransformEnd')"
+        @move-refused="(message: string) => emit('moveRefused', message)"
         @placing-pose-change="emit('placingPoseChange', $event)"
         @model-error="emit('modelError', $event)"
         @hover-change="emit('hoverChange', $event)"
