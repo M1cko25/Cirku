@@ -1,11 +1,13 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createNodeGuestLauncher } from '@cirku/emulators/node-guest-launcher'
 import { partCatalog } from '@cirku/parts'
 import { findMountOffer, mountedTransform } from '@cirku/parts/mounting'
 import type { ServoVisualState } from '@cirku/parts/sdk'
 import { IDENTITY_TRANSFORM, type PartInstance, type Wire } from '@cirku/project-format'
 import { afterEach, describe, expect, it } from 'vitest'
-import { buildGuestWasm, GUEST_INPUT, GUEST_OUTPUT } from './fixtures/tinyGuest'
 import { SimSessionCore } from './simSessionCore'
 import type { SimSessionConfig } from './simTypes'
 
@@ -14,6 +16,11 @@ import type { SimSessionConfig } from './simTypes'
  * the base powered from 12 V, drives a servo on a G-V-S header from the base's 5 V rail. A NodeMCU in
  * its base powered from 9 V reads a pin. A base with no input power leaves the board unpowered.
  */
+
+// Real sketches compiled through the HAL with Zig (`node packages/esp32-hal/build.mjs <ino> -o <wasm>`,
+// `--esp8266` for the NodeMCU); the .ino sits beside each .wasm.
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'base-boards')
+const fixture = (name: string) => new Uint8Array(readFileSync(join(FIXTURES, name)))
 
 function part(id: string, partId: string, extra: Partial<PartInstance> = {}): PartInstance {
   return {
@@ -83,16 +90,8 @@ function start(cfg: SimSessionConfig): SimSessionCore {
   return core
 }
 
-// 50 Hz servo pulse on GPIO4: 2000 us high, 18 ms low = about 142 degrees.
-const SERVO_SKETCH = buildGuestWasm(
-  [['pin_mode', 4, GUEST_OUTPUT]],
-  [
-    ['write', 4, 1],
-    ['sleep_us', 2000],
-    ['write', 4, 0],
-    ['sleep_us', 18000],
-  ],
-)
+// servo-esp32.ino: 50 Hz servo pulse on GPIO4, 2000 us high, 18 ms low = about 142 degrees.
+const SERVO_SKETCH = fixture('servo-esp32.wasm')
 
 function servoProject(inputVolts: number | null) {
   const parts = [
@@ -142,14 +141,8 @@ describe('ESP32 on the 38-pin base (9.13 exit gate)', () => {
 })
 
 describe('NodeMCU on its base (9.13)', () => {
-  // GPIO5 (D1) as an input, polled; the jumper puts the 3.3 V rail on D1's signal pin.
-  const READ_SKETCH = buildGuestWasm(
-    [['pin_mode', 5, GUEST_INPUT]],
-    [
-      ['read', 5],
-      ['sleep_us', 1000],
-    ],
-  )
+  // read-nodemcu.ino: GPIO5 (D1) as an input, polled; the jumper puts the 3.3 V rail on D1's signal pin.
+  const READ_SKETCH = fixture('read-nodemcu.wasm')
 
   function nodemcu(inputVolts: number | null) {
     const parts = [
