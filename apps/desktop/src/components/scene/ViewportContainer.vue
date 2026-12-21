@@ -381,7 +381,7 @@ function onPartTransformPreview(id: string, transform: PartTransform) {
 
 function onPartTransformCommit(id: string, transform: PartTransform) {
   const part = projectStore.project.parts.find((p) => p.id === id)
-  if (part?.mount) {
+  if (part?.mount && !part.mount.ribbon) {
     // Dragging a mounted board off its host (Alt held) lifts it off where it was let go.
     projectStore.run('unmount_part', { id, transform })
   } else {

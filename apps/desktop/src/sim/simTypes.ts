@@ -129,6 +129,10 @@ export interface SimStationState {
   readonly packetsOut: number
   /** The Disconnect switch is on. */
   readonly linkCut: boolean
+  /** A wired device (Ethernet shield, 9.12): no signal, has a MAC address. */
+  readonly wired?: boolean
+  /** MAC address the sketch gave the Ethernet shield (`aa:bb:cc:dd:ee:ff`). */
+  readonly mac?: string | null
 }
 
 /** One topic of the built-in broker's tree. */

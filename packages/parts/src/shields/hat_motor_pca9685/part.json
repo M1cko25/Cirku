@@ -1,0 +1,126 @@
+{
+  "id": "hat_motor_pca9685",
+  "name": "Motor driver HAT (PCA9685 + TB6612)",
+  "category": "shields",
+  "fidelity": "behavioural",
+  "properties": {
+    "i2c_address": "0x60",
+    "drop_v": 0.5
+  },
+  "description": "Pi HAT with a PCA9685 and a TB6612 for two DC motors or one stepper (I2C 0x60).",
+  "info": {
+    "function": "PCA9685 16-channel PWM controller on I2C 0x60 driving a TB6612 dual H-bridge: two DC motors (M1, M2) or one stepper motor (both channels). The adafruit_motorkit library works as on the Adafruit DC and Stepper HAT: MotorKit().motor1.throttle = 0.5, MotorKit().stepper1.onestep().",
+    "package": "Raspberry Pi HAT (40-pin, Pi 4 B / Pi 5)",
+    "notes": [
+      "Motor supply on VM / VM -: 4.5 V to 12 V. The motors run from it (about 0.5 V is lost in the bridge). Logic is powered from the Pi's 5 V.",
+      "A DC motor goes on M1 A / M1 B (or M2); throttle > 0 puts the voltage on A, throttle < 0 on B, 0 brakes, None lets it coast.",
+      "A stepper has its two coils on M1 (coil A) and M2 (coil B): stepper1.onestep(direction, style) with SINGLE, DOUBLE, INTERLEAVE or MICROSTEP.",
+      "PCA9685 channels as adafruit_motorkit uses them: M1 PWM 8, A input 9, B input 10; M2 PWM 13, A input 11, B input 12. Another address (property i2c_address) stands for a re-soldered board."
+    ]
+  },
+  "mount": {
+    "header": "pi_40pin",
+    "voltage": 3.3,
+    "headerPins": [
+      "3V3_1",
+      "5V_1",
+      "GPIO2",
+      "GPIO3",
+      "GND_1"
+    ],
+    "uses": {
+      "GPIO2": "I2C data (PCA9685)",
+      "GPIO3": "I2C clock (PCA9685)"
+    },
+    "shares": [
+      "GPIO2",
+      "GPIO3"
+    ]
+  },
+  "connectivity": {
+    "kind": "groups",
+    "groups": [
+      [
+        "GND_1",
+        "VM_GND"
+      ]
+    ]
+  },
+  "pins": [
+    {
+      "id": "3V3_1",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "direction": "input"
+    },
+    {
+      "id": "5V_1",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "GPIO2",
+      "label": "GPIO2 (SDA1)",
+      "type": "i2c",
+      "voltage": 3.3
+    },
+    {
+      "id": "GPIO3",
+      "label": "GPIO3 (SCL1)",
+      "type": "i2c",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "VM",
+      "label": "VM +",
+      "type": "power",
+      "voltage": 12,
+      "direction": "input"
+    },
+    {
+      "id": "VM_GND",
+      "label": "VM -",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "M1_A",
+      "label": "M1 A",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M1_B",
+      "label": "M1 B",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M2_A",
+      "label": "M2 A",
+      "type": "terminal",
+      "voltage": 12
+    },
+    {
+      "id": "M2_B",
+      "label": "M2 B",
+      "type": "terminal",
+      "voltage": 12
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

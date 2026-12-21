@@ -50,7 +50,10 @@ const isMounted = computed(() => props.part.mount !== undefined)
 const carriesMounted = computed(() =>
   projectStore.project.parts.some((p) => p.mount?.hostId === props.part.id),
 )
-const positionLocked = computed(() => simStore.isEditingLocked || isMounted.value)
+// A ribbon-cabled board (the GPIO breakout) keeps its own position.
+const positionLocked = computed(
+  () => simStore.isEditingLocked || (isMounted.value && props.part.mount?.ribbon !== true),
+)
 
 const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id

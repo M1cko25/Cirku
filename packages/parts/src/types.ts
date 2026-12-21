@@ -65,6 +65,17 @@ export interface PartMountSpec {
   uses?: Record<string, string>
   /** Own pin ids that another board may share (a bus such as I2C). */
   shares?: string[]
+  /**
+   * The board gets its power from the host while mounted (an ESP32 DevKit in a base board, 9.13):
+   * its own supply pins (5V, 3V3) stop driving their nets, so it is unpowered when the host is.
+   */
+  hostPowered?: boolean
+  /**
+   * The board is joined to the header by a ribbon cable (the 40-pin GPIO breakout, 9.14): its pins
+   * join the host pins but it does not sit on the host. It keeps its own position, is not snapped
+   * and does not move with the host.
+   */
+  ribbon?: boolean
 }
 
 export interface PartManifest {

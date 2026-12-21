@@ -481,6 +481,8 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
 
   // --- Read-only hardware facts & ratings ---
   model: { kind: 'read-only', label: 'Model' },
+  chip: { kind: 'read-only', label: 'Chip' },
+  sd_slot: { kind: 'read-only', label: 'SD card slot' },
   package: { kind: 'read-only', label: 'Package' },
   rating: { kind: 'read-only', label: 'Rating' },
   voltage_max: { kind: 'read-only', label: 'Max voltage', unit: 'V' },
@@ -494,6 +496,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   current_a: { kind: 'read-only', label: 'Current draw', unit: 'A' },
   stall_a: { kind: 'read-only', label: 'Stall current', unit: 'A' },
   drop_v: { kind: 'read-only', label: 'Voltage drop', unit: 'V' },
+  pressure_hpa: { kind: 'read-only', label: 'Air pressure', unit: 'hPa' },
   ladder_pullup_ohm: { kind: 'read-only', label: 'Key ladder pull-up', unit: 'Ω' },
   ladder_ohm: { kind: 'read-only', label: 'Key ladder resistors' },
   dropout_v: { kind: 'read-only', label: 'Dropout voltage', unit: 'V' },
@@ -515,6 +518,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   // Board / MCU hardware facts
   mcu: { kind: 'read-only', label: 'MCU' },
   family: { kind: 'read-only', label: 'Family' },
+  regulator: { kind: 'read-only', label: 'Regulates the input to 5 V and 3.3 V rails' },
   clock_hz: { kind: 'read-only', label: 'Clock', unit: 'Hz' },
   logic_v: { kind: 'read-only', label: 'Logic level', unit: 'V' },
   flash_mb: { kind: 'read-only', label: 'Flash', unit: 'MB' },

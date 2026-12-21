@@ -2,6 +2,7 @@ import { PartBehaviourRegistry, type PartBehaviourModule } from '../sdk'
 import { buzzerBehaviour } from './buzzer'
 import { dcMotorBehaviour } from './dcMotor'
 import { dhtBehaviour } from './dht'
+import { HAT_BEHAVIOURS } from './hats'
 import { irReceiverBehaviour } from './irReceiver'
 import { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
 import { l298nBehaviour } from './l298n'
@@ -21,6 +22,20 @@ import { bjtSwitchBehaviour, mosfetSwitchBehaviour } from './transistor'
 import { ultrasonicBehaviour } from './ultrasonic'
 
 export { buzzerBehaviour } from './buzzer'
+export {
+  HAT_BEHAVIOURS,
+  motorHatBehaviour,
+  MOTOR_HAT_CHANNELS,
+  Pca9685,
+  RELAY_HAT_PINS,
+  relayHatBehaviour,
+  SENSE_ADDR,
+  SENSE_STICK_BITS,
+  senseFrameToRgb,
+  senseHatBehaviour,
+  senseImuState,
+  tb6612State,
+} from './hats'
 export { dcMotorBehaviour, voltageAcross } from './dcMotor'
 export { isSupplied, pinDrive, type PinDrive } from './electrical'
 export { Hd44780, lcdGlyphRows, lcdRowsText } from './hd44780'
@@ -98,6 +113,7 @@ export const BUILTIN_ACTUATOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   l298nBehaviour,
   rgbLedBehaviour,
   ...SHIELD_BEHAVIOURS,
+  ...HAT_BEHAVIOURS,
 ]
 
 export const BUILTIN_PART_BEHAVIOURS: readonly PartBehaviourModule[] = [

@@ -51,6 +51,7 @@ const SOIL: SensorFieldInfo = {
 const FIELDS_BY_PART: Readonly<Record<string, readonly SensorFieldInfo[]>> = {
   dht22: [TEMPERATURE, HUMIDITY],
   dht11: [TEMPERATURE, HUMIDITY],
+  hat_sense: [TEMPERATURE, HUMIDITY],
   soil_module: [SOIL],
   soil_probe: [SOIL],
   ldr: [LIGHT],

@@ -2,6 +2,7 @@ import {
   AvrEmulator,
   AvrPartRuntimeBridge,
   createAvrSimDevice,
+  EthernetShieldNet,
   ESP32_HAL_PROFILE,
   ESP8266_HAL_PROFILE,
   GuestEmulator,
@@ -10,12 +11,14 @@ import {
   type RealNetTransport,
   PI_TIER1_PROFILE,
   Rp2040Emulator,
+  W5100,
   type AvrCoreLoop,
   type GuestLauncher,
   type McuEmulator,
 } from '@cirku/emulators'
 import { ScriptHost, type ScriptWorkerLauncher } from './scriptHost'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
+import { mountedDescendants } from '@cirku/parts/mounting'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import type { PartVisualState } from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
@@ -123,6 +126,9 @@ export const WIFI_ROUTER_PART_ID = 'wifi_router'
 
 const GUEST_MCUS = new Set(['esp32-hal', 'esp8266-hal', 'pi'])
 
+/** Part id of the Ethernet shield (a W5100 on the Uno/Mega SPI bus, 9.12, ADR-092). */
+export const ETHERNET_SHIELD_PART_ID = 'shield_ethernet'
+
 /** Network side of a session: present when the project has a router or a Wi-Fi guest board. */
 export interface SimNetwork {
   readonly net: NetworkModel
@@ -183,6 +189,8 @@ export class SimSessionCore {
   /** Display names for network nodes (board / router part names) in the packet inspector. */
   readonly #nodeNames = new Map<string, string>()
   readonly #bridges: AvrPartRuntimeBridge[] = []
+  /** Ethernet shields by station id (the shield part's id). */
+  readonly #ethernet = new Map<string, EthernetShieldNet>()
   /** Board id each bridge belongs to (`null`: the board-less bridge). */
   readonly #bridgeBoardIds: (string | null)[] = []
   /** Sum of the bridges' `dynamicVersion`s at the last solve (relay / transistor / L298N changes). */
@@ -299,6 +307,9 @@ export class SimSessionCore {
     this.#watchPumps(config)
     for (const board of config.boards) {
       const emulator = createBoardEmulator(board, options, this.network, config, realNet)
+      if (emulator instanceof AvrEmulator && this.network) {
+        this.#attachEthernetShields(emulator, board.id, config, this.network, realNet)
+      }
       this.scheduler.registerDevice(createAvrSimDevice(emulator, { id: board.id }))
       this.#boards.push({
         id: board.id,
@@ -624,6 +635,7 @@ export class SimSessionCore {
         packetsIn: st.packetsIn,
         packetsOut: st.packetsOut,
         linkCut: net.isStationLinkCut(st.id),
+        ...(st.wired ? { wired: true, mac: this.#ethernet.get(st.id)?.mac ?? null } : {}),
       })),
       topics: broker.topics().map((t) => ({
         topic: t.topic,
@@ -709,7 +721,48 @@ export class SimSessionCore {
     ])
   }
 
+  /** An Ethernet shield mounted (directly or in a stack) on an Uno/Mega: W5100 on its SPI bus. */
+  #attachEthernetShields(
+    emulator: AvrEmulator,
+    boardId: string,
+    config: SimSessionConfig,
+    network: SimNetwork,
+    realNet: RealNetLink | null,
+  ): void {
+    const shields = mountedDescendants(config.parts, boardId).filter(
+      (p) => p.partId === ETHERNET_SHIELD_PART_ID,
+    )
+    // One W5100 per board is all the SPI chip select (D10) allows; extra shields are a Problem.
+    const shield = shields[0]
+    if (!shield) return
+    const chip = new W5100()
+    network.net.addStation({
+      id: shield.id,
+      position: shield.transform.position as [number, number, number],
+      wired: true,
+    })
+    const net = new EthernetShieldNet({
+      net: network.net,
+      stationId: shield.id,
+      chip,
+      real: realNet ?? undefined,
+    })
+    this.#ethernet.set(shield.id, net)
+    emulator.registerSpiSlave({
+      csPin: 'D10',
+      select: () => chip.select(),
+      deselect: () => chip.deselect(),
+      transfer: (byte) => chip.transfer(byte),
+      reset: () => {
+        net.dispose()
+        chip.reset()
+      },
+    })
+  }
+
   dispose(): void {
+    for (const shield of this.#ethernet.values()) shield.dispose()
+    this.#ethernet.clear()
     this.#scriptHost?.dispose()
     for (const bridge of this.#bridges) bridge.dispose()
     this.#bridges.length = 0
@@ -725,7 +778,8 @@ export class SimSessionCore {
   #buildNetwork(config: SimSessionConfig): SimNetwork | null {
     const routers = config.parts.filter((p) => p.partId === WIFI_ROUTER_PART_ID)
     const guests = config.boards.some((b) => GUEST_MCUS.has(b.mcu))
-    if (routers.length === 0 && !guests) return null
+    const ethernet = config.parts.some((p) => p.partId === ETHERNET_SHIELD_PART_ID)
+    if (routers.length === 0 && !guests && !ethernet) return null
     const net = new NetworkModel({ seed: config.seed, obstacles: this.world.listObstacles() })
     const broker = new MqttBroker(net)
     const http = new HttpMockServer(net)

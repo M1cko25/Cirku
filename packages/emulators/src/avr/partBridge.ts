@@ -207,9 +207,10 @@ export class AvrPartRuntimeBridge {
       })
 
       const hasI2cPin = manifest.pins.some((p) => p.type === 'i2c')
-      const i2cAddress = hasI2cPin
-        ? parseI2cAddress(mergedProps.i2c_address ?? mergedProps.address, 0x3c)
-        : null
+      const i2cAddress =
+        hasI2cPin && !instance.i2c
+          ? parseI2cAddress(mergedProps.i2c_address ?? mergedProps.address, 0x3c)
+          : null
 
       const entry: ManagedPart = {
         part,
@@ -483,6 +484,24 @@ export class AvrPartRuntimeBridge {
     }
 
     for (const entry of this.#managed) {
+      const slave = entry.instance.i2c
+      if (slave) {
+        // A part that answers reads (Pi HAT): on the bus when any of its I2C pins is on the board's I2C nets.
+        const onBus = entry.manifest.pins.some((p) => {
+          if (p.type !== 'i2c') return false
+          const net = this.#lastSolved.getPinNet(entry.part.id, p.id)
+          return net !== undefined && boardI2cNetIds.has(net.id)
+        })
+        if (!onBus) continue
+        for (const address of slave.addresses) {
+          const offI2c = this.#emulator.registerI2cDevice(address, {
+            onWrite: (data, timeNs) => slave.write(address, data, timeNs),
+            onRead: (timeNs) => slave.read(address, timeNs),
+          })
+          this.#unsubscribers.push(offI2c)
+        }
+        continue
+      }
       if (entry.i2cAddress === null) continue
       const sdaNet = this.#lastSolved.getPinNet(entry.part.id, 'SDA')
       const sclNet = this.#lastSolved.getPinNet(entry.part.id, 'SCL')

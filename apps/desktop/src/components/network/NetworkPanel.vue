@@ -116,7 +116,15 @@ const dotClass: Record<StationDot, string> = {
               <span class="shrink-0 font-mono text-[10.5px] text-cirku-muted">
                 {{ device.ip ?? '—' }}
               </span>
-              <SignalBars :rssi-dbm="device.rssiDbm" show-dbm />
+              <span
+                v-if="device.wired"
+                class="shrink-0 font-mono text-[10.5px] text-cirku-muted"
+                data-testid="device-mac"
+                :title="'Ethernet cable to the router, MAC ' + (device.mac ?? 'not set yet')"
+              >
+                {{ device.mac ?? 'LAN' }}
+              </span>
+              <SignalBars v-else :rssi-dbm="device.rssiDbm" show-dbm />
             </button>
           </li>
         </ul>

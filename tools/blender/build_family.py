@@ -21,7 +21,7 @@ import bpy  # noqa: E402
 from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact_switch, to_package, wire_end  # noqa: E402,E501
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
-from cirku_parts import dip, network, shields  # noqa: E402
+from cirku_parts import bases, dip, hats, network, shields  # noqa: E402
 from cirku_parts.boards import devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
@@ -138,6 +138,17 @@ REGISTRY = {
     "shield_lcd_keypad": (shields.build_lcd_keypad_shield, dict(tex_dir=TEX)),
     "shield_motor_l293d": (shields.build_motor_shield, dict(tex_dir=TEX)),
     "shield_relay_4ch": (shields.build_relay_shield, dict(tex_dir=TEX)),
+    # phase 9: Ethernet shield (9.12)
+    "shield_ethernet": (shields.build_ethernet_shield, dict(tex_dir=TEX)),
+    # phase 9: ESP32 / NodeMCU base boards (9.13)
+    "base_esp32_38": (bases.build_esp32_base, dict(tex_dir=TEX)),
+    "base_nodemcu": (bases.build_nodemcu_base, dict(tex_dir=TEX)),
+    "base_esp32cam_mb": (bases.build_esp32cam_mb, dict(tex_dir=TEX)),
+    # phase 9: Raspberry Pi HATs and the GPIO breakout (9.14)
+    "hat_sense": (hats.build_sense_hat, dict(tex_dir=TEX)),
+    "hat_relay_3ch": (hats.build_relay_hat, dict(tex_dir=TEX)),
+    "hat_motor_pca9685": (hats.build_motor_hat, dict(tex_dir=TEX)),
+    "hat_gpio_breakout": (hats.build_gpio_breakout, dict(tex_dir=TEX)),
 }
 
 

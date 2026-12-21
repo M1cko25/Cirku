@@ -44,7 +44,7 @@ export function buildMoveSteps(
   changes: readonly TransformChange[],
   parts?: readonly Pick<PartInstance, 'id' | 'mount'>[],
 ): BatchStep[] {
-  const mounted = new Set((parts ?? []).filter((p) => p.mount).map((p) => p.id))
+  const mounted = new Set((parts ?? []).filter((p) => p.mount && !p.mount.ribbon).map((p) => p.id))
   return changes
     .filter((c) => !mounted.has(c.id))
     .map((c) => ({ name: 'move_part', input: { id: c.id, transform: c.transform } }))

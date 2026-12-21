@@ -101,6 +101,13 @@ function includedHeaders(text) {
  * SSD1306, so it is not built). Mirrors
  * `collect_libraries` in esp32_hal.rs; keep the two in step.
  */
+/**
+ * Headers the HAL guest provides itself (`include/`). A bundled library with the same header (the
+ * PubSubClient vendored for the Uno's Ethernet shield, ADR-092) must not replace it: the HAL's
+ * version talks to the virtual network. Keep in step with `HAL_PROVIDED_HEADERS` in esp32_hal.rs.
+ */
+export const HAL_PROVIDED_HEADERS = new Set(['PubSubClient.h'])
+
 export function collectLibraries(source, librariesDir) {
   if (!librariesDir || !existsSync(librariesDir)) return { includeDirs: [], sources: [] }
   const byHeader = new Map()
@@ -125,7 +132,7 @@ export function collectLibraries(source, librariesDir) {
   while (queue.length > 0) {
     const header = queue.pop()
     const inc = byHeader.get(header)
-    if (!inc || seen.has(header)) continue
+    if (!inc || seen.has(header) || HAL_PROVIDED_HEADERS.has(header)) continue
     seen.add(header)
     used.add(inc)
     // The header and the .cpp of the same name are what the sketch reaches through this include.

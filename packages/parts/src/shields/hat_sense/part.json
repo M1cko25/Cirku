@@ -1,0 +1,80 @@
+{
+  "id": "hat_sense",
+  "name": "Sense HAT (8x8 RGB matrix + sensors)",
+  "category": "shields",
+  "fidelity": "behavioural",
+  "properties": {
+    "pressure_hpa": 1013.25
+  },
+  "description": "Pi HAT with an 8x8 RGB LED matrix, a 5-way joystick and environment and motion sensors on I2C.",
+  "info": {
+    "function": "8x8 RGB LED matrix, 5-way joystick, temperature / humidity, pressure and a 9-axis motion sensor on the Pi's I2C bus 1. The sense_hat Python library (SenseHat(), set_pixel(s), show_message, show_letter, get_temperature, get_humidity, get_pressure, get_orientation, get_accelerometer_raw, stick.get_events) works on the Pi's Python, and smbus2 sees the real chips.",
+    "package": "Raspberry Pi HAT (40-pin, Pi 4 B / Pi 5)",
+    "notes": [
+      "I2C addresses: 0x46 matrix and joystick controller, 0x5F HTS221 (humidity, temperature), 0x5C LPS25H (pressure), 0x6A LSM9DS1 accelerometer and gyroscope, 0x1C magnetometer.",
+      "Temperature and humidity follow the world environment where the HAT stands (room sliders and sensor curves apply). Pressure is the property pressure_hpa (1013.25 hPa).",
+      "The motion sensor follows how the Pi is placed in the scene: flat reads 1 g on Z, pitch 0, roll 0. Tilt or turn the Pi to change it (read when the simulation starts).",
+      "Click the joystick in the 3D view while the simulation runs: UP, DOWN, LEFT, RIGHT and the middle button ENTER (press).",
+      "The matrix is 5-bit colour like the real one; pixel (0, 0) is the corner nearest the header on the left, x grows to the right, y towards the USB ports (rotation 0).",
+      "Needs the Pi's 5 V (the HAT is dark and silent without it)."
+    ]
+  },
+  "mount": {
+    "header": "pi_40pin",
+    "voltage": 3.3,
+    "headerPins": [
+      "3V3_1",
+      "5V_1",
+      "GPIO2",
+      "GPIO3",
+      "GND_1"
+    ],
+    "uses": {
+      "GPIO2": "I2C data (matrix, sensors)",
+      "GPIO3": "I2C clock (matrix, sensors)"
+    },
+    "shares": [
+      "GPIO2",
+      "GPIO3"
+    ]
+  },
+  "pins": [
+    {
+      "id": "3V3_1",
+      "label": "3V3",
+      "type": "power",
+      "voltage": 3.3,
+      "direction": "input"
+    },
+    {
+      "id": "5V_1",
+      "label": "5V",
+      "type": "power",
+      "voltage": 5,
+      "direction": "input"
+    },
+    {
+      "id": "GPIO2",
+      "label": "GPIO2 (SDA1)",
+      "type": "i2c",
+      "voltage": 3.3
+    },
+    {
+      "id": "GPIO3",
+      "label": "GPIO3 (SCL1)",
+      "type": "i2c",
+      "voltage": 3.3
+    },
+    {
+      "id": "GND_1",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}
