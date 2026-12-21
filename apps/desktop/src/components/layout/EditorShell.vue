@@ -2,6 +2,7 @@
 import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import ProjectLoadingOverlay from '@/components/brand/ProjectLoadingOverlay.vue'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { useCameraRuntime } from '@/composables/useCameraRuntime'
 import { PanelRightOpen } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
 import SignInDialog from '@/components/account/SignInDialog.vue'
@@ -21,6 +22,7 @@ import AssistantPanel from '@/components/assistant/AssistantPanel.vue'
 import InspectorPanel from '@/components/inspector/InspectorPanel.vue'
 import BottomPanel from '@/components/layout/BottomPanel.vue'
 import CoreDownloadDialog from '@/components/layout/CoreDownloadDialog.vue'
+import PiPackagesDialog from '@/components/layout/PiPackagesDialog.vue'
 import DiagnosticsDialog from '@/components/layout/DiagnosticsDialog.vue'
 import LeftRail from '@/components/layout/LeftRail.vue'
 import ProjectFileDialogs from '@/components/layout/ProjectFileDialogs.vue'
@@ -70,6 +72,7 @@ cloudSync.init(platform)
 
 useEditorShortcuts()
 useProjectFileSession()
+useCameraRuntime()
 const shareStore = useShareStore()
 const mcpStore = useMcpStore()
 useDeepLinks((slug) => shareStore.openSharedLink(platform, slug))
@@ -299,6 +302,7 @@ watch(
       <FirstRunTour />
       <ConnectAiDialog />
       <CoreDownloadDialog />
+      <PiPackagesDialog />
       <SignInDialog />
       <SignOutDialog />
       <CloudPrompts />

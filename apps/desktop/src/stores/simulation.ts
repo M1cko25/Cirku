@@ -46,7 +46,10 @@ import {
   type WorldProjectInput,
   type ZoneSparklineSample,
 } from '@/services/worldService'
-import { createSimEngine, type SimEngine } from '@/sim/simEngine'
+import { piPackagesFor } from '@cirku/emulators'
+import { usePiPackagesStore } from '@/stores/piPackages'
+import { createSimEngine, type CameraFramePixels, type SimEngine } from '@/sim/simEngine'
+import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { createRealNetSession, type RealNetSession } from '@/services/realNet/realNetSession'
 import { isPiPartId, piFilesOf, PI_HOME } from '@/services/piFiles'
 import { useNetworkStore } from '@/stores/network'
@@ -148,6 +151,12 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   /** The running session: emulators, part bridges, world and solver in a Web Worker (ADR-031). */
   let engine: SimEngine | null = null
+  /**
+   * Renders the picture a 3D-scene camera sees at a simulated time (lockstep, 9.6). The viewport
+   * registers it while it is open; without one the simulation just goes on with the test pattern.
+   */
+  let cameraRequestHandler: ((request: CameraFrameRequest) => CameraFramePixels | null) | null =
+    null
   /** Real-internet bridge of the running session (Phase 8, ADR-077); null when off. */
   let realNet: RealNetSession | null = null
   /**
@@ -714,6 +723,19 @@ export const useSimulationStore = defineStore('simulation', () => {
     const boards = projectStore.project.parts.filter((p) => isArduinoBoardPartId(p.partId))
     const pis = projectStore.project.parts.filter((p) => isPiPartId(p.partId))
 
+    // numpy / OpenCV for Pi scripts are not bundled: ask once before they download (9.4).
+    const wheels = piPackagesFor(
+      pis.flatMap((pi) => Object.values(piFilesOf(projectStore.project, pi.id))),
+    )
+    if (wheels.length > 0 && !(await usePiPackagesStore().ask(wheels))) {
+      lastError.value =
+        'The simulation did not start: the Pi script needs ' +
+        wheels.join(' and ') +
+        ', which was not downloaded.'
+      return false
+    }
+    if (epoch !== runEpoch) return false
+
     // 1. Compile any board whose sketch changed (or has no hex yet)
     status.value = 'compiling'
     const hexByBoardId = new Map<string, string>()
@@ -811,6 +833,15 @@ export const useSimulationStore = defineStore('simulation', () => {
     sensorMirror = new SensorCurveRunner(projectStore.project.sensorCurves ?? [], 1)
     const nextEngine = createSimEngine({
       realNetHost: realNet?.host,
+      cameraRequester: (request) => {
+        let frame: CameraFramePixels | null = null
+        try {
+          frame = cameraRequestHandler?.(request) ?? null
+        } catch {
+          frame = null // a failed render must never stall the simulation
+        }
+        engine?.answerCameraFrame(request.cameraId, frame, request.timeNs)
+      },
       onSnapshot: (snap) => {
         if (engine === nextEngine) applySnapshot(snap)
       },
@@ -910,6 +941,18 @@ export const useSimulationStore = defineStore('simulation', () => {
     livePinReadingsByPartId.value = {}
   }
 
+  /** Registers how the viewport renders a camera for the simulation (9.6). */
+  function setCameraRequestHandler(
+    handler: ((request: CameraFrameRequest) => CameraFramePixels | null) | null,
+  ): void {
+    cameraRequestHandler = handler
+  }
+
+  /** A webcam / video / image picture for a camera of the running session (9.2). */
+  function pushCameraFrame(cameraId: string, frame: CameraFramePixels): void {
+    engine?.pushCameraFrame(cameraId, frame)
+  }
+
   async function sendSerial(boardPartId: string, text: string): Promise<boolean> {
     if (!engine) return false
     const bytes = encodeSerialTx(text, lineEnding.value)
@@ -980,6 +1023,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     stepOnce,
     stop,
     sendSerial,
+    setCameraRequestHandler,
+    pushCameraFrame,
     mqttPublish,
     setPiEntry,
     setStationLinkCut,

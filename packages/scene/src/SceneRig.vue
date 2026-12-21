@@ -4221,13 +4221,14 @@ function tickCameraPreviews(now: number) {
 
 /**
  * The picture a camera sees at a simulated time (lockstep, 9.6): the simulation asks, this renders
- * from the lens pose of that moment. Low and Medium graphics render smaller, less often (by
- * simulated time, so runs still repeat); between renders the last picture is handed out again.
+ * from the lens pose of that moment, at the requested size on every graphics level.
  */
 function renderCameraFrame(req: ViewportCameraRequest3D): RenderedCameraFrame | null {
   const item = props.cameras.find((c) => c.id === req.cameraId)
   if (!item) return null
-  lockstepPump.level = props.graphics.level
+  // The simulation never reads the graphics level (results are the same on every level): frames
+  // the firmware asks for are rendered at the size it asked for, only the preview is capped.
+  lockstepPump.level = 'high'
   lockstepFrame = null
   try {
     lockstepPump.tick(

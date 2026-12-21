@@ -1,5 +1,6 @@
 import * as Comlink from 'comlink'
 import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
+import type { CameraFrameRequest } from '@cirku/parts/camera'
 import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -36,10 +37,25 @@ export interface SimEngine {
     durationNs: bigint,
   ): Promise<boolean>
   setRouterEnabled(routerId: string, enabled: boolean): Promise<boolean>
+  /** A picture made on the UI side's own clock (webcam, video or image file; 9.2). RGBA, top row first. */
+  pushCameraFrame(cameraId: string, frame: CameraFramePixels): void
+  /** Answer to a lockstep `cameraRequester` call (9.6); `null` just releases the simulation. */
+  answerCameraFrame(cameraId: string, frame: CameraFramePixels | null, timeNs: number): void
   dispose(): void
 }
 
+export interface CameraFramePixels {
+  width: number
+  height: number
+  data: Uint8Array
+}
+
 export interface SimEngineOptions {
+  /**
+   * Called (on the main thread) for every frame a 3D-scene camera asks for while the simulation
+   * runs (lockstep, 9.6). Answer with `answerCameraFrame`; the simulation waits a moment for it.
+   */
+  readonly cameraRequester?: (request: CameraFrameRequest) => void
   readonly onSnapshot: (snapshot: SimSnapshot) => void
   /** The worker crashed outside a call (e.g. failed to load). */
   readonly onError?: (message: string) => void
@@ -98,6 +114,8 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     const remote = Comlink.wrap<SimWorkerApi>(worker)
     void remote.subscribe(Comlink.proxy(handleSnapshot))
     if (options.realNetHost) void remote.setRealNetHost(Comlink.proxy(options.realNetHost))
+    if (options.cameraRequester)
+      void remote.setCameraRequester(Comlink.proxy(options.cameraRequester))
     api = remote as unknown as AsyncApi
     teardown = () => {
       remote[Comlink.releaseProxy]()
@@ -107,9 +125,14 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     const target = createSimWorkerTarget()
     target.subscribe(handleSnapshot)
     if (options.realNetHost) target.setRealNetHost(options.realNetHost)
+    if (options.cameraRequester) target.setCameraRequester(options.cameraRequester)
     api = target
     teardown = () => target.dispose()
   }
+
+  // The pixel buffer moves to the worker instead of being copied (only when there is a worker).
+  const transferFrame = (frame: CameraFramePixels): CameraFramePixels =>
+    useWorker ? Comlink.transfer(frame, [frame.data.buffer]) : frame
 
   return {
     inWorker: useWorker,
@@ -175,6 +198,12 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setRouterEnabled(routerId, enabled) {
       return applied(await api.setRouterEnabled(routerId, enabled))
+    },
+    pushCameraFrame(cameraId, frame) {
+      void api.pushCameraFrame(cameraId, transferFrame(frame))
+    },
+    answerCameraFrame(cameraId, frame, timeNs) {
+      void api.answerCameraFrame(cameraId, frame ? transferFrame(frame) : null, timeNs)
     },
     dispose() {
       if (disposed) return

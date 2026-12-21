@@ -15,6 +15,8 @@ import {
 import { usePlatform } from '@cirku/ui'
 import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
 import SerialMonitorPanel from '@/components/code/SerialMonitorPanel.vue'
+import CameraPanel from '@/components/camera/CameraPanel.vue'
+import { useCameraStore } from '@/stores/camera'
 import SerialPlotterPanel from '@/components/code/SerialPlotterPanel.vue'
 import PiCodePanel from '@/components/code/PiCodePanel.vue'
 import PacketInspectorPanel from '@/components/packets/PacketInspectorPanel.vue'
@@ -45,6 +47,7 @@ const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const compilerStore = useCompilerStore()
 const simStore = useSimulationStore()
+const cameraStore = useCameraStore()
 
 /** Raspberry Pis in the scene (Python, no compile; Network and Dashboard v1, section F). */
 const piBoards = computed(() => projectStore.project.parts.filter((p) => isPiPartId(p.partId)))
@@ -134,6 +137,8 @@ const compileHasError = computed(() =>
 const tabs = computed<{ id: BottomTab; label: string }[]>(() => [
   { id: 'code', label: activePi.value ? 'main.py' : activeSketchName.value },
   { id: 'serial', label: 'Serial monitor' },
+  // The Camera tab sits next to Serial monitor once the project has a camera (Phase 9 UI v1, C).
+  ...(cameraStore.cameras.length > 0 ? [{ id: 'camera' as const, label: 'Camera' }] : []),
   { id: 'plotter', label: 'Plotter' },
   { id: 'network', label: 'Network' },
   ...(activePi.value ? [{ id: 'terminal' as const, label: 'Terminal' }] : []),
@@ -410,6 +415,9 @@ function onProblemClick(problem: EditorProblem) {
         v-else-if="editorStore.activeBottomTab === 'serial'"
         :board-id="activeCodeBoard?.id ?? null"
       />
+
+      <!-- Camera tab (Phase 9 UI v1, section C) -->
+      <CameraPanel v-else-if="editorStore.activeBottomTab === 'camera'" />
 
       <!-- Serial Plotter tab -->
       <SerialPlotterPanel v-else-if="editorStore.activeBottomTab === 'plotter'" />

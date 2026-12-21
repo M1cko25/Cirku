@@ -10,6 +10,7 @@ import {
   type Vec3,
   type ViewportDayNightState,
   type ViewportMountHit,
+  type ViewportCameraItem,
   type ViewportPartItem,
   type ViewportPersonItem,
   type ViewportPinHighlight,
@@ -45,7 +46,9 @@ import {
 import { setViewportCapture } from '@/services/viewportCapture'
 import { useNetworkOverlay } from '@/composables/useNetworkOverlay'
 import { useEditorStore, type SplitRightPane } from '@/stores/editor'
+import { useCameraStore } from '@/stores/camera'
 import { useGraphicsStore } from '@/stores/graphics'
+import CameraPopout from '@/components/camera/CameraPopout.vue'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 import { useToastsStore } from '@/stores/toasts'
@@ -55,6 +58,7 @@ const networkOverlay = useNetworkOverlay()
 const editorStore = useEditorStore()
 const simStore = useSimulationStore()
 const graphicsStore = useGraphicsStore()
+const cameraStore = useCameraStore()
 
 function onFps(fps: number) {
   editorStore.setFps(fps)
@@ -119,6 +123,50 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
     }
   }),
 )
+
+/** Camera parts for the viewport: view cone while selected, preview of the one the panel shows (9.5). */
+const viewportCameras = computed<ViewportCameraItem[]>(() => {
+  const catalog = getEffectiveManifestCatalog()
+  return cameraStore.cameras.flatMap((cam) => {
+    const part = projectStore.parts.find((p) => p.id === cam.id)
+    const spec = part ? catalog.get(part.partId)?.camera : undefined
+    if (!part || !spec) return []
+    return [
+      {
+        id: cam.id,
+        spec,
+        placement: {
+          position: part.transform.position,
+          rotation: part.transform.rotation,
+          scale: part.transform.scale,
+        },
+        fovDeg: cam.fovDeg,
+        mode: cam.mode,
+        // Webcam and file pictures come from their own feed, not from the 3D scene.
+        preview: cameraStore.previewId === cam.id && cam.source === 'scene',
+      },
+    ]
+  })
+})
+
+function onCameraPreviewFrame(
+  cameraId: string,
+  frame: { width: number; height: number; data: Uint8Array },
+) {
+  cameraStore.setFrame(cameraId, frame)
+}
+
+// The simulation asks for the picture a 3D-scene camera sees at a simulated time (lockstep, 9.6).
+onMounted(() => {
+  simStore.setCameraRequestHandler((req) => {
+    const frame = viewportRef.value?.renderCameraFrame(req) ?? null
+    if (!frame) return null
+    cameraStore.onLockstepFrame(req, frame)
+    // The cached frame stays here (a worker transfer would empty it): hand out a copy.
+    return { width: frame.width, height: frame.height, data: frame.data.slice() }
+  })
+})
+onBeforeUnmount(() => simStore.setCameraRequestHandler(null))
 
 const viewportWires = computed<ViewportWireItem[]>(() =>
   projectStore.wires.map((wire) => ({
@@ -652,6 +700,7 @@ watch(
         :placing="viewportPlacing"
         :mount-targets="mountTargets"
         :mount-links="mountLinks"
+        :cameras="viewportCameras"
         :locked="simStore.isEditingLocked"
         @camera-change="onCameraChange"
         @camera-move-start="editorStore.dismissCameraHint()"
@@ -692,7 +741,11 @@ watch(
         @person-waypoint-move="onPersonWaypointMove"
         @person-waypoint-delete="onPersonWaypointDelete"
         @fps="onFps"
+        @camera-frame="onCameraPreviewFrame"
       />
+
+      <!-- Camera pop-out (Phase 9 UI v1, section C) -->
+      <CameraPopout v-if="cameraStore.popout" />
 
       <!-- Selection box while dragging on empty space (Select tool) -->
       <div

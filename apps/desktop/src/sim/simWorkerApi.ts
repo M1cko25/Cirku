@@ -126,9 +126,10 @@ export interface SimWorkerApi {
    * answered frame, so the pictures follow simulated time and not the wall clock. `null` turns it off.
    */
   setCameraRequester(requester: ((request: CameraFrameRequest) => void) | null): void
+  /** Answers a lockstep request; a `null` frame (no viewport) just lets the simulation go on. */
   answerCameraFrame(
     cameraId: string,
-    frame: { width: number; height: number; data: Uint8Array },
+    frame: { width: number; height: number; data: Uint8Array } | null,
     timeNs: number,
   ): void
   dispose(): void
@@ -251,7 +252,7 @@ export function createSimWorkerTarget(
       core?.cameraHub.setLockstepRenderer(lockstepRenderer())
     },
     answerCameraFrame(cameraId, frame, timeNs) {
-      core?.cameraHub.lockstep.push(cameraId, { kind: 'rgba', ...frame }, timeNs)
+      if (frame) core?.cameraHub.lockstep.push(cameraId, { kind: 'rgba', ...frame }, timeNs)
       awaitingFrameSince = null
     },
     setRealNetHost(host) {
