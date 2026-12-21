@@ -108,7 +108,10 @@ function servoProject(inputVolts: number | null) {
   ]
   if (inputVolts !== null) {
     parts.push(part('psu', 'bench_psu', { properties: { v_set: inputVolts } }))
-    wires.push(wire('psu', 'positive', 'base', 'DC_IN'), wire('psu', 'negative', 'base', 'GND_JACK'))
+    wires.push(
+      wire('psu', 'positive', 'base', 'DC_IN'),
+      wire('psu', 'negative', 'base', 'GND_JACK'),
+    )
   }
   return config(parts, wires, {
     id: 'esp',

@@ -145,9 +145,21 @@ describe('ESP32 38-pin base (9.13)', () => {
     const api = createProjectApi(fresh())
     api.run('add_part', { id: 'uno', partId: 'uno', name: 'Uno' })
     api.run('add_part', { id: 'base', partId: 'base_esp32_38', name: 'ESP32 base' })
-    api.run('add_part', { id: 'esp', partId: 'esp32_devkit_v1', name: 'ESP32', mountOn: { hostId: 'uno' } })
-    api.run('add_part', { id: 'nm', partId: 'esp8266_nodemcu', name: 'NodeMCU', mountOn: { hostId: 'base' } })
-    const codes = checkMounts(api.project.parts, partCatalog).map((p) => `${p.partIds[0]}:${p.code}`)
+    api.run('add_part', {
+      id: 'esp',
+      partId: 'esp32_devkit_v1',
+      name: 'ESP32',
+      mountOn: { hostId: 'uno' },
+    })
+    api.run('add_part', {
+      id: 'nm',
+      partId: 'esp8266_nodemcu',
+      name: 'NodeMCU',
+      mountOn: { hostId: 'base' },
+    })
+    const codes = checkMounts(api.project.parts, partCatalog).map(
+      (p) => `${p.partIds[0]}:${p.code}`,
+    )
     expect(codes).toContain('esp:mount_wrong_host')
     expect(codes).toContain('nm:mount_wrong_host')
   })

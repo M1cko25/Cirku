@@ -76,29 +76,72 @@ function code(ops: readonly GuestOp[]): number[] {
 export function buildGuestWasm(setup: readonly GuestOp[], loop: readonly GuestOp[]): Uint8Array {
   const types = section(1, [
     ...uleb(4),
-    0x60, 2, 0x7f, 0x7f, 0, // 0: (i32, i32) -> ()
-    0x60, 1, 0x7e, 0, // 1: (i64) -> ()
-    0x60, 0, 0, // 2: () -> ()
-    0x60, 1, 0x7f, 1, 0x7f, // 3: (i32) -> i32
+    0x60,
+    2,
+    0x7f,
+    0x7f,
+    0, // 0: (i32, i32) -> ()
+    0x60,
+    1,
+    0x7e,
+    0, // 1: (i64) -> ()
+    0x60,
+    0,
+    0, // 2: () -> ()
+    0x60,
+    1,
+    0x7f,
+    1,
+    0x7f, // 3: (i32) -> i32
   ])
   const imports = section(2, [
     ...uleb(4),
-    ...str('cirku'), ...str('pin_mode'), 0, 0,
-    ...str('cirku'), ...str('digital_write'), 0, 0,
-    ...str('cirku'), ...str('sleep_us'), 0, 1,
-    ...str('cirku'), ...str('digital_read'), 0, 3,
+    ...str('cirku'),
+    ...str('pin_mode'),
+    0,
+    0,
+    ...str('cirku'),
+    ...str('digital_write'),
+    0,
+    0,
+    ...str('cirku'),
+    ...str('sleep_us'),
+    0,
+    1,
+    ...str('cirku'),
+    ...str('digital_read'),
+    0,
+    3,
   ])
   const functions = section(3, [...uleb(2), 2, 2])
   const memory = section(5, [1, 0, 1])
   const exports = section(7, [
     ...uleb(3),
-    ...str('memory'), 2, 0,
-    ...str('cirku_setup'), 0, 4,
-    ...str('cirku_loop'), 0, 5,
+    ...str('memory'),
+    2,
+    0,
+    ...str('cirku_setup'),
+    0,
+    4,
+    ...str('cirku_loop'),
+    0,
+    5,
   ])
   const codes = section(10, [...uleb(2), ...code(setup), ...code(loop)])
   return new Uint8Array([
-    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-    ...types, ...imports, ...functions, ...memory, ...exports, ...codes,
+    0x00,
+    0x61,
+    0x73,
+    0x6d,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    ...types,
+    ...imports,
+    ...functions,
+    ...memory,
+    ...exports,
+    ...codes,
   ])
 }

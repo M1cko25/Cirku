@@ -517,6 +517,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   // Board / MCU hardware facts
   mcu: { kind: 'read-only', label: 'MCU' },
   family: { kind: 'read-only', label: 'Family' },
+  regulator: { kind: 'read-only', label: 'Regulates the input to 5 V and 3.3 V rails' },
   clock_hz: { kind: 'read-only', label: 'Clock', unit: 'Hz' },
   logic_v: { kind: 'read-only', label: 'Logic level', unit: 'V' },
   flash_mb: { kind: 'read-only', label: 'Flash', unit: 'MB' },
