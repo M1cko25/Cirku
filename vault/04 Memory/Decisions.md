@@ -710,7 +710,7 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 
 
 ## ADR-089 — Expansion boards (shields, base boards, HATs) join Phase 9
-- **Date:** 2026-12-21 · **Status:** proposed (plan only, waiting for Mico's OK) · **Decided by:** Mico ("for phase 9 lets add also the expansion boards for some controllers"); first set chosen by Claude
+- **Date:** 2026-12-21 · **Status:** accepted · **Decided by:** Mico ("for phase 9 lets add also the expansion boards for some controllers"; approved the first set chosen by Claude: "yup, goods")
 - **Context:** real projects often stack a board on the controller instead of wiring a breadboard. Cirku already has female header sockets on the Uno/Mega (ADR-080), the Pi Tier 1 bus shims and the virtual network, so the base exists.
 - **Decision:** add steps 9.10–9.17: a mounting (stacking) system where an expansion board's pins join the host's nets; Arduino shields (sensor v5, prototype, LCD keypad, L293D motor, 4-relay); a W5100 Ethernet shield on the virtual network; ESP32 / NodeMCU base boards and the ESP32-CAM-MB programmer; Pi HATs (40-pin breakout, Sense HAT, 3-relay, motor driver); Blender wave 6 models; templates and AI skill updates; a mounting UI described for Mico first (ADR-015). Generic names, no logos (ADR-004). The 74HC595 moves from "later" into 9.9 because the L293D shield needs it.
 - **Consequences:** Phase 9 is renamed "Cameras, logic gate ICs and expansion boards" and its exit gate adds a stacked-shield web server, a Sense HAT display and an ESP32 base powering a servo. The `.cirku` format gains a mount relation (needs a format version bump and migration of nothing, since old files have no mounts).
