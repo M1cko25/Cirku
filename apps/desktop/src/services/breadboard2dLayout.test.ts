@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { IDENTITY_TRANSFORM, type PartInstance } from '@cirku/project-format'
 import {
   buildPart2DLayout,
+  buildPart2DLayouts,
   buildRoundedWireSvgPath,
   buildWireSvgPathsWithHops,
   computeAutoFitViewBox,
@@ -102,5 +103,50 @@ describe('wire hops in the 2D view (Wire Hop-overs v1)', () => {
     expect(pts[0]).toEqual({ x: 0, y: 0 })
     expect(pts[pts.length - 1]).toEqual({ x: 30, y: 0 })
     expect(pts.length).toBeGreaterThan(10)
+  })
+})
+
+describe('mounted boards in the 2D view', () => {
+  const mounted = (
+    id: string,
+    partId: string,
+    hostId: string,
+    position: [number, number, number],
+  ) =>
+    ({
+      ...makePart(id, partId, id, position),
+      mount: { hostId, header: 'arduino_r3' },
+    }) as PartInstance
+
+  it('draws a shield as an outline over its host, with its header pins on the host pins', () => {
+    const uno = makePart('u', 'uno', 'Uno 1', [0.1, 0, 0.05])
+    const shield = mounted('s', 'shield_lcd_keypad', 'u', [0.1, 0.0101, 0.05])
+    const [unoLayout, shieldLayout] = buildPart2DLayouts([uno, shield])
+    expect(unoLayout!.mountedOn).toBeUndefined()
+    expect(shieldLayout!.mountedOn).toBe('u')
+    const hostD13 = resolve2DPinCoords([unoLayout!], { partInstanceId: 'u', pinId: 'D13' })!
+    const shieldD13 = resolve2DPinCoords([shieldLayout!], { partInstanceId: 's', pinId: 'D13' })!
+    expect(shieldD13.x).toBeCloseTo(hostD13.x, 1)
+    expect(shieldD13.y).toBeCloseTo(hostD13.y, 1)
+    expect(shieldLayout!.pins.find((p) => p.pinId === 'D13')?.onHost).toBe(true)
+  })
+
+  it('lays hosts out first so a stack of two shields works, and keeps the input order', () => {
+    const uno = makePart('u', 'uno', 'Uno 1')
+    const top = mounted('t', 'shield_relay_4ch', 'm', [0, 0.02, 0])
+    const mid = mounted('m', 'shield_motor_l293d', 'u', [0, 0.01, 0])
+    const layouts = buildPart2DLayouts([top, uno, mid])
+    expect(layouts.map((l) => l.part.id)).toEqual(['t', 'u', 'm'])
+    expect(layouts[0]!.mountedOn).toBe('m')
+    const hostPin = layouts[1]!.pins.find((p) => p.pinId === 'D4')!
+    expect(layouts[0]!.pins.find((p) => p.pinId === 'D4')).toMatchObject({
+      wx: hostPin.wx,
+      wy: hostPin.wy,
+    })
+  })
+
+  it('draws a board whose host is hidden as a normal part', () => {
+    const shield = mounted('s', 'shield_proto', 'gone', [0, 0, 0])
+    expect(buildPart2DLayouts([shield])[0]!.mountedOn).toBeUndefined()
   })
 })

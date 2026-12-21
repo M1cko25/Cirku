@@ -9,7 +9,7 @@ import {
   type Vec3,
 } from '@cirku/scene'
 import {
-  buildPart2DLayout,
+  buildPart2DLayouts,
   buildRoundedWireSvgPath,
   buildWireSvgPathsWithHops,
   computeAutoFitViewBox,
@@ -45,15 +45,15 @@ const hoveredPin2d = ref<{
 } | null>(null)
 
 const layouts = computed<Part2DLayout[]>(() =>
-  projectStore.project.parts
-    .filter((p) => !editorStore.isPartHidden(p.id))
-    .map((p) => buildPart2DLayout(p)),
+  buildPart2DLayouts(projectStore.project.parts.filter((p) => !editorStore.isPartHidden(p.id))),
 )
 
 // Render breadboards underneath components so plugged-in LEDs/resistors appear on top
 const orderedLayouts = computed<Part2DLayout[]>(() => [
   ...layouts.value.filter((l) => l.isBreadboard),
-  ...layouts.value.filter((l) => !l.isBreadboard),
+  ...layouts.value.filter((l) => !l.isBreadboard && !l.mountedOn),
+  // A mounted board is an outline on top of its board.
+  ...layouts.value.filter((l) => l.mountedOn),
 ])
 
 const viewBox = ref<SvgViewBox>(computeAutoFitViewBox(layouts.value))
@@ -487,8 +487,50 @@ function resistorLabel(layout: Part2DLayout): string {
         :transform="`translate(${layout.cx} ${layout.cy}) rotate(${-layout.yawDeg})`"
         @pointerdown="onPartPointerDown(layout, $event)"
       >
+        <!-- Mounted expansion board: an outline with its name on top of its board -->
+        <template v-if="layout.mountedOn">
+          <rect
+            :x="-layout.widthMm / 2"
+            :y="-layout.heightMm / 2"
+            :width="layout.widthMm"
+            :height="layout.heightMm"
+            rx="1.8"
+            fill="none"
+            :stroke="editorStore.isPartSelected(layout.part.id) ? '#e0501f' : '#f59e0b'"
+            :stroke-width="editorStore.isPartSelected(layout.part.id) ? 0.9 : 0.6"
+            stroke-dasharray="2.4 1.2"
+            data-testid="mounted-outline"
+          />
+          <text
+            x="0"
+            :y="-layout.heightMm / 2 + 3.6"
+            text-anchor="middle"
+            font-size="3"
+            font-weight="600"
+            fill="#fbbf24"
+            class="pointer-events-none"
+          >
+            {{ layout.part.name }}
+          </text>
+          <!-- Pins that are not on the host's header (terminals, servo headers) -->
+          <circle
+            v-for="pin in layout.pins.filter((p) => !p.onHost)"
+            :key="pin.pinId"
+            :cx="pin.lx"
+            :cy="pin.ly"
+            r="0.95"
+            :fill="pinFillColor(pin, layout.part.id)"
+            stroke="#ffffff"
+            stroke-width="0.28"
+            class="cursor-pointer"
+            @pointerenter="onPinEnter(layout.part.id, pin.pinId, $event)"
+            @pointerleave="onPinLeave(layout.part.id, pin.pinId)"
+            @pointerdown="onPinClick(layout.part.id, pin.pinId, $event)"
+          />
+        </template>
+
         <!-- Breadboard 2D graphic -->
-        <template v-if="layout.isBreadboard">
+        <template v-else-if="layout.isBreadboard">
           <rect
             :x="-layout.widthMm / 2"
             :y="-layout.heightMm / 2"
