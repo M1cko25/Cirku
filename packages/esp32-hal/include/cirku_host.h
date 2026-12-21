@@ -66,6 +66,44 @@ CIRKU_IMPORT(tcp_available) int32_t cirku_tcp_available(int32_t h);
 CIRKU_IMPORT(tcp_read) int32_t cirku_tcp_read(int32_t h, uint8_t *buf, int32_t cap);
 CIRKU_IMPORT(tcp_connected) int32_t cirku_tcp_connected(int32_t h);
 CIRKU_IMPORT(tcp_stop) void cirku_tcp_stop(int32_t h);
+// Server side (WiFiServer): listen on a port of this board; accept returns a connection handle
+// (usable with tcp_write/tcp_read/tcp_available/tcp_connected/tcp_stop) or -1 when none waits.
+CIRKU_IMPORT(tcp_listen) int32_t cirku_tcp_listen(int32_t port);
+CIRKU_IMPORT(tcp_accept) int32_t cirku_tcp_accept(int32_t h);
+CIRKU_IMPORT(tcp_unlisten) void cirku_tcp_unlisten(int32_t h);
+
+// Camera (ESP32-CAM, ADR-095). init returns an esp_err_t (0 = ok, 0x105 = sensor not found).
+// param ids for cam_set: 1 framesize, 2 quality, 3 vflip, 4 hmirror, 5 special_effect, 6 brightness,
+// 7 contrast, 8 saturation, 9 other.
+CIRKU_IMPORT(cam_init)
+int32_t cirku_cam_init(int32_t framesize, int32_t quality, int32_t pixformat, int32_t pins_ok);
+CIRKU_IMPORT(cam_deinit) void cirku_cam_deinit(void);
+CIRKU_IMPORT(cam_set) int32_t cirku_cam_set(int32_t param, int32_t value);
+// Waits for the next frame. Returns its length (0 = no picture, -1 = not initialised) and fills
+// info[0..3] = width, height, pixel format, frame index; cam_copy then copies the bytes.
+CIRKU_IMPORT(cam_capture) int32_t cirku_cam_capture(int32_t *info);
+CIRKU_IMPORT(cam_copy) int32_t cirku_cam_copy(uint8_t *buf, int32_t cap);
+
+// Virtual SD card (SD_MMC / SD). mode for sd_open: 0 read, 1 write (truncate), 2 append.
+CIRKU_IMPORT(sd_begin) int32_t cirku_sd_begin(void);
+CIRKU_IMPORT(sd_end) void cirku_sd_end(void);
+CIRKU_IMPORT(sd_total) int64_t cirku_sd_total(void);
+CIRKU_IMPORT(sd_used) int64_t cirku_sd_used(void);
+CIRKU_IMPORT(sd_exists) int32_t cirku_sd_exists(const char *path);
+CIRKU_IMPORT(sd_remove) int32_t cirku_sd_remove(const char *path);
+CIRKU_IMPORT(sd_mkdir) int32_t cirku_sd_mkdir(const char *path);
+CIRKU_IMPORT(sd_rmdir) int32_t cirku_sd_rmdir(const char *path);
+// Returns a handle, -1 on failure, -2 if the path is a folder.
+CIRKU_IMPORT(sd_open) int32_t cirku_sd_open(const char *path, int32_t mode);
+CIRKU_IMPORT(sd_size) int32_t cirku_sd_size(int32_t h);
+CIRKU_IMPORT(sd_read) int32_t cirku_sd_read(int32_t h, uint8_t *buf, int32_t cap);
+CIRKU_IMPORT(sd_write) int32_t cirku_sd_write(int32_t h, const uint8_t *buf, int32_t len);
+CIRKU_IMPORT(sd_seek) int32_t cirku_sd_seek(int32_t h, int32_t pos);
+CIRKU_IMPORT(sd_flush) void cirku_sd_flush(int32_t h);
+CIRKU_IMPORT(sd_close) void cirku_sd_close(int32_t h);
+CIRKU_IMPORT(sd_list) int32_t cirku_sd_list(const char *path);
+// Next folder entry: copies its name, info = {is_directory, size}. 1 = got one, 0 = no more.
+CIRKU_IMPORT(sd_next) int32_t cirku_sd_next(int32_t h, char *name, int32_t cap, int32_t *info);
 
 #ifdef __cplusplus
 }

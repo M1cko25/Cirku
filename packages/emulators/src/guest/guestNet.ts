@@ -12,6 +12,7 @@ import {
   type TcpConnection,
 } from '@cirku/sim-core'
 import type { GuestMessage } from './channel'
+import { base64ToBytes } from './base64'
 import { RealMqttClient, type GuestMqttClient, type RealNetLink } from './realNet'
 
 /**
@@ -43,6 +44,12 @@ interface MqttHandle {
   inbox: Stamped<{ topic: string; payload: number[]; qos: number; retain: boolean }>[]
   connectResult: Stamped<{ rc: number; reason: string }> | null
   lostAt: Stamped<string> | null
+}
+
+interface TcpListenHandle {
+  readonly port: number
+  readonly accepted: Stamped<number>[]
+  close(): void
 }
 
 interface TcpHandle {
@@ -79,6 +86,7 @@ export class GuestNetStack {
   readonly #real: RealNetLink | null
   readonly #mqtt = new Map<number, MqttHandle>()
   readonly #tcp = new Map<number, TcpHandle>()
+  readonly #listeners = new Map<number, TcpListenHandle>()
   #nextHandle = 1
 
   /** `real`: the real-internet bridge (Phase 8, ADR-077); absent = everything stays simulated. */
@@ -106,8 +114,10 @@ export class GuestNetStack {
   dispose(): void {
     for (const h of this.#mqtt.values()) h.client.disconnect()
     for (const h of this.#tcp.values()) h.conn?.close()
+    for (const l of this.#listeners.values()) l.close()
     this.#mqtt.clear()
     this.#tcp.clear()
+    this.#listeners.clear()
   }
 
   /** Handles a network system call at guest time `guestNs`; `undefined` = not a network op. */
@@ -181,9 +191,20 @@ export class GuestNetStack {
       case 'tcp_send': {
         const h = this.#tcp.get(num(req.h))
         if (!h?.conn || h.closed) return { kind: 'reply', reply: { ok: false } }
-        const data = bytesOf(req.data)
+        const data =
+          typeof req.dataB64 === 'string' ? base64ToBytes(req.dataB64) : bytesOf(req.data)
         h.conn.send(data, data.length)
         return { kind: 'reply', reply: { ok: true, sent: data.length } }
+      }
+      case 'tcp_listen':
+        return { kind: 'reply', reply: { h: this.#tcpListen(num(req.port)) } }
+      case 'tcp_accept':
+        return { kind: 'reply', reply: { h: this.#tcpAccept(num(req.h), guestNs) } }
+      case 'tcp_unlisten': {
+        const l = this.#listeners.get(num(req.h))
+        l?.close()
+        this.#listeners.delete(num(req.h))
+        return { kind: 'reply', reply: {} }
       }
       case 'tcp_recv':
         return this.#tcpRecv(req, guestNs)
@@ -476,6 +497,27 @@ export class GuestNetStack {
       onOpen: () => {
         handle.opened = { atNs: net.nowNs, value: true }
       },
+      ...this.#tcpDataCallbacks(handle),
+    })
+    return {
+      kind: 'block',
+      poll() {
+        const opened = readyAt(handle.opened, guestNs)
+        if (opened !== null) return { atNs: opened, reply: { h: id } }
+        const closed = readyAt(handle.closed, guestNs)
+        if (closed !== null) return { atNs: closed, reply: { error: handle.closed!.value } }
+        return null
+      },
+    }
+  }
+
+  /** Data and close callbacks shared by connections the guest opened and ones it accepted. */
+  #tcpDataCallbacks(handle: TcpHandle): {
+    onData(data: unknown): void
+    onClose(reason: string): void
+  } {
+    const net = this.#net
+    return {
       onData: (data) => {
         const bytes =
           data instanceof Uint8Array
@@ -488,17 +530,39 @@ export class GuestNetStack {
       onClose: (reason) => {
         handle.closed = { atNs: net.nowNs, value: reason }
       },
-    })
-    return {
-      kind: 'block',
-      poll() {
-        const opened = readyAt(handle.opened, guestNs)
-        if (opened !== null) return { atNs: opened, reply: { h: id } }
-        const closed = readyAt(handle.closed, guestNs)
-        if (closed !== null) return { atNs: closed, reply: { error: handle.closed!.value } }
-        return null
-      },
     }
+  }
+
+  /** WiFiServer::begin: connections to `port` on this station wait in the accept queue (ADR-095). */
+  #tcpListen(port: number): number {
+    const id = this.#nextHandle++
+    const net = this.#net
+    const accepted: Stamped<number>[] = []
+    const close = net.listenTcp(this.#station, port, {
+      onConnection: (conn) => {
+        const hid = this.#nextHandle++
+        const handle: TcpHandle = {
+          conn,
+          opened: { atNs: net.nowNs, value: true },
+          closed: null,
+          inbox: [],
+        }
+        this.#tcp.set(hid, handle)
+        accepted.push({ atNs: net.nowNs, value: hid })
+        return this.#tcpDataCallbacks(handle)
+      },
+    })
+    this.#listeners.set(id, { port, accepted, close })
+    return id
+  }
+
+  /** The next waiting connection whose arrival the guest's clock has reached, or -1. */
+  #tcpAccept(listenerId: number, guestNs: bigint): number {
+    const l = this.#listeners.get(listenerId)
+    const first = l?.accepted[0]
+    if (!l || !first || first.atNs > guestNs) return -1
+    l.accepted.shift()
+    return first.value
   }
 
   #tcpRecv(req: GuestMessage, guestNs: bigint): GuestOpResult {

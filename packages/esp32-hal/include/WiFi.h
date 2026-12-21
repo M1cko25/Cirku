@@ -90,8 +90,34 @@ public:
   void setNoDelay(bool) {}
 
 private:
+  friend class WiFiServer;
+  explicit WiFiClient(int handle) : handle_(handle) {}
   int handle_ = -1;
   int peeked_ = -1;
+};
+
+// A TCP server on this board's address (Arduino-ESP32 WiFiServer): connections wait until the
+// sketch takes them with available() / accept().
+class WiFiServer {
+public:
+  WiFiServer(uint16_t port = 80, uint8_t maxClients = 4) : port_(port) {}
+  ~WiFiServer() { end(); }
+  void begin(uint16_t port = 0);
+  void begin(uint16_t port, int) { begin(port); }
+  void end();
+  void close() { end(); }
+  void stop() { end(); }
+  WiFiClient accept();
+  WiFiClient available() { return accept(); }
+  bool hasClient();
+  void setNoDelay(bool) {}
+  operator bool() { return handle_ >= 0; }
+  uint16_t port() const { return port_; }
+
+private:
+  uint16_t port_;
+  int handle_ = -1;
+  int pending_ = -1;
 };
 
 typedef WiFiClient WiFiClientSecure;
