@@ -22,7 +22,7 @@ import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { mountedDescendants } from '@cirku/parts/mounting'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import type { PartVisualState } from '@cirku/parts/sdk'
-import type { CameraFrameSource } from '@cirku/parts/camera'
+import { cameraPictureSource, getCameraSensor } from '@cirku/parts/camera'
 import type { PartManifest } from '@cirku/parts/types'
 import {
   DEFAULT_SLICE_NS,
@@ -34,7 +34,7 @@ import {
   RateLimiter,
   SensorCurveRunner,
   SimScheduler,
-  TestPatternSource,
+  CameraFrameHub,
   VirtualSdCard,
   type SensorField,
   solveCircuit,
@@ -91,12 +91,6 @@ export interface SimSessionCoreOptions {
    * Rust bridge in the app, a local server in tests. Without it every call stays simulated.
    */
   readonly realNetTransport?: RealNetTransport
-  /**
-   * Where a camera part's pictures come from (9.1/9.2, ADR-095): the app passes the 3D-scene frame
-   * mailbox the WebGL renderer fills; without it a deterministic software test pattern
-   * (`TestPatternSource`, seeded) stands in, which is what headless tests see.
-   */
-  readonly cameraSource?: (cameraPartId: string, seed: number) => CameraFrameSource
 }
 
 /**
@@ -192,6 +186,8 @@ export class SimSessionCore {
   readonly network: SimNetwork | null
   /** The run's virtual SD card, shared by every board with a slot (ESP32-CAM `SD_MMC`, 9.3). */
   readonly sdCard = new VirtualSdCard()
+  /** Picture routing of every camera of the run (3D scene in lockstep, webcam, file, test pattern; 9.2, 9.6). */
+  readonly cameraHub: CameraFrameHub
 
   readonly #config: SimSessionConfig
   readonly #catalog: ReadonlyMap<string, PartManifest>
@@ -253,6 +249,7 @@ export class SimSessionCore {
     this.#reuseSolve = options.reuseSolve ?? true
     this.#config = config
     this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
+    this.cameraHub = new CameraFrameHub(config.seed)
     this.#pressedButtons = new Set(config.pressedButtons)
     this.#potRatios = { ...config.potRatios }
     this.#benchSupplies = { ...config.benchSupplies }
@@ -320,7 +317,7 @@ export class SimSessionCore {
     for (const board of config.boards) {
       const emulator = createBoardEmulator(board, options, this.network, config, realNet, {
         sdCard: this.sdCard,
-        camera: this.#cameraBinding(board, options, config),
+        camera: this.#cameraBinding(board, config),
       })
       if (emulator instanceof AvrEmulator && this.network) {
         this.#attachEthernetShields(emulator, board.id, config, this.network, realNet)
@@ -405,17 +402,33 @@ export class SimSessionCore {
   }
 
   /** Drying-soil curves refill while a pump runs (checked every 100 ms of sim time). */
-  /** The camera module of an ESP32 HAL board whose part has a `camera` spec (9.1), with its picture source. */
+  /**
+   * The camera module a guest board uses (9.1, 9.4, ADR-095/096): an ESP32 HAL board whose part is a
+   * camera (the ESP32-CAM), or a Pi with a camera part mounted on its CSI ribbon. Its picture source
+   * follows the camera part's `picture_source` property.
+   */
   #cameraBinding(
     board: SimSessionConfig['boards'][number],
-    options: SimSessionCoreOptions,
     config: SimSessionConfig,
   ): GuestCameraBinding | undefined {
-    if (board.mcu !== 'esp32-hal' || !this.#catalog.get(board.partId)?.camera) return undefined
-    const source = options.cameraSource
-      ? options.cameraSource(board.id, config.seed)
-      : new TestPatternSource(config.seed)
-    return { source, cameraId: board.id }
+    let cameraPartId: string | undefined
+    if (board.mcu === 'esp32-hal') {
+      if (this.#catalog.get(board.partId)?.camera) cameraPartId = board.id
+    } else if (board.mcu === 'pi') {
+      cameraPartId = mountedDescendants(config.parts, board.id).find(
+        (p) => this.#catalog.get(p.partId)?.camera,
+      )?.id
+    }
+    const part = config.parts.find((p) => p.id === cameraPartId)
+    const spec = part ? this.#catalog.get(part.partId)?.camera : undefined
+    if (!part || !spec) return undefined
+    const source = this.cameraHub.sourceFor(part.id, cameraPictureSource(part.properties ?? {}))
+    return {
+      source,
+      cameraId: part.id,
+      modes: getCameraSensor(spec.sensor)?.modes,
+      sensorId: spec.sensor,
+    }
   }
 
   /** Camera of a board (frame log for the Camera panel and tests), or `null`. */

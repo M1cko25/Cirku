@@ -4,6 +4,7 @@
   "category": "sensors",
   "fidelity": "behavioural",
   "properties": {
+    "picture_source": "scene",
     "sensor": "imx219",
     "fov_deg": 62.2,
     "resolution": "1920x1080",

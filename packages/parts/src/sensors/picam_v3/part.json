@@ -4,6 +4,7 @@
   "category": "sensors",
   "fidelity": "behavioural",
   "properties": {
+    "picture_source": "scene",
     "sensor": "imx708",
     "fov_deg": 66,
     "resolution": "2304x1296",

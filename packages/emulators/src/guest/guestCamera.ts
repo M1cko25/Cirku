@@ -33,6 +33,8 @@ export interface GuestCameraBinding {
   readonly cameraId: string
   /** Sensor modes in `framesize_t` order; defaults to the OV2640's. */
   readonly modes?: readonly CameraMode[]
+  /** Sensor id (`imx219`), reported to a Pi script as the camera model. */
+  readonly sensorId?: string
 }
 
 interface SensorState {

@@ -528,6 +528,15 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   builtin_led: { kind: 'read-only', label: 'Built-in LED' },
   // --- Camera modules (9.1, ADR-095) ---
   sensor: { kind: 'read-only', label: 'Image sensor' },
+  picture_source: {
+    kind: 'choice',
+    label: 'Picture source',
+    options: [
+      { value: 'scene', label: '3D scene' },
+      { value: 'webcam', label: 'Webcam' },
+      { value: 'file', label: 'Image or video file' },
+    ],
+  },
   fov_deg: { kind: 'number', label: 'Field of view', unit: '°', min: 20, max: 120 },
   resolution: {
     kind: 'choice',

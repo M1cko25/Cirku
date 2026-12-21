@@ -183,3 +183,33 @@ export const CAMERA_RENDER_SETTINGS = {
   colorSpace: 'srgb',
   clearColor: 0x000000,
 } as const
+
+/** Where a camera's pictures come from (9.2): chosen per camera part (`picture_source` property). */
+export type CameraPictureSource = 'scene' | 'webcam' | 'file'
+
+export const CAMERA_PICTURE_SOURCES: readonly CameraPictureSource[] = ['scene', 'webcam', 'file']
+
+/** The camera part's picture source; anything unknown is the 3D scene. */
+export function cameraPictureSource(properties: Readonly<Record<string, unknown>>): CameraPictureSource {
+  const v = properties.picture_source
+  return v === 'webcam' || v === 'file' ? v : 'scene'
+}
+
+/** Short name shown in the Camera panel and in test reports. */
+export function cameraSourceLabel(source: CameraPictureSource, fileName?: string): string {
+  if (source === 'webcam') return 'Webcam (live, not repeatable)'
+  if (source === 'file') return fileName ? `File: ${fileName} (not repeatable)` : 'Image or video file'
+  return '3D scene'
+}
+
+/**
+ * The 3D scene is a function of seed and simulated time; a webcam is live, and a video or image
+ * file is decoded by the app's media stack on its own clock, so only the scene is repeatable (9.6).
+ */
+export function isDeterministicPictureSource(source: CameraPictureSource): boolean {
+  return source === 'scene'
+}
+
+/** Message the Camera panel shows when the user refused (or has no) webcam and the scene is used (section C). */
+export const WEBCAM_FALLBACK_MESSAGE =
+  'Webcam permission was refused (or no webcam was found). Showing the 3D scene instead.'

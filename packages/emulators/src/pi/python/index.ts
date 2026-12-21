@@ -9,6 +9,7 @@ import {
   SENSE_HAT_PY,
 } from './hats'
 import { SERIAL_PY, SMBUS2_PY, SMBUS_PY, SPIDEV_PY } from './buses'
+import { LIBCAMERA_PY, PICAMERA2_PY } from './camera'
 import { CIRKU_BOOT_PY, CIRKU_INIT_PY, CIRKU_RUNNER_PY } from './cirkuCore'
 import {
   CIRKU_SOCKET_PY,
@@ -50,4 +51,7 @@ export const CIRKU_PYTHON_MODULES: Readonly<Record<string, string>> = {
   'adafruit_motor/motor.py': ADAFRUIT_MOTOR_PY,
   'adafruit_motor/stepper.py': ADAFRUIT_STEPPER_PY,
   'adafruit_motorkit.py': ADAFRUIT_MOTORKIT_PY,
+  // Pi camera (9.4)
+  'picamera2/__init__.py': PICAMERA2_PY,
+  'libcamera/__init__.py': LIBCAMERA_PY,
 }

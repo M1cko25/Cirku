@@ -11,6 +11,7 @@
     "wifi": true,
     "bluetooth": true,
     "builtin_led": "D4",
+    "picture_source": "scene",
     "sensor": "ov2640",
     "fov_deg": 55,
     "resolution": "VGA"

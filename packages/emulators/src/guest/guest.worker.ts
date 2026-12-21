@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { loadPyodide } from 'pyodide'
+import { loadPyodide, version } from 'pyodide'
 import type { GuestInit } from './GuestEmulator'
 import { runGuest } from './runGuest'
 
@@ -9,5 +9,10 @@ import { runGuest } from './runGuest'
  */
 self.onmessage = (event: MessageEvent<GuestInit & { pyodideIndexURL?: string }>) => {
   const init = event.data
-  void runGuest(init, { loadPyodide, pyodideIndexURL: init.pyodideIndexURL })
+  void runGuest(init, {
+    loadPyodide,
+    pyodideIndexURL: init.pyodideIndexURL,
+    // numpy and opencv-python are not bundled: downloaded on first use (9.4, ADR-096).
+    pyodidePackageBaseUrl: `https://cdn.jsdelivr.net/pyodide/v${version}/full/`,
+  })
 }

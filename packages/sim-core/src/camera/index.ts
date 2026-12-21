@@ -9,3 +9,4 @@ export {
   normalizeSdPath,
   type SdEntry,
 } from './sdCard'
+export { CameraFrameHub, type CameraSourceInfo, type LockstepRenderer } from './hub'
