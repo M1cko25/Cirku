@@ -104,6 +104,10 @@ network, which you turn on yourself):
   (for example `ziglang.org`, `github.com` and `espressif.github.io`).
 - **Python packages** for simulated Raspberry Pi boards: package details from `pypi.org` when
   you install one.
+- **numpy and OpenCV** for simulated Pi cameras: downloaded once from `cdn.jsdelivr.net`, after
+  you agree, the first time a Pi script imports them.
+- **Webcam** (only if you pick it as a camera's picture source): the picture stays on your
+  computer and is never uploaded.
 - **Real network** (off by default, per project): when you turn it on in the Network panel,
   your simulated boards' HTTP and MQTT calls go from your computer to the hosts you allow, for
   example your own server on `localhost` or a public MQTT broker. Those hosts receive whatever
