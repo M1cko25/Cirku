@@ -1,6 +1,9 @@
 import type { SimStationState, SimTopicState } from '@/sim/simTypes'
 
-/** Part ids of boards with Wi-Fi (NETWORK panel Devices list, board inspector Network block). */
+/**
+ * Part ids of boards with Wi-Fi, and of the wired Ethernet shield (NETWORK panel Devices list,
+ * board inspector Network block).
+ */
 export const WIFI_BOARD_PART_IDS: readonly string[] = [
   'esp32_devkit_v1',
   'esp8266_nodemcu',
@@ -8,6 +11,7 @@ export const WIFI_BOARD_PART_IDS: readonly string[] = [
   'pico_w',
   'pi4b',
   'pi5',
+  'shield_ethernet',
 ]
 
 export const WIFI_ROUTER_PART_ID = 'wifi_router'

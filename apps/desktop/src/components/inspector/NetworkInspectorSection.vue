@@ -59,7 +59,16 @@ async function onDisconnectChange(cut: boolean) {
         <dt class="text-cirku-muted">IP</dt>
         <dd class="font-mono text-[11px] text-cirku-text">{{ station?.ip ?? '—' }}</dd>
       </div>
-      <div class="flex items-center justify-between gap-2">
+      <div
+        v-if="station?.wired || part.partId === 'shield_ethernet'"
+        class="flex items-center justify-between gap-2"
+      >
+        <dt class="text-cirku-muted">MAC</dt>
+        <dd class="font-mono text-[11px] text-cirku-text" data-testid="mac">
+          {{ station?.mac ?? '—' }}
+        </dd>
+      </div>
+      <div v-else class="flex items-center justify-between gap-2">
         <dt class="text-cirku-muted">Signal</dt>
         <dd><SignalBars :rssi-dbm="station?.rssiDbm ?? null" show-dbm /></dd>
       </div>

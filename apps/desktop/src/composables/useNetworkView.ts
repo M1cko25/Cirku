@@ -31,6 +31,9 @@ export interface DeviceRow {
   readonly statusLabel: string
   readonly ip: string | null
   readonly rssiDbm: number | null
+  /** Wired device (Ethernet shield): MAC address instead of a signal. */
+  readonly mac: string | null
+  readonly wired: boolean
   readonly station: SimStationState | null
 }
 
@@ -81,6 +84,8 @@ export function useNetworkView() {
           statusLabel: stationStatusLabel(s?.status),
           ip: s?.ip ?? null,
           rssiDbm: s?.rssiDbm ?? null,
+          mac: s?.mac ?? null,
+          wired: p.partId === 'shield_ethernet',
           station: s,
         }
       })
