@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — 9.16 templates checked
+- **Checks (Andrei, 450020d):** typecheck, lint, prettier, full `npm run test` (1360 passed), `cargo check` + `cargo test --lib` (60 passed) and the Windows debug build pass. Phase 9 exit gate (`apps/desktop/src/sim/phase9.exitGate.test.ts`): all 6 items pass.
+- **Not done:** screenshot `06 Design/assets/phase9-templates.png` of the New project dialog. The File menu does not open under background control and the full-screen approval for Ctrl+N got no answer, so it waits for Mico. No template has been opened in the app yet.
+- **Left:** Sense HAT orientation while running (not small), datasheet view in the parts panel (new UI, ADR-015), 9.15 review sheets, then v1.0.0.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 9 templates (9.16), exit gate, datasheets, skill
 - **Branch:** `phase-9/templates` (from `origin/phase-9/cameras`), ADR-097. Phase 9 is built; next come Mico's review of the review sheets (9.15) and the v1.0.0 release.
 - **Templates (9.16):** nine new cards in the New project dialog (`services/templates/`: sensorShieldServo, lcdKeypadMenu, motorShieldCar, ethernetWebServer, esp32BasePump, senseHatWeather, esp32CamStream, piCameraMotion, halfAdder). Firmware in `firmwarePhase9.ts`, binaries by `node tools/templates/build-fixtures.mjs` (needs Zig via `CIRKU_ZIG`, arduino-cli + `arduino-data` copied from the main checkout). `TemplateBuilder` gained `mounted()` / `tilted()`. Cameras stand on their edge, lens along +Z, a person walks past.
