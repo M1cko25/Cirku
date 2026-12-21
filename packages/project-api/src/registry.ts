@@ -3,6 +3,7 @@ import { addDevice, connectPins } from './commands/assist'
 import { batch, bindBatchLookup } from './commands/batch'
 import * as customParts from './commands/customParts'
 import * as host from './commands/host'
+import { getBuildingGuide } from './commands/guide'
 import { getProject, getSceneGraph, getWiring } from './commands/inspect'
 import { documentOutputs } from './outputs'
 import { registerDevice, renameFile, unregisterDevice, writeFile } from './commands/files'
@@ -51,6 +52,7 @@ const baseDocumentCommands = [
   getProject,
   getSceneGraph,
   getWiring,
+  getBuildingGuide,
   renameProject,
   addPart,
   addDevice,

@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — Circuit-building skill for AI apps
+- **Steps:** Mico's `cirku-circuit-builder` skill added at `skills/cirku-circuit-builder/SKILL.md`, checked against the code and corrected: rail hole numbers are not column numbers on `breadboard_830` (`column(n) = n + 2 + floor((n - 1) / 5)`, no rail beside columns 1, 2, 8, 14, ..., 62, 63); only the parts in `KNOWN_THROUGH_HOLE_PINS` make contact through holes (capacitors, diodes, transistors do not yet); wire ends are automatic (`connect_pins` has no end option).
+- **Changed:** new read-only document command `get_building_guide` (`project-api/src/commands/guide.ts`, imports the SKILL.md with `?raw`), MCP `instructions` point to it, in-app assistant prompt mentions it, `tools.json` regenerated, `guide.test.ts`. README and Skills Index link the skill.
+- **Next:** give capacitors, diodes and transistors breadboard leg offsets so they seat electrically (then update section 3 of the skill).
 ## 2026-12-21 — Claude (Opus 5.5) — ESP32 QEMU moved to Phase 12
 - **Steps:** plan change only (ADR-087). Espressif QEMU has no Wi-Fi, GPIO, ADC or I2C emulation, so Mico moved it to Phase 12 (steps 12.8–12.9). Nothing built.
 - **Next:** Mico to pick the next Phase 8 item from the remaining ideas.

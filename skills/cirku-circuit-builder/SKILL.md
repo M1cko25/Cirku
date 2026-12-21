@@ -1,0 +1,217 @@
+---
+name: cirku-circuit-builder
+description: >-
+  How to build clean, physically accurate, recognizable 3D circuits in Cirku:
+  breadboard hole coordinates (2.54 mm grid), which parts seat in holes, rail
+  numbering, wire ends, colour coding, custom 3D parts, and electrical + visual
+  checks. Use whenever an AI connects to Cirku (MCP) to create, wire, lay out
+  or fix a circuit, a breadboard layout or a custom part.
+---
+
+# Cirku Circuit Builder
+
+Cirku is a 3D IoT simulator. Unlike a 2D schematic editor, every part has a 3D
+position in metres, through-hole legs seat in a real 2.54 mm breadboard hole
+grid, breadboard strips join holes electrically, and wire ends are drawn as real
+Dupont jumpers. A circuit that is "electrically right" can still look like a
+rat's nest, and a circuit that looks right can still be unconnected. Follow this
+guide so the result looks and behaves like a clean hardware prototype.
+
+The same text is served by the Cirku MCP server as the `get_building_guide`
+tool, so any AI app connected to Cirku can read it.
+
+## 1. Preflight and library discovery
+
+1. Call `cirku_status` to check that Cirku is open and whether the connection is
+   read-only or read-write (writes need "Read and write" in Cirku's
+   *Connect an AI app* dialog).
+2. Call `get_project` (and `get_scene_graph` for positions) and `list_parts` to
+   see the open project and the built-in and custom parts.
+3. **Never guess pin ids.** Call `get_part_datasheet(partId)` for every part
+   before wiring it. Examples: `esp32_devkit_v1` uses `D4`, `D25`, `D34`, `RX2`,
+   `TX2`, `3V3`, `GND_1`, `GND_2`, `VIN`, `EN`; `buck_lm2596` uses `IN_P`,
+   `IN_N`, `OUT_P`, `OUT_N`; `resistor` uses `1`, `2`; `led_5mm` uses `anode`,
+   `cathode`; `cap_elec_10uf` uses `positive`, `negative`.
+4. Use `add_device` (not `add_part`) for programmable boards (`uno`, `nano`,
+   `mega2560`, `pro_mini`, `esp32_devkit_v1`, `esp8266_nodemcu`, `esp01`,
+   `pico`, `pico_w`, `pi4b`, `pi5`) so the firmware file is created and linked.
+5. Group related placements or wires in one `batch` so each phase is a single
+   undo step.
+
+## 2. Breadboard coordinates
+
+Coordinates are metres `[x, y, z]`, `y = 0` is the tabletop, rotations are
+quaternions `[x, y, z, w]`. Keep breadboards at identity rotation
+`[0, 0, 0, 1]`; the maths below assumes it.
+
+### Columns (X)
+
+Pitch is `p = 0.00254` m. For a breadboard with `N` columns placed at
+`[bb_x, bb_y, bb_z]`:
+
+```text
+x(col) = bb_x + (col - (N + 1) / 2) * p
+```
+
+- `breadboard_830`: 63 columns, `x(col) = bb_x + (col - 32) * p`
+- `breadboard_400`: 30 columns, `x(col) = bb_x + (col - 15.5) * p`
+- `breadboard_170`: 17 columns, `x(col) = bb_x + (col - 9) * p`
+
+### Rows (Z)
+
+The centre trench is at `z = bb_z`. Rows `a`–`e` are on the `+Z` side, `f`–`j`
+on the `-Z` side:
+
+| row | z offset (m) | row | z offset (m) |
+| --- | ------------ | --- | ------------ |
+| a   | +0.01397     | f   | -0.00381     |
+| b   | +0.01143     | g   | -0.00635     |
+| c   | +0.00889     | h   | -0.00889     |
+| d   | +0.00635     | i   | -0.01143     |
+| e   | +0.00381     | j   | -0.01397     |
+
+Holes `a`–`e` of one column are one strip; `f`–`j` of the same column are
+another strip. Nothing connects across the trench.
+
+### Rails
+
+- `bottom_pos_n` (z +0.02159) and `bottom_neg_n` (z +0.02413) run beside row
+  `a`; `top_pos_n` (z -0.02159) and `top_neg_n` (z -0.02413) beside row `j`.
+- **Rail hole numbers are not column numbers.** Rails come in groups of 5 holes
+  with a one-hole gap between groups. On `breadboard_830` (`n = 1..50`):
+
+  ```text
+  column(n) = n + 2 + floor((n - 1) / 5)
+  ```
+
+  So `bottom_pos_1` is beside column 3, `bottom_pos_17` beside column 22,
+  `bottom_pos_25` beside column 31 and `bottom_pos_50` beside column 61.
+  Columns `1, 2, 8, 14, 20, 26, 32, 38, 44, 50, 56, 62, 63` have **no** rail
+  hole beside them; do not plan a straight rail jumper there.
+- On `breadboard_400` the rails sit half a pitch off the columns, so a rail
+  jumper there is always slightly slanted. `breadboard_170` has no rails.
+
+### Seating height and tolerance
+
+A through-hole part seats when its position is `y = bb_y + 0.0085` (the hole
+top) and each leg is within **1 mm** of a hole centre (height within 3.5 mm).
+Off by more and the part floats on the board with no contacts, even though it
+looks close.
+
+## 3. Placing parts in the breadboard
+
+Only these parts make electrical contact through breadboard holes today:
+`resistor`, `led_5mm`, `led_3mm`, `ldr`, `button_6x6`, `button_12x12`,
+`pot_rotary_10k`, `pot_trimmer_10k`, `switch_slide`, `switch_toggle`,
+`dip_switch_4`, `touch_ttp223`. A seated leg occupies its hole: you cannot put
+a wire end in that hole or on that leg; use another hole in the same strip.
+
+### Resistors
+
+- Put resistors **in** the breadboard, never off to the side on jumpers.
+- A `resistor` at identity rotation spans 4 columns (legs at ±2 columns,
+  ±0.00508 m). Placed at `[x(c), bb_y + 0.0085, z(row)]` its legs land in
+  `row(c - 2)` and `row(c + 2)`.
+- Share strips instead of adding jumpers. Voltage divider example: `R_top`
+  centred at column 10 in row `d` (legs `d8`, `d12`), `R_bot` centred at column
+  14 in row `e` (legs `e12`, `e16`), ADC wire into `c12`. Both resistors and
+  the ADC line share column 12 with no jumper between them.
+
+### LEDs and other 2-leg parts at 2.54 mm
+
+- `led_5mm`, `led_3mm` and `ldr` have legs ±0.00127 m apart in X, so centre
+  them between two columns: `x = bb_x + (col - (N + 1) / 2 + 0.5) * p` puts the
+  legs in `col` and `col + 1`. The LED `anode` is the `+X` leg.
+
+### Capacitors, diodes, transistors, modules
+
+- Capacitors (`cap_*`), diodes, transistors, regulators and modules do **not**
+  make contact through holes yet. A capacitor placed on the breadboard looks
+  right but is not in the circuit, and `add_wire` will not stop a wire end
+  from landing on its hole.
+- **Never** put a wire end on the same hole as a capacitor leg: the black
+  Dupont housing swallows the capacitor body.
+- For the look, centre a capacitor between two columns like an LED
+  (`x = bb_x + (col - (N + 1) / 2 + 0.5) * p`, `y = bb_y + 0.0085`) and run the
+  jumpers from the **free holes of the same strips**. Example: capacitor over
+  `c22`–`c23`, jumpers `b22` → `bottom_pos_17` (beside column 22) and `b23` →
+  `bottom_neg_18` (beside column 23).
+- If the part matters electrically in the simulation, wire its pins directly
+  and say so to the user.
+
+## 4. Clean wiring rules
+
+1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
+   header sockets get a `male` end, other board and module pins a `female` end.
+   That is almost always right. Override only when needed with `add_wire` or
+   `update_wire` (`endA` / `endB`: `"male"`, `"female"`, or `null` for
+   automatic). `connect_pins` always uses the automatic ends.
+2. **Straight rail jumpers.** Run a rail jumper from the strip straight to the
+   rail hole beside the same column (use the formula above), not diagonally.
+3. **One wire end per hole or pin.** Track used holes before you send a
+   `batch`; one occupied hole fails the whole batch.
+4. **Colour coding** (`color`, hex):
+   - +12 V or higher: `#dc2626` (red)
+   - +5 V: `#f97316` (orange)
+   - +3.3 V: `#eab308` (yellow)
+   - GND: `#1e293b` (near black)
+   - A distinct colour per signal group (analog, I2C, SPI, UART/RS485,
+     digital/enable).
+5. **Power distribution.** Bridge top and bottom GND rails, and the rails of
+   several breadboards, at the ends (for example rail holes 49 and 50). On
+   larger designs keep power and MCU on one breadboard and sensor interfaces on
+   another.
+
+## 5. Custom parts that are recognizable
+
+When a component is missing from `list_parts`:
+
+1. Call `get_part_spec_schema` first for the feature kinds and limits. Feature
+   kinds: `header`, `chip` (`dip`, `soic`, `qfp`, `qfn`), `usb`, `dc_jack`,
+   `button`, `led`, `crystal`, `screw_terminal`, `box`, `cylinder`, `label`.
+2. Make the part recognizable at a glance, never a plain box with one cylinder:
+   - Realistic PCB colour, `cornerRadiusMm`, corner mounting `holes`.
+   - Stack `box` and `cylinder` features with `zMm` to build real silhouettes:
+     - BNC connector: square metal base, silver barrel, white PTFE ring, gold
+       centre pin.
+     - Trimpot: blue body with a brass adjustment screw on top.
+     - Probe / sensor: cable gland, metal or dark barrel, coloured tip or
+       stainless guard ring.
+     - Float switch: flange, vertical stem, raised float ring, retaining clip.
+     - Regulator / IC module: `chip`, heatsink tab, small SMD caps, status
+       `led`s.
+   - `label` features for the module name and the pinout.
+3. Declare accurate `pins` with a `type` (`power`, `gnd`, `analog`, `digital`,
+   `pwm`, `uart`, `i2c`, `spi`, `onewire`, `ethernet`, `terminal`, `passive`,
+   `nc`) and the real `voltage`, so `check_circuit` catches mismatches such as
+   5 V into a 3.3 V pin.
+4. Fix every error from `create_custom_part` / `validate_custom_part`, then
+   look at `preview_custom_part` (yellow dots mark the pins) before saving.
+5. `save_custom_part_local(partId)` saves it to *My parts*. Saving again with
+   the **same name and the same pin ids** replaces the model in place without
+   breaking existing wires.
+
+## 6. Verify before you finish
+
+1. `check_circuit`: fix every error and warning (target `"problems": []`).
+2. `screenshot_view` and **look at the image**:
+   - No overlapping or colliding parts.
+   - Resistors and LEDs sit in the breadboard; no Dupont housing swallows a
+     capacitor or other small part.
+   - Rail jumpers run straight; wires are tidy.
+3. For firmware: `compile`, `get_compile_errors`, `start`, then `read_serial` /
+   `read_pins` to confirm it actually works.
+
+## Common mistakes
+
+- **Assuming rail number = column number.** `bottom_pos_31` is beside column
+  39, not 31. Use `column(n) = n + 2 + floor((n - 1) / 5)`.
+- **Passives off the breadboard.** Wastes the board and adds jumpers.
+- **A wire end on a capacitor's hole.** Swallows the capacitor. Use a free hole
+  in the same strip.
+- **Positions a little off.** More than 1 mm from the hole and the part has no
+  contacts, though it looks seated.
+- **Guessing pin ids.** `GPIO16` is `RX2` on `esp32_devkit_v1`; one bad id
+  fails the whole `batch`.
+- **Skipping `screenshot_view`.** `check_circuit` only checks electrical rules;
+  it cannot see overlaps or swallowed parts.
