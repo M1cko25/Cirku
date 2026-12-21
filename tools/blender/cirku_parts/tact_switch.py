@@ -1,8 +1,8 @@
 """tact_switch family: 6x6 mm and 12x12 mm tactile push buttons.
 
-Seating plane z = 0 = breadboard surface. Legs are bent onto the 2.54 mm grid so the button
-straddles the breadboard's centre channel: pins at x = ±3.81 mm (across the channel), y = ±2.54 mm.
-Pins 1-2 (y = +2.54) are always connected, pins 3-4 (y = -2.54) are always connected; pressing joins
+Seating plane z = 0 = breadboard surface. Legs are bent onto the 2.54 mm grid so the button straddles
+the breadboard centre channel: pins at x = ±3.81 mm (along the strips), y = ±3.81 mm (rows e and f, 7.62 mm apart).
+Pins 1-2 (y = +3.81) are always connected, pins 3-4 (y = -3.81) are always connected; pressing joins
 the two pairs. The plunger/cap is `ctrl_cap` (press, axis z, travel 0.3 mm down), origin at its base.
 """
 from .common import MeshBuilder, make_pin, make_root, part_collection
@@ -33,7 +33,7 @@ def build(part_id="button_6x6", kind="6x6", leg_below=6.0):
 
     # legs: from under the body edge, out and down onto the grid
     legs = MeshBuilder("legs")
-    px, py = 3.81, 2.54
+    px, py = 3.81, 3.81
     for sx in (-1, 1):
         for sy in (-1, 1):
             x_body = sx * (b / 2 - 0.3)
