@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 # Project State
 
@@ -12,7 +12,11 @@ updated: 2026-12-20
 ## Phase 8 (started 2026-12-20)
 Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the plant monitor template are on branch `phase-8/real-network` (ADR-082, ADR-083). UI A–D by Joshua on `phase-8/real-network-ui`; UI E (sensor slider + curve box, `SensorCurveSection.vue`) done on the same branch. See the 2026-12-20 Handoff Log entry.
 
+## Phase 9 (approved 2026-12-21)
+Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
+
 ## Last session
+2026-12-21 — Claude (Opus 5.5): **Phase 9 plan** extended with expansion boards (9.10–9.17, ADR-089, PR 90); Mico approved.
 2026-12-21 — Claude (Opus 5.5) + Joshua/Andrei: **Read-only web viewer (8.14–8.17, ADR-088)** on branch `phase-8/web-viewer-ui`: Vue + TresJS viewer in `apps/share-page`, hosted on GitHub Pages at `/Cirku/p/?s=<slug>`. Needs repo variables SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY. Not yet checked against a real share link.
 2026-12-21 — Claude (Opus 5.5): ESP32 in Espressif QEMU moved to Phase 12 (ADR-087): it can't emulate Wi-Fi, GPIO, ADC or I2C. Next Phase 8 item: Mico to pick.
 2026-12-20 — Claude (Opus 5.5): **Real boards over USB done (8.8–8.13, ADR-085)**: upload + real serial (PR 78), AI read-only `read_real_serial` and a Linux e2e with a virtual serial pair (branch `phase-8/real-boards-ai`). Template fixes in PRs 79/80. Next Phase 8 item: Mico to pick (Pi full Linux, ESP32 QEMU, ...). Custom chips and Pi full Linux moved to Phase 12 (ADR-086).
