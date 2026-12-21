@@ -100,11 +100,39 @@ looks close.
 
 ## 3. Placing parts in the breadboard
 
-Only these parts make electrical contact through breadboard holes today:
-`resistor`, `led_5mm`, `led_3mm`, `ldr`, `button_6x6`, `button_12x12`,
-`pot_rotary_10k`, `pot_trimmer_10k`, `switch_slide`, `switch_toggle`,
-`dip_switch_4`, `touch_ttp223`. A seated leg occupies its hole: you cannot put
-a wire end in that hole or on that leg; use another hole in the same strip.
+These parts make electrical contact through breadboard holes. At identity
+rotation all their legs lie along X (a row), spaced in whole columns:
+
+| part | legs from -X to +X | span |
+| ---- | ------------------ | ---- |
+| `resistor` | `1`, `2` | 4 columns |
+| `diode_1n4007` | `anode`, `cathode` | 4 columns |
+| `diode_1n4148`, `zener_5v1` | `anode`, `cathode` | 3 columns |
+| `buzzer_active`, `buzzer_passive` | `negative`, `positive` | 3 columns |
+| `cap_elec_1000uf` | `negative`, `positive` | 2 columns |
+| `cap_elec_10uf`, `cap_elec_100uf` | `negative`, `positive` | 1 column |
+| `cap_ceramic_100nf` | `1`, `2` | 1 column |
+| `led_5mm`, `led_3mm` | `cathode`, `anode` | 1 column |
+| `ldr` | `1`, `2` | 1 column |
+| `npn_2n2222`, `pnp_2n2907` | `E`, `B`, `C` | 3 neighbouring columns |
+| `tip120` | `B`, `C`, `E` | 3 neighbouring columns |
+| `mosfet_irlz44n` | `G`, `D`, `S` | 3 neighbouring columns |
+| `regulator_7805` | `IN`, `GND`, `OUT` | 3 neighbouring columns |
+| `rgb_led_cc`, `rgb_led_ca` | `red`, `common`, `green`, `blue` | 4 neighbouring columns |
+
+Buttons, pots, switches, `dip_switch_4` and `touch_ttp223` seat too; read their
+leg layout from `get_part_datasheet`. Other modules and boards do not make
+contact through holes: wire their pins.
+
+**Where to centre a part:** if the distance from its first to its last leg is
+an even number of columns, centre it on a column; if odd, centre it halfway
+between two columns (`+ 0.5` in the column formula). Examples: a `resistor`
+at column 10 uses columns 8 and 12; a `cap_elec_10uf` at column 22.5 uses 22
+and 23; a `diode_1n4148` at column 20.5 uses 19 and 22; a `npn_2n2222` at
+column 30 puts `E`, `B`, `C` in 29, 30, 31.
+
+A seated leg occupies its hole: Cirku refuses a wire end in that hole or on
+that leg. Run the jumper from a free hole in the same strip instead.
 
 ### Resistors
 
@@ -117,27 +145,15 @@ a wire end in that hole or on that leg; use another hole in the same strip.
   14 in row `e` (legs `e12`, `e16`), ADC wire into `c12`. Both resistors and
   the ADC line share column 12 with no jumper between them.
 
-### LEDs and other 2-leg parts at 2.54 mm
+### Capacitors, LEDs and other small parts
 
-- `led_5mm`, `led_3mm` and `ldr` have legs ±0.00127 m apart in X, so centre
-  them between two columns: `x = bb_x + (col - (N + 1) / 2 + 0.5) * p` puts the
-  legs in `col` and `col + 1`. The LED `anode` is the `+X` leg.
-
-### Capacitors, diodes, transistors, modules
-
-- Capacitors (`cap_*`), diodes, transistors, regulators and modules do **not**
-  make contact through holes yet. A capacitor placed on the breadboard looks
-  right but is not in the circuit, and `add_wire` will not stop a wire end
-  from landing on its hole.
-- **Never** put a wire end on the same hole as a capacitor leg: the black
-  Dupont housing swallows the capacitor body.
-- For the look, centre a capacitor between two columns like an LED
-  (`x = bb_x + (col - (N + 1) / 2 + 0.5) * p`, `y = bb_y + 0.0085`) and run the
-  jumpers from the **free holes of the same strips**. Example: capacitor over
-  `c22`–`c23`, jumpers `b22` → `bottom_pos_17` (beside column 22) and `b23` →
-  `bottom_neg_18` (beside column 23).
-- If the part matters electrically in the simulation, wire its pins directly
-  and say so to the user.
+- Put them **in** the breadboard like resistors.
+- Run their jumpers from the **free holes of the same strips**, never onto the
+  leg itself, so no Dupont housing covers the part. Example: capacitor over
+  `c22`–`c23`, jumpers `b22` → `bottom_neg_17` (beside column 22) and `b23` →
+  `bottom_pos_18` (beside column 23). Mind the polarity: `negative` is the -X
+  leg.
+- Never put both legs of a part in the same column strip: that shorts it.
 
 ## 4. Clean wiring rules
 
@@ -196,8 +212,8 @@ When a component is missing from `list_parts`:
 1. `check_circuit`: fix every error and warning (target `"problems": []`).
 2. `screenshot_view` and **look at the image**:
    - No overlapping or colliding parts.
-   - Resistors and LEDs sit in the breadboard; no Dupont housing swallows a
-     capacitor or other small part.
+   - Resistors, capacitors, LEDs and transistors sit in the breadboard; no
+     Dupont housing covers a small part.
    - Rail jumpers run straight; wires are tidy.
 3. For firmware: `compile`, `get_compile_errors`, `start`, then `read_serial` /
    `read_pins` to confirm it actually works.
@@ -207,8 +223,8 @@ When a component is missing from `list_parts`:
 - **Assuming rail number = column number.** `bottom_pos_31` is beside column
   39, not 31. Use `column(n) = n + 2 + floor((n - 1) / 5)`.
 - **Passives off the breadboard.** Wastes the board and adds jumpers.
-- **A wire end on a capacitor's hole.** Swallows the capacitor. Use a free hole
-  in the same strip.
+- **A wire end on a part's leg.** Cirku refuses it, and it would hide the part
+  under a Dupont housing. Use a free hole in the same strip.
 - **Positions a little off.** More than 1 mm from the hole and the part has no
   contacts, though it looks seated.
 - **Guessing pin ids.** `GPIO16` is `RX2` on `esp32_devkit_v1`; one bad id

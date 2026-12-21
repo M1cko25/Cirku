@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — Capacitors, diodes, transistors seat in breadboard holes
+- **Steps:** added breadboard leg offsets to `KNOWN_THROUGH_HOLE_PINS` (`packages/parts/src/breadboard.ts`) for all capacitors, diodes, the zener, 2N2222/2N2907/TIP120/IRLZ44N, both RGB LEDs, both buzzers and the 7805. Values read from each model.glb's `pin_*` nodes (they match the existing resistor/LED entries). These parts now connect through holes and their legs occupy the holes (a wire onto a leg is refused).
+- **Changed:** `breadboard.ts`, tests in `scene/breadboardSnap.test.ts` and `project-api/occupancy.test.ts`; skill `skills/cirku-circuit-builder/SKILL.md` section 3 rewritten with a leg-layout table and centring rule.
+- **Next:** tag v0.1.1. Modules and boards (DHT, HC-SR04, ESP32, Nano, Pico...) also have downward legs in their GLBs but still don't seat; adding them would block wires onto their pins while on a breadboard, so it needs a template check first.
 ## 2026-12-21 — Claude (Opus 5.5) — Web viewer hosting, privacy note, PR
 - **Steps:** 8.17 done (Pages build pulls LFS part models and builds `apps/share-page` into `/p/`; `release.yml` passes `vars.SUPABASE_URL` / `vars.SUPABASE_PUBLISHABLE_KEY` and `VITE_SHARE_BASE_URL`; `shareUrl` handles query-style bases, default `https://m1cko25.github.io/Cirku/p/?s=`). 8.14–8.16 ticked (Joshua). 8.18: unit tests + PRIVACY.md "Web viewer" paragraph done; a check on a real share link is still to do.
 - **Mico:** add repository variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (publishable key only). Until then release builds have no cloud features and the Pages viewer shows "not set up yet".
