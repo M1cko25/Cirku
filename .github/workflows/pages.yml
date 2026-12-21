@@ -3,8 +3,8 @@ name: Pages
 # Builds the landing page and docs (apps/site) plus the read-only web viewer (apps/share-page,
 # served at /Cirku/p/?s=<slug>, ADR-088) and deploys them to GitHub Pages.
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# The viewer needs two repository VARIABLES (public values, not secrets):
-#   SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (sb_publishable_... only, never a secret key).
+# The viewer needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as repository variables or secrets:
+#   the key must be the sb_publishable_... one, never a secret key.
 # Site URL: https://m1cko25.github.io/Cirku/
 
 on:
@@ -52,8 +52,8 @@ jobs:
       - run: npm run test -w @cirku/share-page
       - name: Build the web viewer into /p/
         env:
-          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           npm run build -w @cirku/share-page -- --base /Cirku/p/ --outDir ../site/dist/p --emptyOutDir
       - uses: actions/configure-pages@v6
