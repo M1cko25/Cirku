@@ -1,6 +1,6 @@
 ---
 tags: [design, ui, phase-9]
-status: draft, waiting for Mico's approval
+status: approved by Mico 2026-12-21
 updated: 2026-12-21
 ---
 # Phase 9 UI v1 (gate levels, stacking boards, camera preview)

@@ -286,6 +286,8 @@ Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ES
 
 **Exit gate:** an ESP32-CAM sketch streams the 3D room to a browser view, and a Pi Python script with OpenCV detects the walking person. A half adder built from a 74HC86 and a 74HC08 on the breadboard, driven by two buttons, lights the right LEDs. An Uno with an Ethernet shield and a sensor shield stacked on it serves a web page with a DHT22 reading to the virtual browser, a Pi 4 with a Sense HAT shows the room temperature on its LED matrix, and an ESP32 on an expansion base drives a servo from the base's 5 V rail.
 
+**Release:** when Phase 9 passes its exit gate, tag and publish **v1.0.0** (Mico, 2026-12-21: "after phase 9, I think its good to release a v1.0.0").
+
 ## Phase 10 — Use my own Supabase
 Added by Mico 2026-12-17 ("stick to adding the 'use my own Supabase' option. Make it in Phase 10 or the last phase"). There is **no hosted public Cirku cloud** ([[Decisions]] ADR-048): everything works offline with no account, and the cloud features of Phase 4 (sign in, sync, share links, part upload) work against a Supabase project the user owns. Mico's own Supabase project stays for development and testing only.
 - [ ] 10.1 **Settings → Cloud server:** "Use my own Supabase" with fields for the project URL and the publishable key (never a secret key; the app refuses `sb_secret_` keys, as `supabase-client` already does). Test connection; show which server is in use. UI: describe for Mico's approval first (ADR-015).
