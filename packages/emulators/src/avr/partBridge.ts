@@ -363,6 +363,17 @@ export class AvrPartRuntimeBridge {
 
   getAllVisualStates(): Record<string, PartVisualState> {
     const out: Record<string, PartVisualState> = {}
+    if (this.#logic) {
+      for (const snap of this.#logic.snapshots()) {
+        out[snap.partInstanceId] = {
+          kind: 'logic',
+          powered: snap.powered,
+          vcc: snap.vcc,
+          pins: snap.pins,
+          ...(snap.shift !== undefined ? { shift: snap.shift, latch: snap.latch } : {}),
+        }
+      }
+    }
     for (const entry of this.#managed) {
       if (entry.lastVisual) {
         out[entry.part.id] = entry.lastVisual
@@ -614,7 +625,9 @@ export class AvrPartRuntimeBridge {
         touchedParts: user?.touchedParts,
       })
     if (logic) {
+      const before = logic.driveKey()
       this.#lastSolved = logic.settle(this.#nowNs, solveWith)
+      if (logic.driveKey() !== before) this.#dynamicVersion++
       this.#lastSolveKey = key.slice(0, key.lastIndexOf('@')) + `@${logic.driveKey()}`
     } else {
       this.#lastSolved = solveWith([])

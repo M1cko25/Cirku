@@ -119,6 +119,10 @@ export interface LogicIcSnapshot {
   readonly inputs: Readonly<Record<string, boolean | null>>
   readonly inputVolts: Readonly<Record<string, number | null>>
   readonly outputs: Readonly<Record<string, 'high' | 'low' | 'off'>>
+  /** Every pin: level, voltage and whether an output is shorted (for the inspector). */
+  readonly pins: Readonly<
+    Record<string, { level: 'high' | 'low' | 'floating'; volts: number | null; problem: boolean }>
+  >
   /** 74HC595 only. */
   readonly shift?: number
   readonly latch?: number
@@ -184,6 +188,7 @@ export class LogicIcEngine {
   readonly #ics: IcRuntime[] = []
   readonly #byId = new Map<string, IcRuntime>()
   #now = 0n
+  #lastResult: NetSolverResult | null = null
 
   constructor(options: LogicIcEngineOptions) {
     const sorted = [...options.parts].sort((a, b) => compareAscii(a.id, b.id))
@@ -239,6 +244,7 @@ export class LogicIcEngine {
       ic.shift = 0
       ic.latch = 0
     }
+    this.#lastResult = null
   }
 
   /** True when an output change is due at or before `timeNs` (the owner must solve again). */
@@ -314,6 +320,7 @@ export class LogicIcEngine {
       }
     }
     this.#now = target
+    this.#lastResult = result
     return result
   }
 
@@ -341,13 +348,40 @@ export class LogicIcEngine {
       const level = ic.out.get(pin) ?? 'z'
       outputs[pin] = level === 'hi' ? 'high' : level === 'lo' ? 'low' : 'off'
     }
+    const result = this.#lastResult
+    const id = ic.part.id
+    const pinReadings: Record<
+      string,
+      { level: 'high' | 'low' | 'floating'; volts: number | null; problem: boolean }
+    > = {}
+    for (const pin of [...pins.inputs, ...pins.outputs, 'VCC', 'GND']) {
+      const volts = result ? pinVolts(result, id, pin) : null
+      let level: 'high' | 'low' | 'floating' = 'floating'
+      if (pin === 'VCC') level = volts !== null && ic.powered ? 'high' : 'floating'
+      else if (pin === 'GND') level = volts !== null && ic.powered ? 'low' : 'floating'
+      else if (pins.outputs.includes(pin)) {
+        const o = outputs[pin]
+        level = o === 'high' ? 'high' : o === 'low' ? 'low' : 'floating'
+      } else {
+        const l = inputs[pin]
+        level = l === null || l === undefined ? 'floating' : l ? 'high' : 'low'
+      }
+      const problem =
+        result?.diagnostics.some(
+          (d) =>
+            (d.code === 'ic_output_short' || d.code === 'driver_conflict') &&
+            d.pins.some((p) => p.partInstanceId === id && p.pinId === pin),
+        ) ?? false
+      pinReadings[pin] = { level, volts, problem }
+    }
     return {
-      partInstanceId: ic.part.id,
+      partInstanceId: id,
       powered: ic.powered,
       vcc: ic.vcc,
       inputs,
       inputVolts,
       outputs,
+      pins: pinReadings,
       ...(ic.spec.fn === 'shift595' ? { shift: ic.shift, latch: ic.latch } : {}),
     }
   }

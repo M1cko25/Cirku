@@ -61,7 +61,7 @@ describe('74HC595 driven by an Uno running shiftOut', () => {
   // other prebuilt fixtures); the test runs the hex in the AVR emulator through the real bridge.
   const hex = readFileSync(join(__dirname, 'fixtures', 'shiftout-595-uno.hex'), 'utf8')
 
-  function run(): { lit: boolean[]; latch: number | undefined } {
+  function run(): { lit: boolean[]; latch: number | undefined; visual: unknown } {
     const parts: PartInstance[] = [part('uno', 'uno', 'Uno'), part('u1', 'ic_74hc595', 'U1')]
     const wires: Wire[] = [
       wire('vcc', 'uno', '5V', 'u1', 'VCC'),
@@ -105,13 +105,26 @@ describe('74HC595 driven by an Uno running shiftOut', () => {
       (_, i) => result.leds.find((l) => l.partInstanceId === `led${i}`)?.lit ?? false,
     )
     const latch = bridge.getLogicIcStates()[0]?.latch
+    const visual = bridge.getAllVisualStates().u1
     bridge.dispose()
-    return { lit, latch }
+    return { lit, latch, visual }
   }
 
   it('lights the 8 LEDs in the pattern of the byte sent (QA = bit 0)', () => {
-    const { lit, latch } = run()
+    const { lit, latch, visual } = run()
     expect(latch).toBe(0b10110010)
+    // The inspector gets the same state as a visual: levels per pin and both registers.
+    expect(visual).toMatchObject({
+      kind: 'logic',
+      powered: true,
+      shift: 0b10110010,
+      latch: 0b10110010,
+    })
+    expect(
+      (visual as { pins: Record<string, { level: string; volts: number }> }).pins.QB,
+    ).toMatchObject({
+      level: 'high',
+    })
     // 0b10110010: QA(bit0)=0, QB=1, QC=0, QD=0, QE=1, QF=1, QG=0, QH=1
     expect(lit).toEqual([false, true, false, false, true, true, false, true])
   })

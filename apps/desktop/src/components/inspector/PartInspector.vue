@@ -5,6 +5,7 @@ import type { PartInstance } from '@cirku/project-format'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
+import LogicIcSection from '@/components/inspector/LogicIcSection.vue'
 import SensorCurveSection from '@/components/inspector/SensorCurveSection.vue'
 import { sensorFieldsOf } from '@/services/sensorCurves/sensorCurveUi'
 import NetworkInspectorSection from '@/components/inspector/NetworkInspectorSection.vue'
@@ -13,7 +14,7 @@ import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.
 import { Separator } from '@/components/ui/separator'
 import { isWifiBoard } from '@/services/networkFormat'
 import { createDuplicatePartPayload } from '@/services/partPlacement'
-import { isBenchSupplyManifest } from '@cirku/sim-core'
+import { isBenchSupplyManifest, isLogicIcPartId } from '@cirku/sim-core'
 import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import { formatRotationDeg, parseRotationDeg } from '@/services/propertyUnits'
 import { formatCm, parseCmInput } from '@/services/units'
@@ -39,6 +40,9 @@ const isBenchSupply = computed(() =>
   isBenchSupplyManifest(getEffectiveManifestCatalog().get(props.part.partId)),
 )
 const BENCH_SUPPLY_KEYS = ['v_set', 'i_limit', 'output_on'] as const
+
+/** 74HC gate and shift-register chips (Phase 9): pinout drawing with live levels. */
+const isLogicIc = computed(() => isLogicIcPartId(props.part.partId))
 
 const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id
@@ -586,6 +590,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
     <!-- Wi-Fi boards: Network block (Network and Dashboard v1, section B) -->
     <template v-if="isWifiBoard(part.partId)">
       <NetworkInspectorSection :part="part" />
+      <Separator class="bg-cirku-border" />
+    </template>
+
+    <!-- Logic chips: pinout drawing, live level dots, gate table (Phase 9 UI v1, section A) -->
+    <template v-if="isLogicIc">
+      <LogicIcSection :part="part" />
       <Separator class="bg-cirku-border" />
     </template>
 

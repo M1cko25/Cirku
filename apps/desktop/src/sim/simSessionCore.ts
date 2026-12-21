@@ -24,6 +24,7 @@ import {
   HttpMockServer,
   makePinKey,
   MqttBroker,
+  isLogicIcPartId,
   NetworkModel,
   RateLimiter,
   SensorCurveRunner,
@@ -263,7 +264,9 @@ export class SimSessionCore {
       : []
     this.#scriptHost = scripts.length > 0 ? new ScriptHost(scripts, options.scriptLauncher!) : null
     registerCustomPartBehaviours(registry, config.customBehaviours, this.#scriptHost ?? undefined)
-    const hasInteractiveParts = config.parts.some((p) => registry.has(p.partId))
+    const hasInteractiveParts = config.parts.some(
+      (p) => registry.has(p.partId) || isLogicIcPartId(p.partId),
+    )
     this.network = this.#buildNetwork(config)
     if (this.network) {
       for (const part of config.parts) this.#nodeNames.set(part.id, part.name || part.id)
