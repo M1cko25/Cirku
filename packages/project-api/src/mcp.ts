@@ -299,7 +299,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
               capabilities: { tools: { listChanged: false } },
               serverInfo,
               instructions:
-                'Cirku is a 3D IoT simulator. Tools act on the project open in the Cirku window. Start with get_project or get_scene_graph, build with batch or add_device and connect_pins, then compile and start. Writes need "Read and write" in Cirku\'s Connect an AI app dialog.',
+                'Cirku is a 3D IoT simulator. Tools act on the project open in the Cirku window. Read get_building_guide once before placing or wiring parts (breadboard coordinates, rail numbering, wire ends, checks). Start with get_project or get_scene_graph, build with batch or add_device and connect_pins, then check_circuit, compile and start. Writes need "Read and write" in Cirku\'s Connect an AI app dialog.',
             },
             false,
           )
@@ -311,7 +311,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
               supportedVersions: MCP_VERSIONS,
               capabilities: { tools: {} },
               instructions:
-                'Cirku is a 3D IoT simulator. Tools act on the project open in the Cirku window.',
+                'Cirku is a 3D IoT simulator. Tools act on the project open in the Cirku window. Read get_building_guide once before placing or wiring parts.',
             },
             true,
           )
