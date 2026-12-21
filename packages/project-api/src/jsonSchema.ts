@@ -22,10 +22,10 @@ function toJson(schema: z.ZodType, io: 'input' | 'output'): Record<string, unkno
 
 /**
  * Every command as JSON Schema, for the built-in assistant's tool list and the local MCP
- * server (6.5). Commands the AI should not call directly (restore_part) are left out.
+ * server (6.5). Commands the AI should not call directly (restore_part, restore_mount) are left out.
  */
 export function listCommandSchemas(): CommandJsonSchema[] {
-  const internal = new Set(['restore_part', ...USER_ONLY_COMMANDS])
+  const internal = new Set(['restore_part', 'restore_mount', ...USER_ONLY_COMMANDS])
   return commands
     .filter((c) => !internal.has(c.name))
     .map((c) => ({

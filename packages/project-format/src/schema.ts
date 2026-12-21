@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** Bump when the document shape changes, and add a migration in migrations.ts. */
-export const PROJECT_SCHEMA_VERSION = 1
+export const PROJECT_SCHEMA_VERSION = 2
 
 const id = z.string().min(1).max(64)
 const vec3 = z.tuple([z.number(), z.number(), z.number()])
@@ -15,6 +15,16 @@ export const transformSchema = z.object({
   scale: z.number().positive(),
 })
 
+/**
+ * Where an expansion board is mounted (9.10, ADR-091): the host part instance and which of the
+ * host's headers it sits on (`arduino_r3`, later `pi_40pin`, ...). The board's own transform stays
+ * a world transform; the Project API keeps it snapped to the host and moves it with the host.
+ */
+export const partMountSchema = z.object({
+  hostId: id,
+  header: z.string().min(1).max(64),
+})
+
 /** One placed component. `partId` points at a part.json in the parts library. */
 export const partInstanceSchema = z.object({
   id,
@@ -25,6 +35,8 @@ export const partInstanceSchema = z.object({
   properties: z.record(z.string(), z.unknown()),
   /** Custom pin labels shown in the inspector, keyed by pin id. */
   pinLabels: z.record(z.string(), z.string()),
+  /** Set when this expansion board (shield, HAT, ...) is mounted on a host part (format 2). */
+  mount: partMountSchema.optional(),
 })
 
 /** A programmable board: links a placed part to its firmware. */
@@ -354,6 +366,7 @@ export const projectSchema = z.object({
 
 export type Transform = z.infer<typeof transformSchema>
 export type PartInstance = z.infer<typeof partInstanceSchema>
+export type PartMount = z.infer<typeof partMountSchema>
 export type Device = z.infer<typeof deviceSchema>
 export type PinRef = z.infer<typeof pinRefSchema>
 export type WireStyle = z.infer<typeof wireStyleSchema>

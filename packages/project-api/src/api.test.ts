@@ -301,7 +301,15 @@ const cases: [string, Invocation][] = [
 ]
 
 /** Covered in commands.test.ts (batch, undo and the blink project). */
-const COVERED_ELSEWHERE = new Set(['add_device', 'connect_pins', 'batch'])
+// Mounting commands are covered in mounting.test.ts.
+const COVERED_ELSEWHERE = new Set([
+  'add_device',
+  'connect_pins',
+  'batch',
+  'mount_part',
+  'unmount_part',
+  'restore_mount',
+])
 
 describe('commands: execute, undo, redo', () => {
   it.each(cases)('%s round-trips', (_, call) => {

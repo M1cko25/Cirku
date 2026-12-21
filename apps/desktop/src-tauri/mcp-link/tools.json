@@ -86,7 +86,7 @@
   {
     "name": "add_part",
     "title": "add part",
-    "description": "Place a part from the library in the scene. partId is a library id such as \"uno\" or \"led_5mm\"; id must be new and unique in the project. (Changes the project.)",
+    "description": "Place a part from the library in the scene. partId is a library id such as \"uno\" or \"led_5mm\"; id must be new and unique in the project. An expansion board (a shield such as \"shield_lcd_keypad\") can be mounted on a host board instead of placed on its own: pass mountOn {hostId, header?}; it snaps onto the host, its pins join the host pins (no wires) and it moves with the host. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -154,6 +154,24 @@
             "position",
             "rotation",
             "scale"
+          ]
+        },
+        "mountOn": {
+          "type": "object",
+          "properties": {
+            "hostId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of the host part instance (a board, or a shield with pass-through headers)."
+            },
+            "header": {
+              "description": "Which header of the host; default: the one the board is made for (arduino_r3 for Uno shields).",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "hostId"
           ]
         }
       },
@@ -358,7 +376,7 @@
   {
     "name": "remove_part",
     "title": "remove part",
-    "description": "Delete a placed part. Its wires and its device (firmware link) are removed too. (Changes the project.)",
+    "description": "Delete a placed part. Its wires and its device (firmware link) are removed too. Boards mounted on it stay where they are, unmounted. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -381,7 +399,7 @@
   {
     "name": "move_part",
     "title": "move part",
-    "description": "Set the position (metres), rotation (quaternion x,y,z,w) and scale of a part. (Changes the project.)",
+    "description": "Set the position (metres), rotation (quaternion x,y,z,w) and scale of a part. Boards mounted on it (a shield, a stack of shields) move and turn with it. A mounted board cannot be moved on its own: move its host, or unmount it first. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -445,6 +463,115 @@
       "required": [
         "id",
         "transform"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mount_part",
+    "title": "mount part",
+    "description": "Mount an expansion board (a shield, later a HAT or a board that sits in a base board) on a host part. The board snaps onto the host's header, each of its header pins joins the host pin with the same id (no wires needed), and it moves with the host. A second board can stack on a board that has pass-through headers. Use this instead of wiring when a shield exists for the job. Two boards that use the same host pin, or a board that does not fit its host, show up as Problems (check_circuit). (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The expansion board to mount."
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The host part instance (a board, or a shield with pass-through headers)."
+        },
+        "header": {
+          "description": "Which header of the host; default: the one the board is made for.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "hostId"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "unmount_part",
+    "title": "unmount part",
+    "description": "Lift a mounted expansion board off its host. Without a transform it is placed 8 cm beside the host (along the host's X axis); boards stacked on it go with it. Wires to the board stay. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transform": {
+          "type": "object",
+          "properties": {
+            "position": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "scale": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "position",
+            "rotation",
+            "scale"
+          ]
+        }
+      },
+      "required": [
+        "id"
       ]
     },
     "annotations": {
@@ -3739,7 +3866,8 @@
             "network",
             "power",
             "prototyping",
-            "sensors"
+            "sensors",
+            "shields"
           ]
         },
         "description": {

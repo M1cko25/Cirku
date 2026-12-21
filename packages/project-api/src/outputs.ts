@@ -22,6 +22,8 @@ export const documentOutputs: Record<string, z.ZodType> = {
   add_part: z.object({ part: partInstanceSchema }),
   duplicate_part: z.object({ part: partInstanceSchema }),
   restore_part: z.object({ part: partInstanceSchema }),
+  unmount_part: z.object({ transform: transformSchema }),
+  restore_mount: z.object({ part: partInstanceSchema }),
   remove_part: z.object({ removedWires: z.number().int() }),
   move_part: z.object({ transform: transformSchema }),
   rename_part: z.object({ name: z.string() }),

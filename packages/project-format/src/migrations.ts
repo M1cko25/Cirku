@@ -3,7 +3,9 @@ import { PROJECT_SCHEMA_VERSION } from './schema'
 /** Each entry upgrades a document from version `from` to `from + 1`. */
 type Migration = (doc: Record<string, unknown>) => Record<string, unknown>
 const migrations: Record<number, Migration> = {
-  // 1: (doc) => ({ ...doc, schemaVersion: 2, newField: [] }),
+  // 1 -> 2 (9.10, ADR-091): parts may carry a `mount`. Old files have no mounted boards, so only
+  // the version changes.
+  1: (doc) => ({ ...doc, schemaVersion: 2 }),
 }
 
 export class UnsupportedVersionError extends Error {}

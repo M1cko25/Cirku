@@ -15,7 +15,7 @@ export interface SocketHole {
 /** Top of the female headers above the board origin (8.5 mm header on a 1.6 mm board). */
 export const SOCKET_HEADER_TOP_Y = 0.0101
 
-export const BOARD_SOCKETS: Readonly<Record<string, readonly SocketHole[]>> = {
+const BASE_SOCKETS: Readonly<Record<string, readonly SocketHole[]>> = {
   uno: [
     { holeId: '3V3', x: 0.00127, z: 0.02413 },
     { holeId: '5V', x: 0.00381, z: 0.02413 },
@@ -139,3 +139,27 @@ export const BOARD_SOCKETS: Readonly<Record<string, readonly SocketHole[]>> = {
     { holeId: 'VIN', x: -0.00508, z: 0.02413 },
   ],
 }
+
+/**
+ * Shields with pass-through (stackable) headers (9.11, ADR-091): the same 32 sockets as the Uno, in
+ * the shield's own coordinates (its origin sits on the host's origin), so legs and a second shield
+ * plug in on top. The sensor shield has none.
+ */
+export const PASS_THROUGH_SHIELD_IDS = [
+  'shield_proto',
+  'shield_lcd_keypad',
+  'shield_motor_l293d',
+  'shield_relay_4ch',
+] as const
+
+export const BOARD_SOCKETS: Readonly<Record<string, readonly SocketHole[]>> = {
+  ...BASE_SOCKETS,
+  ...Object.fromEntries(PASS_THROUGH_SHIELD_IDS.map((id) => [id, BASE_SOCKETS.uno!])),
+}
+
+/**
+ * The mini 170-hole breadboard on the prototype shield: 17 columns at 2.54 mm centred at
+ * `PROTO_SHIELD_BREADBOARD_CENTER` (board-local x, z). Its holes are ordinary `a1`..`j17` holes.
+ */
+export const PROTO_SHIELD_ID = 'shield_proto'
+export const PROTO_SHIELD_BREADBOARD_CENTER: readonly [number, number] = [0.0065, 0]

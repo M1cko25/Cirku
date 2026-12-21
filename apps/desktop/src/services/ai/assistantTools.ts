@@ -4,7 +4,13 @@ import type { AssistantMode, ToolDefinition } from '@/types/assistant'
 export type ToolClass = 'read' | 'change' | 'blocked'
 
 /** Commands the assistant never calls itself: it proposes changes as steps, and the user runs apps. */
-const HIDDEN = new Set(['batch', 'restore_part', 'screenshot_view', 'upload_custom_part'])
+const HIDDEN = new Set([
+  'batch',
+  'restore_part',
+  'restore_mount',
+  'screenshot_view',
+  'upload_custom_part',
+])
 
 /** Saving a part is proposed on the card like a document change; it runs when the user applies (6.8). */
 const PROPOSED_HOST_COMMANDS = new Set(['save_custom_part_local'])

@@ -87,10 +87,13 @@ export function buildCopySteps(
         input: { sourceId: part.id, newId: id, name, transform },
       })
     } else {
+      // A pasted copy is never mounted (it is not at the host's header).
+      const unmounted = structuredClone(part)
+      delete unmounted.mount
       steps.push({
         name: 'restore_part',
         input: {
-          part: { ...structuredClone(part), id, name, transform },
+          part: { ...unmounted, id, name, transform },
           index: existingParts.length + i,
           wires: [],
           device: null,

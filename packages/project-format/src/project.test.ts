@@ -105,3 +105,41 @@ describe('jumper wire end types (Jumper Wires v1)', () => {
     expect(() => serializeProject(bad)).toThrow()
   })
 })
+
+describe('mounted boards (format 2, ADR-091)', () => {
+  it('round-trips a part mounted on a host', () => {
+    const p = sampleProject()
+    p.parts.push({
+      id: 'shield-1',
+      partId: 'shield_sensor_v5',
+      name: 'Sensor shield',
+      transform: { position: [0, 0.0101, 0], rotation: [0, 0, 0, 1], scale: 1 },
+      properties: {},
+      pinLabels: {},
+      mount: { hostId: 'uno-1', header: 'arduino_r3' },
+    })
+    const back = parseProject(serializeProject(p))
+    expect(back).toEqual({ ok: true, project: p })
+    if (back.ok)
+      expect(back.project.parts[2]!.mount).toEqual({ hostId: 'uno-1', header: 'arduino_r3' })
+  })
+
+  it('opens a format 1 file (no mounts) and upgrades it to format 2', () => {
+    expect(PROJECT_SCHEMA_VERSION).toBe(2)
+    const old = { ...sampleProject(), schemaVersion: 1 }
+    const result = parseProject(JSON.stringify(old))
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.project.schemaVersion).toBe(2)
+      expect(result.project.parts.every((part) => part.mount === undefined)).toBe(true)
+      expect(result.project.wires).toEqual(old.wires)
+    }
+  })
+
+  it('rejects a mount with no host', () => {
+    const p = sampleProject()
+    const bad = JSON.parse(serializeProject(p))
+    bad.parts[1].mount = { header: 'arduino_r3' }
+    expect(parseProject(JSON.stringify(bad)).ok).toBe(false)
+  })
+})

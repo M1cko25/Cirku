@@ -23,7 +23,15 @@ export const getProject = defineCommand({
   output: z.object({
     id: z.string(),
     name: z.string(),
-    parts: z.array(z.object({ id: z.string(), partId: z.string(), name: z.string() })),
+    parts: z.array(
+      z.object({
+        id: z.string(),
+        partId: z.string(),
+        name: z.string(),
+        /** Id of the host part when this is a mounted expansion board. */
+        mountedOn: z.string().optional(),
+      }),
+    ),
     devices: z.array(
       z.object({ partInstanceId: z.string(), language: z.string(), mainFile: z.string() }),
     ),
@@ -36,7 +44,12 @@ export const getProject = defineCommand({
       output: {
         id: project.id,
         name: project.name,
-        parts: project.parts.map((p) => ({ id: p.id, partId: p.partId, name: p.name })),
+        parts: project.parts.map((p) => ({
+          id: p.id,
+          partId: p.partId,
+          name: p.name,
+          ...(p.mount ? { mountedOn: p.mount.hostId } : {}),
+        })),
         devices: project.devices.map((d) => ({
           partInstanceId: d.partInstanceId,
           language: d.language,

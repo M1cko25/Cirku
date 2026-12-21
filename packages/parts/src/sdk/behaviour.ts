@@ -161,6 +161,8 @@ export interface PartBehaviourInputs {
     readonly address: number
     readonly command: number
   } | null
+  /** Keys held down on this part (keypad-like parts such as the LCD keypad shield). */
+  readonly pressedKeys?: readonly string[]
 }
 
 /** Digital drive asserted by a part onto one of its pins. */
@@ -323,6 +325,22 @@ export interface LogicVisualState {
   readonly latch?: number
 }
 
+/** Four relays of the relay shield (`shield_relay_4ch`), K1..K4. */
+export interface RelayBankVisualState {
+  readonly kind: 'relay_bank'
+  readonly energized: readonly boolean[]
+}
+
+/** L293D motor shield: motor supply present, the direction register and what each motor does. */
+export interface MotorShieldVisualState {
+  readonly kind: 'motor_shield'
+  readonly powered: boolean
+  /** The 74HC595 outputs (bit 0 = QA). */
+  readonly register: number
+  /** `forward`, `reverse`, `brake` or `coast` for M1..M4. */
+  readonly motors: readonly string[]
+}
+
 export interface SensorVisualState {
   readonly kind: 'sensor'
   readonly readings: Readonly<Record<string, number | boolean | string | undefined>>
@@ -350,6 +368,8 @@ export type PartVisualState =
   | RgbLedVisualState
   | DriverVisualState
   | LogicVisualState
+  | RelayBankVisualState
+  | MotorShieldVisualState
   | SensorVisualState
   | ScriptVisualState
 
