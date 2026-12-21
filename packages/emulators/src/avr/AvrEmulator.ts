@@ -2,12 +2,14 @@ import {
   ADCMuxInputType,
   AVRADC,
   AVRIOPort,
+  AVRSPI,
   AVRTimer,
   AVRTWI,
   AVRUSART,
   CPU,
   PinState,
   avrInstruction,
+  spiConfig,
   type ADCMuxInput,
   type AVRPortConfig,
   type AVRTimerConfig,
@@ -45,6 +47,21 @@ export interface AvrEmulatorOptions {
 }
 
 export type AvrCoreLoop = 'fast' | 'avr8js'
+
+/**
+ * A device on the hardware SPI bus (the W5100 of an Ethernet shield, 9.12). It is selected while
+ * its chip-select pin is driven LOW by the sketch; every SPI byte the sketch sends while it is
+ * selected goes to `transfer`, which returns the byte the device sends back.
+ */
+export interface AvrSpiSlave {
+  /** Board pin id of the chip select (`D10`). */
+  readonly csPin: string
+  select(): void
+  deselect(): void
+  transfer(byte: number): number
+  /** The MCU was reset. */
+  reset?(): void
+}
 
 /** Run `cpu` until `cpu.cycles >= targetCycles` with avr8js's own decoder and tick. */
 function runCyclesStock(cpu: CPU, targetCycles: number): void {
@@ -145,6 +162,8 @@ export class AvrEmulator implements McuEmulator {
   #usarts: AVRUSART[] = []
   #adc!: AVRADC
   #twi!: AVRTWI
+  #spi!: AVRSPI
+  readonly #spiSlaves = new Set<AvrSpiSlave>()
 
   #pinsById = new Map<string, PinBinding>()
   #pinsByAlias = new Map<string, PinBinding>()
@@ -307,6 +326,21 @@ export class AvrEmulator implements McuEmulator {
     this.#pinCycleListeners.add(listener)
     return () => {
       this.#pinCycleListeners.delete(listener)
+    }
+  }
+
+  /** Attach a device to the hardware SPI bus. Returns an unsubscribe function. */
+  registerSpiSlave(slave: AvrSpiSlave): () => void {
+    this.#spiSlaves.add(slave)
+    const off = this.addPinCycleListener((e) => {
+      if (e.pinId !== slave.csPin) return
+      if (e.level === false) slave.select()
+      else slave.deselect()
+    })
+    if (this.getPinState(slave.csPin) === 'output_low') slave.select()
+    return () => {
+      off()
+      this.#spiSlaves.delete(slave)
     }
   }
 
@@ -558,6 +592,25 @@ export class AvrEmulator implements McuEmulator {
     // Hardware TWI / I2C peripheral
     this.#twi = new AVRTWI(this.#cpu, this.profile.twi, this.clockHz)
     this.#twi.eventHandler = this.#createTwiEventHandler()
+
+    // Hardware SPI master: the byte goes to the slave whose chip select is LOW (none: MISO reads 0).
+    this.#spi = new AVRSPI(
+      this.#cpu,
+      { ...spiConfig, spiInterrupt: this.mcu === 'atmega2560' ? 0x30 : spiConfig.spiInterrupt },
+      this.clockHz,
+    )
+    const spi = this.#spi
+    spi.onByte = (value) => {
+      let reply = 0
+      for (const slave of this.#spiSlaves) {
+        if (this.getPinState(slave.csPin) === 'output_low') {
+          reply = slave.transfer(value)
+          break
+        }
+      }
+      this.#cpu.addClockEvent(() => spi.completeTransfer(reply), spi.transferCycles)
+    }
+    for (const slave of this.#spiSlaves) slave.reset?.()
   }
 
   #createTwiEventHandler(): TWIEventHandler {

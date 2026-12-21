@@ -17,7 +17,17 @@ export {
   type AvrEmulatorOptions,
   type AvrI2cSlaveHandler,
   type AvrPinCycleListener,
+  type AvrSpiSlave,
 } from './avr/AvrEmulator'
+export { W5100, W5100_SOCKETS, SockCmd, SockIr, SockState, type W5100Host } from './avr/w5100'
+export { EthernetShieldNet, type EthernetShieldNetOptions } from './avr/w5100Net'
+export {
+  HttpMessageParser,
+  MqttStreamDecoder,
+  encodeHttpRequest,
+  encodeHttpResponse,
+  encodeMqttPacket,
+} from './avr/wireCodecs'
 export {
   AvrPartRuntimeBridge,
   type AvrPartRuntimeBridgeOptions,
