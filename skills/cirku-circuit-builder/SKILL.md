@@ -250,6 +250,28 @@ host): `add_part` the DevKit with `mountOn: { "hostId": "<base id>" }`, or `moun
 - A board that does not fit (an ESP32 on the NodeMCU base, a DevKit on an Uno) is
   reported by `check_circuit` as "does not fit".
 
+## 3d. Raspberry Pi HATs: mount them on the 40-pin header
+
+A Pi 4 B or Pi 5 hosts HATs on its `pi_40pin` header: `add_part` the HAT with
+`mountOn: { "hostId": "<pi id>" }`, or `mount_part`. All HATs are category `shields`, 3.3 V logic.
+A HAT on an Uno or ESP32 is "does not fit" in `check_circuit`.
+
+- `hat_sense`: Sense HAT. 8x8 RGB matrix, 5-way joystick (click it in 3D while running),
+  temperature, humidity, pressure and IMU on I2C. It follows the world temperature and
+  humidity and the sensor curves. Python: `from sense_hat import SenseHat`; `SenseHat()`,
+  `get_temperature/humidity/pressure`, `get_orientation`, `get_accelerometer_raw`,
+  `set_pixel(s)`, `clear`, `show_message`, `show_letter`, `stick.get_events/wait_for_event`.
+- `hat_relay_3ch`: 3 relays on BCM 26, 20, 21, **active low** (LOW closes). Power the load
+  through COM/NO/NC like any relay module.
+- `hat_motor_pca9685`: PCA9685 + TB6612 at I2C 0x60. Motors on M1/M2, one stepper. Needs a
+  supply on `VM` (4.5 V or more). Python: `from adafruit_motorkit import MotorKit`;
+  `kit.motor1.throttle = 0.5`, `kit.stepper1.onestep()`.
+- `hat_gpio_breakout`: 40-pin breakout on a ribbon (mount flag `ribbon`). It is joined to the
+  Pi pins but is not snapped to it: move it onto a breadboard, its legs (pin n and n+1 share
+  a column, 7.62 mm between the rows) put e.g. GPIO17 on that column's strip.
+- Python libraries on the Pi: `sense_hat`, `board`, `busio`, `adafruit_pca9685`,
+  `adafruit_motor`, `adafruit_motorkit`.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
