@@ -383,7 +383,7 @@ time.sleep(1.5)
   }, 120_000)
 
   it('without motor supply on VM the motor stays still; the stepper loop runs', async () => {
-    const cfg = motorProject(`
+    const base = motorProject(`
 from adafruit_motorkit import MotorKit
 from adafruit_motor import stepper
 import time
@@ -394,8 +394,11 @@ for i in range(8):
 print("stepped")
 time.sleep(1)
 `)
-    cfg.parts = cfg.parts.filter((p) => p.id !== 'psu')
-    cfg.wires = cfg.wires.filter((w) => w.from.partInstanceId !== 'psu')
+    const cfg = {
+      ...base,
+      parts: base.parts.filter((p) => p.id !== 'psu'),
+      wires: base.wires.filter((w) => w.from.partInstanceId !== 'psu'),
+    }
     const run = await start(cfg)
     run.step(1800)
     expect(run.stdout()).toContain('stepped')
