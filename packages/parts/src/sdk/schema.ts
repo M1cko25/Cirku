@@ -8,6 +8,7 @@ export const PART_CATEGORIES = [
   'boards',
   'displays',
   'drivers',
+  'ics',
   'input',
   'lights',
   'network',
@@ -138,6 +139,23 @@ export const partConnectivitySchema = z.discriminatedUnion('kind', [
   internalGroupsConnectivitySchema,
 ])
 
+/** Datasheet-style reference shown in the Parts panel and returned by `get_part_datasheet` (ADR-090). */
+export const partInfoSchema = z.object({
+  function: z.string().min(1),
+  package: z.string().min(1).optional(),
+  /** Physical pin number to pin id, in package order. */
+  pinout: z
+    .array(z.object({ pin: z.number().int().positive(), id: z.string().min(1), label: z.string().min(1) }))
+    .optional(),
+  truthTable: z
+    .object({
+      headers: z.array(z.string()),
+      rows: z.array(z.array(z.union([z.string(), z.number()]))),
+    })
+    .optional(),
+  notes: z.array(z.string()).optional(),
+})
+
 /** Formal Part SDK v1 Zod schema for `part.json` manifests. */
 export const partManifestSchema = z
   .object({
@@ -149,6 +167,7 @@ export const partManifestSchema = z
     category: partCategorySchema,
     fidelity: partFidelitySchema,
     description: z.string().min(1).optional(),
+    info: partInfoSchema.optional(),
     properties: z.record(z.string(), z.unknown()).optional(),
     connectivity: partConnectivitySchema.optional(),
     pins: z.array(partPinSchema),
@@ -201,6 +220,7 @@ export const partManifestSchema = z
     }
   })
 
+export type PartInfo = z.infer<typeof partInfoSchema>
 export type ValidatedPartManifest = z.infer<typeof partManifestSchema>
 export type PartModel3dMeta = z.infer<typeof partModel3dMetaSchema>
 export type PartSymbol2dMeta = z.infer<typeof partSymbol2dMetaSchema>

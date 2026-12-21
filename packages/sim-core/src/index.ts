@@ -111,3 +111,16 @@ export {
   type SensorEnvironmentSample,
   type SensorField,
 } from './world/sensorCurves'
+export {
+  checkLogicIcs,
+  isLogicIcPartId,
+  LOGIC_OUTPUT_CURRENT_LIMIT_A,
+  logicIcPins,
+  logicIcSpec,
+  LogicIcEngine,
+  SHIFT595_OUTPUTS,
+  type LogicIcEngineOptions,
+  type LogicIcFunction,
+  type LogicIcSnapshot,
+  type LogicIcSpec,
+} from './circuit/logicIc'

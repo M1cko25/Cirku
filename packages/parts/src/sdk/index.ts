@@ -53,6 +53,8 @@ export {
   type TransistorVisualState,
   type RgbLedVisualState,
   type DriverVisualState,
+  type LogicPinReading,
+  type LogicVisualState,
   type PartBehaviourInputs,
   type PartBehaviourInstance,
   type PartBehaviourModule,

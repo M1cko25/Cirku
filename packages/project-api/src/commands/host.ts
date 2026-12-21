@@ -47,7 +47,7 @@ export const listParts = defineHostCommand({
 export const getPartDatasheet = defineHostCommand({
   name: 'get_part_datasheet',
   description:
-    'Pins (ids, labels, types, voltage) and default properties of a library part. Read it before wiring so you use real pin ids.',
+    'Pins (ids, labels, types, voltage) and default properties of a library part; ICs also carry info (package pinout by pin number, truth table, notes). Read it before wiring so you use real pin ids.',
   group: 'inspect',
   ...readOnlyBase,
   input: z.object({ partId: z.string().min(1) }),
@@ -56,6 +56,23 @@ export const getPartDatasheet = defineHostCommand({
     name: z.string(),
     category: z.string(),
     fidelity: z.string(),
+    description: z.string().optional(),
+    info: z
+      .object({
+        function: z.string(),
+        package: z.string().optional(),
+        pinout: z
+          .array(z.object({ pin: z.number(), id: z.string(), label: z.string() }))
+          .optional(),
+        truthTable: z
+          .object({
+            headers: z.array(z.string()),
+            rows: z.array(z.array(z.union([z.string(), z.number()]))),
+          })
+          .optional(),
+        notes: z.array(z.string()).optional(),
+      })
+      .optional(),
     properties: z.record(z.string(), z.unknown()),
     pins: z.array(
       z.object({

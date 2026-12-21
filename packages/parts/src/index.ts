@@ -115,6 +115,8 @@ export {
   type EnvironmentSample,
   type I2cTransaction,
   type LedVisualState,
+  type LogicPinReading,
+  type LogicVisualState,
   type NeoPixelVisualState,
   type LcdVisualState,
   type MotorVisualState,

@@ -29,6 +29,7 @@ import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
 import { viewportLiveState } from '@/services/viewportVisuals'
+import { describeLogicPinById } from '@/services/logicIcView'
 import { buildMoveSteps } from '@/services/selectionActions'
 import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
@@ -289,6 +290,16 @@ const hoveredPinTooltip = computed(() => {
     partInstanceId: pick.partInstanceId,
     pinId: pick.pinId,
   })
+  // Logic chips: the same voltage / level line the inspector shows (Phase 9 UI v1, section A).
+  const hoveredPart = projectStore.project.parts.find((p) => p.id === pick.partInstanceId)
+  const logicVisual = simStore.partVisualByPartId[pick.partInstanceId]
+  const level = hoveredPart
+    ? describeLogicPinById(
+        getEffectiveManifestCatalog().get(hoveredPart.partId),
+        pick.pinId,
+        logicVisual?.kind === 'logic' ? logicVisual : undefined,
+      )
+    : null
   const el = containerRef.value
   const maxW = el ? el.clientWidth : 800
   const maxH = el ? el.clientHeight : 500
@@ -296,6 +307,7 @@ const hoveredPinTooltip = computed(() => {
   const top = Math.min(Math.max(pick.screenY - 46, 12), Math.max(12, maxH - 56))
   return {
     ...interaction.tooltip,
+    level,
     occupied: interaction.occupied,
     style: { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` },
   }
@@ -711,6 +723,9 @@ watch(
         ]"
       >
         <span class="font-semibold text-white">{{ hoveredPinTooltip.title }}</span>
+        <span v-if="hoveredPinTooltip.level" class="font-mono text-[10px] text-white">
+          {{ hoveredPinTooltip.level }}
+        </span>
         <span
           v-if="hoveredPinTooltip.detail"
           :class="['text-[10px]', hoveredPinTooltip.occupied ? 'text-red-100' : 'text-white/75']"

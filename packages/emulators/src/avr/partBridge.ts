@@ -17,6 +17,7 @@ import type { PartInstance, Wire } from '@cirku/project-format'
 import {
   createRng,
   deriveSeed,
+  LogicIcEngine,
   makePinKey,
   solveCircuit,
   type BenchSupplySettings,
@@ -24,6 +25,7 @@ import {
   type PinContact,
   type PinDriveInput,
   type PinDriverMode,
+  type LogicIcSnapshot,
   type Rng,
 } from '@cirku/sim-core'
 import type { McuEmulator } from '../mcu'
@@ -130,6 +132,13 @@ export class AvrPartRuntimeBridge {
   /** Bumped when a part's dynamic contacts or pin drives change (the owner's solve is stale). */
   #dynamicVersion = 0
 
+  /** Logic ICs (74HC gates, 74HC595; ADR-090), or null when the project has none. */
+  readonly #logic: LogicIcEngine | null
+  /** Simulated time of the latest slice end or board pin edge (what the logic ICs advance to). */
+  #nowNs = 0n
+  /** Logic IC outputs already pushed to the board's pins (pin key -> level). */
+  readonly #logicPushed = new Map<string, boolean>()
+
   #lastSolved!: NetSolverResult
   /** Inputs of the last solve; the solver is pure, so equal inputs skip the solve (most slices). */
   #lastSolveKey: string | null = null
@@ -170,6 +179,8 @@ export class AvrPartRuntimeBridge {
         })),
       )
 
+    const logic = new LogicIcEngine({ parts: options.parts, catalog: options.catalog })
+    this.#logic = logic.active ? logic : null
     const registry = options.registry ?? createDefaultBehaviourRegistry()
     const sortedParts = [...options.parts].sort((a, b) => compareAscii(a.id, b.id))
 
@@ -227,6 +238,7 @@ export class AvrPartRuntimeBridge {
 
   /** Run once at the end of each simulation slice to evaluate all parts, update ADC/GPIO, and refresh circuit nets. */
   afterSlice(timeNs: bigint, dtNs: bigint): NetSolverResult {
+    if (timeNs > this.#nowNs) this.#nowNs = timeNs
     this.#syncBoardPinSnapshot()
     this.#solveAndIndex()
 
@@ -328,6 +340,10 @@ export class AvrPartRuntimeBridge {
       entry.lastPinDrives = []
       entry.instance.reset()
     }
+    this.#logic?.reset()
+    this.#logicPushed.clear()
+    this.#nowNs = 0n
+    this.#lastSolveKey = null
     this.#syncBoardPinSnapshot()
     this.#solveAndIndex()
     this.afterSlice(0n, 0n)
@@ -347,6 +363,17 @@ export class AvrPartRuntimeBridge {
 
   getAllVisualStates(): Record<string, PartVisualState> {
     const out: Record<string, PartVisualState> = {}
+    if (this.#logic) {
+      for (const snap of this.#logic.snapshots()) {
+        out[snap.partInstanceId] = {
+          kind: 'logic',
+          powered: snap.powered,
+          vcc: snap.vcc,
+          pins: snap.pins,
+          ...(snap.shift !== undefined ? { shift: snap.shift, latch: snap.latch } : {}),
+        }
+      }
+    }
     for (const entry of this.#managed) {
       if (entry.lastVisual) {
         out[entry.part.id] = entry.lastVisual
@@ -378,7 +405,13 @@ export class AvrPartRuntimeBridge {
   getPartPinDrives(): readonly PinDriveInput[] {
     const out: PinDriveInput[] = []
     for (const entry of this.#managed) out.push(...entry.lastPinDrives)
+    if (this.#logic) out.push(...this.#logic.drives())
     return out
+  }
+
+  /** Live state of every logic IC (levels, power, 74HC595 registers) for the inspector (ADR-090). */
+  getLogicIcStates(): LogicIcSnapshot[] {
+    return this.#logic ? this.#logic.snapshots() : []
   }
 
   /** Changes whenever `getDynamicContacts()` or `getPartPinDrives()` changed. */
@@ -395,7 +428,12 @@ export class AvrPartRuntimeBridge {
       if (!targets || targets.length === 0) return
 
       const edgeLevel = ev.mode === 'output_high' || ev.mode === 'input_pullup' || ev.level === true
+      let logicTouched = false
       for (const target of targets) {
+        if (this.#logic?.has(target.partInstanceId)) {
+          logicTouched = true
+          continue
+        }
         const entry = this.#managedById.get(target.partInstanceId)
         if (!entry) continue
         const edge: DigitalEdgeEvent = {
@@ -426,6 +464,11 @@ export class AvrPartRuntimeBridge {
         } else {
           entry.pendingEdges.push(edge)
         }
+      }
+      if (logicTouched) {
+        // Clock edges (shiftOut) come faster than a slice: let the chips see each one in order.
+        if (ev.timeNs > this.#nowNs) this.#nowNs = ev.timeNs
+        this.#solveAndIndex()
       }
     })
     this.#unsubscribers.push(offPin)
@@ -486,7 +529,40 @@ export class AvrPartRuntimeBridge {
     return list
   }
 
+  #solving = false
+
   #solveAndIndex(): void {
+    // Pushing a logic IC output into the board can raise a pin event; do not solve inside a solve.
+    if (this.#solving) return
+    this.#solving = true
+    try {
+      this.#solveAndIndexNow()
+    } finally {
+      this.#solving = false
+    }
+    this.#pushLogicOutputs()
+  }
+
+  /** Gate and shift-register outputs reach the board's input pins (an Arduino reading a gate). */
+  #pushLogicOutputs(): void {
+    const logic = this.#logic
+    if (!logic) return
+    for (const snap of logic.snapshots()) {
+      for (const [pinId, level] of Object.entries(snap.outputs)) {
+        if (level === 'off') continue
+        const key = makePinKey(snap.partInstanceId, pinId)
+        const high = level === 'high'
+        for (const bp of this.#partPinToBoardPins.get(key) ?? []) {
+          const memo = `${key}|${bp}`
+          if (this.#logicPushed.get(memo) === high) continue
+          this.#logicPushed.set(memo, high)
+          this.#emulator.setPin(bp, high)
+        }
+      }
+    }
+  }
+
+  #solveAndIndexNow(): void {
     const contacts: PinContact[] = [...this.#baseContacts]
     const pinDrivers: PinDriveInput[] = []
 
@@ -505,6 +581,7 @@ export class AvrPartRuntimeBridge {
       for (const b of entry.lastBridges) contacts.push(b)
       for (const d of entry.lastPinDrives) pinDrivers.push(d)
     }
+    const logic = this.#logic
 
     // Same key as before (all drivers, then '#', then dynamic contacts); the board pins' part is
     // cached because it only changes with a board pin mode.
@@ -526,23 +603,35 @@ export class AvrPartRuntimeBridge {
       const c = contacts[i]!
       key += `${c.from.partInstanceId}|${c.from.pinId}|${c.to.partInstanceId}|${c.to.pinId};`
     }
-    if (key === this.#lastSolveKey) return
+    // Logic ICs have state in time: also solve when a pending output change has come due, and when
+    // the chips' own outputs changed since the last solve.
+    if (logic) key += `@${logic.driveKey()}`
+    if (key === this.#lastSolveKey && !(logic && logic.hasDueEvents(this.#nowNs))) return
     this.#lastSolveKey = key
 
-    this.#lastSolved = solveCircuit({
-      parts: this.#parts,
-      wires: this.#wires,
-      contacts,
-      catalog: this.#catalog,
-      pinDrivers,
-      pressedButtons: user?.pressedButtons,
-      potRatios: user?.potRatios,
-      benchSupplies: user?.benchSupplies,
-      switchPositions: user?.switchPositions,
-      dipStates: user?.dipStates,
-      pressedKeypadKeys: user?.pressedKeypadKeys,
-      touchedParts: user?.touchedParts,
-    })
+    const solveWith = (extra: PinDriveInput[]): NetSolverResult =>
+      solveCircuit({
+        parts: this.#parts,
+        wires: this.#wires,
+        contacts,
+        catalog: this.#catalog,
+        pinDrivers: extra.length > 0 ? [...pinDrivers, ...extra] : pinDrivers,
+        pressedButtons: user?.pressedButtons,
+        potRatios: user?.potRatios,
+        benchSupplies: user?.benchSupplies,
+        switchPositions: user?.switchPositions,
+        dipStates: user?.dipStates,
+        pressedKeypadKeys: user?.pressedKeypadKeys,
+        touchedParts: user?.touchedParts,
+      })
+    if (logic) {
+      const before = logic.driveKey()
+      this.#lastSolved = logic.settle(this.#nowNs, solveWith)
+      if (logic.driveKey() !== before) this.#dynamicVersion++
+      this.#lastSolveKey = key.slice(0, key.lastIndexOf('@')) + `@${logic.driveKey()}`
+    } else {
+      this.#lastSolved = solveWith([])
+    }
 
     // Rebuild fast boardPin <-> partPin lookup maps from solved nets
     this.#boardPinToPartPins.clear()
@@ -556,7 +645,7 @@ export class AvrPartRuntimeBridge {
       for (const ref of net.pins) {
         if (ref.partInstanceId === this.#boardId) {
           boardPins.push(ref.pinId)
-        } else if (this.#managedById.has(ref.partInstanceId)) {
+        } else if (this.#managedById.has(ref.partInstanceId) || logic?.has(ref.partInstanceId)) {
           partPins.push({ partInstanceId: ref.partInstanceId, pinId: ref.pinId })
         }
       }

@@ -21,7 +21,7 @@ import bpy  # noqa: E402
 from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact_switch, to_package, wire_end  # noqa: E402,E501
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
-from cirku_parts import network  # noqa: E402
+from cirku_parts import dip, network  # noqa: E402
 from cirku_parts.boards import devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
@@ -123,6 +123,15 @@ REGISTRY = {
     "pi5": (pi.build_pi5, dict(tex_dir=TEX)),
     # phase 5 props
     "wifi_router": (network.build_router, dict(tex_dir=TEX)),
+    # phase 9: logic ICs (DIP-14 / DIP-16)
+    "ic_74hc00": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc02": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc04": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc08": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc14": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc32": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc86": (dip.build, dict(tex_dir=TEX)),
+    "ic_74hc595": (dip.build, dict(tex_dir=TEX)),
 }
 
 
@@ -138,6 +147,10 @@ def write_part_json(path, part_id, meta):
     props = data.setdefault("properties", {})
     for k, v in meta.get("properties", {}).items():
         props.setdefault(k, v)
+    if meta.get("description"):
+        data.setdefault("description", meta["description"])
+    if meta.get("info"):
+        data["info"] = meta["info"]  # generated together with the pin table
     data["pins"] = meta["pins"]  # generated: pin ids must match the model
     data["model"] = "model.glb"
     data["thumbnail"] = "thumbnail.png"

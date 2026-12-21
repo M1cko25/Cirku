@@ -302,6 +302,27 @@ export interface DriverVisualState {
   readonly channelB: string
 }
 
+/** One pin of a logic IC as the inspector shows it (ADR-090). */
+export interface LogicPinReading {
+  /** `floating` = nothing drives the pin (an input) or the output is off (high-impedance). */
+  readonly level: 'high' | 'low' | 'floating'
+  readonly volts: number | null
+  /** An output shorted to another output (red dot). */
+  readonly problem?: boolean
+}
+
+/** Live state of a 74HC gate or shift register chip (ADR-090). */
+export interface LogicVisualState {
+  readonly kind: 'logic'
+  /** VCC and GND are both connected to a supply of 2 V to 6 V. */
+  readonly powered: boolean
+  readonly vcc: number
+  readonly pins: Readonly<Record<string, LogicPinReading>>
+  /** 74HC595 only: the shift register and the latched outputs, bit 0 = QA. */
+  readonly shift?: number
+  readonly latch?: number
+}
+
 export interface SensorVisualState {
   readonly kind: 'sensor'
   readonly readings: Readonly<Record<string, number | boolean | string | undefined>>
@@ -328,6 +349,7 @@ export type PartVisualState =
   | TransistorVisualState
   | RgbLedVisualState
   | DriverVisualState
+  | LogicVisualState
   | SensorVisualState
   | ScriptVisualState
 

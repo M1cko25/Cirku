@@ -3,6 +3,7 @@ import {
   BREADBOARD_HOLE_TOP_Y,
   BREADBOARD_PITCH_M,
   computeBreadboardContacts,
+  explainBreadboardSnap,
   getBreadboardGrid,
   snapPartToBreadboards,
   type PlacedBreadboardRef,
@@ -157,5 +158,58 @@ describe('capacitors, diodes and transistors seat in breadboard holes', () => {
       'C:f31',
       'E:f29',
     ])
+  })
+
+  it('a DIP-14 chip straddles the centre gap: pins 1-7 in row e, 8-14 in row f, one column each', () => {
+    const contacts = contactsOf('ic_74hc00', [x(20), BREADBOARD_HOLE_TOP_Y, 0])
+    expect(contacts).toHaveLength(14)
+    expect(contacts).toContain('1A:e17') // pin 1 at the notch end
+    expect(contacts).toContain('GND:e23') // pin 7
+    expect(contacts).toContain('3Y:f23') // pin 8, across the gap from pin 7
+    expect(contacts).toContain('VCC:f17') // pin 14, across the gap from pin 1
+    const cols = contacts.map((c) => c.split(':')[1]!.slice(1))
+    for (const col of new Set(cols)) expect(cols.filter((c) => c === col)).toHaveLength(2)
+  })
+
+  it('a DIP-16 74HC595 spans 8 columns and has QA (pin 15) next to VCC (pin 16)', () => {
+    const contacts = contactsOf('ic_74hc595', [x(20.5), BREADBOARD_HOLE_TOP_Y, 0])
+    expect(contacts).toHaveLength(16)
+    expect(contacts).toContain('QB:e17')
+    expect(contacts).toContain('GND:e24')
+    expect(contacts).toContain('QHS:f24')
+    expect(contacts).toContain('VCC:f17')
+    expect(contacts).toContain('QA:f18')
+  })
+
+  it('snaps a DIP-14 from a slightly off position and reports no shorted strips', () => {
+    const match = snapPartToBreadboards({
+      partId: 'ic_74hc86',
+      worldPosition: [x(20) + 0.0004, BREADBOARD_HOLE_TOP_Y, 0.0003],
+      yawRad: 0,
+      breadboards: [bb830],
+    })
+    expect(match).not.toBeNull()
+    expect(match!.contacts).toHaveLength(14)
+    const strips = match!.contacts.map(
+      (c) => (c.holeId[0]! <= 'e' ? 'top' : 'bottom') + c.holeId.slice(1),
+    )
+    expect(new Set(strips).size).toBe(14)
+    const explained = explainBreadboardSnap({
+      partId: 'ic_74hc86',
+      worldPosition: [x(20), BREADBOARD_HOLE_TOP_Y, 0],
+      yawRad: 0,
+      breadboards: [bb830],
+    })
+    expect(explained?.state).toBe('ok')
+  })
+
+  it('a DIP-14 placed on one side of the gap does not snap (it would short its rows)', () => {
+    const match = snapPartToBreadboards({
+      partId: 'ic_74hc00',
+      worldPosition: [x(20), BREADBOARD_HOLE_TOP_Y, 0.02],
+      yawRad: 0,
+      breadboards: [bb830],
+    })
+    expect(match).toBeNull()
   })
 })
