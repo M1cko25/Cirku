@@ -481,6 +481,8 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
 
   // --- Read-only hardware facts & ratings ---
   model: { kind: 'read-only', label: 'Model' },
+  chip: { kind: 'read-only', label: 'Chip' },
+  sd_slot: { kind: 'read-only', label: 'SD card slot' },
   package: { kind: 'read-only', label: 'Package' },
   rating: { kind: 'read-only', label: 'Rating' },
   voltage_max: { kind: 'read-only', label: 'Max voltage', unit: 'V' },

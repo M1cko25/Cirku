@@ -159,6 +159,11 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
 /// sketch includes, then the ones their headers and same-named `.cpp` files include (as Arduino's
 /// builder finds them). Only the `X.cpp` whose `X.h` was reached is built. Same rules as
 /// `collectLibraries` in build.mjs; keep the two in step.
+/// Headers the HAL guest provides itself. A bundled library with the same header (the PubSubClient
+/// vendored for the Uno's Ethernet shield, ADR-092) must not replace it. Keep in step with
+/// `HAL_PROVIDED_HEADERS` in packages/esp32-hal/build.mjs.
+const HAL_PROVIDED_HEADERS: &[&str] = &["PubSubClient.h"];
+
 pub fn collect_libraries(libs_dir: &Path, source: &str) -> LibraryBuild {
     let mut by_header: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut lib_dirs: Vec<PathBuf> = fs::read_dir(libs_dir)
@@ -196,7 +201,7 @@ pub fn collect_libraries(libs_dir: &Path, source: &str) -> LibraryBuild {
         let Some(inc) = by_header.get(&header) else {
             continue;
         };
-        if !seen.insert(header.clone()) {
+        if HAL_PROVIDED_HEADERS.contains(&header.as_str()) || !seen.insert(header.clone()) {
             continue;
         }
         used.insert(inc.clone());

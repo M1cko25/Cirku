@@ -1,6 +1,9 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — 9.12 checked; paused for the day
+- **Checks on `phase-9/boards`:** typecheck, lint, prettier and the full `npm run test` pass (1127 passed). Fixed 3 failures from 9.12: `chip` / `sd_slot` had no property metadata (`propertyMeta.ts`), and the PubSubClient vendored into `arduino-libraries` for the Ethernet shield shadowed the ESP32/ESP8266 HAL's own `PubSubClient.h` (ESP-01 MQTT test failed to compile: no `Client.h`). Both the test build (`esp32-hal/build.mjs`) and the app (`esp32_hal.rs` `collect_libraries`) now skip `HAL_PROVIDED_HEADERS`; `cargo test --lib esp32_hal` passes. Not run: full `cargo check`, Blender build of `shield_ethernet` by Andrei, Windows build, the app.
+- **Next:** 9.13 (stash `9.13-wip` in the Boards worktree holds the multi-output regulator), then 9.14. Mico paused work after 9.12 ("pause it, I will go home"). 9.12 not ticked until Andrei's full run and an in-app look.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Ethernet shield and base boards (9.12, 9.13)
 - **Steps:** **9.12 built** on branch `phase-9/boards` (ADR-092). **9.13 not started** (Mico stopped it: "finish ONLY 9.12"); 9.13 and 9.14 are next. Boxes not ticked.
 - **Built:** W5100 chip emulation + SPI on `AvrEmulator`, `EthernetShieldNet` (DHCP, DNS, MQTT/HTTP bytes <-> network messages, real-internet bridge), wired stations in `NetworkModel`, `Ethernet` 2.0.2 + `PubSubClient` 2.8 vendored, `shield_ethernet` part and Blender model (`build_ethernet_shield`, built ok), session wiring, Network panel/inspector show MAC + IP.
