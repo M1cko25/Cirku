@@ -1,0 +1,576 @@
+{
+  "id": "shield_sensor_v5",
+  "name": "Sensor shield v5",
+  "category": "shields",
+  "fidelity": "logic-level",
+  "properties": {},
+  "description": "Uno/Mega sensor shield: every digital and analog pin as a G-V-S header, I2C and serial headers.",
+  "info": {
+    "function": "Breaks every digital and analog pin of an Uno or Mega out as a G-V-S 3-pin header (ground, 5 V, signal) for servos and sensor modules, plus an I2C and a serial header.",
+    "package": "Arduino Uno / Mega shield",
+    "notes": [
+      "S is the board pin (D2 is the S pin of the D2 header), V is 5 V, G is ground.",
+      "I2C: GND, VCC, SDA, SCL. Serial: GND, VCC, TXD (D1), RXD (D0).",
+      "Nothing stacks on this shield (no pass-through headers).",
+      "It only passes the pins through: it uses no pin for a job of its own."
+    ]
+  },
+  "mount": {
+    "header": "arduino_r3",
+    "voltage": 5,
+    "headerPins": [
+      "D13_G",
+      "D13_V",
+      "D13",
+      "D12_G",
+      "D12_V",
+      "D12",
+      "D11_G",
+      "D11_V",
+      "D11",
+      "D10_G",
+      "D10_V",
+      "D10",
+      "D9_G",
+      "D9_V",
+      "D9",
+      "D8_G",
+      "D8_V",
+      "D8",
+      "D7_G",
+      "D7_V",
+      "D7",
+      "D6_G",
+      "D6_V",
+      "D6",
+      "D5_G",
+      "D5_V",
+      "D5",
+      "D4_G",
+      "D4_V",
+      "D4",
+      "D3_G",
+      "D3_V",
+      "D3",
+      "D2_G",
+      "D2_V",
+      "D2",
+      "D1_G",
+      "D1_V",
+      "D1",
+      "D0_G",
+      "D0_V",
+      "D0",
+      "A0",
+      "A0_V",
+      "A0_G",
+      "A1",
+      "A1_V",
+      "A1_G",
+      "A2",
+      "A2_V",
+      "A2_G",
+      "A3",
+      "A3_V",
+      "A3_G",
+      "A4",
+      "A4_V",
+      "A4_G",
+      "A5",
+      "A5_V",
+      "A5_G",
+      "I2C_GND",
+      "I2C_VCC",
+      "I2C_SDA",
+      "I2C_SCL",
+      "SER_GND",
+      "SER_VCC",
+      "SER_TXD",
+      "SER_RXD"
+    ],
+    "pinMap": {
+      "D13_V": "5V",
+      "D13_G": "GND_1",
+      "D12_V": "5V",
+      "D12_G": "GND_1",
+      "D11_V": "5V",
+      "D11_G": "GND_1",
+      "D10_V": "5V",
+      "D10_G": "GND_1",
+      "D9_V": "5V",
+      "D9_G": "GND_1",
+      "D8_V": "5V",
+      "D8_G": "GND_1",
+      "D7_V": "5V",
+      "D7_G": "GND_1",
+      "D6_V": "5V",
+      "D6_G": "GND_1",
+      "D5_V": "5V",
+      "D5_G": "GND_1",
+      "D4_V": "5V",
+      "D4_G": "GND_1",
+      "D3_V": "5V",
+      "D3_G": "GND_1",
+      "D2_V": "5V",
+      "D2_G": "GND_1",
+      "D1_V": "5V",
+      "D1_G": "GND_1",
+      "D0_V": "5V",
+      "D0_G": "GND_1",
+      "A0_V": "5V",
+      "A0_G": "GND_1",
+      "A1_V": "5V",
+      "A1_G": "GND_1",
+      "A2_V": "5V",
+      "A2_G": "GND_1",
+      "A3_V": "5V",
+      "A3_G": "GND_1",
+      "A4_V": "5V",
+      "A4_G": "GND_1",
+      "A5_V": "5V",
+      "A5_G": "GND_1",
+      "I2C_GND": "GND_1",
+      "I2C_VCC": "5V",
+      "I2C_SDA": "SDA",
+      "I2C_SCL": "SCL",
+      "SER_GND": "GND_1",
+      "SER_VCC": "5V",
+      "SER_TXD": "D1",
+      "SER_RXD": "D0"
+    }
+  },
+  "pins": [
+    {
+      "id": "D13_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D13_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D13",
+      "label": "13",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D12_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D12_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D12",
+      "label": "12",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D11_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D11_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D11",
+      "label": "~11",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D10_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D10_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D10",
+      "label": "~10",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D9_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D9_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D9",
+      "label": "~9",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D8_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D8_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D8",
+      "label": "8",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D7_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D7_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D7",
+      "label": "7",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D6_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D6_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D6",
+      "label": "~6",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D5_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D5_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D5",
+      "label": "~5",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D4_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D4_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D4",
+      "label": "4",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D3_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D3_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D3",
+      "label": "~3",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D2_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D2_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D2",
+      "label": "2",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D1_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D1_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D1",
+      "label": "TX 1",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "D0_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "D0_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "D0",
+      "label": "RX 0",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "A0",
+      "label": "A0",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A0_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A0_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "A1",
+      "label": "A1",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A1_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A1_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "A2",
+      "label": "A2",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A2_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A2_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "A3",
+      "label": "A3",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A3_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A3_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "A4",
+      "label": "A4",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A4_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A4_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "A5",
+      "label": "A5",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "A5_V",
+      "label": "V",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "A5_G",
+      "label": "G",
+      "type": "passive",
+      "voltage": 0,
+      "direction": "ground"
+    },
+    {
+      "id": "I2C_GND",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "I2C_VCC",
+      "label": "VCC",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "I2C_SDA",
+      "label": "SDA",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "I2C_SCL",
+      "label": "SCL",
+      "type": "i2c",
+      "voltage": 5
+    },
+    {
+      "id": "SER_GND",
+      "label": "GND",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SER_VCC",
+      "label": "VCC",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SER_TXD",
+      "label": "TXD",
+      "type": "passive",
+      "voltage": 5
+    },
+    {
+      "id": "SER_RXD",
+      "label": "RXD",
+      "type": "passive",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}
