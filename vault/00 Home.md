@@ -52,6 +52,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
 - [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
 - [[Viewport Tools v1]] — Hand/Select tools, box select and multi-select, shorter AI rail label; approved and built 2026-12-18
+- [[Phase 9 UI v1]] — gate IC levels in the inspector, mounting shields/HATs/base boards, camera preview; approved 2026-12-21
 - [[Phase 7 UI v1]] — written description of the Phase 7 UI (splash, animated-logo loading, wiring snap, Part Builder scroll fields, behaviour scripts, templates, tour, feedback); waiting for Mico
 - [[Jumper Wires v1]] — wires as Dupont jumpers (black housings, male pin or female socket ends, thinner cable, colour cycling); approved and built (ADR-072)
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI

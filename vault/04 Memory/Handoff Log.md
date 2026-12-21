@@ -740,3 +740,7 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 - **Left:** everything from Phase 0.1.
 - **Gotchas:** Obsidian vault is `vault/`, not the repo root, so `node_modules` won't be indexed. Add `vault/.obsidian/workspace*.json` to `.gitignore`.
 - **Verify:** open `Cirku/vault` in Obsidian ("Open folder as vault"); `00 Home.md` links resolve.
+
+## 2026-12-21 — Claude (Opus 5.5): Phase 9 plan with expansion boards
+- Added steps 9.10–9.17 (mounting system, Arduino shields, W5100 Ethernet shield, ESP32/NodeMCU bases + ESP32-CAM-MB, Pi HATs, Blender wave 6, templates/AI skill, mounting UI) to [[Implementation Phases]]; ADR-089 accepted (Mico: "yup, goods"). 74HC595 moved into 9.9.
+- Next: gate ICs 9.7–9.8 + 74HC595 (Joshua codes, Andrei tests), and a UI description for 9.5/9.9/9.17 for Mico's OK.
