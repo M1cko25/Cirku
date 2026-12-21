@@ -246,11 +246,11 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 - [x] 8.13 Tests: Rust unit tests with fake ports, UI tests with mocked invoke, a real Uno on Mico's PC. *(done 2026-12-20: Rust unit tests + pty pair, UI tests with mocked invoke, Linux e2e `usb-serial.e2e.mjs` with a socat pair; the real Uno test on Mico's PC is still to do)*
 
 **Read-only web viewer** (Mico picked + approved screens 2026-12-21, [[Web Viewer v1]], ADR-088):
-- [ ] 8.14 Viewer shell: Vue + TresJS in `apps/share-page`, loads the share and draws the scene (Low graphics).
-- [ ] 8.15 Part, Code and Wiring panels; selection and wire highlight.
-- [ ] 8.16 Phone layout, loading screen, no-WebGL fallback.
-- [ ] 8.17 Host on GitHub Pages (`/Cirku/p/?s=<slug>`), LFS models in the Pages build, app Share link points there.
-- [ ] 8.18 Tests: document → view model unit tests, Playwright check on a sample share, PRIVACY.md note.
+- [x] 8.14 Viewer shell: Vue + TresJS in `apps/share-page`, loads the share and draws the scene (Low graphics). *(done 2026-12-21: Joshua; read-only `view` tool in SceneRig)*
+- [x] 8.15 Part, Code and Wiring panels; selection and wire highlight. *(done 2026-12-21)*
+- [x] 8.16 Phone layout, loading screen, no-WebGL fallback. *(done 2026-12-21)*
+- [x] 8.17 Host on GitHub Pages (`/Cirku/p/?s=<slug>`), LFS models in the Pages build, app Share link points there. *(done 2026-12-21: needs repo variables SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)*
+- [ ] 8.18 Tests: document → view model unit tests, Playwright check on a sample share, PRIVACY.md note. *(unit tests + PRIVACY note done 2026-12-21; check on a real share link still to do)*
 
 **Other Phase 8 items:**
 - Custom chips (chip plugin slot): moved to **Phase 12** (Mico, 2026-12-20, ADR-086).

@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — Web viewer hosting, privacy note, PR
+- **Steps:** 8.17 done (Pages build pulls LFS part models and builds `apps/share-page` into `/p/`; `release.yml` passes `vars.SUPABASE_URL` / `vars.SUPABASE_PUBLISHABLE_KEY` and `VITE_SHARE_BASE_URL`; `shareUrl` handles query-style bases, default `https://m1cko25.github.io/Cirku/p/?s=`). 8.14–8.16 ticked (Joshua). 8.18: unit tests + PRIVACY.md "Web viewer" paragraph done; a check on a real share link is still to do.
+- **Mico:** add repository variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (publishable key only). Until then release builds have no cloud features and the Pages viewer shows "not set up yet".
+- **Left:** real share-link check + screenshots; site is ~27 MB (models + thumbnails), first visit is heavy; zones, people, animated model parts and the network overlay are not drawn.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Web viewer UI (8.14–8.16)
 - **Steps:** 8.14, 8.15, 8.16 of [[Web Viewer v1]] (ADR-088), branch `phase-8/web-viewer-ui` (from `phase-8/web-viewer` 07eb3e2). Boxes in [[Implementation Phases]] left unticked until Andrei has run it. 8.17 (hosting, app Share link) and 8.18 (Playwright, PRIVACY.md) not touched.
 - **Changed:** `apps/share-page` is now Vue 3 + TresJS (`App.vue`, `TopBar.vue`, `SceneView.vue`, `InfoPanel.vue`, `AppLogo.vue`; `load.ts` preloads models with "n / m"; `catalog.ts`; `webgl.ts`). Pure, tested TS: `viewModel.ts` (document → parts, wires, code per board, wire colour names, asset refs), `highlight.ts` (small code colouring), `share.ts` (`fetchShare` calls `/functions/v1/share?slug=` with only the `apikey` header, no cookies; `slugFromLocation`, deep link, OS detection, download URL kept). `vite.config.ts`: Vue plugin, `assetsInclude` for .glb, `envDir: '../..'` (root .env locally; in CI `pages.yml` passes `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` as process env, which Vite prefers, so both work). One change in `@cirku/scene`: new tool mode `view` (left-drag orbits, a click selects, no box select), because no existing mode did both.
