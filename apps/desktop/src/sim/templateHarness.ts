@@ -89,6 +89,8 @@ export interface TemplateRun {
   serial(boardId: string): string
   visual<T>(partId: string): T | undefined
   network(): SimSnapshot['network']
+  /** Brightness per LED part (0 = off) as of the last snapshot (snapshots only carry changes). */
+  leds(): Readonly<Record<string, number>>
   /** Run `ms` of simulated time in `sliceMs` steps, calling `sample` after each one. */
   step(ms: number, sample?: (run: TemplateRun) => void, sliceMs?: number): void
 }
@@ -107,17 +109,20 @@ export async function startTemplate(cfg: SimSessionConfig): Promise<TemplateRun>
   const serial: Record<string, string> = {}
   let visuals: Record<string, unknown> = {}
   let network: SimSnapshot['network']
+  let leds: Record<string, number> = {}
   const run: TemplateRun = {
     core,
     serial: (id) => serial[id] ?? '',
     visual: <T>(id: string) => visuals[id] as T | undefined,
     network: () => network,
+    leds: () => leds,
     step(ms, sample, sliceMs = 50) {
       for (let i = 0; i < ms / sliceMs; i++) {
         core.stepSlices(sliceMs)
         const snap = core.takeSnapshot()
         if (snap.visuals) visuals = snap.visuals as Record<string, unknown>
         if (snap.network) network = snap.network
+        if (snap.leds) leds = snap.leds
         for (const u of snap.uart) {
           serial[u.boardId] = (serial[u.boardId] ?? '') + String.fromCharCode(...u.bytes)
         }
