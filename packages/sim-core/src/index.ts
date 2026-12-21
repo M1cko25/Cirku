@@ -124,3 +124,4 @@ export {
   type LogicIcSnapshot,
   type LogicIcSpec,
 } from './circuit/logicIc'
+export * from './camera'
