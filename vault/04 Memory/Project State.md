@@ -12,10 +12,14 @@ updated: 2026-12-21
 ## Phase 8 (started 2026-12-20)
 Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the plant monitor template are on branch `phase-8/real-network` (ADR-082, ADR-083). UI A–D by Joshua on `phase-8/real-network-ui`; UI E (sensor slider + curve box, `SensorCurveSection.vue`) done on the same branch. See the 2026-12-20 Handoff Log entry.
 
-## Phase 9 (approved 2026-12-21)
+## Phase 9 (approved 2026-12-21, built 2026-12-21)
+**Built:** 9.1–9.14, 9.16 and 9.17 are done; only 9.15 (Blender review sheets) waits for Mico's review. Then the v1.0.0 release.
+
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
+2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 9 is built.** Step 9.16 done on branch `phase-9/templates` (ADR-097): nine starter templates in the New project dialog (sensor shield + servo, LCD keypad menu, motor shield car, Ethernet web server with a DHT22, ESP32 base with pump and servo, Sense HAT weather, ESP32-CAM stream, Pi camera motion detector, half adder), each with prebuilt firmware and a headless sim test; datasheet test for every Phase 9 part (all 24 already had one); circuit-building skill / `get_building_guide` section 3f; LCD keypad RST resets the Uno; manifest fixes for sensor shield / motor shield ground pins and the servo SIG input. The Phase 9 exit gate is one headless file, `apps/desktop/src/sim/phase9.exitGate.test.ts` (six items, all pass). 9.9 ticked (chip inspector complete). Skipped: Sense HAT live orientation (not small). **Not seen in the app; full suite, cargo and builds for Andrei.** **Next:** Mico reviews the review sheets (9.15, then tick it), then the v1.0.0 release.
+
 2026-12-21 — Claude (Opus 5.5): **cameras 9.1–9.6 checked and ticked** on `phase-9/cameras` (merged with `phase-9/boards`; full suite, cargo, Blender and Windows build pass). Not yet seen running in the app: 3D streaming, webcam, video, Pop out, OpenCV download. **Next:** Mico reviews PRs 93/94, the cameras branch and the review sheets (9.15), then 9.16 templates, then the v1.0.0 release Mico asked for after Phase 9.
 
 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua": **Cameras stage 2 (9.2, 9.4, 9.5, 9.6)** on branch `phase-9/cameras` (ADR-096): viewport pump + lockstep 3D frames, webcam / file sources, `picamera2` + OpenCV on the Pi (numpy/OpenCV downloaded on first use, asks once), Camera tab with picker / Snapshot / Pop out / view cone / Low graphics note / webcam fallback, determinism flag in test reports. Headless exit gate: a Pi 4 + Pi Camera running a Python OpenCV motion detector flags the walking person. Lint, typecheck and the touched tests pass; **WebGL / webcam / video / pop-out never run in the app, full suite and cargo for Andrei.** Boxes not ticked. **Next:** Andrei full run, then Mico looks at the Camera tab; 9.15/9.16 (templates) remain.

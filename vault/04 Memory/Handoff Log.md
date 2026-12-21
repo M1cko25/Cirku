@@ -1,6 +1,17 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Phase 9 templates (9.16), exit gate, datasheets, skill
+- **Branch:** `phase-9/templates` (from `origin/phase-9/cameras`), ADR-097. Phase 9 is built; next come Mico's review of the review sheets (9.15) and the v1.0.0 release.
+- **Templates (9.16):** nine new cards in the New project dialog (`services/templates/`: sensorShieldServo, lcdKeypadMenu, motorShieldCar, ethernetWebServer, esp32BasePump, senseHatWeather, esp32CamStream, piCameraMotion, halfAdder). Firmware in `firmwarePhase9.ts`, binaries by `node tools/templates/build-fixtures.mjs` (needs Zig via `CIRKU_ZIG`, arduino-cli + `arduino-data` copied from the main checkout). `TemplateBuilder` gained `mounted()` / `tilted()`. Cameras stand on their edge, lens along +Z, a person walks past.
+- **Tests:** `sim/templates.phase9.test.ts` (44: structure, mounts fit, no overlap, no Problems, + sensor shield servo, LCD menu with RST, motor car, ESP32 pump relay and servo) and `sim/phase9.exitGate.test.ts` (6, one per exit-gate item), helper `sim/templateHarness.ts`; `packages/parts/src/phase9Datasheets.test.ts` (46); `guide.test.ts` extended.
+- **Exit gate results:** ESP32-CAM streams valid JPEGs 320x240 and the same seed gives the same hashes: pass. Pi OpenCV flags the walking person (x moves left to right): pass. Half adder truth table (00, 10, 01, 11): pass. Stacked Uno + Ethernet + sensor shield page shows the DHT22 reading (23 C / 45 %, same as Serial): pass. Sense HAT reads 23 C and shows 2 then 3 on the matrix: pass. ESP32 base servo moves 0 to 180 and stays dead without 12 V: pass.
+- **Fixes found by the templates:** sensor shield `I2C_GND` / `SER_GND` and motor shield `EXT_PWR_GND` now ground pins; servo `SIG` is an input (ERC no longer flags a servo on an ESP32). LCD keypad shield RST resets the host board.
+- **Datasheets:** all 24 Phase 9 parts had `info`; four shield/HAT datasheets lacked a "how it connects" note (added). The parts panel shows no datasheet UI (never did): a panel view needs Mico's approval, not built.
+- **Skill:** `skills/cirku-circuit-builder/SKILL.md` section 3f + common mistakes (served by `get_building_guide`); Skills Index row updated.
+- **Ticked:** 9.16 and 9.9 (chip inspector complete against section A; gate output into an Arduino input has no test of its own).
+- **Skipped:** Sense HAT live orientation (not small: needs part transforms in the world sync; Move/Rotate are locked while running anyway).
+- **Not run / for Andrei:** full `npm test`, `cargo check`, the Blender build and the desktop build; none of the templates was opened in the app (layout checked by numbers). The Pi tests download numpy/OpenCV from the CDN on first use.
 ## 2026-12-21 — Claude (Opus 5.5) — cameras 9.1–9.6 checked and ticked
 - **Merge:** `origin/phase-9/boards` (main with PR 92) merged into `phase-9/cameras` without conflicts (3aeeeb9).
 - **Checks (Andrei, 3aeeeb9):** typecheck, lint, prettier, full `npm run test` (1263 passed), `cargo check` + `cargo test --lib` (60 passed), Blender build of esp32_cam / picam_v2 / picam_v3 and the Windows debug build all pass. Ticked 9.1–9.6 in [[Implementation Phases]].

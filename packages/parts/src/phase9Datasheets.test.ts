@@ -1,6 +1,3 @@
-import { readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { partCatalog } from './index'
 
@@ -10,11 +7,13 @@ import { partCatalog } from './index'
  * chip, shield, base board or HAT without one fails here; the cameras are named.
  */
 
-const HERE = dirname(fileURLToPath(import.meta.url))
-const folderIds = (dir: string): string[] =>
-  readdirSync(join(HERE, dir), { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
+/** Part ids of the part.json files under `./<folder>/*`, from the folder names. */
+const folderIds = (folder: 'ics' | 'shields'): string[] =>
+  Object.keys(
+    folder === 'ics'
+      ? import.meta.glob('./ics/*/part.json')
+      : import.meta.glob('./shields/*/part.json'),
+  ).map((path) => path.split('/')[2]!)
 
 const LOGIC_ICS = folderIds('ics')
 /** Shields, ESP32 / NodeMCU / ESP32-CAM base boards and Pi HATs. */
