@@ -56,6 +56,14 @@ export const useAuthStore = defineStore('auth', () => {
       (user.value?.user_metadata?.avatar_url as string | undefined) ??
       null,
   )
+  /** A picture URL that failed to load (blocked or gone): show initials instead of a broken image. */
+  const brokenAvatarUrl = ref<string | null>(null)
+  const avatarSrc = computed(() =>
+    avatarUrl.value && avatarUrl.value !== brokenAvatarUrl.value ? avatarUrl.value : null,
+  )
+  function markAvatarBroken() {
+    brokenAvatarUrl.value = avatarUrl.value
+  }
 
   async function loadProfile(platform: Platform) {
     const client = getSupabase(platform)
@@ -237,6 +245,8 @@ export const useAuthStore = defineStore('auth', () => {
     displayName,
     initials,
     avatarUrl,
+    avatarSrc,
+    markAvatarBroken,
     init,
     loadProfile,
     openSignIn,
