@@ -1,6 +1,14 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Ethernet shield and base boards (9.12, 9.13)
+- **Steps:** **9.12 built** on branch `phase-9/boards` (ADR-092). **9.13 not started** (Mico stopped it: "finish ONLY 9.12"); 9.13 and 9.14 are next. Boxes not ticked.
+- **Built:** W5100 chip emulation + SPI on `AvrEmulator`, `EthernetShieldNet` (DHCP, DNS, MQTT/HTTP bytes <-> network messages, real-internet bridge), wired stations in `NetworkModel`, `Ethernet` 2.0.2 + `PubSubClient` 2.8 vendored, `shield_ethernet` part and Blender model (`build_ethernet_shield`, built ok), session wiring, Network panel/inspector show MAC + IP.
+- **Tests:** `packages/emulators/src/ethernetShield.test.ts` (web server answers an HTTP client after DHCP, MQTT publish reaches the broker with a static IP, EthernetClient + DNS gets an answer from the mock, no router = DHCP failed), `apps/desktop/src/sim/simSessionCore.ethernet.test.ts` (same through the session; Network state has MAC/IP), `packages/parts/src/ethernetShield.test.ts` (D10 conflict with LCD keypad and motor shield). Lint, typecheck and these plus sim-core / network panel tests pass. Full suite, cargo check and the app not run.
+- **Not done:** SD slot is a stub; shield not seen in the app; not in `get_building_guide` / skills yet; no Ethernet template; the Mega is untested (SPI vector 0x30 is from the datasheet).
+- **9.13 leftovers:** nothing committed. The multi-output regulator in `netSolver.ts` (a base board's 5 V and 3.3 V rails from one DC input, `properties.regulator`) is in `git stash` named `9.13-wip`. Plan for 9.13: base parts category shields, `connectivity: groups` for the G-V-S ties, DevKit/NodeMCU get `mount` specs for new headers `esp32_devkit_30`/`nodemcu_30` offered by the bases (the 38-pin base also takes the 30-pin DevKit), ESP32-CAM-MB as base only.
+- **Gotchas:** `npm ci` can fail on Windows with ENOTEMPTY in node_modules (delete `node_modules`, run again). The Ethernet library assumes `Sn_TX_WR` reads the value of the last SEND. `git checkout -- .` once wiped my uncommitted edits; I redid them.
+
 ## 2026-12-21 — Claude (Opus 5.5) — Mounting checked and ticked (9.10, 9.11, 9.17)
 - **Steps:** Andrei passed `fc4b397` (typecheck, lint, prettier, 1115 tests, cargo check, Blender build of the 5 shields and 2 buttons, Windows debug build). Ticked 9.10, 9.11 and 9.17 in [[Implementation Phases]]. 9.10 covers Uno/Mega hosts only; Pi HAT and ESP32 base-board hosts come with 9.13/9.14 (header data exists). 9.15 has the 5 shield models; the 9.12–9.14 boards still need theirs.
 - **Screenshot:** `06 Design/assets/shield-mounted.png` (LCD keypad shield seated on an Uno, opened from a project file in the debug build; inspector not shown).
