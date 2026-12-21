@@ -138,6 +138,8 @@ REGISTRY = {
     "shield_lcd_keypad": (shields.build_lcd_keypad_shield, dict(tex_dir=TEX)),
     "shield_motor_l293d": (shields.build_motor_shield, dict(tex_dir=TEX)),
     "shield_relay_4ch": (shields.build_relay_shield, dict(tex_dir=TEX)),
+    # phase 9: Ethernet shield (9.12)
+    "shield_ethernet": (shields.build_ethernet_shield, dict(tex_dir=TEX)),
 }
 
 

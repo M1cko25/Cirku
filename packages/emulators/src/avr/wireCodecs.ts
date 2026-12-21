@@ -108,8 +108,8 @@ function parseMqtt(first: number, body: Uint8Array): MqttPacket | null {
       const flags = body[afterName + 1]!
       const keepAliveS = u16(afterName + 2)
       let at = afterName + 4
-      let clientId: string
-      ;[clientId, at] = str(at)
+      const [clientId, afterId] = str(at)
+      at = afterId
       let will: { topic: string; payload: Uint8Array; qos: MqttQos; retain: boolean } | undefined
       if (flags & 0x04) {
         let topic: string

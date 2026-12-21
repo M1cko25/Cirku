@@ -413,3 +413,51 @@ def build_relay_shield(part_id="shield_relay_4ch", tex_dir=None):
     return root, _meta(part_id, "4-relay shield", pins, mount=mount, info=info,
                        properties={"trigger": "high", "coil_v": 5, "contact_a": 10},
                        description="Uno/Mega 4-channel relay shield on D4-D7.")
+
+
+# --------------------------------------------------------------------------- Ethernet shield (9.12)
+
+def build_ethernet_shield(part_id="shield_ethernet", tex_dir=None):
+    """W5100 Ethernet shield: RJ45 jack at the USB end, a QFP controller, an SD slot and the
+    pass-through headers. SPI on D10 (CS), D11-D13; the SD slot (CS D4) is a stub (ADR-092)."""
+    def extra(lay):
+        x, y = P(37.0, 15.0)
+        lay.text(x, y, "SPI D10 CS", 1.1, WHITE)
+        x, y = P(58.5, 29.5)
+        lay.text(x, y, "SD", 1.3, WHITE)
+
+    col, root, parts, contacts = _base(part_id, "M_PCB_Blue", tex_dir, "ETHERNET SHIELD", "W5100  10/100", extra=extra)
+    # RJ45 jack: 16 x 21 x 13.5 mm, opening towards the board edge (-x), shield tabs on the sides
+    jx, jy = P(10.5, 36.0)
+    parts.box_z0(jx, jy, T, 21.0, 16.0, 13.5, "M_Metal_Steel")
+    parts.box_z0(jx - 10.6, jy, T + 2.0, 0.3, 11.5, 8.0, "M_Hole")  # the socket opening
+    parts.box_z0(jx - 10.2, jy, T + 0.5, 0.8, 8.0, 1.2, "M_Plastic_Black")  # contact comb
+    # link / activity LEDs on the jack
+    smd_led(col, root, "link", jx + 2.0, jy - 6.0, T + 13.5, "#38e05a", size=(2.4, 1.2, 0.4))
+    smd_led(col, root, "act", jx + 2.0, jy + 6.0, T + 13.5, "#ffb21a", size=(2.4, 1.2, 0.4))
+    # W5100 (QFP-80 style body) and its crystal
+    chip(parts, *P(41.0, 22.0), T, 14.0, 14.0, h=1.6, legs_per_side=10)
+    parts.box_z0(*P(30.0, 26.0), T, 11.0, 4.5, 3.6, "M_Metal_Steel")  # 25 MHz crystal
+    # magnetics transformer next to the jack
+    parts.box_z0(*P(26.0, 36.0), T, 11.0, 7.0, 5.0, "M_Plastic_Black")
+    passives(parts, [P(34.0, 15.0), P(36.0, 15.0), P(48.0, 31.0), P(50.0, 31.0), P(31.0, 21.0)], T)
+    # micro SD slot (stub): a flat steel cage overhanging the board edge on the +x side
+    parts.box_z0(*P(61.0, 24.0), T, 13.5, 12.0, 1.9, "M_Metal_Steel")
+    parts.box_z0(*P(66.0, 24.0), T + 0.4, 3.5, 11.0, 1.1, "M_Hole")
+    smd_led(col, root, "power", *P(58.5, 37.5), T, "#38e05a")
+    parts.build(col, root)
+    _finish_pass_through(col, root, contacts)
+    pins = [header_pin_meta(p) for p in HEADER_PIN_IDS]
+    uses = {"D10": "Ethernet chip select", "D11": "SPI MOSI (Ethernet)", "D12": "SPI MISO (Ethernet)",
+            "D13": "SPI clock (Ethernet)"}
+    mount = _mount_spec(True, uses=uses)
+    info = _info("WIZnet W5100 Ethernet controller on SPI (chip select D10, MOSI D11, MISO D12, SCK D13). The standard Arduino Ethernet library runs on it unchanged: DHCP (Ethernet.begin(mac)), a static IP, EthernetClient, EthernetServer, HTTP and MQTT through PubSubClient. In the simulation the RJ45 jack is plugged into the first Wi-Fi router of the project (its LAN port), so the shield gets that router's address range and reaches the built-in broker and HTTP mock like a Wi-Fi board does.",
+                 notes=["Pins used: D10 (chip select), D11, D12, D13 (SPI). A shield that uses D10 as well (LCD keypad backlight, motor shield servo 2) is reported as a pin conflict.",
+                        "The SD card slot (chip select D4) is a stub: there is no virtual SD card yet, so SD.begin(4) fails like an empty slot. D4 is not reported as used.",
+                        "Needs a Wi-Fi router in the project: it supplies DHCP, DNS and the gateway. With no router Ethernet.begin(mac) returns 0, like a cable that goes nowhere.",
+                        "On a Mega the SPI bus is the hardware SPI (pins 50, 51, 52) as on the real shield; chip select is still D10.",
+                        "The real-internet bridge applies when switched on: HTTP and MQTT calls to hosts routed to the real internet go out through it. There is no TLS, as on the real W5100.",
+                        "Pass-through headers: another shield can stack on top."])
+    return root, _meta(part_id, "Ethernet shield (W5100)", pins, mount=mount, info=info,
+                       properties={"chip": "W5100", "sd_slot": False},
+                       description="Uno/Mega Ethernet shield: a W5100 on SPI (CS D10) that joins the virtual network through the router.")
