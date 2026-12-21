@@ -13,6 +13,7 @@
     "function": "Four 5 V relays driven from D7, D6, D5 and D4 (K1 to K4), like the common 4-channel relay shield. Each relay has COM, NO and NC on a screw terminal.",
     "package": "Arduino Uno / Mega shield",
     "notes": [
+      "Mounts on the headers of an Uno or Mega (no wires needed): relays K1-K4 are on D7-D4. It passes every pin through, so another shield can stack on top.",
       "K1 = D7, K2 = D6, K3 = D5, K4 = D4. A HIGH pin energises the relay (set property trigger to low for an active-low shield).",
       "The coils are fed from the host 5 V and ground.",
       "COM joins NO when the relay is energised, NC when it is not."

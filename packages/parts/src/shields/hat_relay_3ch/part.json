@@ -13,6 +13,7 @@
     "function": "Three 5 V relays on BCM 26 (K1), 20 (K2) and 21 (K3), like the usual 3-channel relay HAT. Each relay has COM, NO and NC on a screw terminal.",
     "package": "Raspberry Pi HAT (40-pin, Pi 4 B / Pi 5)",
     "notes": [
+      "Mounts on the 40-pin header of a Pi 4 or Pi 5 (no wires needed); the three relays are driven from GPIO pins of that header.",
       "Active low, like the usual board: the relay closes COM to NO when the GPIO is LOW (property trigger: set it to high for an active-high board).",
       "In RPi.GPIO: GPIO.setup(26, GPIO.OUT, initial=GPIO.HIGH) keeps it off, GPIO.output(26, GPIO.LOW) switches K1 on. A pin that is still an input leaves the relay off.",
       "The coils are fed from the Pi's 5 V and ground."

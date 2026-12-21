@@ -232,6 +232,13 @@ describe('LCD keypad menu (9.16 template 2)', () => {
     expect(screen()[0]).toContain('> Alarm: OFF')
     press('UP')
     expect(screen()[0]).toContain('> Fan: ON') // the switch kept its state
+
+    // The shield's RST key resets the Uno: the sketch starts again, so the menu is back on Lamp and every item is off.
+    press('RST')
+    run.step(300)
+    expect(screen()[0]).toContain('> Lamp: OFF')
+    press('DOWN')
+    expect(screen()[0]).toContain('> Fan: OFF')
   }, 120_000)
 })
 

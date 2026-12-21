@@ -12,6 +12,7 @@
     "function": "PCA9685 16-channel PWM controller on I2C 0x60 driving a TB6612 dual H-bridge: two DC motors (M1, M2) or one stepper motor (both channels). The adafruit_motorkit library works as on the Adafruit DC and Stepper HAT: MotorKit().motor1.throttle = 0.5, MotorKit().stepper1.onestep().",
     "package": "Raspberry Pi HAT (40-pin, Pi 4 B / Pi 5)",
     "notes": [
+      "Mounts on the 40-pin header of a Pi 4 or Pi 5 (no wires needed); the Pi reaches the PCA9685 over I2C (address 0x60).",
       "Motor supply on VM / VM -: 4.5 V to 12 V. The motors run from it (about 0.5 V is lost in the bridge). Logic is powered from the Pi's 5 V.",
       "A DC motor goes on M1 A / M1 B (or M2); throttle > 0 puts the voltage on A, throttle < 0 on B, 0 brakes, None lets it coast.",
       "A stepper has its two coils on M1 (coil A) and M2 (coil B): stepper1.onestep(direction, style) with SINGLE, DOUBLE, INTERLEAVE or MICROSTEP.",
