@@ -189,6 +189,38 @@ table and notes from `get_part_datasheet` (`info`), and use its pin ids
   leg.
 - Never put both legs of a part in the same column strip: that shorts it.
 
+## 3b. Shields: mount them, do not wire them
+
+An Arduino shield (category `shields`: `shield_sensor_v5`, `shield_proto`,
+`shield_lcd_keypad`, `shield_motor_l293d`, `shield_relay_4ch`) plugs onto the
+header of an Uno or Mega. **Mount it instead of wiring each pin**: the board's
+pins join the host's pins, so the circuit has one net per pin and needs no
+wires.
+
+- `add_part` with `mountOn: { "hostId": "<uno id>" }` (optional `header`,
+  default `arduino_r3`), or `mount_part` for a shield already in the project.
+  It snaps onto the header; moving or rotating the host carries the shield.
+  `unmount_part` takes it off again (it lands beside the host).
+- Mount on the Uno or Mega only. On any other board `check_circuit` reports
+  "Motor shield is an Uno shield and does not fit ...".
+- **Stacking:** only boards with pass-through sockets can carry another shield
+  (`shield_proto`, `shield_lcd_keypad`, `shield_motor_l293d`, `shield_relay_4ch`).
+  The sensor shield has none: nothing mounts on it. Wires and parts can also
+  plug into a pass-through shield's own sockets.
+- **Pin-conflict rule:** two shields must not use the same host pin. The LCD
+  keypad uses D4-D10 and A0, the motor shield D3-D12 (servos D9, D10), the relay
+  shield D4-D7, so they cannot be stacked together. `check_circuit` says "Motor
+  shield and Relay shield both use D4, D5, D6, D7"; mount the other shield on a
+  second board or move the load to a different shield. A 3.3 V board on a 5 V
+  shield (or the reverse) is flagged too.
+- Shield pins are named like the host's (`D4`, `A0`, `5V`, `GND_1`). The sensor
+  shield names its G-V-S headers `Dn_S` (signal), `Dn_V` (5 V) and `Dn_G`
+  (ground), plus `I2C_*` and `SER_*`. Wire a sensor to `D7_S` / `D7_V` / `D7_G`.
+- The prototype shield carries a mini breadboard (`a1` ... `j17`); parts snap
+  into it like into `breadboard_170`.
+- Motor shield: the motors need power on `EXT_PWR_PLUS` / `EXT_PWR_GND` (4.5 V
+  or more), not from the Uno. Relay shield: `K1` is D7 ... `K4` is D4.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
@@ -254,6 +286,7 @@ When a component is missing from `list_parts`:
 
 ## Common mistakes
 
+- **Wiring a shield pin by pin.** Mount it (`mountOn` / `mount_part`) and let the pins join the host.
 - **Assuming rail number = column number.** `bottom_pos_31` is beside column
   39, not 31. Use `column(n) = n + 2 + floor((n - 1) / 5)`.
 - **Passives off the breadboard.** Wastes the board and adds jumpers.
