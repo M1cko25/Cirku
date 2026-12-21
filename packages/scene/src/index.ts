@@ -271,3 +271,11 @@ export {
   type ScreenRect,
   type SelectMode,
 } from './selectionMath'
+export { lensWorldPose, verticalFovDeg, type LensPose } from './cameraPose'
+export {
+  CameraFramePump,
+  CameraSceneRenderer,
+  type CameraFrameRenderer,
+  type CameraPumpEntry,
+  type RenderedCameraFrame,
+} from './cameraRenderer'

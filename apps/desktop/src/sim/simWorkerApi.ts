@@ -1,5 +1,11 @@
 import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
-import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
+import {
+  CameraFrameMailbox,
+  TestPatternSource,
+  type BenchSupplySettings,
+  type SensorField,
+} from '@cirku/sim-core'
+import type { CameraFrameRequest, CameraImage } from '@cirku/parts/camera'
 import { transportFromHost, type RealNetHostApi } from './realNetBridge'
 import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -106,6 +112,15 @@ export interface SimWorkerApi {
    * boundary `host` is a `Comlink.proxy` of the main thread's `RealNetHostApi`.
    */
   setRealNetHost(host: RealNetHostApi | null): void
+  /**
+   * 3D-scene camera frame from the UI thread (9.2, ADR-095): RGBA, top row first. Cameras with a
+   * pushed frame read it from the mailbox; the others keep the deterministic test pattern.
+   */
+  pushCameraFrame(
+    cameraId: string,
+    frame: { width: number; height: number; data: Uint8Array },
+    timeNs?: number,
+  ): void
   dispose(): void
 }
 
@@ -129,6 +144,7 @@ export function createSimWorkerTarget(
   let ratioSimMs = 0
   let ratioWallMs = 0
   let pendingRatio: number | undefined
+  const cameraMailbox = new CameraFrameMailbox()
 
   function emit(extra: { realTimeRatio?: number; error?: string } = {}): number {
     if (!core) return 0
@@ -197,6 +213,9 @@ export function createSimWorkerTarget(
     subscribe(next) {
       listener = next
     },
+    pushCameraFrame(cameraId, frame, timeNs = 0) {
+      cameraMailbox.push(cameraId, { kind: 'rgba', ...frame }, timeNs)
+    },
     setRealNetHost(host) {
       realNetTransport = host
         ? transportFromHost(host, sessionOptions.wrapRealNetEvents ?? ((e) => e))
@@ -206,7 +225,21 @@ export function createSimWorkerTarget(
       stopLoop()
       core?.dispose()
       core = null
-      const next = new SimSessionCore(config, { ...sessionOptions, realNetTransport })
+      const next = new SimSessionCore(config, {
+        cameraSource: (_cameraPartId, seed) => {
+          const pattern = new TestPatternSource(seed)
+          return {
+            deterministic: false,
+            label: '3D scene',
+            capture: (req: CameraFrameRequest): CameraImage | null =>
+              cameraMailbox.framesReceived(req.cameraId) > 0
+                ? cameraMailbox.capture(req)
+                : pattern.capture(req),
+          }
+        },
+        ...sessionOptions,
+        realNetTransport,
+      })
       core = next
       await next.bootGuests()
       if (core !== next) return -1
