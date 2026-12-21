@@ -694,9 +694,12 @@ function solveWithRegulators(input: NetSolverInput): NetSolverResult {
       let changed = false
       evaluations = regulatorParts.map((part) => {
         const manifest = input.catalog.get(part.partId)!
-        const inPin = manifest.pins.find((p) => p.type === 'power' && p.direction === 'input')!
         const outPin = manifest.pins.find((p) => isPowerSourcePin(manifest, p))!
-        const inNet = result.getPinNet(part.id, inPin.id)
+        // A base board has the DC jack and the screw terminal, tied together inside: either one feeds it.
+        const inNet = manifest.pins
+          .filter((p) => p.type === 'power' && p.direction === 'input')
+          .map((p) => result.getPinNet(part.id, p.id))
+          .find((n) => n !== undefined)
         const inputVoltage = inNet && inNet.level !== 'floating' ? inNet.voltage : null
         const setVoltage =
           typeof outPin.voltage === 'number'
@@ -1093,6 +1096,9 @@ function solvePass(
       const manifest = part ? input.catalog.get(part.partId) : undefined
       const manifestPin = findManifestPin(manifest, ref.pinId)
       const benchDrive = supplyDrive.get(ref.partInstanceId)
+      // A board that sits in a base board takes its power from the base (9.13): its own 5V/3V3 pins
+      // are not sources there, so the rails are off while the base has no input power.
+      const hostPowered = part?.mount !== undefined && manifest?.mount?.hostPowered === true
 
       // Bench supply output terminals follow the output switch and the solved output voltage.
       if (
@@ -1120,7 +1126,11 @@ function solvePass(
           kind: 'gnd',
           voltage: 0,
         })
-      } else if (manifestPin !== undefined && isPowerSourcePin(manifest, manifestPin)) {
+      } else if (
+        manifestPin !== undefined &&
+        !hostPowered &&
+        isPowerSourcePin(manifest, manifestPin)
+      ) {
         // Regulator outputs follow their input (ADR-032); null = input unpowered, no drive.
         const regulated = regulatorDrive.has(`${ref.partInstanceId}:${ref.pinId}`)
           ? regulatorDrive.get(`${ref.partInstanceId}:${ref.pinId}`)

@@ -11,6 +11,52 @@
     "wifi": true,
     "builtin_led": "D4"
   },
+  "mount": {
+    "header": "nodemcu_30",
+    "voltage": 3.3,
+    "headerPins": [
+      "A0",
+      "RSV_1",
+      "RSV_2",
+      "SD3",
+      "SD2",
+      "SD1",
+      "CMD",
+      "SD0",
+      "CLK",
+      "GND_1",
+      "3V3_1",
+      "EN",
+      "RST",
+      "GND_2",
+      "VIN",
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "3V3_2",
+      "GND_3",
+      "D5",
+      "D6",
+      "D7",
+      "D8",
+      "RX",
+      "TX",
+      "GND_4",
+      "3V3_3"
+    ],
+    "pinMap": {
+      "VIN": "5V",
+      "3V3_1": "3V3",
+      "3V3_2": "3V3",
+      "3V3_3": "3V3",
+      "GND_2": "GND_1",
+      "GND_3": "GND_1",
+      "GND_4": "GND_1"
+    },
+    "hostPowered": true
+  },
   "pins": [
     {
       "id": "A0",
