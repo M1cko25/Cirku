@@ -13,6 +13,7 @@ updated: 2026-12-20
 Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the plant monitor template are on branch `phase-8/real-network` (ADR-082, ADR-083). UI A–D by Joshua on `phase-8/real-network-ui`; UI E (sensor slider + curve box, `SensorCurveSection.vue`) done on the same branch. See the 2026-12-20 Handoff Log entry.
 
 ## Last session
+2026-12-21 — Claude (Opus 5.5): ESP32 in Espressif QEMU moved to Phase 12 (ADR-087): it can't emulate Wi-Fi, GPIO, ADC or I2C. Next Phase 8 item: Mico to pick.
 2026-12-20 — Claude (Opus 5.5): **Real boards over USB done (8.8–8.13, ADR-085)**: upload + real serial (PR 78), AI read-only `read_real_serial` and a Linux e2e with a virtual serial pair (branch `phase-8/real-boards-ai`). Template fixes in PRs 79/80. Next Phase 8 item: Mico to pick (Pi full Linux, ESP32 QEMU, ...). Custom chips and Pi full Linux moved to Phase 12 (ADR-086).
 2026-12-20 — Claude (Opus 5.5): **Phase 8 real-internet bridge engine** (ADR-082/083, branch `phase-8/real-network`). Not seen in the app yet.
 2026-12-20 — Claude (Sonnet 5.5), Orca worker "Joshua": **Phase 8 UI sections A–D** (ADR-084, branch `phase-8/real-network-ui`): Real network section + secrets in the Network panel, status bar chip, first-time prompt, shared/template banner, packet inspector badges/filter/cURL. Lint, typecheck and touched tests pass; Andrei: lint, typecheck, format, 956 tests and the Windows debug build pass. E and F were built by the engine session; the UI branch is merged into `phase-8/real-network`.
