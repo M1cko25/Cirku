@@ -3,7 +3,8 @@ import { partCatalog } from '@cirku/parts'
 import { checkMounts } from '@cirku/parts/mounting'
 import { createEmptyProject, type Wire } from '@cirku/project-format'
 import { solveCircuit } from '@cirku/sim-core'
-import { createProjectApi } from './index'
+import { createCommandRunner, createProjectApi, type CameraSourceSummary } from './index'
+import { stubHost } from './testing/stubHost'
 
 /* 9.1 headless: where the camera parts mount, and where they do not. */
 
@@ -151,4 +152,38 @@ describe('Pi cameras on the Pi camera connector (9.1)', () => {
       expect(checkMounts(api.project.parts, partCatalog)[0]!.message).toContain('the Pi 4 and Pi 5')
     },
   )
+})
+
+describe('test report and picture sources (9.6)', () => {
+  const runSuite = async (cameras?: () => CameraSourceSummary[]) => {
+    const api = createProjectApi(fresh())
+    const { host } = stubHost(() => api.project)
+    const runner = createCommandRunner({ api, host: { ...host, cameraSources: cameras } })
+    await runner.invoke('start', {})
+    return (
+      await runner.invoke('run_test_suite', {
+        name: 'cam',
+        assertions: [{ kind: 'sim_time_at_least', seconds: 1 }],
+      })
+    ).output as { passed: boolean; deterministic: boolean; nondeterministicSources: string[] }
+  }
+
+  it('a project with no camera, or only the 3D scene, is deterministic', async () => {
+    expect(await runSuite()).toMatchObject({ passed: true, deterministic: true })
+    expect(
+      await runSuite(() => [
+        { partId: 'cam', name: 'ESP32-CAM', source: 'scene', deterministic: true },
+      ]),
+    ).toMatchObject({ deterministic: true, nondeterministicSources: [] })
+  })
+
+  it('a webcam or video source marks the report as not repeatable', async () => {
+    const report = await runSuite(() => [
+      { partId: 'cam', name: 'ESP32-CAM', source: 'scene', deterministic: true },
+      { partId: 'pc', name: 'Pi Camera', source: 'webcam', deterministic: false },
+    ])
+    expect(report.passed).toBe(true)
+    expect(report.deterministic).toBe(false)
+    expect(report.nondeterministicSources).toEqual(['Pi Camera (pc): webcam'])
+  })
 })

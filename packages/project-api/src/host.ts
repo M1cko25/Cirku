@@ -7,6 +7,15 @@
 import type { PartManifest } from '@cirku/parts'
 import type { CustomPartDraftData, ScriptTestResult } from './customParts'
 
+export interface CameraSourceSummary {
+  partId: string
+  name: string
+  /** `scene`, `webcam` or `file`. */
+  source: string
+  /** False for a webcam or video / image file. */
+  deterministic: boolean
+}
+
 export interface PartSummary {
   id: string
   name: string
@@ -147,6 +156,12 @@ export interface ProjectHost {
   readPins(partId?: string): Record<string, Record<string, PinReadingInfo>>
   mqttMessages(options: { topic?: string; limit: number }): MqttMessageInfo[]
   sensorValues(): SensorValueInfo[]
+  /**
+   * Camera parts and where their pictures come from (9.2, 9.6). A webcam or a video / image file
+   * is live, so a run that uses one is not repeatable and its test report says so. Hosts without
+   * cameras may leave it out.
+   */
+  cameraSources?(): CameraSourceSummary[]
   screenshot(): Promise<{ mimeType: string; base64: string }>
 
   triggerEvent(event: WorldEventInput): Promise<void>

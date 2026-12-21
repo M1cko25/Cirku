@@ -1,5 +1,6 @@
 import type { CompileSketchResult, Platform } from '@cirku/ui'
 import { partCatalog, type PartManifest } from '@cirku/parts'
+import { cameraPictureSource, isDeterministicPictureSource } from '@cirku/parts/camera'
 import { draftToPackage } from '@cirku/project-api'
 import { renderSpecPng } from '@cirku/parts/spec'
 import { buildPartSpecInWorker } from '@cirku/scene'
@@ -234,6 +235,20 @@ export function createProjectHost(platform: Platform): ProjectHost {
         })
       }
       return out
+    },
+    cameraSources() {
+      const catalog = getEffectiveManifestCatalog()
+      return projectStore.project.parts
+        .filter((p) => (catalog.get(p.partId) ?? partCatalog.get(p.partId))?.camera)
+        .map((p) => {
+          const source = cameraPictureSource(p.properties)
+          return {
+            partId: p.id,
+            name: p.name,
+            source,
+            deterministic: isDeterministicPictureSource(source),
+          }
+        })
     },
     async screenshot() {
       const blob = await captureViewportThumbnail()
