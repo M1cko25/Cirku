@@ -2,51 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <title>Cirku project</title>
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main class="card" aria-live="polite">
-      <header class="brand">
-        <span class="logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path
-              d="M15.8 7.6A5.6 5.6 0 1 0 15.8 16.4"
-              stroke="currentColor"
-              stroke-width="2.8"
-              stroke-linecap="round"
-            />
-          </svg>
-        </span>
-        <span class="brand-name">Cirku</span>
-      </header>
-
-      <div id="loading" class="muted">Loading the shared project…</div>
-
-      <section id="project" hidden>
-        <div class="thumb"><img id="thumb" alt="" hidden /><span id="thumb-empty">3D</span></div>
-        <h1 id="title"></h1>
-        <p class="muted">Shared by <strong id="owner"></strong></p>
-        <a id="open" class="button primary" href="#">Open in Cirku</a>
-        <p class="hint muted">Opens read-only. Use Remix in Cirku to make your own copy.</p>
-      </section>
-
-      <section id="error" hidden>
-        <h1>Link not available</h1>
-        <p id="error-message" class="muted"></p>
-      </section>
-
-      <footer class="download">
-        <p class="muted">Don't have Cirku yet? It's a free 3D IoT simulator for your desktop.</p>
-        <div class="buttons">
-          <a class="button" data-os="windows" href="#">Download for Windows</a>
-          <a class="button" data-os="macos" href="#">Download for macOS</a>
-          <a class="button" data-os="linux" href="#">Download for Linux</a>
-        </div>
-      </footer>
-    </main>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

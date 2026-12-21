@@ -1,6 +1,6 @@
 # Cirku Privacy Policy
 
-_Last updated: 20 December 2026 (Real network)_
+_Last updated: 21 December 2026 (Web viewer)_
 
 Cirku is a free, open-source desktop IoT simulator (GPL-3.0). This page explains, in plain
 language, what data Cirku handles, where it goes and how you control it. Because Cirku is open
@@ -45,6 +45,14 @@ When you sign in (with an email link, GitHub or Google), we store:
 
 Your cloud data is private to your account by default (enforced by database row-level security).
 A project is visible to others only if you create a share link or make it public.
+
+**Web viewer for share links:** a share link opens a read-only page on GitHub Pages
+(`m1cko25.github.io/Cirku/p/`). Anyone with the link can see the project's title, your display
+name, the 3D scene, the wiring and each board's code, until you switch the link off in the app.
+Real network settings, saved secrets, port names and other local settings are never part of a
+shared project. The page sets no cookies and uses no analytics or trackers. It loads the project
+from Cirku's Supabase backend; GitHub serves the page and, like any web host, may log visitors'
+IP addresses (see GitHub's privacy statement).
 
 **Deleting:** Settings → Account → Delete account removes your account and all your cloud data,
 including stored files. You can also delete single projects and share links at any time.

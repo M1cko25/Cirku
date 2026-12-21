@@ -3,13 +3,19 @@ import { fromCloudDocument } from '@/services/cloud/cloudDocument'
 import { limitMessage, parseCloudDocument } from '@/services/cloud/cloudProjectsService'
 import type { ProjectDocument } from '@cirku/project-format'
 
-export const DEFAULT_SHARE_BASE_URL = 'http://127.0.0.1:4321/p/'
+/** The web viewer on GitHub Pages (ADR-088). Pages has no rewrites, so the slug goes in `?s=`. */
+export const DEFAULT_SHARE_BASE_URL = 'https://m1cko25.github.io/Cirku/p/?s='
 
-/** https link shown in the Share dialog (served by the static landing page, step 4.6). */
+/**
+ * https link shown in the Share dialog (the read-only web viewer, steps 4.6 and 8.17).
+ * A base ending in `=` (query style, e.g. `.../p/?s=`) gets the slug appended as is;
+ * any other base is treated as a folder (`.../p/<slug>`, for hosts with rewrites).
+ */
 export function shareUrl(slug: string, base?: string): string {
   const configured = base ?? (import.meta.env.VITE_SHARE_BASE_URL as string | undefined)
-  const prefix = (configured || DEFAULT_SHARE_BASE_URL).replace(/\/?$/, '/')
-  return `${prefix}${slug}`
+  const chosen = configured || DEFAULT_SHARE_BASE_URL
+  if (chosen.endsWith('=')) return `${chosen}${encodeURIComponent(slug)}`
+  return `${chosen.replace(/\/?$/, '/')}${slug}`
 }
 
 export function shareDeepLink(slug: string): string {

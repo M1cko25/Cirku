@@ -16,7 +16,10 @@ export type ViewportCameraRequest =
   | { kind: 'focus'; target: Vec3; seq: number }
   | { kind: 'home'; seq: number }
 
-export type ViewportToolMode = 'hand' | 'select' | 'move' | 'rotate' | 'wire'
+/**
+ * `view` is for read-only viewers (the web viewer): left-drag orbits, a click selects, no box select.
+ */
+export type ViewportToolMode = 'hand' | 'select' | 'move' | 'rotate' | 'wire' | 'view'
 
 export type WireVisualStyle = 'curved' | 'straight' | 'bent'
 

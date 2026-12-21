@@ -37,6 +37,12 @@ jobs:
       # Sentry DSN for opt-in crash reports (empty = crash reports are never sent). Vite bakes it
       # into the build; it is only used after the user turns on "Crash reports".
       VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      # Public Supabase settings for accounts, cloud save and sharing (repository VARIABLES, not
+      # secrets: only the publishable key may reach the app). Empty = cloud features stay off.
+      VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      # Share links open the web viewer on GitHub Pages (ADR-088).
+      VITE_SHARE_BASE_URL: https://m1cko25.github.io/Cirku/p/?s=
     steps:
       - uses: actions/checkout@v7
       # Part thumbnails and 3D models are Git LFS files (ADR-006). Without this the app ships the
