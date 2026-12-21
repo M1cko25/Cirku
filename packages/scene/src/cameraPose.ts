@@ -51,3 +51,37 @@ export function verticalFovDeg(horizontalDeg: number, width: number, height: num
   const h = (horizontalDeg * Math.PI) / 180
   return (2 * Math.atan(Math.tan(h / 2) * (height / width)) * 180) / Math.PI
 }
+
+/**
+ * The view cone of a camera as line segments (pairs of xyz): four edges from the lens to the
+ * corners of the picture rectangle at `range` metres, and the rectangle itself. Shown while a
+ * camera part is selected so the user can aim it (Phase 9 UI v1, section C).
+ */
+export function viewConeSegments(
+  pose: LensPose,
+  horizontalFovDeg: number,
+  aspect: number,
+  range: number,
+): Float32Array {
+  const hw = Math.tan((horizontalFovDeg * Math.PI) / 360) * range
+  const hh = hw / aspect
+  const f = pose.forward
+  const u = pose.up
+  // right = forward x up
+  const r: [number, number, number] = [
+    f[1] * u[2] - f[2] * u[1],
+    f[2] * u[0] - f[0] * u[2],
+    f[0] * u[1] - f[1] * u[0],
+  ]
+  const p = pose.position
+  const corner = (sx: number, sy: number): [number, number, number] => [
+    p[0] + f[0] * range + r[0] * hw * sx + u[0] * hh * sy,
+    p[1] + f[1] * range + r[1] * hw * sx + u[1] * hh * sy,
+    p[2] + f[2] * range + r[2] * hw * sx + u[2] * hh * sy,
+  ]
+  const c = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)]
+  const out: number[] = []
+  for (const k of c) out.push(p[0], p[1], p[2], ...k)
+  for (let i = 0; i < 4; i++) out.push(...c[i]!, ...c[(i + 1) % 4]!)
+  return new Float32Array(out)
+}

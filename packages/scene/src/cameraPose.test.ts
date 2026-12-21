@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Scene } from 'three'
-import { lensWorldPose, verticalFovDeg } from './cameraPose'
+import { lensWorldPose, verticalFovDeg, viewConeSegments, type LensPose } from './cameraPose'
 import { CameraFramePump, type CameraPumpEntry } from './cameraRenderer'
 
 const spec = {
@@ -56,5 +56,26 @@ describe('CameraFramePump', () => {
     n = 0
     for (let t = 0; t < 1000; t += 1) n += pump.tick({} as Scene, [entry], t)
     expect(n).toBeGreaterThanOrEqual(30)
+  })
+})
+
+describe('viewConeSegments', () => {
+  const pose: LensPose = { position: [0, 1, 0], forward: [0, 0, 1], up: [0, 1, 0] }
+
+  it('draws 4 edges from the lens and the picture rectangle at the range', () => {
+    const seg = viewConeSegments({ ...pose }, 90, 2, 1)
+    expect(seg.length).toBe(8 * 2 * 3)
+    // first edge starts at the lens
+    expect([...seg.slice(0, 3)]).toEqual([0, 1, 0])
+    // 90 degree horizontal field at 1 m: half width 1 m, half height 0.5 m (aspect 2)
+    const corner = [...seg.slice(3, 6)]
+    expect(Math.abs(corner[0]!)).toBeCloseTo(1, 5)
+    expect(corner[1]).toBeCloseTo(1.5, 5)
+    expect(corner[2]).toBeCloseTo(1, 5)
+  })
+
+  it('every cone point lies in front of the lens', () => {
+    const seg = viewConeSegments({ ...pose }, 60, 4 / 3, 0.5)
+    for (let i = 2; i < seg.length; i += 3) expect(seg[i]!).toBeGreaterThanOrEqual(0)
   })
 })

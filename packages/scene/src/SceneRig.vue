@@ -5,7 +5,10 @@ import {
   CircleGeometry,
   type DirectionalLight,
   Group,
-  type LineSegments,
+  BufferAttribute,
+  BufferGeometry,
+  LineBasicMaterial,
+  LineSegments,
   type Material,
   Matrix3,
   Matrix4,
@@ -21,6 +24,7 @@ import {
   ShadowMaterial,
   SphereGeometry,
   type Texture,
+  type WebGLRenderer,
   Vector2,
   Vector3,
 } from 'three'
@@ -54,6 +58,8 @@ import {
   type ViewportPinPick,
   type ViewportMountHit,
   type ViewportMountLink,
+  type ViewportCameraItem,
+  type ViewportCameraRequest3D,
   type ViewportMountTarget,
   type ViewportPlacingSpec,
   type ViewportRelayVisualState,
@@ -183,6 +189,13 @@ import {
   type ZoneHandleDescriptor,
 } from './worldVisuals'
 import { createNetworkOverlayGroup, type ViewportNetworkOverlay } from './networkVisuals'
+import { lensWorldPose, viewConeSegments } from './cameraPose'
+import {
+  CameraFramePump,
+  CameraSceneRenderer,
+  type CameraPumpEntry,
+  type RenderedCameraFrame,
+} from './cameraRenderer'
 
 const props = withDefaults(
   defineProps<{
@@ -214,6 +227,8 @@ const props = withDefaults(
     placing?: ViewportPlacingSpec | null
     mountTargets?: readonly ViewportMountTarget[]
     mountLinks?: readonly ViewportMountLink[]
+    /** Camera parts (9.2, 9.5): view cone while selected, offscreen renders for the Camera panel and the simulation. */
+    cameras?: readonly ViewportCameraItem[]
     locked?: boolean
     graphics?: GraphicsProfile
   }>(),
@@ -241,6 +256,7 @@ const props = withDefaults(
     placing: null,
     mountTargets: () => [],
     mountLinks: () => [],
+    cameras: () => [],
     locked: false,
   },
 )
@@ -303,6 +319,8 @@ const emit = defineEmits<{
   personWaypointMove: [personId: string, index: number, point: Vec3]
   personWaypointDelete: [personId: string, index: number]
   fps: [fps: number]
+  /** A preview frame of a camera the Camera panel shows (rendered on the viewport clock). */
+  cameraFrame: [cameraId: string, frame: RenderedCameraFrame]
 }>()
 
 const sceneLighting = computed(() => {
@@ -3728,6 +3746,8 @@ onMounted(() => {
   scene.value.add(personPathsRoot)
   scene.value.add(modelsRoot)
   scene.value.add(pinHighlightMarker)
+  scene.value.add(cameraCone)
+  syncCameraCone()
   setupControls()
   syncPlacedParts(props.parts)
   syncWires()
@@ -4104,6 +4124,134 @@ function projectFloatingBadges(cam: Object3D) {
   }
 }
 
+// --- Cameras (9.2, 9.5, 9.6; ADR-095/096) -------------------------------------------------------
+
+/** View cone of the selected camera part, drawn so the user can aim it. */
+const CAMERA_CONE_RANGE_M = 0.6
+const cameraConeMaterial = new LineBasicMaterial({
+  color: 0xf59e0b,
+  transparent: true,
+  opacity: 0.85,
+  depthTest: false,
+})
+const cameraConeGeometry = new BufferGeometry()
+const cameraCone = new LineSegments(cameraConeGeometry, cameraConeMaterial)
+cameraCone.visible = false
+cameraCone.renderOrder = 20
+cameraCone.frustumCulled = false
+
+function syncCameraCone() {
+  const item = props.cameras.find((c) => c.id === props.selectedPartId)
+  if (!item) {
+    cameraCone.visible = false
+    return
+  }
+  const pose = lensWorldPose(item.spec, item.placement)
+  const seg = viewConeSegments(
+    pose,
+    item.fovDeg,
+    item.mode.width / item.mode.height,
+    CAMERA_CONE_RANGE_M,
+  )
+  cameraConeGeometry.setAttribute('position', new BufferAttribute(seg, 3))
+  cameraConeGeometry.computeBoundingSphere()
+  cameraCone.visible = true
+}
+
+const cameraRenderer = new CameraSceneRenderer(renderer as unknown as WebGLRenderer)
+/** Things that are editor furniture, not part of the room: left out of a camera's picture. */
+cameraRenderer.hide = () => {
+  const hidden: Object3D[] = [
+    cameraCone,
+    ghostRoot,
+    holeGlowRoot,
+    netPinsRoot,
+    wireHandlesRoot,
+    draftWireRoot,
+    zonesRoot,
+    networkRoot,
+    personPathsRoot,
+    pinHighlightMarker,
+    groupPivot,
+  ]
+  if (transformControls) hidden.push(transformControls.getHelper())
+  for (const child of scene.value.children) {
+    if ((child as Mesh).material === gridMaterial) hidden.push(child)
+  }
+  return hidden
+}
+/** Preview frames for the Camera panel, on the viewport clock and capped by the graphics level. */
+const previewPump = new CameraFramePump(cameraRenderer, (id, frame) =>
+  emit('cameraFrame', id, frame),
+)
+/** Frames the simulation asked for: rate-limited by simulated time, never the wall clock. */
+let lockstepFrame: RenderedCameraFrame | null = null
+const lockstepPump = new CameraFramePump(cameraRenderer, (_id, frame) => {
+  lockstepFrame = frame
+})
+const lastLockstepFrame = new Map<string, RenderedCameraFrame>()
+let cameraBackoffUntil = 0
+
+function pumpEntry(item: ViewportCameraItem, mode = item.mode): CameraPumpEntry {
+  return {
+    cameraId: item.id,
+    spec: item.spec,
+    placement: item.placement,
+    fovDeg: item.fovDeg,
+    mode,
+  }
+}
+
+/** Renders the cameras the Camera panel shows; cheap: only those, capped, and it backs off when slow. */
+function tickCameraPreviews(now: number) {
+  if (now < cameraBackoffUntil) return
+  const entries = props.cameras.filter((c) => c.preview).map((c) => pumpEntry(c))
+  if (entries.length === 0) return
+  previewPump.level = props.graphics.level
+  try {
+    previewPump.tick(scene.value, entries, now)
+  } catch {
+    cameraBackoffUntil = now + 2000 // e.g. a lost WebGL context: never break the main render
+    return
+  }
+  // A camera render that eats the frame budget is slowed down so the 3D view stays smooth.
+  const spent = performance.now() - now
+  if (spent > 12) cameraBackoffUntil = now + 250
+}
+
+/**
+ * The picture a camera sees at a simulated time (lockstep, 9.6): the simulation asks, this renders
+ * from the lens pose of that moment. Low and Medium graphics render smaller, less often (by
+ * simulated time, so runs still repeat); between renders the last picture is handed out again.
+ */
+function renderCameraFrame(req: ViewportCameraRequest3D): RenderedCameraFrame | null {
+  const item = props.cameras.find((c) => c.id === req.cameraId)
+  if (!item) return null
+  lockstepPump.level = props.graphics.level
+  lockstepFrame = null
+  try {
+    lockstepPump.tick(
+      scene.value,
+      [pumpEntry(item, { width: req.width, height: req.height, fps: 1000 })],
+      req.timeNs / 1e6,
+    )
+  } catch {
+    return lastLockstepFrame.get(req.cameraId) ?? null
+  }
+  if (lockstepFrame) lastLockstepFrame.set(req.cameraId, lockstepFrame)
+  return lastLockstepFrame.get(req.cameraId) ?? null
+}
+
+watch(() => [props.cameras, props.selectedPartId] as const, syncCameraCone)
+watch(
+  () => props.cameras.length,
+  () => {
+    previewPump.reset()
+    lockstepPump.reset()
+    lastLockstepFrame.clear()
+  },
+)
+
 let lastSpinMs = performance.now()
 
 const { off } = onBeforeRender(() => {
@@ -4113,6 +4261,7 @@ const { off } = onBeforeRender(() => {
   frameCount++
   updateFarDetailCulling(now)
   stepSeatSlides(now)
+  tickCameraPreviews(now)
   const elapsedMs = now - fpsWindowStart
   if (elapsedMs >= 500) {
     emit('fps', (frameCount * 1000) / elapsedMs)
@@ -4233,6 +4382,10 @@ onBeforeUnmount(() => {
   scene.value.remove(modelsRoot)
 
   scene.value.remove(pinHighlightMarker)
+  scene.value.remove(cameraCone)
+  cameraConeGeometry.dispose()
+  cameraConeMaterial.dispose()
+  cameraRenderer.dispose()
   disposeOwnedVisual(pinHighlightMarker)
 
   for (const entry of partEntries.values()) {
@@ -4276,6 +4429,7 @@ async function captureThumbnail(width = 480, height = 300): Promise<Blob | null>
 defineExpose({
   resolveCenterDropPosition,
   captureThumbnail,
+  renderCameraFrame,
 })
 </script>
 

@@ -334,3 +334,32 @@ export function roundVec3(v: Vec3): Vec3 {
     Math.round(v[2] * 10000) / 10000,
   ]
 }
+
+/** A camera part in the scene (9.2, 9.5): where its lens is and what it renders. */
+export interface ViewportCameraItem {
+  /** The camera part's id. */
+  id: string
+  spec: import('@cirku/parts/camera').PartCameraSpec
+  placement: {
+    position: readonly [number, number, number]
+    rotation: readonly [number, number, number, number]
+    scale: number
+  }
+  /** Horizontal field of view, degrees. */
+  fovDeg: number
+  /** Picture size and sensor frame rate of the camera's current mode. */
+  mode: { width: number; height: number; fps: number }
+  /**
+   * The viewport renders this camera on its own clock for the Camera panel (the panel is showing
+   * it, 3D-scene source). Frames the firmware asks for are rendered on request regardless.
+   */
+  preview: boolean
+}
+
+/** A render the simulation asked for (lockstep, 9.6): the picture for a camera at a simulated time. */
+export interface ViewportCameraRequest3D {
+  cameraId: string
+  width: number
+  height: number
+  timeNs: number
+}
