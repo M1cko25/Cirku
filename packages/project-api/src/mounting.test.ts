@@ -369,11 +369,16 @@ describe('Problems for mounted boards', () => {
     expect(reverse[1]!.message).toBe(
       '5 V board is a 5 V board on the 3.3 V header of Low host: the voltage does not match and can damage it',
     )
-    // A HAT header no host offers yet: wrong host.
+    // The Pi's 40-pin header is 3.3 V (9.14): a 5 V HAT on it is a voltage mismatch, on an Uno a wrong host.
     const pi = instance('pi', 'pi4b', 'Pi 4')
     const board = instance('h', 'shield_hat_test', '5 V HAT', { hostId: 'pi', header: 'pi_40pin' })
-    expect(findMountOffer('pi4b', 'pi_40pin', catalog)).toBeUndefined()
-    expect(checkMounts([pi, board], catalog)[0]!.code).toBe('mount_wrong_host')
+    expect(findMountOffer('pi4b', 'pi_40pin', catalog)).toBeDefined()
+    expect(checkMounts([pi, board], catalog)[0]!.code).toBe('mount_voltage_mismatch')
+    const onUno = instance('h2', 'shield_hat_test', '5 V HAT', {
+      hostId: 'uno',
+      header: 'pi_40pin',
+    })
+    expect(checkMounts([uno, onUno], catalog)[0]!.code).toBe('mount_wrong_host')
   })
 })
 
