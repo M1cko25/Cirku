@@ -28,6 +28,7 @@
     "function": "16x2 character LCD (HD44780) and five keys on an Uno or Mega shield. The standard LiquidCrystal lcd(8, 9, 4, 5, 6, 7) and analogRead(A0) sketches work.",
     "package": "Arduino Uno / Mega shield",
     "notes": [
+      "Mounts on the headers of an Uno or Mega (no wires needed): the LCD uses D4-D9 and D10 (backlight), the keys share A0. It passes every pin through, so another shield can stack on top.",
       "LCD: RS = D8, E = D9, D4-D7 = D4-D7, backlight = D10 (high = on).",
       "Keys on A0 through a resistor ladder, about: RIGHT 0, UP 93, DOWN 254, LEFT 414, SELECT 640 (of 1023 at 5 V); no key = 1023.",
       "RESET button resets the board."

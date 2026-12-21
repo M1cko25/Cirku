@@ -297,6 +297,34 @@ Three camera parts (category `sensors` / `boards`), each with a lens, a field of
 - The user sees the picture in the Camera tab (next to Serial monitor); the view cone shows while the camera is selected.
 - The Ethernet shield SD slot is not connected to the virtual SD card yet.
 
+## 3f. Quick rules: shields, base boards, HATs, cameras and logic chips
+
+Read this before you place any of them. The long sections above (3b-3e, "ICs on a breadboard") have the details.
+
+1. **Mount, do not wire, when a board seats on a header.** A shield on an Uno or Mega, a DevKit in a base board, a HAT on a
+   Pi 4/5 40-pin header, an ESP32-CAM on its USB base: use `add_part` with `mountOn` (or `mount_part`). Never wire those
+   pins one by one: the mount already joins them, and wires would double up or fight it. Wire only what plugs into the
+   board's *own* sockets: a servo on a G-V-S header, a sensor on `I2C_*`, a motor on `M1A`/`M1B`, a supply on `EXT_PWR_PLUS`.
+2. **Check the pin conflicts of a stack before you build it.** Two boards on the same host must not use the same host pin
+   (LCD keypad D4-D10 and A0, motor shield D3-D12, relay shield D4-D7, Ethernet shield D10-D13, Sense HAT I2C). The usual
+   stack is Uno, then Ethernet shield, then sensor shield on top (the sensor shield has no pass-through, so it is always the
+   last one); put the sensor on a pin the lower shield does not use (the Ethernet shield leaves D2, D3, D5-D9 free).
+   `check_circuit` lists every conflict ("Motor shield and Relay shield both use D4"); fix them before you wire.
+3. **Logic ICs need VCC and GND wired**, each from a free hole of the same strip, or Problems says "U1 has no power" and the
+   outputs stay off. Tie every unused input to GND, and give each button input a pull-down. A half adder is a 74HC86 (sum)
+   plus a 74HC08 (carry): see the "Half adder" template.
+4. **The ESP32-CAM sits on its base** (`base_esp32cam_mb`, header `esp32cam_mb`): mount it, feed the base from USB or a supply,
+   never wire its pins to anything. Its lens looks along the board's +Y: stand the base on its edge (quarter turn about X)
+   and it looks into the room along +Z.
+5. **The Pi camera goes on the CSI ribbon**: `picam_v2` / `picam_v3` with `mountOn` the Pi (header `pi_csi`). It is a ribbon
+   mount: joined, not snapped, so move and rotate it to aim the lens. Do not wire it to GPIO pins.
+6. **Power the base, not the board** (3c), the motor shield from `EXT_PWR_*` (3b), and put 12 V loads on a relay contact,
+   not on a GPIO.
+7. **Start from a template when one fits.** The New project dialog (and a project you open) has ready-made, mounted and
+   wired examples for each of these: Sensor shield + servo, LCD keypad menu, Motor shield car, Ethernet web server, ESP32
+   base with pump and servo, Sense HAT weather, ESP32-CAM stream, Pi camera motion detector and the half adder. Copy their
+   layout instead of inventing one.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
@@ -362,6 +390,9 @@ When a component is missing from `list_parts`:
 
 ## Common mistakes
 
+- **Wiring a camera.** The ESP32-CAM goes on `base_esp32cam_mb` and the Pi camera on the `pi_csi` ribbon; neither takes wires.
+- **Stacking shields that share a pin.** Check the pin-conflict rule (3f) before you mount the second one.
+- **A logic chip with no VCC / GND wire**, or with unused inputs left open.
 - **Wiring a shield pin by pin.** Mount it (`mountOn` / `mount_part`) and let the pins join the host.
 - **Powering an ESP32 on a base board from its own pins.** Feed the base input (`DC_IN` / `TERM_VIN`); a mounted DevKit gets no power otherwise.
 - **Assuming rail number = column number.** `bottom_pos_31` is beside column

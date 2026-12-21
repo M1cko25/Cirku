@@ -589,7 +589,23 @@ export class SimSessionCore {
     this.#inputsVersion++
     this.#userInputsVersion++
     this.#pressedKeypadKeys = { ...this.#pressedKeypadKeys, [partInstanceId]: [...set] }
+    // The RST key of the LCD keypad shield is the board's reset line: it restarts the host board.
+    if (key === 'RST' && pressed) this.#resetHostBoard(partInstanceId)
     this.recompute()
+  }
+
+  /** Restart the board a shield sits on (through any shields stacked between them): its sketch begins again. */
+  #resetHostBoard(shieldId: string): void {
+    let part = this.#config.parts.find((p) => p.id === shieldId)
+    for (let hops = 0; part?.mount && hops < 8; hops++) {
+      const hostId = part.mount.hostId
+      const board = this.#boards.find((b) => b.id === hostId)
+      if (board) {
+        board.emulator.reset()
+        return
+      }
+      part = this.#config.parts.find((p) => p.id === hostId)
+    }
   }
 
   setTouchActive(partInstanceId: string, active: boolean): void {
