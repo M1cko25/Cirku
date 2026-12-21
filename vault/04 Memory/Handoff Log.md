@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — cameras 9.1–9.6 checked and ticked
+- **Merge:** `origin/phase-9/boards` (main with PR 92) merged into `phase-9/cameras` without conflicts (3aeeeb9).
+- **Checks (Andrei, 3aeeeb9):** typecheck, lint, prettier, full `npm run test` (1263 passed), `cargo check` + `cargo test --lib` (60 passed), Blender build of esp32_cam / picam_v2 / picam_v3 and the Windows debug build all pass. Ticked 9.1–9.6 in [[Implementation Phases]].
+- **Screenshot:** `06 Design/assets/esp32-cam.png` (ESP32-CAM seated on its ESP32-CAM-MB base, opened from a project file in the debug build, not run; the Camera tab shows in the bottom bar). Review sheet: `06 Design/assets/cameras-review-sheet.png`.
+- **Left:** streaming real 3D renders, webcam, video file, Pop out and the numpy/OpenCV download (CSP `connect-src` now allows `https://cdn.jsdelivr.net`) have not been seen in the app; Ethernet shield SD slot still a stub; no `esp_http_server` / `frame2jpg`. 9.15 waits for Mico's review of the review sheets; 9.16 templates not built.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Cameras stage 2 (9.2, 9.4, 9.5, 9.6)
 - **Steps:** 9.2 (webcam / file sources), 9.4, 9.5 (Camera tab, section C of [[Phase 9 UI v1]] as written), 9.6, on branch `phase-9/cameras`, ADR-096. Boxes in [[Implementation Phases]] **not ticked**. Also done: the viewport hookup that stage 1 left open.
 - **Built:**
