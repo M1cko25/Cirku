@@ -337,9 +337,8 @@ def build_gpio_breakout(part_id="hat_gpio_breakout", tex_dir=None):
     x0 = -9.5 * PITCH
     parts.box_z0(0, 0, T, 20 * PITCH + 3.0, 2 * PITCH + 3.0, 8.5, "M_Plastic_Black")
     parts.box_z0(0, 0, T + 8.5, 20 * PITCH + 1.0, 2 * PITCH + 1.0, 1.0, "M_Plastic_Grey")  # IDC cover
-    parts.box_z0(0, BK_W / 2 + 22.0, T + 8.9, 20 * PITCH + 0.6, 44.0, 0.7, "M_Plastic_Grey")  # ribbon cable
-    parts.box_z0(0, BK_W / 2 + 22.0, T + 9.6, 1.2, 44.0, 0.05, "M_Wire_Red")  # pin-1 stripe
-    parts.box_z0(x0, 0, T + 9.6, 1.2, 4.0, 0.05, "M_Wire_Red")
+    parts.box_z0(0, 26.0, T + 8.9, 20 * PITCH + 0.6, 52.0, 0.7, "M_Plastic_Grey")  # ribbon cable, from the cover
+    parts.box_z0(x0, 26.0, T + 9.6, 1.2, 52.0, 0.05, "M_Wire_Red")  # pin-1 stripe
     parts.build(col, root)
     for pid, c in contacts.items():
         make_pin(pid, root, col, c, direction="down")
