@@ -46,6 +46,7 @@ import { useEditorStore, type SplitRightPane } from '@/stores/editor'
 import { useGraphicsStore } from '@/stores/graphics'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
+import { useToastsStore } from '@/stores/toasts'
 
 const projectStore = useProjectStore()
 const networkOverlay = useNetworkOverlay()
@@ -75,7 +76,7 @@ const splitRightOptions: readonly { value: SplitRightPane; label: string }[] = [
 const projectedBadges = ref<ViewportProjectedBadge[]>([])
 
 const viewportParts = computed<ViewportPartItem[]>(() =>
-  projectStore.project.parts.map((part) => {
+  projectStore.parts.map((part) => {
     const catalog = getCatalogPart(part.partId)
     const rawColor = Object.hasOwn(part.properties, 'color')
       ? part.properties.color
@@ -118,7 +119,7 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
 )
 
 const viewportWires = computed<ViewportWireItem[]>(() =>
-  projectStore.project.wires.map((wire) => ({
+  projectStore.wires.map((wire) => ({
     id: wire.id,
     from: wire.from,
     to: wire.to,
@@ -132,7 +133,7 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
 )
 
 const viewportModels = computed<ViewportSceneModelItem[]>(() =>
-  (projectStore.project.scene.models ?? []).map((model) => ({
+  (projectStore.sceneModels ?? []).map((model) => ({
     id: model.id,
     name: model.name,
     glbBase64: model.glbBase64,
@@ -185,7 +186,7 @@ const viewportDayNight = computed<ViewportDayNightState>(() => ({
 
 const viewportZones = computed<ViewportZoneItem[]>(() => {
   const result: ViewportZoneItem[] = []
-  for (const z of projectStore.project.environment.zones ?? []) {
+  for (const z of projectStore.environment.zones ?? []) {
     if (z.shape.kind !== 'box') continue
     result.push({
       id: z.id,
@@ -201,7 +202,7 @@ const viewportZones = computed<ViewportZoneItem[]>(() => {
 
 const viewportPeople = computed<ViewportPersonItem[]>(() => {
   const evaluatedById = new Map(simStore.evaluatedPeople.map((p) => [p.id, p]))
-  return (projectStore.project.environment.people ?? []).map((p) => {
+  return (projectStore.environment.people ?? []).map((p) => {
     const state = evaluatedById.get(p.id)
     const fallbackPos = p.waypoints[0] ?? ([0, 0, 1] as Vec3)
     return {
@@ -263,7 +264,7 @@ function onPersonWaypointDelete(personId: string, index: number) {
   })
 }
 
-const projectNets = computed(() => buildProjectNetsSummary(projectStore.project))
+const projectNets = computed(() => buildProjectNetsSummary(projectStore.circuit))
 
 const activeHighlightedNet = computed(() =>
   editorStore.highlightedNetId
@@ -280,7 +281,7 @@ const highlightedNetPins = computed<readonly ViewportPinHighlight[]>(
 )
 
 const occupiedPinKeys = computed<readonly string[]>(() => [
-  ...getOccupiedPinKeys(projectStore.project),
+  ...getOccupiedPinKeys(projectStore.circuit),
 ])
 
 const hoveredPinTooltip = computed(() => {
@@ -383,6 +384,11 @@ function onPartTransformCommit(id: string, transform: PartTransform) {
 
 function onPartTransformEnd() {
   editorStore.clearLiveTransform()
+}
+
+/** A leg was dropped into a hole that already has a wire or a leg: the part went back. */
+function onMoveRefused(message: string) {
+  useToastsStore().show(message, 'error', 5000)
 }
 
 /** Move or Rotate of several parts: ONE batch, so one Ctrl+Z undoes the whole group. */
@@ -647,6 +653,7 @@ watch(
         @part-transform-preview="onPartTransformPreview"
         @part-transform-commit="onPartTransformCommit"
         @part-transform-end="onPartTransformEnd"
+        @move-refused="onMoveRefused"
         @placing-pose-change="onPlacingPoseChange"
         @model-error="onModelError"
         @zone-resize-commit="onZoneResizeCommit"

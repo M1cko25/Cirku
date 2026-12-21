@@ -453,6 +453,12 @@ export function snapPartToBreadboards(options: {
   holeAlignToleranceM?: number
   /** Search radius around the cursor in metres; the scene derives it from ~12 screen pixels. */
   magnetRadiusM?: number
+  /**
+   * Holes that already hold a wire end or another part's leg, as `"<breadboardId>:<holeId>"`
+   * (see `takenHoleKey`). A pose that would put a pin into one of them is skipped, so the part
+   * snaps to the nearest free spot instead of sharing a hole.
+   */
+  blockedHoles?: ReadonlySet<string>
 }): BreadboardSnapMatch | null {
   if (isBreadboardPartId(options.partId)) return null
   const pins = options.localPins ?? KNOWN_THROUGH_HOLE_PINS[options.partId]
@@ -509,7 +515,11 @@ export function snapPartToBreadboards(options: {
         const px = partLocalX + rp.rx
         const pz = partLocalZ + rp.rz
         const matched = findNearestHoleLocal(grid, px, pz, tol)
-        if (!matched || usedHoles.has(matched.holeId)) {
+        if (
+          !matched ||
+          usedHoles.has(matched.holeId) ||
+          options.blockedHoles?.has(takenHoleKey(bb.id, matched.holeId))
+        ) {
           allMatched = false
           break
         }
@@ -582,6 +592,22 @@ export function explainBreadboardSnap(
       }
     }
     return { state: 'ok', match, reason: `Snaps to ${match.contacts.length} holes` }
+  }
+  if (options.blockedHoles && options.blockedHoles.size > 0) {
+    // Nothing free nearby, but the part would fit if the taken holes were empty: say which.
+    const unblocked = snapPartToBreadboards({ ...options, blockedHoles: undefined })
+    if (unblocked) {
+      const taken = unblocked.contacts
+        .filter((c) => options.blockedHoles!.has(takenHoleKey(unblocked.breadboardId, c.holeId)))
+        .map((c) => c.holeId)
+      if (taken.length > 0) {
+        return {
+          state: 'warn',
+          match: null,
+          reason: `${taken.length === 1 ? 'Hole' : 'Holes'} ${taken.join(', ')} already ${taken.length === 1 ? 'has' : 'have'} a wire or a leg: use another hole in this row`,
+        }
+      }
+    }
   }
   for (const bb of options.breadboards) {
     const grid = getSnapHostGrid(bb.partId)
@@ -681,4 +707,63 @@ export function computeBreadboardContacts(
   }
 
   return contacts
+}
+
+/** Key of a breadboard hole (or header socket) in a `blockedHoles` set: `"<hostId>:<holeId>"`. */
+export function takenHoleKey(hostId: string, holeId: string): string {
+  return `${hostId}:${holeId}`
+}
+
+/**
+ * Holes that something already uses, so another part's leg must not go in (one thing per hole).
+ * Counts every wire end that ends in a breadboard hole or header socket, and every leg of a part
+ * plugged into the board, except the parts in `excludePartIds` (the ones being moved).
+ */
+export function collectTakenHoles(options: {
+  parts: readonly PartTransformSummary[]
+  wires: readonly {
+    readonly from: { readonly partInstanceId: string; readonly pinId: string }
+    readonly to: { readonly partInstanceId: string; readonly pinId: string }
+  }[]
+  excludePartIds?: ReadonlySet<string>
+  localPinsByPartId?: ReadonlyMap<string, readonly LocalPinOffset[]>
+}): Set<string> {
+  const taken = new Set<string>()
+  const hostIds = new Set(
+    options.parts.filter((p) => isSnapHostPartId(p.partId)).map((p) => p.id),
+  )
+  if (hostIds.size === 0) return taken
+  for (const wire of options.wires) {
+    for (const end of [wire.from, wire.to]) {
+      if (hostIds.has(end.partInstanceId)) taken.add(takenHoleKey(end.partInstanceId, end.pinId))
+    }
+  }
+  const exclude = options.excludePartIds
+  const others = exclude ? options.parts.filter((p) => !exclude.has(p.id)) : options.parts
+  for (const contact of computeBreadboardContacts(others, options.localPinsByPartId)) {
+    taken.add(takenHoleKey(contact.to.partInstanceId, contact.to.pinId))
+  }
+  return taken
+}
+
+/**
+ * The legs of `part` (at its current pose) that would land in a hole from `taken`. Empty when
+ * every leg is in a free hole or the part is not on a board.
+ */
+export function findTakenHoleContacts(options: {
+  part: PartTransformSummary
+  breadboards: readonly PlacedBreadboardRef[]
+  taken: ReadonlySet<string>
+  localPins?: readonly LocalPinOffset[]
+}): BreadboardPinContact[] {
+  if (options.taken.size === 0 || isBreadboardPartId(options.part.partId)) return []
+  const pinsMap = options.localPins
+    ? new Map([[options.part.partId, options.localPins]])
+    : undefined
+  const hosts = options.breadboards.filter((b) => b.id !== options.part.id)
+  return computeBreadboardContacts([...hosts, options.part], pinsMap).filter(
+    (c) =>
+      c.from.partInstanceId === options.part.id &&
+      options.taken.has(takenHoleKey(c.to.partInstanceId, c.to.pinId)),
+  )
 }

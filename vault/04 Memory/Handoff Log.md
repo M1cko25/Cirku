@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — One thing per hole + zoom FPS (PR 92)
+- **Steps:** bug fixes, no phase step. Branch `fix/shared-holes-zoom-fps`.
+- **Changed:** part legs can no longer go into a breadboard hole / header socket that already has a wire end or another leg (`collectTakenHoles`, `findTakenHoleContacts`, `blockedHoles` option in `packages/parts/src/breadboard.ts`; guards on drop, slide, gizmo and group move in `SceneRig.vue`, toast via `moveRefused`). Zoom FPS: OrbitControls fires start/end per wheel step and each saved the camera, replacing the project and rebuilding nets/occupancy/parts/all wires; camera now saved 300 ms after the view stops, and `projectStore.parts/wires/circuit` are stable slices for costly computeds.
+- **Gotchas:** read `projectStore.circuit` (not `projectStore.project`) in anything costly; camera moves replace `project`. AI `move_part`/`add_part` are not guarded (Problems still flags the overlap).
+- **Verify:** CI green. In the app: scroll-zoom on a busy board stays smooth; dragging a resistor onto a wired hole snaps aside or goes back with a toast.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Logic gate ICs (9.7, 9.8, 74HC595)
 - **Steps:** 9.7 (gate parts), 9.8 (gate behaviour) and the 74HC595 + inspector UI of 9.9, branch `phase-9/logic-ics` (from main e213e21), ADR-090, UI per [[Phase 9 UI v1]] section A only (B stacking and C camera not built). Boxes in [[Implementation Phases]] are **not ticked** (the Phase 9 steps are only on `origin/plan/phase9-expansion-boards`): **9.7 and 9.8 are done once Andrei passes them**; 9.9 is done for gates and the 595 (Arduino-driven LEDs, inspector), the rest of 9.9 is not touched.
 - **Changed:**
