@@ -695,3 +695,10 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Decision:** the chip plugin slot (ADR-068, [[Custom Chip Support]]) and Pi level 2 full Linux (ADR-007 Tier 2, [[Linux Board Simulation]]) leave Phase 8. Both go to a new Phase 12, "Advanced emulation", after the parts marketplace (Phase 11). Scope unchanged: Renode first, proved on an STM32 Blue Pill; QEMU aarch64 `virt` + Cirku Debian + gpio-sim bridge.
 - **Why:** they are the two biggest Phase 8 items, and Pi Tier 1 (Pyodide + GPIO shims) is good enough for now; later phases matter more first.
 - **Consequences:** Phase 8 keeps ESP32 in Espressif QEMU and the other listed ideas. Supersedes the "custom chips in Phase 8" part of ADR-068 and the "Tier 2 in Phase 8" timing of ADR-007.
+
+## ADR-087 — ESP32 in Espressif QEMU moves to Phase 12
+- **Date:** 2026-12-21 · **Status:** accepted · **Decided by:** Mico (picked "Move it to Phase 12" after the check below)
+- **Context:** Mico asked to start ESP32 in Espressif QEMU as the next Phase 8 item. A check of the current docs showed Espressif QEMU emulates CPU, flash, UART, timers, eFuse and crypto, but not Wi-Fi, Bluetooth, GPIO matrix, ADC/DAC, I2C, SPI or RMT.
+- **Decision:** not built in Phase 8. It joins Phase 12 "Advanced emulation" (ADR-086) as steps 12.8–12.9. ESP32 boards stay on the Cirku HAL simulator (ADR-046/052), which already drives pins, sensors and Wi-Fi.
+- **Consequences:** a QEMU mode is only worth it once pins/sensors/Wi-Fi can be bridged (a Cirku fork in C under GPL-2.0, run out of process, or upstream support). Phase 8 continues with the smaller listed ideas.
+

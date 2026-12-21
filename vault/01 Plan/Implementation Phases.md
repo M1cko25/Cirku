@@ -248,7 +248,7 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 **Other Phase 8 items:**
 - Custom chips (chip plugin slot): moved to **Phase 12** (Mico, 2026-12-20, ADR-086).
 - Pi level 2, full Linux: moved to **Phase 12** (Mico, 2026-12-20: "the current setup for raspberry pi is ok for now", ADR-086).
-- ESP32 through Espressif QEMU as a sidecar (GPL check), WiFi via virtual network.
+- ESP32 through Espressif QEMU: moved to **Phase 12** (Mico, 2026-12-21, ADR-087).
 - Read-only web viewer for shared projects (grows from the 4.6 landing page); remote MCP for cloud projects.
 - BLE and LoRa; MicroPython; AI Build mode; scenario scripting + fast-forward (sensor curves start in 8.4).
 - Community part and model library; classroom features (assignments, auto-graded tests); Realtime collaboration; headless CI runner; STEP import; ngspice analog mode; WebGPU renderer; local AI models.
@@ -294,7 +294,7 @@ Added by Mico 2026-12-17 ("the app is free and have use my own supabase feature.
 
 **Exit gate:** a creator publishes a paid part and a free part from Cirku; another user on a different PC finds both in the app's Marketplace tab, gets the free one, buys the paid one (test mode) and uses both in a project; the creator sees the sale minus Cirku's share.
 
-## Phase 12 — Advanced emulation: custom chips and full Linux on Pi
+## Phase 12 — Advanced emulation: custom chips, full Linux on Pi, ESP32 in QEMU
 Both moved here from Phase 8 by Mico on 2026-12-20 ("lets put it in phase 12"; "also put the full linux in pi in phase 12, the current setup for raspberry pi is ok for now"), after the marketplace (Phase 11). [[Decisions]] ADR-086.
 
 **Custom chips (chip plugin slot).** Originally added by Mico 2026-12-18, ADR-068, research [[Custom Chip Support]]: a "chip backend" plugin interface so users add chips Cirku can't emulate (STM32, nRF52, SAMD, RISC-V) without changing Cirku. Backends: Renode (MIT) as a sidecar first, WASM emulator plugins in a worker, QEMU forks only out of process (GPL-2.0). Users bring their own compiler for those chips. **Prove it on one board first (STM32 Blue Pill)**: blink, a sensor over I2C, SPI display and serial at usable speed, before more boards. Not covered: Wi-Fi/BLE radios, timing-exact tricks, big scenes with many plugin boards. Effort (~5–7 person-weeks) and speed are Ken's estimates, not checked. [[Decisions]] ADR-068, ADR-086.
@@ -307,3 +307,7 @@ Both moved here from Phase 8 by Mico on 2026-12-20 ("lets put it in phase 12"; "
 - [ ] 12.5 QEMU aarch64 `virt` sidecar + Cirku Debian guest image, downloaded on demand (licence check for the image).
 - [ ] 12.6 `cirku-bridge`: GPIO via gpio-sim, virtio-serial, virtio-net into the simulated network.
 - [ ] 12.7 Serial console in the terminal, snapshots for fast start; UI described for Mico's approval first (ADR-015).
+
+**ESP32 in Espressif QEMU.** Run the exact ESP32 firmware image in Espressif's QEMU fork (GPL-2.0, so only as a separate sidecar process). Checked 2026-12-21: it emulates the CPU, flash, UART, timers, eFuse and crypto, but **not** Wi-Fi, Bluetooth, the GPIO matrix, ADC/DAC, I2C, SPI or RMT ([Zephyr Espressif QEMU docs](https://docs.zephyrproject.org/latest/boards/espressif/common/qemu.html)), so a QEMU ESP32 could not drive pins, read sensors or use the network in the scene. Today's HAL simulator (ADR-046/052) already does all of that, so this waits until Cirku can add its own GPIO/ADC/I2C bridge and a Wi-Fi shim (open_eth) to that fork, or Espressif adds them.
+- [ ] 12.8 Re-check Espressif QEMU's peripheral list; decide between a Cirku fork with a pin/ADC/I2C bridge and waiting.
+- [ ] 12.9 QEMU sidecar on first use, firmware built with the real `esp32:esp32` core (same build as Upload, ADR-085), serial in the monitor; UI described for Mico's approval first (ADR-015).

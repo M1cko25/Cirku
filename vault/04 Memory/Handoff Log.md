@@ -1,6 +1,9 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — ESP32 QEMU moved to Phase 12
+- **Steps:** plan change only (ADR-087). Espressif QEMU has no Wi-Fi, GPIO, ADC or I2C emulation, so Mico moved it to Phase 12 (steps 12.8–12.9). Nothing built.
+- **Next:** Mico to pick the next Phase 8 item from the remaining ideas.
 ## 2026-12-20 — Claude (Opus 5.5) — Custom chips and Pi full Linux moved to Phase 12
 - **Steps:** plan change only. Mico moved the chip plugin slot and Pi level 2 full Linux out of Phase 8 into a new Phase 12 "Advanced emulation" (after the marketplace), ADR-086. Steps 12.1–12.4 (chips) and 12.5–12.7 (Pi) drafted from ADR-068, ADR-007 and [[Linux Board Simulation]]; scope unchanged.
 - **Next:** Mico to pick the next Phase 8 item (suggested: ESP32 in Espressif QEMU); nothing started.
