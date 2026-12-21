@@ -1,4 +1,13 @@
 import { RPI_GPIO_PY, GPIOZERO_PY } from './gpio'
+import {
+  ADAFRUIT_MOTOR_PY,
+  ADAFRUIT_MOTORKIT_PY,
+  ADAFRUIT_PCA9685_PY,
+  ADAFRUIT_STEPPER_PY,
+  BOARD_PY,
+  BUSIO_PY,
+  SENSE_HAT_PY,
+} from './hats'
 import { SERIAL_PY, SMBUS2_PY, SMBUS_PY, SPIDEV_PY } from './buses'
 import { CIRKU_BOOT_PY, CIRKU_INIT_PY, CIRKU_RUNNER_PY } from './cirkuCore'
 import {
@@ -32,4 +41,13 @@ export const CIRKU_PYTHON_MODULES: Readonly<Record<string, string>> = {
   'paho/mqtt/publish.py': PAHO_PUBLISH_PY,
   'paho/mqtt/subscribe.py': PAHO_SUBSCRIBE_PY,
   'requests/__init__.py': REQUESTS_PY,
+  // Pi HATs (9.14)
+  'sense_hat/__init__.py': SENSE_HAT_PY,
+  'board.py': BOARD_PY,
+  'busio.py': BUSIO_PY,
+  'adafruit_pca9685.py': ADAFRUIT_PCA9685_PY,
+  'adafruit_motor/__init__.py': '',
+  'adafruit_motor/motor.py': ADAFRUIT_MOTOR_PY,
+  'adafruit_motor/stepper.py': ADAFRUIT_STEPPER_PY,
+  'adafruit_motorkit.py': ADAFRUIT_MOTORKIT_PY,
 }
