@@ -32,6 +32,12 @@ export function viewportLiveState(
     case 'driver':
       // The L298N board's power LED follows its motor supply.
       return { relayState: { powered: visual.powered, energized: false } }
+    case 'relay_bank':
+      // The 4-relay shield: a power LED and one LED per channel (K1..K4).
+      return { relayState: { powered: isLive, energized: false, channels: visual.energized } }
+    case 'motor_shield':
+      // The L293D shield: its power LED follows the external motor supply, like the L298N board.
+      return { relayState: { powered: visual.powered, energized: false } }
     case 'oled':
       return {
         oledState: {

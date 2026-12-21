@@ -66,6 +66,8 @@ export interface ViewportBoardLedState {
 export interface ViewportRelayVisualState {
   powered: boolean
   energized: boolean
+  /** A relay bank (4-relay shield): one entry per channel, K1 first; lights `light_k1`..`light_k4`. */
+  channels?: readonly boolean[]
 }
 
 export interface ViewportOledVisualState {

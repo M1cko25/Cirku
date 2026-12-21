@@ -546,7 +546,7 @@ function isDipSwitchPartId(partId: string): boolean {
 }
 
 function isKeypadPartId(partId: string): boolean {
-  return partId === 'keypad_4x4'
+  return partId === 'keypad_4x4' || partId === 'shield_lcd_keypad'
 }
 
 function isTouchPartId(partId: string): boolean {
@@ -1895,7 +1895,8 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         }
         if (
           entry.relayState?.powered !== part.relayState?.powered ||
-          entry.relayState?.energized !== part.relayState?.energized
+          entry.relayState?.energized !== part.relayState?.energized ||
+          (entry.relayState?.channels ?? []).join() !== (part.relayState?.channels ?? []).join()
         ) {
           entry.relayState = part.relayState
           if (entry.content && !entry.contentOwned) {
