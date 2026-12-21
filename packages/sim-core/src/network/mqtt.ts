@@ -107,7 +107,7 @@ function detail(p: MqttPacket): PacketDetail | undefined {
   }
 }
 
-function sendPacket(conn: TcpConnection, p: MqttPacket): void {
+export function sendPacket(conn: TcpConnection, p: MqttPacket): void {
   conn.send(p, mqttPacketSize(p), { app: 'MQTT', summary: summary(p), detail: detail(p) })
 }
 

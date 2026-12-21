@@ -237,7 +237,9 @@ export const DEFAULT_REGULATOR_DROPOUT_V = 2
  * and a power output pin. Its output only drives while the input is powered (ADR-032).
  */
 export function isRegulatorManifest(manifest: PartManifest | undefined): boolean {
-  if (!manifest || manifest.category !== 'power' || isBenchSupplyManifest(manifest)) return false
+  if (!manifest || isBenchSupplyManifest(manifest)) return false
+  // Power parts, and base boards that say so (`properties.regulator`, 9.13: DC in -> 5 V and 3.3 V).
+  if (manifest.category !== 'power' && manifest.properties?.regulator !== true) return false
   const hasInput = manifest.pins.some((p) => p.type === 'power' && p.direction === 'input')
   return hasInput && manifest.pins.some((p) => isPowerSourcePin(manifest, p))
 }
@@ -677,7 +679,16 @@ function solveWithRegulators(input: NetSolverInput): NetSolverResult {
     // Regulators start off; each round turns on the ones whose input is now powered (a chain such as
     // bench supply -> buck -> 7805 settles in one round per stage). Inputs draw no modelled current.
     regulatorDrive = new Map<string, number | null>()
-    for (const part of regulatorParts) regulatorDrive.set(part.id, null)
+    for (const part of regulatorParts) {
+      regulatorDrive.set(part.id, null)
+      const manifest = input.catalog.get(part.partId)!
+      const primary = manifest.pins.find((p) => isPowerSourcePin(manifest, p))
+      for (const pin of manifest.pins) {
+        if (pin !== primary && isPowerSourcePin(manifest, pin) && typeof pin.voltage === 'number') {
+          regulatorDrive.set(`${part.id}:${pin.id}`, null)
+        }
+      }
+    }
     result = solveWithSupplies(input, regulatorDrive)
     for (let round = 0; round <= regulatorParts.length + 1; round++) {
       let changed = false
@@ -703,6 +714,25 @@ function solveWithRegulators(input: NetSolverInput): NetSolverResult {
           DEFAULT_REGULATOR_DROPOUT_V,
         )
         const out = evaluateRegulatorOutput(inputVoltage, setVoltage, dropoutV)
+        // More outputs on the same input (a base board's 5 V and 3.3 V rails): one drive per pin.
+        for (const extra of manifest.pins) {
+          if (extra === outPin || !isPowerSourcePin(manifest, extra)) continue
+          if (typeof extra.voltage !== 'number') continue
+          const extraOut = evaluateRegulatorOutput(
+            inputVoltage,
+            extra.voltage,
+            dropoutV,
+          ).outputVoltage
+          const key = `${part.id}:${extra.id}`
+          const before = regulatorDrive.get(key) ?? null
+          if (
+            (before === null) !== (extraOut === null) ||
+            (before !== null && Math.abs(before - extraOut!) > 1e-6)
+          ) {
+            regulatorDrive.set(key, extraOut)
+            changed = true
+          }
+        }
         const prev = regulatorDrive.get(part.id) ?? null
         const next = out.outputVoltage
         if (
@@ -1092,7 +1122,9 @@ function solvePass(
         })
       } else if (manifestPin !== undefined && isPowerSourcePin(manifest, manifestPin)) {
         // Regulator outputs follow their input (ADR-032); null = input unpowered, no drive.
-        const regulated = regulatorDrive.get(ref.partInstanceId)
+        const regulated = regulatorDrive.has(`${ref.partInstanceId}:${ref.pinId}`)
+          ? regulatorDrive.get(`${ref.partInstanceId}:${ref.pinId}`)
+          : regulatorDrive.get(ref.partInstanceId)
         const voltage =
           regulated !== undefined
             ? regulated

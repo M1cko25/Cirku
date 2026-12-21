@@ -88,6 +88,11 @@ export interface StationConfig {
   readonly position: SimVec3
   /** DNS name `<hostname>.local` (default: the id). */
   readonly hostname?: string
+  /**
+   * A wired device (an Ethernet shield, 9.12): plugged into a router's LAN port instead of
+   * associating over radio. No RSSI, no radio loss, wired latency; `attachWired` joins it.
+   */
+  readonly wired?: boolean
 }
 
 export type StationStatus =
@@ -101,6 +106,7 @@ export type StationStatus =
 
 export interface StationInfo {
   readonly id: string
+  readonly wired: boolean
   readonly status: StationStatus
   readonly ssid: string | null
   readonly apId: string | null
@@ -221,6 +227,8 @@ interface StationState {
   autoReconnect: boolean
   /** The app's Disconnect switch: the radio link is cut until restored (fault, 5.7). */
   linkCut: boolean
+  /** Wired device: wants a LAN port on a router (re-joins when the router is back). */
+  wiredWant: { readonly apId: string | null; readonly ip: string | null } | null
 }
 
 /** Delay between re-join attempts of a station that lost its network. */
@@ -394,7 +402,52 @@ export class NetworkModel implements SimDevice {
       bytesOut: 0,
       autoReconnect: false,
       linkCut: false,
+      wiredWant: null,
     })
+  }
+
+  /**
+   * Plugs a wired station into a router's LAN port (`apId`, default the first enabled router in
+   * id order): it gets that router's DHCP lease, or `ip` when the device has a static address.
+   * Returns false when there is no router to plug into (the device stays offline and keeps
+   * trying while the project runs).
+   */
+  attachWired(stationId: string, options: { apId?: string; ip?: string } = {}): boolean {
+    const st = this.#mustStation(stationId)
+    st.wiredWant = { apId: options.apId ?? null, ip: options.ip ?? null }
+    return this.#tryAttachWired(st)
+  }
+
+  /** Unplugs the cable (the device keeps no want, so it is not re-attached by itself). */
+  detachWired(stationId: string): void {
+    const st = this.#mustStation(stationId)
+    st.wiredWant = null
+    if (st.apId) this.#disassociate(st, 'disconnected')
+  }
+
+  #tryAttachWired(st: StationState): boolean {
+    const want = st.wiredWant
+    if (!want || st.linkCut) return false
+    const ap = want.apId
+      ? this.#aps.get(want.apId)
+      : this.#sortedAps().find((a) => a.cfg.enabled !== false)
+    if (!ap || ap.cfg.enabled === false) return false
+    let ip = want.ip
+    if (!ip) {
+      ip = ap.leases.get(st.cfg.id) ?? null
+      if (!ip) {
+        ip = `192.168.${ap.subnet}.${ap.nextHostOctet++}`
+        ap.leases.set(st.cfg.id, ip)
+      }
+    }
+    if (st.apId === ap.cfg.id && st.ip === ip && st.status === 'connected') return true
+    st.apId = ap.cfg.id
+    st.ssid = null
+    st.ip = ip
+    st.rssiDbm = null
+    st.status = 'connected'
+    this.#logWifi(st.cfg.id, ap.cfg.id, `cable connected to ${ap.cfg.ssid} router (${ip})`, true)
+    return true
   }
 
   /** Cuts (or restores) a station's radio link while running: the Disconnect switch (5.7). */
@@ -405,6 +458,8 @@ export class NetworkModel implements SimDevice {
     if (cut) {
       if (st.apId) this.#disassociate(st, 'connection_lost')
       else if (st.connectAtNs !== null) st.status = 'connection_lost'
+    } else if (st.cfg.wired) {
+      // Plugged back in: advanceTo re-attaches it.
     } else if (st.autoReconnect && !st.apId) {
       st.status = 'connecting'
       st.connectAtNs = this.#nowNs + 300_000_000n
@@ -533,6 +588,7 @@ export class NetworkModel implements SimDevice {
     const ap = st.apId ? this.#aps.get(st.apId) : null
     return {
       id,
+      wired: st.cfg.wired === true,
       status: st.status,
       ssid: st.status === 'connected' ? st.ssid : null,
       apId: st.apId,
@@ -804,11 +860,12 @@ export class NetworkModel implements SimDevice {
         st.connectAtNs = null
         this.#completeAssociation(st)
       }
+      if (st.wiredWant && !st.apId) this.#tryAttachWired(st)
     }
     if (nowNs >= this.#nextRssiUpdateNs) {
       this.#nextRssiUpdateNs = nowNs + RSSI_UPDATE_NS
       for (const st of this.#sortedStations()) {
-        if (st.status !== 'connected' || !st.apId) continue
+        if (st.status !== 'connected' || !st.apId || st.cfg.wired) continue
         const rssi = this.rssiAt(st.cfg.position, st.apId)
         st.rssiDbm = rssi
         if (rssi === null || rssi < DISCONNECT_RSSI_DBM) this.#disassociate(st, 'connection_lost')
@@ -842,6 +899,7 @@ export class NetworkModel implements SimDevice {
       st.connectAtNs = null
       st.autoReconnect = false
       st.linkCut = false
+      st.wiredWant = null
       st.packetsIn = st.packetsOut = st.bytesIn = st.bytesOut = 0
     }
     for (const ap of this.#aps.values()) {
@@ -971,6 +1029,10 @@ export class NetworkModel implements SimDevice {
       const st = this.#stations.get(node)
       if (st) {
         if (st.status !== 'connected' || !st.apId) return null
+        if (st.cfg.wired) {
+          delay += DEFAULT_WIRED_LATENCY_NS
+          continue
+        }
         const ap = this.#aps.get(st.apId)!
         const bw = ap.cfg.bandwidthBps ?? DEFAULT_WIFI_BANDWIDTH_BPS
         delay +=
@@ -989,7 +1051,7 @@ export class NetworkModel implements SimDevice {
   #lost(fromNode: string, toNode: string): boolean {
     for (const node of [fromNode, toNode]) {
       const st = this.#stations.get(node)
-      if (!st || !st.apId) continue
+      if (!st || !st.apId || st.cfg.wired) continue
       const ap = this.#aps.get(st.apId)!
       const p = radioLossProbability(st.rssiDbm ?? -100, ap.cfg.extraLoss ?? 0)
       if (p > 0 && this.#rng.next() < p) return true
