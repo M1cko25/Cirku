@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-21 — Claude (Opus 5.5) — Mounting checked and ticked (9.10, 9.11, 9.17)
+- **Steps:** Andrei passed `fc4b397` (typecheck, lint, prettier, 1115 tests, cargo check, Blender build of the 5 shields and 2 buttons, Windows debug build). Ticked 9.10, 9.11 and 9.17 in [[Implementation Phases]]. 9.10 covers Uno/Mega hosts only; Pi HAT and ESP32 base-board hosts come with 9.13/9.14 (header data exists). 9.15 has the 5 shield models; the 9.12–9.14 boards still need theirs.
+- **Screenshot:** `06 Design/assets/shield-mounted.png` (LCD keypad shield seated on an Uno, opened from a project file in the debug build; inspector not shown).
+- **Left:** nobody has dragged a shield in the running app yet (ghost snap, red tip, Alt-drag unmount, stack list); RST on the LCD keypad shield is drawn but does not reset the host; no relay click sound; motor shield has no moving part; branch also carries the unmerged `phase-9/logic-ics` (PR 91), so merge PR 91 first.
 ## 2026-12-21 — Claude (Sonnet 5.5), Orca worker "Joshua" — Mounting UI (9.17 section B) and shield visuals
 - **Steps:** [[Phase 9 UI v1]] section B (9.17) as written, plus three stage-1 gaps, branch `phase-9/mounting` (from 1263460). Boxes in [[Implementation Phases]] are **not ticked**. Section C (camera) not built.
 - **Changed:**
