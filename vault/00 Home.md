@@ -10,7 +10,7 @@ Root entry point for agents: `../AGENTS.md`.
 ## Start here
 - [[Project State]] — current phase, done, next, blockers (read first, update last)
 - [[Agent Guide]] — how agents work here and hand off
-- [[Implementation Phases]] — the phased step list (Phase 10, use my own Supabase, ADR-048; Phase 11, parts marketplace website, ADR-049; both added 2026-12-17)
+- [[Implementation Phases]] — the phased step list (Phase 10, documentation, ADR-101; Phase 11, parts marketplace website, ADR-049)
 - [[Linux Board Simulation]] — how Cirku runs Pi 4 / Pi 5 (Python-on-Pi now, full Linux VM later; proposed)
 
 ## 01 Plan

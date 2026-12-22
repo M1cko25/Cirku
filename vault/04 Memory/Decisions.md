@@ -350,6 +350,7 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Consequences:** sketches using ESP-IDF APIs, FreeRTOS tasks, the second core, `attachInterrupt`, LEDC PWM per cycle, Bluetooth or TLS do not compile or run; `analogWrite`/`tone` are modelled as on/off. Tests: `packages/emulators/src/esp32/esp32Hal.test.ts`, `apps/desktop/src/sim/simSessionCore.network.test.ts`.
 
 ## ADR-048 — No hosted public cloud; users bring their own Supabase (Phase 10)
+> "Use my own Supabase" is dropped by [[#ADR-101 — Phase 10 is the documentation; "Use my own Supabase" is dropped|ADR-101]] (2026-12-22). Main protection and the public repo stay.
 - **Date:** 2026-12-17 · **Status:** accepted · **Decided by:** Mico ("I dont want to offer free cloud, I think we can stick to adding the 'use my own Supabase' option. Make it in Phase 10 or the last phase. I will still make the repo public, but no one can push to the main branch")
 - **Context:** Phase 4 built accounts, sync, sharing and part upload on a Supabase project. Running a free hosted cloud for everyone would cost Mico storage and bandwidth and bring abuse and support load.
 - **Decision:** Cirku has **no hosted public cloud**. The app works fully offline with no account (as today). Cloud features work against a Supabase project the user owns, set up from the app in Phase 10 ("Use my own Supabase"). Mico's Supabase project is for development and testing only. The repo stays public (ADR-010); `main` is protected so nobody pushes to it directly (changes only through pull requests).
@@ -855,3 +856,10 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **Sound:** one voice per buzzer, at twice the old level (0.12), shared out when many sound.
 - **Limits:** transistors behind a pressed button or a relay are not followed; two transistors in a row are not followed; several `tone()` pins at once work here, while a real ESP32 core plays one.
 - **Raspberry Pi (added 2026-12-22, Mico asked for it):** `RPi.GPIO.PWM` and gpiozero's `PWMOutputDevice` / `PWMLED` send frequency and duty through the same `gpio_pwm` call; `TonalBuzzer` and `gpiozero.tones.Tone` are new. PWM stops when the script ends. Not there: `pigpio`, `rpi_hardware_pwm`, gpiozero `Servo` and `RGBLED`.
+
+## ADR-101 — Phase 10 is the documentation; "Use my own Supabase" is dropped
+- **Date:** 2026-12-22 · **Status:** accepted · **Decided by:** Mico ("because phase 11 is that gives us money for support, the phase 10 which is the addition of use your own supabase will be changed to making of the documentations"); the step list is Claude's (Opus 5.6)
+- **Context:** ADR-048 made users bring their own Supabase because a shared cloud would cost Mico money. The marketplace (Phase 11, ADR-049) is now expected to pay for support, so that reason is gone. Meanwhile the docs are two short pages and a README that still says Phase 0.
+- **Decision:** Phase 10 is the documentation: guides, a parts reference generated from the manifests, tutorials, a part-making guide, AI and contributor docs. "Use my own Supabase" is removed from the plan. It comes before the marketplace because creators need the part-making guide.
+- **Consequences:** ADR-048's setup screens, migrations bundle and per-server share links are not built. The app needs no account and works offline as before.
+- **Open (Mico):** which server the cloud features (sign in, sync, share links, part upload) use until the marketplace earns money. `release.yml` builds them against the project's own Supabase when the repo variables are set. See [[Open Questions]].
