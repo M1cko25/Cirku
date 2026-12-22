@@ -27,4 +27,4 @@ When one is answered, move it to [[Decisions]] and update affected plan pages.
 - Pi Tier 2 guest image: Cirku Debian image + bring-your-own (recommended) or ship Raspberry Pi OS (licence check needed). See [[Linux Board Simulation]].
 
 ## Cloud until the marketplace earns money (2026-12-22, ADR-101)
-Phase 10 no longer adds "Use my own Supabase". Until Phase 11 brings income, do cloud save, share links and part upload stay on the project's own Supabase, or are they switched off? Waiting on Mico.
+Phase 10 no longer adds "Use my own Supabase". Until Phase 11 brings income, do cloud save, share links and part upload stay on the project's own Supabase, or are they switched off? They stay on for now; revisit if Supabase costs grow.

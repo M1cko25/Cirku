@@ -303,25 +303,25 @@ Agreed by Mico 2026-12-22; screens in [[Custom Controls v1]] approved the same d
 Built on `feat/custom-controls` (ADR-099). Not run in the Windows app yet.
 
 ## Phase 10 — Documentation
-Changed by Mico 2026-12-22 ("because phase 11 is that gives us money for support, the phase 10 which is the addition of use your own supabase will be changed to making of the documentations"). [[Decisions]] ADR-101. The old Phase 10, "Use my own Supabase", is dropped; its steps are in the git history of this file.
+Changed by Mico 2026-12-22 ("because phase 11 is that gives us money for support, the phase 10 which is the addition of use your own supabase will be changed to making of the documentations"). [[Decisions]] ADR-101. The old Phase 10, "Use my own Supabase", is dropped; its steps are in the git history of this file. Scope, in Mico's words: "dropped completely, phase 10 will be about the manual, how to use cirku, every features guide, limitations, benefits, and etc."
 
 Readers, in this order: people building their first circuit, people who know Arduino and want one answer, part makers (they fill the Phase 11 marketplace), contributors. The docs live in `apps/site/docs/` and are published with the site on GitHub Pages. Every guide is checked against the released app, not written from the plan.
 - [ ] 10.1 **Docs site base:** pages written in Markdown and built into the existing site, with a sidebar, search, code blocks with a copy button, and light/dark. Old links (`docs/getting-started.html`) keep working. UI: describe for Mico's approval first (ADR-015).
-- [ ] 10.2 **Start here:** install on Windows, macOS and Linux (including the warning Windows shows for an unsigned installer), first launch, and a "blink an LED" tutorial from an empty project to a running board.
-- [ ] 10.3 **Using the editor:** placing and wiring parts, breadboard and 2D view, code and compile, Run / Stop, Serial Monitor and plotter, the Problems list, room and 3D model import, saving and sharing, settings and shortcuts.
+- [ ] 10.2 **Start here:** a "Why Cirku" page (what it is for, its benefits, when a real board is still needed); install on Windows, macOS and Linux (including the warning Windows shows for an unsigned installer), first launch, and a "blink an LED" tutorial from an empty project to a running board.
+- [ ] 10.3 **Using the editor:** starts with a list of every feature in the app, each linked to its guide in 10.3–10.8; a feature without a guide keeps this phase open. Placing and wiring parts, breadboard and 2D view, code and compile, Run / Stop, Serial Monitor and plotter, the Problems list, room and 3D model import, saving and sharing, settings and shortcuts.
 - [ ] 10.4 **Boards and network:** one page each for Arduino, ESP32 / ESP8266, Pico and Raspberry Pi with what runs and what does not; shields, HATs and base boards; cameras; Wi-Fi, MQTT, dashboard and packet inspector; Real network; uploading to a real board over USB.
 - [ ] 10.5 **Parts reference:** one page per built-in part (pins, voltages, properties, controls, known limits), generated from the part manifests in `packages/parts` at build time so it cannot go out of date. A test fails when a part has no page.
 - [ ] 10.6 **Template tutorials:** one page per starter template: what it shows, the wiring, the code explained, something to change.
 - [ ] 10.7 **Make your own part:** the Part Builder, controls, onboard potentiometers, behaviour scripts (inputs, outputs, limits), `.cirkupart` files, with the keypad and joystick from `examples/custom-parts/` worked through. This is the guide marketplace creators start from.
 - [ ] 10.8 **AI:** the built-in assistant with your own key, connecting Claude and other apps over MCP, and a command list generated from the `packages/project-api` schemas.
-- [ ] 10.9 **Help pages:** troubleshooting (compiler download, serial port not listed, no Wi-Fi, silent or dark parts), what Cirku does not simulate, FAQ, privacy.
+- [ ] 10.9 **Help pages:** troubleshooting (compiler download, serial port not listed, no Wi-Fi, silent or dark parts), FAQ, privacy, and one **Limitations** page: everything Cirku does not simulate or only approximates, by board, part, network and AI, collected from the "Limits" in [[Decisions]] and the known gaps in [[Project State]].
 - [ ] 10.10 **Contributors:** README brought up to date (it still says Phase 0), `CONTRIBUTING.md` (setup, tests, pull requests, adding a part), and a short architecture page that points into the vault.
 - [ ] 10.11 **Links from the app:** Help → Documentation, and "Learn more" on part pages and error messages. UI: describe for Mico's approval first (ADR-015).
 - [ ] 10.12 **Checks:** CI fails on broken links and on tutorial sketches that do not compile; screenshots retaken from the current release; the "Use my own Supabase" stub and its links removed from the site.
 
 Order: 10.1, 10.2 and 10.10 first (they help the SignPath reapplication and new visitors), then 10.3–10.9, then 10.11 and 10.12. English only for now.
 
-**Exit gate:** someone who has never used Cirku installs it, finishes the blink tutorial and builds one template using only the docs; every built-in part has a page; a new contributor gets the app running from `CONTRIBUTING.md`; CI link and sketch checks pass.
+**Exit gate:** someone who has never used Cirku installs it, finishes the blink tutorial and builds one template using only the docs; every feature on the list has a guide; every built-in part has a page; a new contributor gets the app running from `CONTRIBUTING.md`; CI link and sketch checks pass.
 
 ## Phase 11 — Cirku parts marketplace (website)
 Added by Mico 2026-12-17 ("the app is free and have use my own supabase feature. but we have a website, where the components from other users can upload there, the app can connect to our website and that website is the one that makes money for us. The components can be sell, bought, or share for free by users"; "lets put it in phase 11"). After launch (Phase 7), once there are users. [[Decisions]] ADR-049.
