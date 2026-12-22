@@ -441,11 +441,12 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
     unit: 'Hz',
     min: 1,
   },
-  warmup_s: {
+  threshold_ppm: {
     kind: 'number',
-    label: 'Warm-up time',
-    unit: 's',
+    label: 'DO threshold',
+    unit: 'ppm',
     min: 0,
+    max: 10000,
   },
   range_m: {
     kind: 'number',

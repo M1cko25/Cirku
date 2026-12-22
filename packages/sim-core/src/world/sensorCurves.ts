@@ -9,13 +9,14 @@ import { luxToNormalized } from './environment'
  */
 
 /** Fields a sensor curve can drive, in the units the UI shows. */
-export type SensorField = 'temperatureC' | 'humidityPct' | 'lightLux' | 'soilMoisturePct'
+export type SensorField = 'temperatureC' | 'humidityPct' | 'lightLux' | 'soilMoisturePct' | 'gasPpm'
 
 export const SENSOR_FIELDS: readonly SensorField[] = [
   'temperatureC',
   'humidityPct',
   'lightLux',
   'soilMoisturePct',
+  'gasPpm',
 ]
 
 export type SensorCurve =
@@ -94,7 +95,7 @@ interface CurveState {
 
 function clampField(field: SensorField, v: number): number {
   if (field === 'humidityPct' || field === 'soilMoisturePct') return Math.min(100, Math.max(0, v))
-  if (field === 'lightLux') return Math.max(0, v)
+  if (field === 'lightLux' || field === 'gasPpm') return Math.max(0, v)
   return v
 }
 
@@ -106,6 +107,7 @@ export interface SensorEnvironmentSample {
   readonly lightNormalized: number
   readonly soilMoisture: number
   readonly soilMoisturePct: number
+  readonly gasPpm: number
   readonly zoneId: string
 }
 
@@ -181,7 +183,8 @@ export class SensorCurveRunner {
       } else if (field === 'lightLux') {
         o.lightLux = v as S['lightLux']
         o.lightNormalized = luxToNormalized(v) as S['lightNormalized']
-      } else if (field === 'temperatureC') o.temperatureC = v as S['temperatureC']
+      } else if (field === 'gasPpm') o.gasPpm = v as S['gasPpm']
+      else if (field === 'temperatureC') o.temperatureC = v as S['temperatureC']
       else o.humidityPct = v as S['humidityPct']
     }
     return out ?? sample

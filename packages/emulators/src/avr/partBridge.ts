@@ -1,4 +1,9 @@
-import { createDefaultBehaviourRegistry, parseI2cAddress } from '@cirku/parts/behaviours'
+import {
+  createDefaultBehaviourRegistry,
+  parseI2cAddress,
+  RFID_READER_PART_ID,
+  RfidField,
+} from '@cirku/parts/behaviours'
 import { computeBreadboardContacts } from '@cirku/parts/breadboard'
 import {
   computeForwardVector,
@@ -81,6 +86,8 @@ export interface AvrPartRuntimeBridgeOptions {
     sample: EnvironmentSample,
     timeNs: bigint,
   ) => EnvironmentSample
+  /** RFID cards of the project; shared by the bridges of one session (default: its own). */
+  readonly rfid?: RfidField
   /** Live buttons, pots and bench supplies (default: none, so parts see the manifest defaults). */
   readonly userInputs?: () => BridgeUserInputs
 }
@@ -92,6 +99,8 @@ interface ManagedPart {
   readonly rng: Rng
   readonly i2cAddress: number | null
   readonly isImmediatePulse: boolean
+  /** RFID readers: how far they read, in metres. */
+  readonly rfidRangeM: number | null
   pendingEdges: DigitalEdgeEvent[]
   /** Pin states built from `pinsSolved`; the same object is reused until the solve changes. */
   pins: Record<string, PinElectricalState> | null
@@ -151,6 +160,9 @@ export class AvrPartRuntimeBridge {
   #partPinToBoardPins = new Map<string, string[]>()
   #partPinToAdcChannels = new Map<string, number[]>()
 
+  readonly #rfid: RfidField
+  readonly #ownsRfid: boolean
+
   #envOverride: AvrPartRuntimeBridgeOptions['environmentOverride'] | null = null
 
   #sampleEnv(part: PartInstance, timeNs: bigint): EnvironmentSample {
@@ -168,6 +180,9 @@ export class AvrPartRuntimeBridge {
     this.#envOverride = options.environmentOverride ?? null
     this.#seed = (options.seed ?? 1) >>> 0
     this.#userInputs = options.userInputs ?? null
+    this.#ownsRfid = options.rfid === undefined
+    this.#rfid =
+      options.rfid ?? new RfidField(options.parts, (id) => options.catalog.get(id)?.properties?.uid)
     this.#baseContacts =
       options.contacts ??
       computeBreadboardContacts(
@@ -219,6 +234,10 @@ export class AvrPartRuntimeBridge {
         rng,
         i2cAddress,
         isImmediatePulse: IMMEDIATE_PULSE_PART_IDS.has(part.partId),
+        rfidRangeM:
+          part.partId === RFID_READER_PART_ID
+            ? (typeof mergedProps.range_mm === 'number' ? mergedProps.range_mm : 50) / 1000
+            : null,
         pendingEdges: [],
         pins: null,
         pinsSolved: null,
@@ -269,6 +288,16 @@ export class AvrPartRuntimeBridge {
         rng: entry.rng,
         irSignal: user?.irSignal ?? null,
         pressedKeys: user?.pressedKeypadKeys?.[entry.part.id],
+        touched: user?.touchedParts?.has(entry.part.id) ?? false,
+        rfidCards:
+          entry.rfidRangeM !== null
+            ? this.#rfid.cardsAt(
+                entry.part.id,
+                entry.part.transform.position,
+                entry.rfidRangeM,
+                timeNs,
+              )
+            : undefined,
       })
 
       entry.lastVisual = out.visual
@@ -333,6 +362,7 @@ export class AvrPartRuntimeBridge {
 
   /** Reset all part behaviour state to virtual t = 0 and re-apply initial sensor states. */
   reset(): void {
+    if (this.#ownsRfid) this.#rfid.reset()
     for (const entry of this.#managed) {
       entry.pendingEdges = []
       entry.pins = null
@@ -464,6 +494,7 @@ export class AvrPartRuntimeBridge {
             }
           }
         } else {
+          entry.instance.spi?.pinEdge?.(edge)
           entry.pendingEdges.push(edge)
         }
       }
@@ -474,6 +505,8 @@ export class AvrPartRuntimeBridge {
       }
     })
     this.#unsubscribers.push(offPin)
+
+    this.#attachSpiParts()
 
     // 2. Register hardware I2C slave addresses for any I2C part wired to this board's I2C pins
     const i2cBoardPins = this.#emulator.i2cBusPins
@@ -509,6 +542,32 @@ export class AvrPartRuntimeBridge {
         const offI2c = this.#emulator.registerI2cDevice(entry.i2cAddress, {})
         this.#unsubscribers.push(offI2c)
       }
+    }
+  }
+
+  /** Parts on the SPI bus: all four wires must reach a pin of this board. */
+  #attachSpiParts(): void {
+    for (const entry of this.#managed) {
+      const spi = entry.instance.spi
+      if (!spi) continue
+      const boardPin = (pinId: string) =>
+        this.#partPinToBoardPins.get(makePinKey(entry.part.id, pinId))?.[0]
+      const csPin = boardPin(spi.pins.cs)
+      const sck = boardPin(spi.pins.sck)
+      const mosi = boardPin(spi.pins.mosi)
+      const miso = boardPin(spi.pins.miso)
+      if (!csPin || !sck || !mosi || !miso) continue
+      const idleNs = spi.idleNs?.bind(spi)
+      this.#unsubscribers.push(
+        this.#emulator.registerSpiSlave({
+          csPin,
+          bus: { sck, mosi, miso },
+          select: () => spi.select(),
+          deselect: () => spi.deselect(),
+          transfer: (byte, timeNs) => spi.transfer(byte, timeNs),
+          ...(idleNs ? { idleNs } : {}),
+        }),
+      )
     }
   }
 

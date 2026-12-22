@@ -126,7 +126,7 @@ from smbus2 import SMBus
 `
 
 export const SPIDEV_PY = String.raw`
-"""spidev for Cirku. No SPI parts are attached in Tier 1: MISO reads 0xFF."""
+"""spidev for Cirku: SPI0 (GPIO11/10/9, CE0 GPIO8, CE1 GPIO7). MISO reads 0xFF when nothing answers."""
 import cirku
 
 
@@ -154,7 +154,8 @@ class SpiDev:
     def xfer(self, data, speed_hz=0, delay_usec=0, bits_per_word=0):
         if self.bus is None:
             raise OSError(9, 'Bad file descriptor')
-        return list(cirku.call('spi', bus=self.bus, cs=self.device, data=[int(b) & 0xff for b in data])['data'])
+        cs = None if self.no_cs else self.device
+        return list(cirku.call('spi', bus=self.bus, cs=cs, data=[int(b) & 0xff for b in data])['data'])
 
     xfer2 = xfer
     xfer3 = xfer

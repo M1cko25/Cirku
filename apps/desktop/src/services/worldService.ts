@@ -50,6 +50,8 @@ export const SENSOR_PART_IDS = new Set([
   'pir_hcsr501',
   'ultrasonic_hcsr04',
   'soil_moisture',
+  'mq135',
+  'ir_obstacle',
 ])
 
 export function isSensorPartId(partId: string): boolean {
@@ -411,8 +413,12 @@ export interface SensorInspectorTelemetry {
     humidityPct: number
     lightLux: number
     soilMoisturePct: number
+    gasPpm: number
   }
 }
+
+/** Live readings a sensor's behaviour reports (`visual.readings`). */
+export type SensorReadings = Readonly<Record<string, unknown>>
 
 export function evaluateSensorInspectorTelemetry(
   part: PartInstance,
@@ -425,6 +431,8 @@ export function evaluateSensorInspectorTelemetry(
     sample: EnvironmentSample,
     timeNs: bigint,
   ) => EnvironmentSample,
+  /** What the part itself reports: supply, output voltage, obstacle in front. */
+  readings?: SensorReadings,
 ): SensorInspectorTelemetry | null {
   if (!isSensorPartId(part.partId)) return null
 
@@ -492,11 +500,40 @@ export function evaluateSensorInspectorTelemetry(
       })
       break
     }
+    case 'mq135': {
+      const powered = readings?.powered === true
+      tiles.push({
+        label: 'Gas level',
+        value: String(Math.round(sample.gasPpm)),
+        unit: 'ppm',
+        accent: readings?.alarm === true ? 'active' : 'normal',
+      })
+      tiles.push(
+        powered
+          ? { label: 'AO', value: Number(readings?.voltageV ?? 0).toFixed(2), unit: 'V' }
+          : { label: 'AO', value: 'No power' },
+      )
+      break
+    }
+    case 'ir_obstacle': {
+      const obstacle = readings?.obstacle === true
+      tiles.push({
+        label: 'In front',
+        value: readings?.powered !== true ? 'No power' : obstacle ? 'Obstacle' : 'Clear',
+        accent: obstacle ? 'active' : 'normal',
+      })
+      const distanceM = Number(readings?.distanceM ?? -1)
+      if (obstacle && distanceM >= 0) {
+        tiles.push({ label: 'Distance', value: (distanceM * 100).toFixed(1), unit: 'cm' })
+      }
+      break
+    }
   }
 
   return {
     tiles,
     environmentHere: {
+      gasPpm: sample.gasPpm,
       zoneId: sample.zoneId,
       zoneName,
       temperatureC: sample.temperatureC,

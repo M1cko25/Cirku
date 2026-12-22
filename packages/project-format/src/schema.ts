@@ -313,6 +313,7 @@ export const sensorFieldSchema = z.enum([
   'humidityPct',
   'lightLux',
   'soilMoisturePct',
+  'gasPpm',
 ])
 
 export const sensorCurveSchema = z.discriminatedUnion('kind', [

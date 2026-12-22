@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- a stub: every method ignores its arguments */
 import type { I2cTransaction } from '@cirku/parts/sdk'
 import type { PinDriverMode, SimEvent } from '@cirku/sim-core'
-import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from './mcu'
+import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener, McuSpiSlave } from './mcu'
 
 /**
  * A board that is not there: no pins, no firmware, no time of its own. A part bridge built on it
@@ -34,6 +34,9 @@ export class NullMcuEmulator implements McuEmulator {
     return () => {}
   }
   registerI2cDevice(_address: number, _handler: McuI2cSlaveHandler): () => void {
+    return () => {}
+  }
+  registerSpiSlave(_slave: McuSpiSlave): () => void {
     return () => {}
   }
   drainI2cTransactions(): I2cTransaction[] {

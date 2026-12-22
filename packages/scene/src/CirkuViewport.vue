@@ -27,6 +27,7 @@ import type {
   ViewportMountTarget,
   ViewportPlacingSpec,
   ViewportProjectedBadge,
+  ViewportSensorBeam,
   ViewportToolMode,
   ViewportWireItem,
 } from './camera'
@@ -74,6 +75,8 @@ const props = withDefaults(
     mountLinks?: readonly ViewportMountLink[]
     /** Camera parts: view cone while selected, offscreen renders (9.2, 9.5). */
     cameras?: readonly ViewportCameraItem[]
+    /** Beam of the selected obstacle sensor. */
+    sensorBeam?: ViewportSensorBeam | null
     locked?: boolean
     /** Graphics quality (step 3.10). Rendering only; never affects the simulation. */
     graphics?: GraphicsProfile
@@ -105,6 +108,7 @@ const props = withDefaults(
     mountTargets: () => [],
     mountLinks: () => [],
     cameras: () => [],
+    sensorBeam: null,
     locked: false,
   },
 )
@@ -130,6 +134,7 @@ const emit = defineEmits<{
   dipToggle: [partInstanceId: string, index: number]
   keypadPress: [partInstanceId: string, key: string, pressed: boolean]
   touchInteract: [partInstanceId: string, pressed: boolean]
+  rfidCardDrag: [partInstanceId: string, position: Vec3]
   irKeyPress: [partInstanceId: string, key: string, pressed: boolean]
   benchSupplyKnob: [
     partInstanceId: string,
@@ -236,6 +241,7 @@ defineExpose({
         :mount-targets="mountTargets"
         :mount-links="mountLinks"
         :cameras="cameras"
+        :sensor-beam="sensorBeam"
         :locked="locked"
         :graphics="graphics"
         @camera-change="emit('cameraChange', $event)"
@@ -258,6 +264,7 @@ defineExpose({
         @dip-toggle="(id, idx) => emit('dipToggle', id, idx)"
         @keypad-press="(id, key, pressed) => emit('keypadPress', id, key, pressed)"
         @touch-interact="(id, pressed) => emit('touchInteract', id, pressed)"
+        @rfid-card-drag="(id, position) => emit('rfidCardDrag', id, position)"
         @ir-key-press="(id, key, pressed) => emit('irKeyPress', id, key, pressed)"
         @bench-supply-knob="
           (id, control, steps, fine) => emit('benchSupplyKnob', id, control, steps, fine)

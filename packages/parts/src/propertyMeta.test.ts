@@ -126,7 +126,7 @@ describe('propertyMeta', () => {
       label: 'Forward voltage',
       unit: 'V',
     })
-    // IR obstacle range_m is a [min, max] array, not a scalar.
+    // A [min, max] array is not a scalar.
     expect(getPropertyMeta('range_m', [0.02, 0.3])).toEqual({
       kind: 'read-only',
       label: 'Detection range',

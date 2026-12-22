@@ -49,6 +49,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Bench Power Supply v1]] — adjustable bench supply part (0–30 V, 0–5 A, CV/CC), approved 2026-12-16, step 3.11
 - [[Accounts and Cloud v1]] — Phase 4 screens: sign in, cloud save/sync, share links, custom part upload; approved 2026-12-16, implemented in steps 4.2–4.9 on `phase-4/cloud` (`06 Design/assets/phase-4-*.png`)
 - [[Phase 9 UI v1]] — Phase 9 screens: gate chip inspector (built, section A), stacking boards and camera preview (not built); approved 2026-12-21; chip models: `06 Design/assets/ics-review-sheet.png`; shield models: `06 Design/assets/shields-review-sheet.png`; base boards, HATs and Ethernet shield: `06 Design/assets/boards-review-sheet.png`; camera models: `06 Design/assets/cameras-review-sheet.png`
+- [[RFID Gas IR UI v1]] — RFID card tapping, gas level slider and obstacle sensor controls; approved 2026-12-22, built for v1.0.1 (ADR-098)
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
 - [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
 - [[Viewport Tools v1]] — Hand/Select tools, box select and multi-select, shorter AI rail label; approved and built 2026-12-18

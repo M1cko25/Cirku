@@ -48,6 +48,9 @@ public:
   void send(int code, const char *contentType, const char *content) {
     send(code, contentType, String(content));
   }
+  void send(int code, const __FlashStringHelper *contentType, const String &content) {
+    send(code, reinterpret_cast<const char *>(contentType), content);
+  }
   void send_P(int code, const char *contentType, const char *content) {
     send(code, contentType, String(content));
   }

@@ -9,6 +9,7 @@ const room = {
   lightNormalized: 0.3,
   soilMoisture: 0.4,
   soilMoisturePct: 40,
+  gasPpm: 400,
   zoneId: 'global',
 }
 

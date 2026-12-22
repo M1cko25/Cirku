@@ -2,7 +2,9 @@ import { PartBehaviourRegistry, type PartBehaviourModule } from '../sdk'
 import { buzzerBehaviour } from './buzzer'
 import { dcMotorBehaviour } from './dcMotor'
 import { dhtBehaviour } from './dht'
+import { mq135Behaviour } from './gas'
 import { HAT_BEHAVIOURS } from './hats'
+import { irObstacleBehaviour } from './irObstacle'
 import { irReceiverBehaviour } from './irReceiver'
 import { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
 import { l298nBehaviour } from './l298n'
@@ -11,6 +13,7 @@ import { neoPixelBehaviour } from './neopixel'
 import { oledSsd1306Behaviour } from './oled'
 import { pirBehaviour } from './pir'
 import { relayBehaviour } from './relay'
+import { rfidReaderBehaviour } from './rfid'
 import { rgbLedBehaviour } from './rgbLed'
 import { seg7OneDigitBehaviour } from './seg7'
 import { servoBehaviour } from './servo'
@@ -40,6 +43,21 @@ export { dcMotorBehaviour, voltageAcross } from './dcMotor'
 export { isSupplied, pinDrive, type PinDrive } from './electrical'
 export { Hd44780, lcdGlyphRows, lcdRowsText } from './hd44780'
 export { buildNecIrPulses, irReceiverBehaviour } from './irReceiver'
+export { mq135Behaviour, mq135ResistanceOhm, mq135Voltage } from './gas'
+export { irObstacleBeam, irObstacleBehaviour, irObstacleRange } from './irObstacle'
+export {
+  formatRfidUid,
+  parseRfidUid,
+  RFID_CARD_PART_IDS,
+  RFID_READER_PART_ID,
+} from '../rfidUid'
+export {
+  Mfrc522,
+  MifareClassicCard,
+  rfidCrc16,
+  RfidField,
+  rfidReaderBehaviour,
+} from './rfid'
 export { l298nBehaviour } from './l298n'
 export { lcd1602Behaviour, lcd1602I2cBehaviour } from './lcd1602'
 export { rgbLedBehaviour } from './rgbLed'
@@ -94,6 +112,9 @@ export const BUILTIN_SENSOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   pirBehaviour,
   ultrasonicBehaviour,
   soilBehaviour,
+  mq135Behaviour,
+  irObstacleBehaviour,
+  rfidReaderBehaviour,
 ]
 
 export const BUILTIN_ACTUATOR_BEHAVIOURS: readonly PartBehaviourModule[] = [

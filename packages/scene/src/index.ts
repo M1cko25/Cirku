@@ -30,6 +30,7 @@ export {
   type ViewportMountHit,
   type ViewportMountLink,
   type ViewportCameraItem,
+  type ViewportSensorBeam,
   type ViewportCameraRequest3D,
   type ViewportMountTarget,
   type ViewportRelayVisualState,
