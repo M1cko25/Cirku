@@ -1196,7 +1196,7 @@ export class SimSessionCore {
   /**
    * A closed key, button or wire that joins two pins of the same board passes a level on at once, not
    * at the next solve: sketches scan a keypad matrix by pulling one row low and reading the columns
-   * microseconds later (ADR-099). Nets that anything else drives are left to the solver.
+   * microseconds later. Nets that anything else drives are left to the solver.
    */
   #followLinkedPins(board: BoardRuntime, pinId: string, mode: PinDriverMode): void {
     const linked = this.#linkedPins.get(makePinKey(board.id, pinId))

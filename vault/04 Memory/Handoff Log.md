@@ -2,7 +2,7 @@
 tags: [memory, log]
 ---
 ## 2026-12-22 — Claude (Opus 5.6) — Custom controls and onboard potentiometers built (v1.1.0)
-- **Branch:** `feat/custom-controls`, [[ADR-099]], screens and rules in [[Custom Controls v1]] (section G = onboard potentiometers, added by Mico the same day). It contains `feat/rfid-gas-ir-sensors` (PR 100). The live-script and keypad fix for v1.0.1 is separate: `fix/live-scripts-and-keypad` (PR 101).
+- **Branch:** `feat/custom-controls`, [[ADR-099]], screens and rules in [[Custom Controls v1]] (section G = onboard potentiometers, added by Mico the same day). Up to date with main, including PRs 100 and 101 (v1.0.1).
 - **Built:** `controls` in the part manifest, `inputs.controls` in scripts, *Connect two pins* and *Set a pin's voltage* without a script; Controls section and Potentiometer item in the Part Builder; controls and screws in the inspector and on the 3D model; copies keep the controls of the original; `controls`, `set_control` and `screw` for outside AIs; LM2596 output and LCD contrast now simulate.
 - **Tests:** `simSessionCore.controls.test.ts` (12-key keypad and joystick on an Uno), `simSessionCore.trimmers.test.ts`, `trimmers.test.ts`, `partControls.test.ts`, `partControlsView.test.ts`, `exampleParts.test.ts` (checks `examples/custom-parts/` against the building guide).
 - **Seen running** in Chromium (`npx vite --port 1420` in `apps/desktop`): PIR screws, the builder's Controls section, an own part on an Uno (press, potentiometer to `analogRead`, tap), a copied push button. Not run in the Windows app.
@@ -12,6 +12,11 @@ tags: [memory, log]
 ## 2026-12-22 — Claude (Opus 5.6) — Custom controls plan (v1.1.0)
 - **Written:** [[Custom Controls v1]] (screens A–F, steps CC.1–CC.7) and a v1.1.0 section in [[Implementation Phases]], branch `plan/custom-controls`. No code.
 - **Left:** Mico's OK on the screens, then CC.1. CC.5 waits for the v1.0.1 RFID work, which adds Tap / Hold controls to the same inspector code.
+## 2026-12-22 — Claude (Opus 5.6) — custom part scripts never ran, keypad missed fast scans
+- **Bugs (both in v1.0.0):** (1) the behaviour script of a custom part stopped with "the script is not running" on every Run: the session steps all parts once at t = 0, before `bootGuests()` started the script worker. (2) A matrix keypad did not answer sketches that read the columns right after pulling a row low (what the `Keypad` library does): board pins joined by a key only followed each other at the next solve, up to 4 ms later.
+- **Changed:** branch `fix/live-scripts-and-keypad`: `scriptHost.ts` returns no output until its worker has started; `simSessionCore.ts` passes a level on at once between pins of one board on a net that only the board drives (`#followLinkedPins`).
+- **Checked:** `simSessionCore.inputs.test.ts` fails on main and passes here (real Uno sketch, `fixtures/custom-controls-uno`, also used by the v1.1.0 custom controls work). All `apps/desktop/src/sim` tests pass except the 5 Pi camera ones that need the numpy/OpenCV download. Not run in the Windows app.
+- **Left:** merge into v1.0.1 (Mico decides).
 ## 2026-12-22 — Claude (Opus 5.6) — RFID, MQ-135 and IR obstacle sensors work
 - **Branch:** `feat/rfid-gas-ir-sensors`, [[ADR-098]], UI in [[RFID Gas IR UI v1]] (approved). For v1.0.1 with the import fix.
 - **Built:** RC522 on Uno, Mega, ESP32, NodeMCU, Pico and Pi; cards tapped by dragging or from the inspector; MQ-135 with a gas slider and curves; IR obstacle with a 3D beam; `MFRC522` library bundled; circuit skill section 3g.
