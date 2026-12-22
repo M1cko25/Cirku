@@ -1,22 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { Worker } from 'node:worker_threads'
 import { createScriptBehaviour, SCRIPT_STEP_NS } from '@cirku/parts/custom'
 import type { PartBehaviourInputs, PartInitContext, PartManifest } from '@cirku/parts'
-import { ScriptHost, type ScriptWorkerLauncher } from './scriptHost'
-
-/** Node stand-in for the sim worker's blob launcher: same source, same lockdown, worker thread. */
-const nodeLauncher: ScriptWorkerLauncher = ({ source, sab, onError }) => {
-  // One line, so line numbers in the source stay the same as in a real worker.
-  const shim =
-    `const { parentPort } = require('node:worker_threads'); ` +
-    `globalThis.self = globalThis; globalThis.postMessage = (m) => parentPort.postMessage(m); ` +
-    `parentPort.once('message', (d) => globalThis.onmessage && globalThis.onmessage({ data: d })); `
-  const worker = new Worker(shim + source, { eval: true })
-  worker.on('error', (e) => onError(e.message))
-  worker.unref()
-  worker.postMessage({ sab })
-  return { terminate: () => void worker.terminate() }
-}
+import { nodeLauncher } from './fixtures/nodeLauncher'
+import { ScriptHost } from './scriptHost'
 
 const MANIFEST = {
   id: 'custom_t',

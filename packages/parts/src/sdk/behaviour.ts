@@ -1,4 +1,5 @@
 import type { PartManifest } from '../types'
+import type { PartControlValues } from './controls'
 import type { PartFidelity } from './schema'
 
 export type SimVec3 = readonly [number, number, number]
@@ -163,6 +164,8 @@ export interface PartBehaviourInputs {
   } | null
   /** Keys held down on this part (keypad-like parts such as the LCD keypad shield). */
   readonly pressedKeys?: readonly string[]
+  /** What this part's own controls are set to, by control id (Custom Controls v1). */
+  readonly controls?: PartControlValues
 }
 
 /** Digital drive asserted by a part onto one of its pins. */

@@ -21,7 +21,16 @@ import { ScriptHost, type ScriptWorkerLauncher } from './scriptHost'
 import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
 import { mountedDescendants } from '@cirku/parts/mounting'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
-import type { PartVisualState } from '@cirku/parts/sdk'
+import {
+  controlPinPairs,
+  controlStartValue,
+  initialControlValues,
+  MIN_CONTROL_PRESS_NS,
+  normaliseControlValue,
+  type PartControl,
+  type PartControlValue,
+  type PartVisualState,
+} from '@cirku/parts/sdk'
 import { cameraPictureSource, getCameraSensor } from '@cirku/parts/camera'
 import type { PartManifest } from '@cirku/parts/types'
 import {
@@ -41,6 +50,7 @@ import {
   type BenchSupplyEvaluation,
   type BenchSupplySettings,
   type NetSolverResult,
+  type PinContact,
   type PinDriveInput,
   type PinDriverMode,
   type WorldSimulation,
@@ -71,6 +81,9 @@ export const SOLVE_EVERY_SLICES = 4
 
 /** Board TX/RX LEDs stay lit this long after a byte (simulated time). */
 const UART_LED_PULSE_NS = 60_000_000n
+
+/** Ways a board pin itself sets the level of its net. */
+const GPIO_DRIVES: ReadonlySet<string> = new Set(['output_high', 'output_low', 'input_pullup'])
 
 /** At most this many pin badges per snapshot (the store shows the last 4). */
 const MAX_BADGES_PER_SNAPSHOT = 8
@@ -208,6 +221,8 @@ export class SimSessionCore {
   readonly #pinStates = new Map<string, PinStateRecord>()
   readonly #partPinIdCache = new Map<string, readonly string[]>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
+  /** Pins of one board joined by a net only that board drives (a closed keypad key), by pin key. */
+  readonly #linkedPins = new Map<string, readonly string[]>()
   readonly #lastAdcSent = new Map<string, number>()
   readonly #txPulseUntilNs = new Map<string, bigint>()
   readonly #rxPulseUntilNs = new Map<string, bigint>()
@@ -223,6 +238,16 @@ export class SimSessionCore {
   #dipStates: Record<string, boolean[]>
   #pressedKeypadKeys: Record<string, string[]>
   #touchedParts: Set<string>
+  /** What the controls of user-built parts are set to, and the pins they connect (ADR-098). */
+  #controls: Record<string, Record<string, PartControlValue>> = {}
+  #controlContacts: PinContact[] = []
+  /** Simulated time each held button / tapped object went on, by `part|control`. */
+  readonly #controlDownNs = new Map<string, bigint>()
+  /** Releases waiting for their simulated time (quick clicks, the 1 s of a Tap). */
+  readonly #controlReleases = new Map<
+    string,
+    { partId: string; control: PartControl; atNs: bigint }
+  >()
   #irSignal: { seq: number; address: number; command: number } | null = null
   #irSeq = 0
   #solved: NetSolverResult
@@ -261,6 +286,15 @@ export class SimSessionCore {
       Object.entries(config.pressedKeypadKeys ?? {}).map(([id, arr]) => [id, [...arr]]),
     )
     this.#touchedParts = new Set(config.touchedParts ?? [])
+    for (const part of config.parts) {
+      const controls = this.#catalog.get(part.partId)?.controls
+      if (!controls?.length) continue
+      this.#controls[part.id] = {
+        ...initialControlValues(controls, part.properties),
+        ...config.controlValues?.[part.id],
+      }
+    }
+    this.#controlContacts = this.#buildControlContacts()
 
     // The event log is not needed and would grow without bound in a long run.
     this.scheduler = new SimScheduler({
@@ -330,6 +364,8 @@ export class SimSessionCore {
         ledPin: ledPinOf(board.mcu, board.partId),
         ledActiveLow: board.mcu === 'esp8266-hal',
       })
+      const runtime = this.#boards.at(-1)!
+      emulator.addPinCycleListener((ev) => this.#followLinkedPins(runtime, ev.pinId, ev.mode))
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
       const bridge = new AvrPartRuntimeBridge({
@@ -384,6 +420,8 @@ export class SimSessionCore {
     dipStates: this.#dipStates,
     pressedKeypadKeys: this.#pressedKeypadKeys,
     touchedParts: this.#touchedParts,
+    controls: this.#controls,
+    controlContacts: this.#controlContacts,
     irSignal: this.#irSignal,
   })
 
@@ -521,6 +559,7 @@ export class SimSessionCore {
   /** Advance `count` 1 ms slices, solving the circuit on the fixed grid. */
   stepSlices(count: number): void {
     for (let i = 0; i < count; i++) {
+      if (this.#controlReleases.size > 0) this.#releaseDueControls()
       this.scheduler.stepSliceSync(DEFAULT_SLICE_NS)
       this.#sliceCount++
       if (this.#sliceCount % SOLVE_EVERY_SLICES === 0) this.recompute()
@@ -614,6 +653,95 @@ export class SimSessionCore {
     if (active) this.#touchedParts.add(partInstanceId)
     else this.#touchedParts.delete(partInstanceId)
     this.recompute()
+  }
+
+  /**
+   * Work a control of a user-built part (Custom Controls v1). A button or a tapped object stays on
+   * for at least `MIN_CONTROL_PRESS_NS` of simulated time, so a click that is shorter than a script
+   * step or a sketch's poll still counts. `holdMs` lets go by itself after that much simulated time.
+   * Returns `false` when the part has no such control or the value does not fit it.
+   */
+  setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): boolean {
+    const control = this.#controlOf(partInstanceId, controlId)
+    const next = control ? normaliseControlValue(control, value) : undefined
+    if (!control || next === undefined) return false
+    if (control.kind !== 'button' && control.kind !== 'tap') {
+      this.#applyControl(partInstanceId, controlId, next)
+      return true
+    }
+    const key = `${partInstanceId}|${controlId}`
+    if (next === controlStartValue(control)) {
+      const down = this.#controlDownNs.get(key)
+      if (down === undefined) return true
+      const atNs = down + MIN_CONTROL_PRESS_NS
+      if (atNs > this.nowNs) {
+        this.#controlReleases.set(key, { partId: partInstanceId, control, atNs })
+        return true
+      }
+      this.#releaseControl(key, partInstanceId, control)
+      return true
+    }
+    this.#controlDownNs.set(key, this.nowNs)
+    this.#controlReleases.delete(key)
+    if (holdMs !== undefined) {
+      const holdNs = BigInt(Math.max(0, Math.round(holdMs))) * 1_000_000n
+      this.#controlReleases.set(key, {
+        partId: partInstanceId,
+        control,
+        atNs: this.nowNs + (holdNs > MIN_CONTROL_PRESS_NS ? holdNs : MIN_CONTROL_PRESS_NS),
+      })
+    }
+    this.#applyControl(partInstanceId, controlId, next)
+    return true
+  }
+
+  #controlOf(partInstanceId: string, controlId: string): PartControl | undefined {
+    const part = this.#config.parts.find((p) => p.id === partInstanceId)
+    const controls = part ? this.#catalog.get(part.partId)?.controls : undefined
+    return controls?.find((c) => c.id === controlId)
+  }
+
+  #applyControl(partInstanceId: string, controlId: string, value: PartControlValue): void {
+    this.#controls = {
+      ...this.#controls,
+      [partInstanceId]: { ...this.#controls[partInstanceId], [controlId]: value },
+    }
+    this.#controlContacts = this.#buildControlContacts()
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.recompute()
+  }
+
+  #releaseControl(key: string, partInstanceId: string, control: PartControl): void {
+    this.#controlDownNs.delete(key)
+    this.#controlReleases.delete(key)
+    this.#applyControl(partInstanceId, control.id, controlStartValue(control))
+  }
+
+  #releaseDueControls(): void {
+    for (const [key, r] of [...this.#controlReleases]) {
+      if (r.atNs <= this.nowNs) this.#releaseControl(key, r.partId, r.control)
+    }
+  }
+
+  #buildControlContacts(): PinContact[] {
+    const out: PinContact[] = []
+    for (const part of this.#config.parts) {
+      const controls = this.#catalog.get(part.partId)?.controls
+      if (!controls) continue
+      for (const [a, b] of controlPinPairs(controls, this.#controls[part.id] ?? {})) {
+        out.push({
+          from: { partInstanceId: part.id, pinId: a },
+          to: { partInstanceId: part.id, pinId: b },
+        })
+      }
+    }
+    return out
   }
 
   triggerIrKey(address: number, command: number): void {
@@ -991,7 +1119,7 @@ export class SimSessionCore {
     }
     // What the parts do to the circuit: a relay or a transistor closing a path, an L298N driving
     // its outputs. Without them the LEDs behind a switch never light.
-    const contacts = [...this.#config.contacts]
+    const contacts = [...this.#config.contacts, ...this.#controlContacts]
     for (const bridge of this.#bridges) {
       contacts.push(...bridge.getDynamicContacts())
       pinDrivers.push(...bridge.getPartPinDrives())
@@ -1012,7 +1140,52 @@ export class SimSessionCore {
     })
   }
 
+  /**
+   * A closed key, button or wire that joins two pins of the same board passes a level on at once, not
+   * at the next solve: sketches scan a keypad matrix by pulling one row low and reading the columns
+   * microseconds later (ADR-098). Nets that anything else drives are left to the solver.
+   */
+  #followLinkedPins(board: BoardRuntime, pinId: string, mode: PinDriverMode): void {
+    const linked = this.#linkedPins.get(makePinKey(board.id, pinId))
+    if (!linked) return
+    const modes = linked.map((id) => (id === pinId ? mode : board.emulator.getPinState(id)))
+    const high = modes.includes('output_low')
+      ? false
+      : modes.includes('output_high') || modes.includes('input_pullup')
+        ? true
+        : null
+    if (high === null) return
+    linked.forEach((id, i) => {
+      if (modes[i] === 'output_high' || modes[i] === 'output_low') return
+      const key = makePinKey(board.id, id)
+      if (this.#lastExternalPinSent.get(key) === high) return
+      for (const alias of this.#partPinIds(board.id, id)) {
+        this.#lastExternalPinSent.set(makePinKey(board.id, alias), high)
+      }
+      board.emulator.setPin(id, high)
+    })
+  }
+
+  /** Find the nets that join two or more pins of one board and that only the board itself drives. */
+  #indexLinkedPins(solved: NetSolverResult): void {
+    this.#linkedPins.clear()
+    for (const net of solved.nets) {
+      if (net.pins.length < 2) continue
+      for (const board of this.#boards) {
+        const own = net.pins.filter((p) => p.partInstanceId === board.id)
+        if (own.length < 2) continue
+        if (net.drivers.some((d) => d.partInstanceId !== board.id || !GPIO_DRIVES.has(d.kind))) {
+          continue
+        }
+        const ids = [...new Set(own.map((p) => board.emulator.resolvePinAlias(p.pinId)))]
+        if (ids.length < 2) continue
+        for (const id of ids) this.#linkedPins.set(makePinKey(board.id, id), ids)
+      }
+    }
+  }
+
   #syncExternalInputsToBoards(solved: NetSolverResult): void {
+    this.#indexLinkedPins(solved)
     for (const board of this.#boards) {
       const manifest = this.#catalog.get(board.partId)
       if (!manifest) continue

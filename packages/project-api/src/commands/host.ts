@@ -74,6 +74,20 @@ export const getPartDatasheet = defineHostCommand({
       })
       .optional(),
     properties: z.record(z.string(), z.unknown()),
+    controls: z
+      .array(
+        z.object({
+          id: z.string(),
+          kind: z.string(),
+          label: z.string(),
+          min: z.number().optional(),
+          max: z.number().optional(),
+          step: z.number().optional(),
+          objects: z.array(z.string()).optional(),
+        }),
+      )
+      .optional()
+      .describe('Controls of a user-built part; work them with trigger_event kind "set_control".'),
     pins: z.array(
       z.object({
         id: z.string(),
@@ -318,7 +332,7 @@ export const screenshotView = defineHostCommand({
 export const triggerEvent = defineHostCommand({
   name: 'trigger_event',
   description:
-    "Poke the running simulation like a user would: press or release a button, turn a potentiometer (ratio 0..1), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
+    "Poke the running simulation like a user would: press or release a button, turn a potentiometer (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
   group: 'world',
   ...actionBase,
   costly: false,
@@ -328,6 +342,23 @@ export const triggerEvent = defineHostCommand({
       kind: z.literal('set_potentiometer'),
       partId: z.string().min(1),
       ratio: z.number().min(0).max(1),
+    }),
+    z.object({
+      kind: z.literal('set_control'),
+      partId: z.string().min(1),
+      control: z.string().min(1).describe('Control id of a user-built part.'),
+      value: z
+        .union([z.boolean(), z.number(), z.string(), z.null()])
+        .describe(
+          'button/switch: true or false. slider/number: a number. text: text. tap: the object name, or null to take it away.',
+        ),
+      holdMs: z
+        .number()
+        .int()
+        .min(1)
+        .max(60_000)
+        .optional()
+        .describe('button and tap only: let go by itself after this much simulated time.'),
     }),
     z.object({
       kind: z.literal('router_power'),

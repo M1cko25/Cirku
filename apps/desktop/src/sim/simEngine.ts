@@ -1,6 +1,7 @@
 import * as Comlink from 'comlink'
 import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
+import type { PartControlValue } from '@cirku/parts/sdk'
 import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
 import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -25,6 +26,12 @@ export interface SimEngine {
   setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void>
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): Promise<void>
   setTouchActive(partInstanceId: string, active: boolean): Promise<void>
+  setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): Promise<boolean>
   setSensorValue(partInstanceId: string, field: SensorField, value: number | null): Promise<void>
   triggerIrKey(address: number, command: number): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
@@ -174,6 +181,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setTouchActive(partInstanceId, active) {
       await waitApplied(await api.setTouchActive(partInstanceId, active))
+    },
+    async setControl(partInstanceId, controlId, value, holdMs) {
+      return applied(await api.setControl(partInstanceId, controlId, value, holdMs))
     },
     async triggerIrKey(address, command) {
       await waitApplied(await api.triggerIrKey(address, command))

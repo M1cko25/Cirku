@@ -5,6 +5,7 @@
  */
 
 import type { PartManifest } from '@cirku/parts'
+import type { PartControl, PartControlValue } from '@cirku/parts/sdk'
 import type { CustomPartDraftData, ScriptTestResult } from './customParts'
 
 export interface CameraSourceSummary {
@@ -35,6 +36,16 @@ export interface PartDatasheet extends PartSummary {
     notes?: string[]
   }
   properties: Record<string, unknown>
+  /** Hands-on controls of a user-built part; work them with `trigger_event` kind `set_control`. */
+  controls?: {
+    id: string
+    kind: string
+    label: string
+    min?: number
+    max?: number
+    step?: number
+    objects?: string[]
+  }[]
   pins: { id: string; label: string; type: string; voltage?: number; direction?: string }[]
 }
 
@@ -105,6 +116,13 @@ export interface CircuitProblem {
 export type WorldEventInput =
   | { kind: 'press_button'; partId: string; pressed: boolean }
   | { kind: 'set_potentiometer'; partId: string; ratio: number }
+  | {
+      kind: 'set_control'
+      partId: string
+      control: string
+      value: PartControlValue
+      holdMs?: number
+    }
   | { kind: 'router_power'; routerId: string; enabled: boolean }
   | { kind: 'cut_wifi_link'; boardId: string; cut: boolean }
   | { kind: 'send_serial'; boardId: string; text: string }
@@ -125,7 +143,11 @@ export interface ProjectHost {
    * Test-run a behaviour script in the sandbox (the Part Builder's Test): never throws. Only the
    * desktop app can; headless hosts answer `ok: false`.
    */
-  testBehaviourScript(script: string, pinIds: readonly string[]): Promise<ScriptTestResult>
+  testBehaviourScript(
+    script: string,
+    pinIds: readonly string[],
+    controls?: readonly PartControl[],
+  ): Promise<ScriptTestResult>
   /** Save a valid draft to My parts, the same way the Part Builder does. */
   saveCustomPartLocal(
     draft: CustomPartDraftData,

@@ -1,5 +1,6 @@
 import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
 import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
+import type { PartControlValue } from '@cirku/parts/sdk'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { transportFromHost, type RealNetHostApi } from './realNetBridge'
 import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
@@ -93,6 +94,13 @@ export interface SimWorkerApi {
   setDipSwitch(partInstanceId: string, index: number, on: boolean): number
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): number
   setTouchActive(partInstanceId: string, active: boolean): number
+  /** Control of a user-built part; -1 when there is no such control or the value does not fit it. */
+  setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): number
   /** Sensor slider while running (8.4); `null` gives the sensor back to its curve or the room. */
   setSensorValue(partInstanceId: string, field: SensorField, value: number | null): number
   triggerIrKey(address: number, command: number): number
@@ -330,6 +338,10 @@ export function createSimWorkerTarget(
     },
     setTouchActive(partInstanceId, active) {
       requireCore().setTouchActive(partInstanceId, active)
+      return emit()
+    },
+    setControl(partInstanceId, controlId, value, holdMs) {
+      if (!requireCore().setControl(partInstanceId, controlId, value, holdMs)) return -1
       return emit()
     },
     triggerIrKey(address, command) {

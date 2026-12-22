@@ -1,4 +1,5 @@
 import type { PartCameraSpec } from './camera'
+import type { PartControl } from './sdk/controls'
 
 export interface PartPin {
   id: string
@@ -94,6 +95,10 @@ export interface PartManifest {
   mount?: PartMountSpec
   /** Set on camera modules (9.1): the sensor and where the lens sits and looks. */
   camera?: PartCameraSpec
+  /** Hands-on controls of a user-built part (Custom Controls v1). */
+  controls?: PartControl[]
+  /** Behaviour identifier; `based_on:<part id>` on a copy of a library part. */
+  behaviour?: string
   pins: PartPin[]
 }
 

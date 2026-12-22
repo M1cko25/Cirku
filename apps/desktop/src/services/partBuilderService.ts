@@ -12,8 +12,17 @@ import {
   type CustomPartPackage,
 } from '@cirku/parts/custom'
 import {
+  PART_CONTROL_LIMITS,
+  partControlInputSchema,
+  partControlSchema,
+  type PartControl,
+  type PartControlKind,
+  type PartControlSpot,
+} from '@cirku/parts/sdk'
+import {
   createBlankPartSpec,
   defaultFeaturePinId,
+  getSpecFeatureSpot,
   listFeaturePinIds,
   parsePartSpec,
   type PartSpec,
@@ -77,6 +86,7 @@ export function newDraftBase(now: string): PartBuilderDraft {
     userGlbName: null,
     userGlbTriangles: 0,
     pins: [],
+    controls: [],
     behaviour: { kind: 'none' },
     properties: {},
     origin: 'user',
@@ -146,6 +156,7 @@ export function draftToCheckInput(draft: PartBuilderDraft, triangleCount: number
     datasheet: draft.datasheet || null,
     properties: draft.properties,
     pins: draft.pins,
+    controls: draft.controls,
     spec: draft.modelSource === 'spec' ? draft.spec : null,
     meta: { modelSource: draft.modelSource, behaviour: draft.behaviour },
     hasModel: draft.modelSource === 'spec' || draft.userGlb !== null,
@@ -183,6 +194,7 @@ export function draftFromPackage(
       voltage: p.voltage,
       position3d: p.position3d ? [p.position3d[0], p.position3d[1], p.position3d[2]] : undefined,
     })),
+    controls: JSON.parse(JSON.stringify(m.controls ?? [])) as PartControl[],
     behaviour: pkg.meta.behaviour,
     properties: { ...(m.properties ?? {}) },
     origin: pkg.meta.origin,
@@ -256,5 +268,131 @@ export function draftFromSpecFile(
       }))
       .filter((p) => p.id)
   }
+  if (Array.isArray(obj.controls)) {
+    const read = controlsFromSpecFile(obj.controls, draft.spec)
+    if (!read.ok) return read
+    draft.controls = read.controls
+  }
   return { ok: true, draft }
 }
+
+/** Controls an AI wrote next to a spec: `spot` is the id of the board item people click. */
+function controlsFromSpecFile(
+  raw: readonly unknown[],
+  spec: PartSpec,
+): { ok: true; controls: PartControl[] } | { ok: false; error: string } {
+  const controls: PartControl[] = []
+  for (const entry of raw) {
+    const parsed = partControlInputSchema.safeParse(entry)
+    if (!parsed.success) {
+      const first = parsed.error.issues[0]
+      return {
+        ok: false,
+        error: `The spec file has a control that can't be read: ${first ? `${first.path.join('.')} ${first.message}` : ''}`,
+      }
+    }
+    const c = parsed.data
+    const on = 'spot' in c ? c.spot : undefined
+    const spot = on === undefined ? undefined : (featureSpot(spec, on) ?? undefined)
+    if (on !== undefined && !spot) {
+      return { ok: false, error: `Control "${c.id}" is on "${on}", which isn't on the board.` }
+    }
+    controls.push(partControlSchema.parse({ ...c, spot }))
+  }
+  return { ok: true, controls }
+}
+
+/** The clickable spot of a board item, or `null` when there is no such item. */
+export function featureSpot(spec: PartSpec, featureId: string): PartControlSpot | null {
+  const at = getSpecFeatureSpot(spec, featureId)
+  if (!at) return null
+  return {
+    featureId,
+    position: [at.position[0], at.position[1], at.position[2]],
+    sizeMm: [at.sizeMm[0], at.sizeMm[1]],
+    rotationDeg: at.rotationDeg,
+  }
+}
+
+/** A new control of a kind, with an id no other control uses. */
+export function newControl(
+  kind: PartControlKind,
+  existing: readonly PartControl[],
+  hasScript: boolean,
+  pins: readonly BuilderPinRow[],
+): PartControl {
+  const id = freeControlId(kind, existing)
+  const label = `${CONTROL_NAME[kind]} ${id.slice(kind.length)}`
+  // Without a script a button or switch joins two pins and a slider sets a voltage.
+  const signal = pins.filter((p) => !['gnd', 'power', 'nc'].includes(p.type))
+  const ground = pins.find((p) => p.type === 'gnd')
+  const a = signal[0]?.id ?? pins[0]?.id ?? ''
+  const b = ground?.id ?? pins.find((p) => p.id !== a)?.id ?? ''
+  const contact =
+    hasScript || !a || !b || a === b
+      ? { kind: 'script' as const }
+      : { kind: 'connect_pins' as const, pins: [a, b] as [string, string] }
+  switch (kind) {
+    case 'button':
+      return { kind, id, label, action: contact }
+    case 'switch':
+      return { kind, id, label, start: false, action: contact }
+    case 'slider': {
+      const pin = (signal.find((p) => p.type === 'analog') ?? signal[0])?.id
+      return {
+        kind,
+        id,
+        label,
+        min: 0,
+        max: 100,
+        step: 1,
+        start: 50,
+        springBack: false,
+        action:
+          hasScript || !pin ? { kind: 'script' } : { kind: 'set_voltage', pin, atMin: 0, atMax: 5 },
+      }
+    }
+    case 'number':
+      return { kind, id, label, min: 0, max: 100, step: 1, start: 0 }
+    case 'text':
+      return { kind, id, label, start: '', maxLength: 40 }
+    case 'tap':
+      return { kind, id, label, objects: [{ name: 'Object 1', value: 1 }] }
+  }
+}
+
+const CONTROL_NAME: Readonly<Record<PartControlKind, string>> = {
+  button: 'Button',
+  switch: 'Switch',
+  slider: 'Slider',
+  number: 'Number',
+  text: 'Text',
+  tap: 'Reader',
+}
+
+function freeControlId(prefix: string, existing: readonly PartControl[]): string {
+  const used = new Set(existing.map((c) => c.id))
+  let n = 1
+  while (used.has(`${prefix}${n}`)) n++
+  return `${prefix}${n}`
+}
+
+/** A copy of a control with its own id; the copy has no spot, two controls can't share one. */
+export function duplicateControl(
+  control: PartControl,
+  existing: readonly PartControl[],
+): PartControl {
+  const prefix = control.id.replace(/\d+$/, '').slice(0, 28) || 'control'
+  const copy = JSON.parse(JSON.stringify(control)) as PartControl
+  copy.id = freeControlId(prefix, existing)
+  if ('spot' in copy) delete copy.spot
+  return copy
+}
+
+/** Script text typed for an object's value: `12` is a number, `0A 1B` and `007` stay text. */
+export function parseObjectValue(text: string): number | string {
+  const n = Number(text)
+  return text.trim() !== '' && Number.isFinite(n) && String(n) === text.trim() ? n : text
+}
+
+export const MAX_CONTROLS = PART_CONTROL_LIMITS.maxControls

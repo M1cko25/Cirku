@@ -3,7 +3,8 @@ import {
   createTemplateBehaviour,
   BEHAVIOUR_TEMPLATE_PROPERTIES,
 } from '../behaviours/templates'
-import type { PartBehaviourRegistry } from '../sdk/behaviour'
+import type { PartBehaviourModule, PartBehaviourRegistry } from '../sdk/behaviour'
+import { withControlVoltages } from './controls'
 import { createScriptBehaviour, type ScriptRunner } from './script'
 import type { CustomPartPackage } from './package'
 
@@ -18,6 +19,7 @@ export {
   type ScriptStepInput,
   type ScriptStepOutput,
 } from './script'
+export { resolveControlSpots } from './controls'
 export {
   buildDraftManifest,
   checkCustomPartDraft,
@@ -61,14 +63,17 @@ export function registerCustomPartBehaviours(
     const id = part.manifest.id
     if (registry.has(id)) continue
     const b = part.meta.behaviour
+    let module: PartBehaviourModule | null = null
     if (b.kind === 'based_on') {
       const base = registry.get(b.partId)
-      if (base) registry.register(createAliasBehaviour(base, b.partId, id))
+      if (base) module = createAliasBehaviour(base, b.partId, id)
     } else if (b.kind === 'template') {
-      registry.register(createTemplateBehaviour(b.template, id))
+      module = createTemplateBehaviour(b.template, id)
     } else if (b.kind === 'script' && scriptRunner && part.behaviourScript) {
-      registry.register(createScriptBehaviour(id, scriptRunner))
+      module = createScriptBehaviour(id, scriptRunner)
     }
+    module = withControlVoltages(module, id, part.manifest.controls)
+    if (module) registry.register(module)
   }
 }
 

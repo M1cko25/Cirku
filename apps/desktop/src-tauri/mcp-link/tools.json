@@ -3381,7 +3381,7 @@
   {
     "name": "trigger_event",
     "title": "trigger event",
-    "description": "Poke the running simulation like a user would: press or release a button, turn a potentiometer (ratio 0..1), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused. (Changes the project.)",
+    "description": "Poke the running simulation like a user would: press or release a button, turn a potentiometer (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "oneOf": [
@@ -3427,6 +3427,45 @@
             "kind",
             "partId",
             "ratio"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "set_control"
+            },
+            "partId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "control": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Control id of a user-built part."
+            },
+            "value": {
+              "description": "button/switch: true or false. slider/number: a number. text: text. tap: the object name, or null to take it away.",
+              "type": [
+                "boolean",
+                "number",
+                "string",
+                "null"
+              ]
+            },
+            "holdMs": {
+              "description": "button and tap only: let go by itself after this much simulated time.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            }
+          },
+          "required": [
+            "kind",
+            "partId",
+            "control",
+            "value"
           ]
         },
         {
@@ -3839,7 +3878,7 @@
   {
     "name": "create_custom_part",
     "title": "create custom part",
-    "description": "Make a custom part (a board, sensor or module the library lacks) from a spec: checks it and keeps it as a draft for this session. Nothing is saved yet. Returns partId, the pins, and any errors to fix; calling again with the same name replaces the draft. To give it a live behaviour you can pass `script` (JavaScript, sandboxed, test-run here; fix any error it reports and call again). For a board, set basedOn to the MCU twin (e.g. \"uno\" for a gizDuino) so sketches compile and run on it.",
+    "description": "Make a custom part (a board, sensor or module the library lacks) from a spec: checks it and keeps it as a draft for this session. Nothing is saved yet. Returns partId, the pins, and any errors to fix; calling again with the same name replaces the draft. To give it a live behaviour you can pass `script` (JavaScript, sandboxed, test-run here; fix any error it reports and call again). To let people press, slide, type or tap something on the part while it runs, pass `controls`; then work them with trigger_event kind \"set_control\". For a board, set basedOn to the MCU twin (e.g. \"uno\" for a gizDuino) so sketches compile and run on it.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3944,6 +3983,404 @@
           "description": "Make the part behave like an existing part. For a board, name its MCU twin: \"uno\" (ATmega328P, Uno-compatible, e.g. gizDuino), \"nano\", \"pro_mini\" or \"mega2560\". It then compiles and runs sketches as that board. Pin ids must match that part (D13, A0, 5V, ...).",
           "type": "string"
         },
+        "controls": {
+          "description": "Hands-on controls people use while the simulation runs: button, switch, slider, number, text, or tap (hold an object from a list against the part, like a card or a finger). A script reads them as inputs.controls.<id>. Without a script, a button or switch can connect two pins (action { kind: \"connect_pins\", pins: [\"OUT\", \"GND\"] }) and a slider can set a pin voltage (action { kind: \"set_voltage\", pin: \"VRX\", atMin: 0, atMax: 5 }).",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "button"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "action": {
+                    "default": {
+                      "kind": "script"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "script"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "connect_pins"
+                          },
+                          "pins": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "pins"
+                        ]
+                      }
+                    ]
+                  },
+                  "spot": {
+                    "description": "Id of the spec feature people click in 3D, e.g. \"btn1\". Leave out: inspector only.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "switch"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "start": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "action": {
+                    "default": {
+                      "kind": "script"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "script"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "connect_pins"
+                          },
+                          "pins": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "pins"
+                        ]
+                      }
+                    ]
+                  },
+                  "spot": {
+                    "description": "Id of the spec feature people click in 3D, e.g. \"btn1\". Leave out: inspector only.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "slider"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "step": {
+                    "default": 1,
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 12
+                  },
+                  "start": {
+                    "type": "number"
+                  },
+                  "springBack": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "action": {
+                    "default": {
+                      "kind": "script"
+                    },
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "script"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "set_voltage"
+                          },
+                          "pin": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "atMin": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 50
+                          },
+                          "atMax": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 50
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "pin",
+                          "atMin",
+                          "atMax"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "min",
+                  "max",
+                  "start"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "number"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "step": {
+                    "default": 1,
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 12
+                  },
+                  "start": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "min",
+                  "max",
+                  "start"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "start": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "maxLength": {
+                    "default": 40,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "tap"
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "objects": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "value"
+                      ]
+                    }
+                  },
+                  "spot": {
+                    "description": "Id of the spec feature people click in 3D, e.g. \"btn1\". Leave out: inspector only.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "label",
+                  "objects"
+                ]
+              }
+            ]
+          }
+        },
         "template": {
           "description": "A small built-in behaviour (digital or analog output) instead of basedOn.",
           "type": "string",
@@ -3953,7 +4390,7 @@
           ]
         },
         "script": {
-          "description": "JavaScript behaviour instead of basedOn/template: `module.exports = { create(ctx) { return { step(inputs) { return { pinDrives: { OUT: { mode: \"output_high\" } }, analogVoltages: { AO: 1.2 } } }, reset() {} } } }`. inputs = { timeMs, dtMs, pins: { ID: { digital, voltage, level } }, environment }. It runs in a sandbox (no network, no storage, no real time; Math.random is seeded), about every 5 ms of simulated time, and is test-run before the part can be saved. Pin ids must be pins of the part.",
+          "description": "JavaScript behaviour instead of basedOn/template: `module.exports = { create(ctx) { return { step(inputs) { return { pinDrives: { OUT: { mode: \"output_high\" } }, analogVoltages: { AO: 1.2 } } }, reset() {} } } }`. inputs = { timeMs, dtMs, pins: { ID: { digital, voltage, level } }, environment, controls: { ID: value } }. It runs in a sandbox (no network, no storage, no real time; Math.random is seeded), about every 5 ms of simulated time, and is test-run before the part can be saved. Pin ids must be pins of the part.",
           "type": "string",
           "maxLength": 65536
         }

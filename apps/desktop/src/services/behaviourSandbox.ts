@@ -1,3 +1,5 @@
+import { controlScriptValues, type PartControl, type PartControlValue } from '@cirku/parts/sdk'
+
 /**
  * Sandbox for custom part behaviour scripts (step 3.9, 3D Asset Plan 7.3/7.6, ADR-026; live in the
  * simulation since step 7.9, ADR-071).
@@ -13,7 +15,7 @@
  *   module.exports = {
  *     create(ctx) {            // ctx = { partId, pins: string[], properties }
  *       return {
- *         step(inputs) {       // inputs = { timeMs, dtMs, pins: { [id]: { digital, voltage } } }
+ *         step(inputs) {       // inputs = { timeMs, dtMs, pins: { [id]: { digital, voltage } }, controls }
  *           return { pinDrives: { OUT: { mode: 'output_high' } }, analogVoltages: { AO: 1.2 } }
  *         },
  *         reset() {},
@@ -29,6 +31,8 @@ export const BEHAVIOUR_SCRIPT_MAX_CHARS = 64 * 1024
 /** What a passing script did in the test: pins it read, and the last mode/voltage on pins it drove. */
 export interface SandboxSummary {
   readonly reads: readonly string[]
+  /** Controls of the part the script read (Custom Controls v1). */
+  readonly controls?: readonly string[]
   readonly drives: readonly { readonly pin: string; readonly value: string }[]
 }
 
@@ -41,6 +45,7 @@ export function describeSandboxPass(summary: SandboxSummary | undefined): string
   const parts = [
     drives.length ? `drives ${drives.join(', ')}` : '',
     reads.length ? `reads ${reads.join(', ')}` : '',
+    summary?.controls?.length ? `uses controls ${summary.controls.join(', ')}` : '',
   ].filter(Boolean)
   return parts.length ? `Passed: ${parts.join(', ')}` : 'Passed: ran without errors'
 }
@@ -79,6 +84,7 @@ export function sandboxHarness(
   scope: { postMessage: (msg: unknown) => void },
   exported: unknown,
   pinIds: string[],
+  controls: { id: string; start: unknown; worked: unknown }[],
   steps: number,
   lineOffset: number,
   lineCount: number,
@@ -86,6 +92,7 @@ export function sandboxHarness(
   const fail = (message: string) => scope.postMessage({ ok: false, message })
   const modes = ['output_high', 'output_low', 'input', 'input_pullup']
   const reads = new Set<string>()
+  const controlReads = new Set<string>()
   const lastDrive: Record<string, string> = {}
   try {
     const mod = exported as { create?: unknown } | null
@@ -116,8 +123,25 @@ export function sandboxHarness(
             return (target as Record<string | symbol, unknown>)[key]
           },
         })
+        // Work each control once, one after the other, after a stretch with none of them touched.
+        const turn = Math.floor(i / Math.max(1, Math.floor(steps / (controls.length + 1)))) - 1
+        const values: Record<string, unknown> = {}
+        for (let c = 0; c < controls.length; c++) {
+          values[controls[c]!.id] = c === turn ? controls[c]!.worked : controls[c]!.start
+        }
+        const controlInputs = new Proxy(values, {
+          get(target, key) {
+            if (typeof key === 'string' && key in target) controlReads.add(key)
+            return (target as Record<string | symbol, unknown>)[key]
+          },
+        })
         __cirkuTime(i)
-        const out = (inst.step as (inputs: unknown) => unknown)({ timeMs: i, dtMs: 1, pins }) as {
+        const out = (inst.step as (inputs: unknown) => unknown)({
+          timeMs: i,
+          dtMs: 1,
+          pins,
+          controls: controlInputs,
+        }) as {
           pinDrives?: Record<string, { mode?: unknown }>
           analogVoltages?: Record<string, unknown>
         } | null
@@ -155,6 +179,7 @@ export function sandboxHarness(
       ok: true,
       summary: {
         reads: [...reads],
+        controls: [...controlReads],
         drives: Object.entries(lastDrive).map(([pin, value]) => ({ pin, value })),
       },
     })
@@ -220,29 +245,64 @@ export function userScriptHead(): string {
   return `(function (module, exports, ${SHADOWED.join(', ')}) {\n"use strict";\n`
 }
 
+/** Each control's value at rest and once someone works it, as the script reads them. */
+export function sandboxControls(
+  controls: readonly PartControl[],
+): { id: string; start: PartControlValue; worked: PartControlValue }[] {
+  const start = controlScriptValues(controls, {})
+  return controls.map((c) => {
+    let worked: PartControlValue
+    switch (c.kind) {
+      case 'button':
+        worked = true
+        break
+      case 'switch':
+        worked = !c.start
+        break
+      case 'slider':
+      case 'number':
+        worked = c.start === c.max ? c.min : c.max
+        break
+      case 'text':
+        worked = 'test'.slice(0, c.maxLength)
+        break
+      case 'tap':
+        worked = c.objects[0]?.value ?? null
+        break
+    }
+    return { id: c.id, start: start[c.id] ?? null, worked }
+  })
+}
+
 /** Build the classic-worker source for the Part Builder test; `lineOffset` maps stack lines to script lines. */
 export function buildSandboxWorkerSourceWithMeta(
   script: string,
   pinIds: readonly string[],
+  controls: readonly PartControl[] = [],
 ): { source: string; lineOffset: number } {
   const post = 'var __post = self.postMessage.bind(self);'
   const head = `${post}\n${buildLockdown()}\ntry {\nvar __m = { exports: {} };\n${userScriptHead()}`
   const lineOffset = head.split('\n').length - 1
   const lineCount = script.split('\n').length
-  const harness = `(${sandboxHarness.toString()})({ postMessage: __post }, __m.exports, ${JSON.stringify([...pinIds])}, ${BEHAVIOUR_SANDBOX_STEPS}, ${lineOffset}, ${lineCount});`
+  const harness = `(${sandboxHarness.toString()})({ postMessage: __post }, __m.exports, ${JSON.stringify([...pinIds])}, ${JSON.stringify(sandboxControls(controls))}, ${BEHAVIOUR_SANDBOX_STEPS}, ${lineOffset}, ${lineCount});`
   const source = `${head}${script}\n})(__m, __m.exports);\n${harness}\n} catch (e) { __post({ ok: false, message: (e && e.message) ? e.message : String(e) }); }\n`
   return { source, lineOffset }
 }
 
 /** Build the classic-worker source: lock down globals, load the script, run the harness. */
-export function buildSandboxWorkerSource(script: string, pinIds: readonly string[]): string {
-  return buildSandboxWorkerSourceWithMeta(script, pinIds).source
+export function buildSandboxWorkerSource(
+  script: string,
+  pinIds: readonly string[],
+  controls: readonly PartControl[] = [],
+): string {
+  return buildSandboxWorkerSourceWithMeta(script, pinIds, controls).source
 }
 
 /** Run the sandbox test for a behaviour script. Resolves (never rejects). */
 export function testBehaviourScript(
   script: string,
   pinIds: readonly string[],
+  controls: readonly PartControl[] = [],
   timeoutMs = BEHAVIOUR_SANDBOX_TIMEOUT_MS,
 ): Promise<SandboxResult> {
   if (script.length > BEHAVIOUR_SCRIPT_MAX_CHARS) {
@@ -251,7 +311,7 @@ export function testBehaviourScript(
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !URL.createObjectURL) {
     return Promise.resolve({ ok: false, message: 'scripts can only be tested in the app' })
   }
-  const built = buildSandboxWorkerSourceWithMeta(script, pinIds)
+  const built = buildSandboxWorkerSourceWithMeta(script, pinIds, controls)
   const url = URL.createObjectURL(new Blob([built.source], { type: 'text/javascript' }))
   return new Promise((resolve) => {
     let settled = false

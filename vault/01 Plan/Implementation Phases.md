@@ -290,7 +290,7 @@ Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ES
 **Release:** when Phase 9 passes its exit gate, tag and publish **v1.0.0** (Mico, 2026-12-21: "after phase 9, I think its good to release a v1.0.0").
 
 ## v1.1.0 — Custom controls for user-built parts
-Agreed by Mico 2026-12-22; screens in [[Custom Controls v1]] wait for their approval before any code (ADR-015).
+Agreed by Mico 2026-12-22; screens in [[Custom Controls v1]] approved the same day.
 - [ ] CC.1 Data model, checklist and file format
 - [ ] CC.2 Simulation: control values to scripts, pin connections and pin voltages
 - [ ] CC.3 Copies of built-in input parts keep their controls

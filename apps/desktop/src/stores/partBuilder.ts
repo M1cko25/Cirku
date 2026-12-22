@@ -10,8 +10,20 @@ import {
   STARTER_BEHAVIOUR_SCRIPT,
   type ScriptCheckState,
 } from '@cirku/parts/custom'
-import { partManifestSchema } from '@cirku/parts/sdk'
-import { createDefaultSpecFeature, type SpecFeature, type SpecFeatureKind } from '@cirku/parts/spec'
+import {
+  controlHasSpot,
+  LIVE_CONTROL_PART_IDS,
+  partManifestSchema,
+  type PartControl,
+  type PartControlKind,
+  type PartControlSpot,
+} from '@cirku/parts/sdk'
+import {
+  createDefaultSpecFeature,
+  findSpecFeatureAt,
+  type SpecFeature,
+  type SpecFeatureKind,
+} from '@cirku/parts/spec'
 import {
   buildPartSpecInWorker,
   countGlbTriangles,
@@ -27,8 +39,12 @@ import {
   draftFromSpecFile,
   draftManifest,
   draftToCheckInput,
+  duplicateControl,
+  featureSpot,
   finalPartId,
   guessPinDefaults,
+  MAX_CONTROLS,
+  newControl,
   newDraftBase,
   renamePinInSpec,
   syncPinsWithSpec,
@@ -37,12 +53,18 @@ import { getCatalogPart } from '@/services/partsCatalog'
 import { useCustomPartsStore } from '@/stores/customParts'
 import type { BuilderPinRow, PartBuilderDraft, PartBuilderStart } from '@/types/customParts'
 
+/** Clickable size of a new spot on an own model. */
+const DEFAULT_SPOT_MM = 8
+
 const behaviourPartIds = new Set(createDefaultBehaviourRegistry().listPartIds())
 
 /** Library parts that a custom part can be "based on" (boards that compile + parts with a behaviour). */
 export const BASED_ON_PART_IDS: readonly string[] = [...partCatalog.values()]
   .filter(
-    (m) => behaviourPartIds.has(m.id) || ['uno', 'nano', 'pro_mini', 'mega2560'].includes(m.id),
+    (m) =>
+      behaviourPartIds.has(m.id) ||
+      ['uno', 'nano', 'pro_mini', 'mega2560'].includes(m.id) ||
+      LIVE_CONTROL_PART_IDS.includes(m.id),
   )
   .map((m) => m.id)
   .sort()
@@ -62,6 +84,9 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
   const selectedPinId = ref<string | null>(null)
   /** "Bring a model": the pin the next click on the model places. */
   const placingPinId = ref<string | null>(null)
+  /** The control the next click on the model gives a place (Custom Controls v1). */
+  const pickingControlId = ref<string | null>(null)
+  const selectedControlId = ref<string | null>(null)
   const isSaving = ref(false)
   const saveError = ref<string | null>(null)
   const notice = ref<string | null>(null)
@@ -99,6 +124,8 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     scriptCheck.value = { status: 'none' }
     selectedPinId.value = null
     placingPinId.value = null
+    pickingControlId.value = null
+    selectedControlId.value = null
     saveError.value = null
     notice.value = null
   }
@@ -239,7 +266,8 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
       }
       const script = current.behaviourScript
       const pins = current.pins.map((p) => p.id)
-      void testBehaviourScript(script, pins).then((r) => {
+      const controls = JSON.parse(JSON.stringify(current.controls)) as PartControl[]
+      void testBehaviourScript(script, pins, controls).then((r) => {
         if (draft.value?.behaviourScript !== script) return
         scriptCheck.value = r.ok
           ? { status: 'passed', summary: r.summary }
@@ -257,6 +285,10 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
   )
   watch(
     () => draft.value?.pins.map((p) => p.id).join('|'),
+    () => scheduleScriptCheck(),
+  )
+  watch(
+    () => JSON.stringify(draft.value?.controls ?? []),
     () => scheduleScriptCheck(),
   )
 
@@ -277,6 +309,7 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
       source: d.modelSource,
       spec: d.modelSource === 'spec' ? d.spec : null,
       pins: d.pins,
+      controls: d.controls,
     })
   }
 
@@ -340,9 +373,14 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     const d = draft.value
     if (!d) return
     restoring = snapshot
-    const parsed = JSON.parse(snapshot) as { spec: typeof d.spec | null; pins: typeof d.pins }
+    const parsed = JSON.parse(snapshot) as {
+      spec: typeof d.spec | null
+      pins: typeof d.pins
+      controls: typeof d.controls
+    }
     if (parsed.spec) d.spec = parsed.spec
     d.pins = parsed.pins
+    d.controls = parsed.controls
   }
 
   function undo(): boolean {
@@ -373,6 +411,9 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     if (!d || d.modelSource === source) return
     d.modelSource = source
     placingPinId.value = null
+    pickingControlId.value = null
+    // Spots belong to the model they were picked on.
+    clearControlSpots(d)
     if (source === 'glb') {
       d.pins = d.pins.map((p) => ({ ...p, position3d: d.userGlb ? p.position3d : undefined }))
     }
@@ -438,7 +479,84 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     if (placingPinId.value === row.id) placingPinId.value = null
   }
 
+  function clearControlSpots(d: PartBuilderDraft) {
+    d.controls = d.controls.map((c) => ('spot' in c ? { ...c, spot: undefined } : c))
+  }
+
+  function addControl(kind: PartControlKind) {
+    const d = draft.value
+    if (!d || d.controls.length >= MAX_CONTROLS) return
+    const control = newControl(kind, d.controls, d.behaviour.kind === 'script', d.pins)
+    d.controls.push(control)
+    selectedControlId.value = control.id
+  }
+
+  function updateControl(index: number, next: PartControl) {
+    const d = draft.value
+    const prev = d?.controls[index]
+    if (!d || !prev) return
+    if (selectedControlId.value === prev.id) selectedControlId.value = next.id
+    if (pickingControlId.value === prev.id) pickingControlId.value = next.id
+    d.controls[index] = next
+  }
+
+  function removeControl(index: number) {
+    const d = draft.value
+    const gone = d?.controls[index]
+    if (!d || !gone) return
+    d.controls.splice(index, 1)
+    if (selectedControlId.value === gone.id) selectedControlId.value = null
+    if (pickingControlId.value === gone.id) pickingControlId.value = null
+  }
+
+  function copyControl(index: number) {
+    const d = draft.value
+    const source = d?.controls[index]
+    if (!d || !source || d.controls.length >= MAX_CONTROLS) return
+    const copy = duplicateControl(source, d.controls)
+    d.controls.splice(index + 1, 0, copy)
+    selectedControlId.value = copy.id
+  }
+
+  function moveControl(index: number, by: -1 | 1) {
+    const d = draft.value
+    const to = index + by
+    if (!d || !d.controls[index] || to < 0 || to >= d.controls.length) return
+    const [control] = d.controls.splice(index, 1)
+    d.controls.splice(to, 0, control!)
+  }
+
+  function startPickingControl(controlId: string | null) {
+    pickingControlId.value = controlId
+    placingPinId.value = null
+    if (controlId) selectedControlId.value = controlId
+  }
+
+  /**
+   * Click on the model while picking a control's place: the board item under the click, or a round
+   * spot on an own model. Returns `false` on bare board (nothing to press there).
+   */
+  function pickControlSpot(point: [number, number, number]): boolean {
+    const d = draft.value
+    const index = d?.controls.findIndex((c) => c.id === pickingControlId.value) ?? -1
+    const control = d?.controls[index]
+    if (!d || !control || !controlHasSpot(control)) return false
+    let spot: PartControlSpot | null
+    if (d.modelSource === 'spec') {
+      const featureId = findSpecFeatureAt(d.spec, point)
+      spot = featureId ? featureSpot(d.spec, featureId) : null
+    } else {
+      const size = control.spot?.sizeMm[0] ?? DEFAULT_SPOT_MM
+      spot = { position: point, sizeMm: [size, size], rotationDeg: 0 }
+    }
+    if (!spot) return false
+    d.controls[index] = { ...control, spot }
+    pickingControlId.value = null
+    return true
+  }
+
   function startPlacingPin(pinId: string | null) {
+    pickingControlId.value = null
     placingPinId.value = pinId
     selectedPinId.value = pinId
   }
@@ -508,6 +626,7 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
         return { ...p, position3d: pos ? [pos[0], pos[1], pos[2]] : undefined }
       })
       refreshPreview(true)
+      clearControlSpots(d)
       placingPinId.value = d.pins.find((p) => !p.position3d)?.id ?? null
       return null
     } catch (err) {
@@ -581,6 +700,8 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     scriptCheck,
     selectedPinId,
     placingPinId,
+    pickingControlId,
+    selectedControlId,
     isSaving,
     saveError,
     notice,
@@ -596,6 +717,13 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     addPin,
     removePin,
     startPlacingPin,
+    addControl,
+    updateControl,
+    removeControl,
+    copyControl,
+    moveControl,
+    startPickingControl,
+    pickControlSpot,
     placePinAt,
     setBehaviour,
     setBehaviourScript,

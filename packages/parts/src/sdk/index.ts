@@ -1,3 +1,4 @@
+export * from './controls'
 export {
   breadboardConnectivitySchema,
   breadboardRailConnectivitySchema,

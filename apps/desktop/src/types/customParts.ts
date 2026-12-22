@@ -1,4 +1,5 @@
 import type { CustomPartBehaviour, CustomPartPackage } from '@cirku/parts/custom'
+import type { PartControl } from '@cirku/parts/sdk'
 import type { PartSpec } from '@cirku/parts/spec'
 
 export type Vec3 = [number, number, number]
@@ -29,6 +30,8 @@ export interface PartBuilderDraft {
   userGlbName: string | null
   userGlbTriangles: number
   pins: BuilderPinRow[]
+  /** Hands-on controls (Custom Controls v1). */
+  controls: PartControl[]
   behaviour: CustomPartBehaviour
   properties: Record<string, unknown>
   origin: 'ai' | 'user'

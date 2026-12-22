@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { runInNewContext } from 'node:vm'
+import type { PartControl } from '@cirku/parts/sdk'
 import { buildSandboxWorkerSource, type SandboxResult } from './behaviourSandbox'
 
-function runSource(script: string, pins: string[]): SandboxResult[] {
+function runSource(script: string, pins: string[], controls: PartControl[] = []): SandboxResult[] {
   const messages: SandboxResult[] = []
   const self: Record<string, unknown> = {
     postMessage: (msg: SandboxResult) => messages.push(msg),
     fetch: () => 'network!',
     XMLHttpRequest: function XMLHttpRequest() {},
   }
-  runInNewContext(buildSandboxWorkerSource(script, pins), { self })
+  runInNewContext(buildSandboxWorkerSource(script, pins, controls), { self })
   return messages
 }
 
@@ -83,5 +84,34 @@ describe('behaviour script sandbox', () => {
     expect(runSource('module.exports = {}', ['A'])).toEqual([
       { ok: false, message: 'module.exports.create(ctx) is missing' },
     ])
+  })
+})
+
+describe('controls in the sandbox test', () => {
+  const controls = [
+    { kind: 'button', id: 'up', label: 'Up', action: { kind: 'script' } },
+    { kind: 'tap', id: 'card', label: 'Card', objects: [{ name: 'Blue', value: 'A1' }] },
+  ] as PartControl[]
+
+  it('works every control once and lists the ones the script reads', () => {
+    const script = `module.exports = { create() { let seen = 0; return { step(i) {
+      if (i.controls.card === 'A1') seen = 1
+      return { analogVoltages: { AO: seen } }
+    } } } }`
+    const [r] = runSource(script, ['AO'], controls)
+    expect(r).toMatchObject({
+      ok: true,
+      summary: { controls: ['card'], drives: [{ pin: 'AO', value: '1 V' }] },
+    })
+  })
+
+  it('reports a script that breaks when a button is pressed', () => {
+    const [r] = runSource(
+      `module.exports = { create() { return { step(i) { if (i.controls.up) throw new Error('boom') } } } }`,
+      ['AO'],
+      controls,
+    )
+    expect(r).toMatchObject({ ok: false })
+    expect((r as { message: string }).message).toContain('boom')
   })
 })

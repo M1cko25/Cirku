@@ -1,3 +1,4 @@
+import { controlScriptValues, type PartControl, type PartControlValue } from '../sdk/controls'
 import type {
   BehaviourPinDriverMode,
   PartBehaviourInstance,
@@ -31,6 +32,8 @@ export interface ScriptStepInput {
     readonly lightNormalized: number
     readonly soilMoisturePct: number
   }
+  /** The part's controls by id; empty when it has none (Custom Controls v1). */
+  readonly controls: Readonly<Record<string, PartControlValue>>
 }
 
 /** What a script's `step()` may return (validated again on this side). */
@@ -93,7 +96,10 @@ export function sanitiseScriptOutput(
   return { pinDrives, analogVoltages }
 }
 
-function toStepInput(inputs: PartBehaviourInputs): ScriptStepInput {
+function toStepInput(
+  inputs: PartBehaviourInputs,
+  controls: readonly PartControl[],
+): ScriptStepInput {
   const pins: Record<string, ScriptStepInput['pins'][string]> = {}
   for (const [id, p] of Object.entries(inputs.pins)) {
     pins[id] = {
@@ -115,6 +121,7 @@ function toStepInput(inputs: PartBehaviourInputs): ScriptStepInput {
       lightNormalized: e.lightNormalized,
       soilMoisturePct: e.soilMoisturePct,
     },
+    controls: controlScriptValues(controls, inputs.controls ?? {}),
   }
 }
 
@@ -166,7 +173,7 @@ export function createScriptBehaviour(partId: string, runner: ScriptRunner): Par
           if (inputs.timeNs < nextAtNs) return held
           nextAtNs = inputs.timeNs + SCRIPT_STEP_NS
           try {
-            held = sanitiseScriptOutput(handle.step(toStepInput(inputs)), pinIds)
+            held = sanitiseScriptOutput(handle.step(toStepInput(inputs, ctx.manifest.controls ?? [])), pinIds)
             return held
           } catch (err) {
             stopped = err instanceof Error ? err.message : String(err)
@@ -188,6 +195,7 @@ module.exports = {
     return {
       step(inputs) {
         // inputs.pins.SIG = { digital, voltage, level }, inputs.timeMs, inputs.environment
+        // inputs.controls.<id> = a control of the part, e.g. if (inputs.controls.up) { ... }
         const high = inputs.pins.SIG ? inputs.pins.SIG.digital : false
         return {
           pinDrives: { OUT: { mode: high ? 'output_high' : 'output_low' } },

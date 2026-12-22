@@ -8,6 +8,7 @@ import {
   type I2cTransaction,
   type PartBehaviourInstance,
   type PartBehaviourRegistry,
+  type PartControlValues,
   type PartVisualState,
   type PinElectricalState,
   type WorldContext,
@@ -50,6 +51,9 @@ export interface BridgeUserInputs {
   readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
   readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
   readonly touchedParts?: ReadonlySet<string>
+  /** Controls of user-built parts: values by part, and the pins their buttons connect right now. */
+  readonly controls?: Readonly<Record<string, PartControlValues>>
+  readonly controlContacts?: readonly PinContact[]
   readonly irSignal?: {
     readonly seq: number
     readonly address: number
@@ -269,6 +273,7 @@ export class AvrPartRuntimeBridge {
         rng: entry.rng,
         irSignal: user?.irSignal ?? null,
         pressedKeys: user?.pressedKeypadKeys?.[entry.part.id],
+        controls: user?.controls?.[entry.part.id],
       })
 
       entry.lastVisual = out.visual
@@ -583,7 +588,9 @@ export class AvrPartRuntimeBridge {
   }
 
   #solveAndIndexNow(): void {
-    const contacts: PinContact[] = [...this.#baseContacts]
+    const user = this.#userInputs?.()
+    // Closed control contacts are part of the key through `user.version`.
+    const contacts: PinContact[] = [...this.#baseContacts, ...(user?.controlContacts ?? [])]
     const pinDrivers: PinDriveInput[] = []
 
     for (const [pinId, mode] of this.#boardPinModes) {
@@ -612,7 +619,6 @@ export class AvrPartRuntimeBridge {
         boardKey += `${this.#boardId}|${pinId}|${mode}|${this.#boardPwm.get(pinId)?.duty ?? ''};`
       this.#boardKey = boardKey
     }
-    const user = this.#userInputs?.()
     let key = `${user?.version ?? 0}~${boardKey}`
     for (let i = boardDriverCount; i < pinDrivers.length; i++) {
       const d = pinDrivers[i]!

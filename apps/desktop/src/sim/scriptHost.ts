@@ -223,6 +223,7 @@ export class ScriptHost implements ScriptRunner {
       step: (input) => this.#step(entry, record, input),
       reset: () => {
         record.failed = null
+        if (!entry.host && !entry.dead) return
         const res = this.#send(entry, { op: 'reset', key })
         if (res.error) {
           record.failed = String(res.error)
@@ -300,6 +301,8 @@ export class ScriptHost implements ScriptRunner {
     input: ScriptStepInput,
   ): ScriptStepOutput {
     if (record.failed) throw new Error(record.failed)
+    // The session evaluates every part once at t = 0, before `boot()` started the workers.
+    if (!entry.host && !entry.dead) return {}
     const res = this.#send(entry, { op: 'step', key: record.key, input })
     if (res.error) {
       record.failed = String(res.error)
