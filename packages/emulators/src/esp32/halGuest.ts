@@ -170,6 +170,10 @@ export async function runHalGuest(init: GuestInit): Promise<void> {
       pinCache.delete(pin)
       call({ op: 'gpio_write', pin: pinName(pin), value: value ? 1 : 0 })
     },
+    pwm_write(pin: number, hz: number, duty: number, ms: number) {
+      pinCache.delete(pin)
+      call({ op: 'gpio_pwm', pin: pinName(pin), hz, duty, ms })
+    },
     digital_read(pin: number): number {
       const cached = pinCache.get(pin)
       if (cached && now() < cached.until) {

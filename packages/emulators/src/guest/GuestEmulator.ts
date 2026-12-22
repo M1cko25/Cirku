@@ -149,6 +149,8 @@ export class GuestEmulator implements McuEmulator {
   /** External edges `(pin, time)` that can wake a sleeping guest early. */
   #edges: { pin: string; atNs: bigint }[] = []
   #scheduled: { pin: string; atNs: bigint; high: boolean }[] = []
+  /** Pins with PWM on, and when it ends by itself (`tone()` with a duration). */
+  #pwm = new Map<string, { hz: number; duty: number; endNs: bigint | null }>()
   /** Lines the guest printed to stdout or stderr (tests, Pi terminal). */
   readonly stdout: string[] = []
 
@@ -217,6 +219,7 @@ export class GuestEmulator implements McuEmulator {
         const done = this.#pending.poll(endNs)
         if (!done || done.atNs >= endNs) break
         this.#pending = null
+        this.#endPwm(done.atNs)
         if (done.atNs > this.#guestNs) this.#guestNs = done.atNs
         this.#applyScheduled(this.#guestNs)
         this.#channel.reply({ ...done.reply, now: Number(this.#guestNs), horizon: Number(endNs) })
@@ -231,6 +234,7 @@ export class GuestEmulator implements McuEmulator {
       }
       this.#dispatch(request)
     }
+    this.#endPwm(endNs)
     this.#timeNs = endNs
     const out = this.#events
     this.#events = []
@@ -345,6 +349,7 @@ export class GuestEmulator implements McuEmulator {
     this.#uartRx = [[], [], []]
     this.#edges = []
     this.#scheduled = []
+    this.#pwm.clear()
     this.stdout.length = 0
   }
 
@@ -427,6 +432,9 @@ export class GuestEmulator implements McuEmulator {
         return { kind: 'reply', reply: {} }
       case 'gpio_write':
         this.#drive(String(req.pin), req.value === true || req.value === 1)
+        return { kind: 'reply', reply: {} }
+      case 'gpio_pwm':
+        this.#startPwm(String(req.pin), num(req.hz), num(req.duty), num(req.ms))
         return { kind: 'reply', reply: {} }
       case 'gpio_read': {
         // The level cannot change before the next scheduled edge or the end of the slice, so
@@ -562,6 +570,7 @@ export class GuestEmulator implements McuEmulator {
   }
 
   #gpioMode(pinId: string, mode: string, pull: string): void {
+    this.#stopPwm(this.resolvePinAlias(pinId), this.#guestNs)
     const pin = this.#pin(pinId)
     pin.pull = pull === 'up' ? 'up' : pull === 'down' ? 'down' : 'none'
     if (mode === 'output') {
@@ -573,12 +582,51 @@ export class GuestEmulator implements McuEmulator {
   }
 
   #drive(pinId: string, high: boolean): void {
+    this.#stopPwm(this.resolvePinAlias(pinId), this.#guestNs)
     const pin = this.#pin(pinId)
     if (pin.mode !== 'output_high' && pin.mode !== 'output_low') {
       // Arduino: digitalWrite on an input toggles the pull-up; RPi.GPIO refuses. Both shims set
       // the mode first, so this only happens for sloppy guest code: treat it as an output.
     }
     this.#setMode(pinId, high ? 'output_high' : 'output_low')
+  }
+
+  /** PWM on an output, for `ms` when that is above 0. A duty of 0 or 1 is a steady level. */
+  #startPwm(pinId: string, hz: number, duty: number, ms: number): void {
+    if (hz <= 0 || duty <= 0 || duty >= 1) {
+      this.#drive(pinId, duty >= 1)
+      return
+    }
+    const id = this.resolvePinAlias(pinId)
+    // The level under the PWM, which the pin falls back to when it ends.
+    this.#setMode(id, 'output_low')
+    const prev = this.#pwm.get(id)
+    const endNs = ms > 0 ? this.#guestNs + BigInt(Math.round(ms * 1e6)) : null
+    this.#pwm.set(id, { hz, duty, endNs })
+    if (prev?.hz !== hz || prev.duty !== duty) this.#emitPwm(id, duty, hz, this.#guestNs)
+  }
+
+  #stopPwm(id: string, atNs: bigint): void {
+    if (this.#pwm.delete(id)) this.#emitPwm(id, 0, 0, atNs)
+  }
+
+  /** Ends the tones whose duration is over by `nowNs`. */
+  #endPwm(nowNs: bigint): void {
+    for (const [id, { endNs }] of this.#pwm) {
+      if (endNs !== null && endNs <= nowNs) this.#stopPwm(id, endNs)
+    }
+  }
+
+  #emitPwm(pinId: string, duty: number, frequencyHz: number, timeNs: bigint): void {
+    this.#pinStateVersion++
+    this.#events.push({
+      type: 'pwm:change',
+      timeNs,
+      deviceId: this.deviceId,
+      pinId,
+      duty,
+      frequencyHz,
+    })
   }
 
   #setMode(pinId: string, mode: PinDriverMode): void {

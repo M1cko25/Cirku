@@ -157,6 +157,9 @@ inline long random(long max) { return random_max(max); }
 inline long random(long min, long max) { return random_range(min, max); }
 inline unsigned long pulseIn(uint8_t pin, uint8_t state) { return pulseIn(pin, state, 1000000UL); }
 inline void tone(uint8_t pin, unsigned int frequency) { tone(pin, frequency, 0); }
+#ifndef CIRKU_ESP8266
+#include "esp32-hal-ledc.h"
+#endif
 
 void setup(void);
 void loop(void);

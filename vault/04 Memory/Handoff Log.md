@@ -878,3 +878,8 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 ## 2026-12-21 — Claude (Opus 5.5): Phase 9 plan with expansion boards
 - Added steps 9.10–9.17 (mounting system, Arduino shields, W5100 Ethernet shield, ESP32/NodeMCU bases + ESP32-CAM-MB, Pi HATs, Blender wave 6, templates/AI skill, mounting UI) to [[Implementation Phases]]; ADR-089 accepted (Mico: "yup, goods"). 74HC595 moved into 9.9.
 - Next: gate ICs 9.7–9.8 + 74HC595 (Joshua codes, Andrei tests), and a UI description for 9.5/9.9/9.17 for Mico's OK.
+
+## 2026-12-22 — Claude (Opus 5.6): silent buzzers fixed
+- **Changed:** branch `fix/silent-buzzer`, ADR-100 in [[Decisions]]. ESP32/ESP8266 `tone()`, `analogWrite()` and LEDC make real PWM; ESP32 DevKit and NodeMCU VIN gives 5 V on USB; buzzers sound behind a resistor or transistor, several at once.
+- **Verify:** `npx vitest run apps/desktop/src/sim/buzzers.test.ts`. By ear in the app: not done yet.
+- **Left:** Mico tests by ear; tones on the Raspberry Pi.

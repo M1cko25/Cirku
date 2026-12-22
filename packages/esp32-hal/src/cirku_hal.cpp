@@ -38,10 +38,8 @@ uint32_t analogReadMilliVolts(uint8_t pin) {
   return (uint32_t)((cirku_analog_read(pin) * 3300L) / 4095L);
 }
 void analogReadResolution(uint8_t bits) { g_adc_bits = bits < 9 ? 9 : (bits > 16 ? 16 : bits); }
-// No per-cycle PWM in the HAL: the pin is high while the duty is at least half.
 void analogWrite(uint8_t pin, int value) {
-  cirku_pin_mode(pin, OUTPUT);
-  cirku_digital_write(pin, value >= (PWMRANGE + 1) / 2 ? 1 : 0);
+  cirku_pwm_write(pin, 1000, constrain((double)value / PWMRANGE, 0.0, 1.0), 0);
 }
 
 unsigned long micros(void) { return (unsigned long)cirku_micros(); }
@@ -82,10 +80,8 @@ unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout) {
     if (micros() - start > timeout) return 0;
   return micros() - begin;
 }
-// The buzzer part reads the pin; without per-cycle PWM a tone is "on".
 void tone(uint8_t pin, unsigned int frequency, unsigned long duration) {
-  cirku_pin_mode(pin, OUTPUT);
-  cirku_digital_write(pin, frequency > 0);
+  cirku_pwm_write(pin, frequency, frequency > 0 ? 0.5 : 0, (int32_t)duration);
 }
 void noTone(uint8_t pin) { cirku_digital_write(pin, 0); }
 
@@ -94,6 +90,112 @@ __attribute__((export_name("cirku_setup"))) void cirku_setup(void) { setup(); }
 __attribute__((export_name("cirku_loop"))) void cirku_loop(void) { loop(); }
 
 } // extern "C"
+
+// ------------------------------------------------------------------------------ LEDC (PWM)
+
+#ifndef CIRKU_ESP8266
+struct LedcOutput {
+  double freq = 0;
+  uint8_t bits = 8;
+  uint32_t duty = 0;
+};
+static const uint8_t LEDC_CHANNELS = 16;
+static const uint8_t LEDC_PINS = 40;
+static LedcOutput g_ledc_channels[LEDC_CHANNELS];
+static LedcOutput g_ledc_pins[LEDC_PINS];
+static bool g_ledc_pin_attached[LEDC_PINS];     // core 3.x: ledcAttach
+static uint8_t g_ledc_channel_of_pin[LEDC_PINS]; // core 2.x: channel + 1, 0 = none
+
+static bool ledc_by_pin(uint8_t target) {
+  return target < LEDC_PINS && g_ledc_pin_attached[target];
+}
+static LedcOutput *ledc_output(uint8_t target) {
+  if (ledc_by_pin(target)) return &g_ledc_pins[target];
+  return target < LEDC_CHANNELS ? &g_ledc_channels[target] : nullptr;
+}
+static void ledc_drive(uint8_t pin, const LedcOutput &out) {
+  double full = (double)(1UL << out.bits);
+  cirku_pwm_write(pin, out.freq, constrain(out.duty / full, 0.0, 1.0), 0);
+}
+static void ledc_apply(uint8_t target) {
+  if (ledc_by_pin(target)) {
+    ledc_drive(target, g_ledc_pins[target]);
+    return;
+  }
+  for (uint8_t pin = 0; pin < LEDC_PINS; pin++)
+    if (g_ledc_channel_of_pin[pin] == target + 1) ledc_drive(pin, g_ledc_channels[target]);
+}
+
+double ledcSetup(uint8_t channel, double freq, uint8_t bits) {
+  if (channel >= LEDC_CHANNELS || bits < 1 || bits > 20) return 0;
+  g_ledc_channels[channel].freq = freq;
+  g_ledc_channels[channel].bits = bits;
+  ledc_apply(channel);
+  return freq;
+}
+void ledcAttachPin(uint8_t pin, uint8_t channel) {
+  if (pin >= LEDC_PINS || channel >= LEDC_CHANNELS) return;
+  g_ledc_pin_attached[pin] = false;
+  g_ledc_channel_of_pin[pin] = channel + 1;
+  ledc_drive(pin, g_ledc_channels[channel]);
+}
+void ledcDetachPin(uint8_t pin) { ledcDetach(pin); }
+
+bool ledcAttach(uint8_t pin, uint32_t freq, uint8_t bits) {
+  if (pin >= LEDC_PINS || bits < 1 || bits > 20) return false;
+  g_ledc_channel_of_pin[pin] = 0;
+  g_ledc_pin_attached[pin] = true;
+  g_ledc_pins[pin].freq = freq;
+  g_ledc_pins[pin].bits = bits;
+  g_ledc_pins[pin].duty = 0;
+  ledc_drive(pin, g_ledc_pins[pin]);
+  return true;
+}
+bool ledcAttachChannel(uint8_t pin, uint32_t freq, uint8_t bits, uint8_t) {
+  return ledcAttach(pin, freq, bits);
+}
+bool ledcDetach(uint8_t pin) {
+  if (pin >= LEDC_PINS) return false;
+  g_ledc_pin_attached[pin] = false;
+  g_ledc_channel_of_pin[pin] = 0;
+  cirku_digital_write(pin, 0);
+  return true;
+}
+
+bool ledcWrite(uint8_t target, uint32_t duty) {
+  LedcOutput *out = ledc_output(target);
+  if (!out) return false;
+  out->duty = duty;
+  ledc_apply(target);
+  return true;
+}
+double ledcWriteTone(uint8_t target, double freq) {
+  LedcOutput *out = ledc_output(target);
+  if (!out) return 0;
+  // As the real core: a tone is 10-bit at half duty, 0 Hz is silence.
+  if (freq > 0) {
+    out->freq = freq;
+    out->bits = 10;
+  }
+  out->duty = freq > 0 ? 512 : 0;
+  ledc_apply(target);
+  return freq;
+}
+double ledcWriteNote(uint8_t target, note_t note, uint8_t octave) {
+  static const uint16_t base[NOTE_MAX] = {4186, 4435, 4699, 4978, 5274, 5588,
+                                          5920, 6272, 6645, 7040, 7459, 7902};
+  if (octave > 8 || note >= NOTE_MAX) return 0;
+  return ledcWriteTone(target, (double)base[note] / (double)(1 << (8 - octave)));
+}
+uint32_t ledcRead(uint8_t target) {
+  LedcOutput *out = ledc_output(target);
+  return out ? out->duty : 0;
+}
+double ledcReadFreq(uint8_t target) {
+  LedcOutput *out = ledc_output(target);
+  return out && out->duty > 0 ? out->freq : 0;
+}
+#endif
 
 void EspClass::restart() {
   Serial.println("ESP.restart() is not supported in the simulation");

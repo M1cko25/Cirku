@@ -157,7 +157,7 @@ def build_buzzer(part_id="buzzer_active", active=True, tex_dir=None):
     legs.build(col, root)
     make_pin("positive", root, col, (span / 2, 0, -LEG_BELOW), direction="down")
     make_pin("negative", root, col, (-span / 2, 0, -LEG_BELOW), direction="down")
-    meta = [{"id": "positive", "label": "+", "type": "digital", "voltage": 5}, {"id": "negative", "label": "-", "type": "gnd", "voltage": 0}]
+    meta = [{"id": "positive", "label": "+", "type": "digital", "voltage": 5}, {"id": "negative", "label": "-", "type": "passive"}]
     props = {"kind": "active", "tone_hz": 2300} if active else {"kind": "passive", "resonant_hz": 2700}
     name = "Buzzer (active, beeps on DC)" if active else "Buzzer (passive, needs a tone)"
     return root, dict(category="actuators", name=name, budget="passive", pins=meta, fidelity="behavioural",
