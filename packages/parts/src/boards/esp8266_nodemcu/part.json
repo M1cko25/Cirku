@@ -9,7 +9,8 @@
     "logic_v": 3.3,
     "flash_mb": 4,
     "wifi": true,
-    "builtin_led": "D4"
+    "builtin_led": "D4",
+    "usb_out_pins": ["VIN"]
   },
   "mount": {
     "header": "nodemcu_30",

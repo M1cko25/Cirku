@@ -1,8 +1,11 @@
 import {
+  buzzerBehaviour,
   createDefaultBehaviourRegistry,
   parseI2cAddress,
   RFID_READER_PART_ID,
   RfidField,
+  TRANSISTOR_PINS,
+  transistorConducts,
 } from '@cirku/parts/behaviours'
 import { computeBreadboardContacts } from '@cirku/parts/breadboard'
 import {
@@ -166,6 +169,14 @@ export class AvrPartRuntimeBridge {
   #partPinToBoardPins = new Map<string, string[]>()
   #partPinToAdcChannels = new Map<string, number[]>()
 
+  /** Buzzers, the transistors that may switch them, and the circuit with every transistor open. */
+  readonly #buzzers: ManagedPart[] = []
+  readonly #transistors: ManagedPart[] = []
+  #openCircuit: NetSolverResult | null = null
+  /** Buzzer terminals a board pin switches through a resistor or a transistor (see `#linkBuzzers`). */
+  #boardPinToBuzzers = new Map<string, Array<{ entry: ManagedPart; pinId: string }>>()
+  #buzzerPinToBoardPins = new Map<string, string[]>()
+
   readonly #rfid: RfidField
   readonly #ownsRfid: boolean
 
@@ -254,6 +265,8 @@ export class AvrPartRuntimeBridge {
       }
       this.#managed.push(entry)
       this.#managedById.set(part.id, entry)
+      if (buzzerBehaviour.partIds.includes(part.partId)) this.#buzzers.push(entry)
+      if (part.partId in TRANSISTOR_PINS) this.#transistors.push(entry)
     }
 
     this.#syncBoardPinSnapshot()
@@ -438,6 +451,8 @@ export class AvrPartRuntimeBridge {
     if (prev && prev.duty === duty && prev.frequencyHz === frequencyHz) return
     this.#boardPwm.set(pinId, { duty, frequencyHz })
     this.#boardKey = null
+    // A new note at the same duty does not change the solve, but the parts must see its frequency.
+    for (const entry of this.#managed) entry.pins = null
   }
 
   /** Contacts closed by parts right now (relay COM-NO, transistor C-E, ...). */
@@ -470,10 +485,13 @@ export class AvrPartRuntimeBridge {
     const offPin = this.#emulator.addPinCycleListener((ev) => {
       if (this.#boardPinModes.get(ev.pinId) !== ev.mode) this.#boardKey = null
       this.#boardPinModes.set(ev.pinId, ev.mode)
+      const edgeLevel = ev.mode === 'output_high' || ev.mode === 'input_pullup' || ev.level === true
+      for (const { entry, pinId } of this.#boardPinToBuzzers.get(ev.pinId) ?? []) {
+        entry.pendingEdges.push({ pinId, timeNs: ev.timeNs, level: edgeLevel, mode: ev.mode })
+      }
       const targets = this.#boardPinToPartPins.get(ev.pinId)
       if (!targets || targets.length === 0) return
 
-      const edgeLevel = ev.mode === 'output_high' || ev.mode === 'input_pullup' || ev.level === true
       let logicTouched = false
       for (const target of targets) {
         if (this.#logic?.has(target.partInstanceId)) {
@@ -777,6 +795,74 @@ export class AvrPartRuntimeBridge {
         }
       }
     }
+    if (this.#buzzers.length > 0) this.#linkBuzzers()
+  }
+
+  /** Board pins that drive a part pin, directly or through series resistors, and that resistance. */
+  #drivingBoardPins(partId: string, pinId: string): { pins: string[]; resistanceOhm: number } {
+    const direct = this.#partPinToBoardPins.get(makePinKey(partId, pinId))
+    if (direct && direct.length > 0) return { pins: direct, resistanceOhm: 0 }
+    const drive = this.#lastSolved.getPinResistiveDrive(partId, pinId)
+    const source = drive ? this.#lastSolved.netById.get(drive.sourceNetId) : undefined
+    const pins = (source?.pins ?? [])
+      .filter((p) => p.partInstanceId === this.#boardId)
+      .map((p) => this.#emulator.resolvePinAlias(p.pinId))
+    return { pins: [...new Set(pins)], resistanceOhm: drive?.resistanceOhm ?? 0 }
+  }
+
+  /**
+   * A tone switches faster than the circuit is solved, so a buzzer cannot read it from the net
+   * levels. A pin wired straight to the buzzer already hands over its edges; this finds the pins
+   * that reach a buzzer through a series resistor, or that switch it with a transistor on either
+   * side (emitter at ground under the buzzer, or at the supply above it).
+   */
+  #linkBuzzers(): void {
+    this.#boardPinToBuzzers.clear()
+    this.#buzzerPinToBoardPins.clear()
+    if (this.#openCircuit === null && this.#transistors.length > 0) {
+      this.#openCircuit = solveCircuit({
+        parts: this.#parts,
+        wires: this.#wires,
+        contacts: this.#baseContacts,
+        catalog: this.#catalog,
+      })
+    }
+    for (const entry of this.#buzzers) {
+      for (const pinId of ['positive', 'negative']) {
+        const key = makePinKey(entry.part.id, pinId)
+        const boardPins = new Set<string>()
+        if (!this.#partPinToBoardPins.has(key)) {
+          for (const bp of this.#drivingBoardPins(entry.part.id, pinId).pins) boardPins.add(bp)
+        }
+        for (const bp of this.#pinsSwitching(entry.part.id, pinId)) boardPins.add(bp)
+        if (boardPins.size === 0) continue
+        this.#buzzerPinToBoardPins.set(key, [...boardPins])
+        for (const bp of boardPins) {
+          const list = this.#boardPinToBuzzers.get(bp) ?? []
+          list.push({ entry, pinId })
+          this.#boardPinToBuzzers.set(bp, list)
+        }
+      }
+    }
+  }
+
+  /** Board pins that turn a transistor on this buzzer terminal on and off. */
+  #pinsSwitching(buzzerId: string, pinId: string): string[] {
+    const terminalNet = this.#openCircuit?.getPinNet(buzzerId, pinId)
+    if (!terminalNet) return []
+    const found: string[] = []
+    for (const { part, properties } of this.#transistors) {
+      const { control, load, common } = TRANSISTOR_PINS[part.partId]!
+      if (this.#openCircuit?.getPinNet(part.id, load)?.id !== terminalNet.id) continue
+      const commonV = this.#lastSolved.getPinResistiveDrive(part.id, common)?.voltage
+      if (commonV === undefined) continue
+      if (pinId === 'negative' ? commonV >= 0.5 : commonV < 2) continue
+      const { pins, resistanceOhm } = this.#drivingBoardPins(part.id, control)
+      const conductsAt = (voltage: number) =>
+        transistorConducts(part.partId, properties, { voltage, resistanceOhm, pwmDuty: 1 }, commonV)
+      if (conductsAt(0) !== conductsAt(this.#emulator.logicVoltage)) found.push(...pins)
+    }
+    return found
   }
 
   /** Pin states of a part from the last solve (cached per solve result; behaviours get them read-only). */
@@ -802,11 +888,18 @@ export class AvrPartRuntimeBridge {
           if (f) frequencyHz = f
         }
       }
+      let pwmDuty = pwmDriver?.pwmDuty
+      for (const bp of this.#buzzerPinToBoardPins.get(makePinKey(entry.part.id, p.id)) ?? []) {
+        const pwm = this.#boardPwm.get(bp)
+        if (!pwm || pwm.frequencyHz <= 0 || pwm.duty <= 0) continue
+        frequencyHz = pwm.frequencyHz
+        pwmDuty = pwm.duty
+      }
       pins[p.id] = {
         level: net.level,
         digital: net.digitalValue,
         voltage: net.voltage,
-        pwmDuty: pwmDriver?.pwmDuty,
+        pwmDuty,
         frequencyHz,
         resistive: drive
           ? {

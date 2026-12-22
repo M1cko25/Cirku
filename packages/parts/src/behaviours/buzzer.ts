@@ -1,18 +1,81 @@
-import type { PartBehaviourModule, PartBehaviourOutputs } from '../sdk'
+import type { PartBehaviourModule, PartBehaviourOutputs, PinElectricalState } from '../sdk'
+import { pinDrive, readNumber } from './electrical'
 
-function readNum(props: Readonly<Record<string, unknown>>, key: string, fallback: number): number {
-  const v = props[key]
-  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+const SILENCE_TIMEOUT_NS = 60_000_000n // 60 ms without toggles -> silent
+const MIN_AUDIBLE_HZ = 20
+const MAX_AUDIBLE_HZ = 20_000
+/** Lowest supply that makes a buzzer sound, and the highest level that still counts as ground. */
+const MIN_SUPPLY_V = 2
+const MAX_GROUND_V = 0.5
+/** A larger resistor in series leaves too little current to hear anything. */
+const MAX_SERIES_OHM = 1000
+
+type Terminal = 'positive' | 'negative'
+
+/** Frequency of the level changes on one terminal, measured from rising edge to rising edge. */
+class ToneMeter {
+  #lastRiseNs: bigint | null = null
+  #lastEdgeNs: bigint | null = null
+  #freqHz = 0
+
+  edge(timeNs: bigint, level: boolean): void {
+    this.#lastEdgeNs = timeNs
+    if (!level) return
+    if (this.#lastRiseNs !== null && timeNs > this.#lastRiseNs) {
+      const freq = 1_000_000_000 / Number(timeNs - this.#lastRiseNs)
+      if (freq >= MIN_AUDIBLE_HZ && freq <= MAX_AUDIBLE_HZ) this.#freqHz = round1(freq)
+    }
+    this.#lastRiseNs = timeNs
+  }
+
+  /** The tone at `nowNs`, 0 when the terminal is steady. */
+  read(nowNs: bigint): number {
+    if (this.#lastEdgeNs === null || nowNs - this.#lastEdgeNs > SILENCE_TIMEOUT_NS) {
+      this.#freqHz = 0
+    }
+    return this.#freqHz
+  }
+
+  reset(): void {
+    this.#lastRiseNs = null
+    this.#lastEdgeNs = null
+    this.#freqHz = 0
+  }
 }
 
-const PASSIVE_SILENCE_TIMEOUT_NS = 60_000_000n // 60 ms without toggles -> silent
+function round1(hz: number): number {
+  return Math.round(hz * 10) / 10
+}
+
+function hasSupply(pin: PinElectricalState | undefined): boolean {
+  const d = pinDrive(pin)
+  return d !== null && d.voltage >= MIN_SUPPLY_V && d.resistanceOhm <= MAX_SERIES_OHM
+}
+
+function hasGround(pin: PinElectricalState | undefined): boolean {
+  const d = pinDrive(pin)
+  return d !== null && d.voltage < MAX_GROUND_V && d.resistanceOhm <= MAX_SERIES_OHM
+}
+
+/** Hardware PWM or `tone()` on a pin, when it is audible. */
+function pwmTone(pin: PinElectricalState | undefined): { hz: number; volume: number } | null {
+  const hz = pin?.frequencyHz
+  const duty = pin?.pwmDuty
+  if (hz === undefined || duty === undefined) return null
+  if (hz < MIN_AUDIBLE_HZ || hz > MAX_AUDIBLE_HZ || duty <= 0.01 || duty >= 0.99) return null
+  return { hz: round1(hz), volume: 1 - Math.abs(duty - 0.5) * 2 }
+}
 
 /**
  * Deterministic active and passive buzzer behaviour (Part SDK v1).
  * - `buzzer_active`: beeps at its internal oscillator frequency (`tone_hz`, default 2300 Hz)
- *   whenever `positive` is HIGH and `negative` is LOW.
- * - `buzzer_passive`: measures toggle/tone frequency on `positive` from sub-slice pin edges
- *   (e.g. Arduino `tone()`) or hardware PWM carrier frequency.
+ *   whenever there is a supply across it.
+ * - `buzzer_passive`: sounds the frequency that switches either terminal (`tone()`, PWM or a sketch
+ *   toggling the pin) while the other terminal is held at the supply or at ground.
+ *
+ * Either terminal may be the switched one: a pin on `positive`, or a transistor that pulls
+ * `negative` to ground. The part bridge passes on what a pin does through a series resistor or a
+ * transistor (`pinEdges`, `frequencyHz`).
  */
 export const buzzerBehaviour: PartBehaviourModule = {
   partIds: ['buzzer_active', 'buzzer_passive'],
@@ -20,102 +83,64 @@ export const buzzerBehaviour: PartBehaviourModule = {
   create(ctx) {
     const isActive =
       ctx.partId === 'buzzer_active' || String(ctx.properties.kind ?? '').toLowerCase() === 'active'
-    const fixedToneHz = readNum(ctx.properties, 'tone_hz', 2300)
+    const fixedToneHz = readNumber(ctx.properties, 'tone_hz', 2300)
+    const meters: Record<Terminal, ToneMeter> = {
+      positive: new ToneMeter(),
+      negative: new ToneMeter(),
+    }
 
-    let lastRiseNs: bigint | null = null
-    let lastEdgeNs: bigint | null = null
-    let measuredFreqHz = 0
+    const sound = (frequencyHz: number, volume: number): PartBehaviourOutputs => {
+      const active = frequencyHz > 0 && volume > 0
+      return {
+        visual: {
+          kind: 'buzzer',
+          active,
+          frequencyHz: active ? frequencyHz : 0,
+          volume: active ? Math.min(1, volume) : 0,
+        },
+      }
+    }
 
     return {
       step(inputs): PartBehaviourOutputs {
-        const pos = inputs.pins.positive
-        const neg = inputs.pins.negative
-        const grounded = neg ? neg.level === 'low' || neg.digital === false : false
-
-        if (!grounded) {
-          lastRiseNs = null
-          lastEdgeNs = null
-          measuredFreqHz = 0
-          return {
-            visual: { kind: 'buzzer', active: false, frequencyHz: 0, volume: 0 },
+        const { positive, negative } = inputs.pins
+        for (const edge of inputs.pinEdges ?? []) {
+          if (edge.pinId === 'positive' || edge.pinId === 'negative') {
+            meters[edge.pinId].edge(edge.timeNs, edge.level)
           }
         }
+        const toggledHz = {
+          positive: meters.positive.read(inputs.timeNs),
+          negative: meters.negative.read(inputs.timeNs),
+        }
+        const supplied = hasSupply(positive)
+        const grounded = hasGround(negative)
 
         if (isActive) {
-          const drivenHigh = pos
-            ? pos.digital === true || (pos.voltage !== null && pos.voltage >= 2.0)
-            : false
-          const duty = typeof pos?.pwmDuty === 'number' ? pos.pwmDuty : drivenHigh ? 1 : 0
-          const sounding = drivenHigh && duty > 0.05
-          return {
-            visual: {
-              kind: 'buzzer',
-              active: sounding,
-              frequencyHz: sounding ? fixedToneHz : 0,
-              volume: sounding ? Math.min(1, duty) : 0,
-            },
+          if (supplied && grounded) {
+            const duty = Math.min(positive?.pwmDuty ?? 1, negative?.pwmDuty ?? 1)
+            return sound(duty > 0.05 ? fixedToneHz : 0, duty)
           }
+          const switched =
+            (grounded && toggledHz.positive > 0) || (supplied && toggledHz.negative > 0)
+          return sound(switched ? fixedToneHz : 0, 1)
         }
 
-        // Passive buzzer: decode rising-edge period from pinEdges or PWM frequency
-        for (const edge of inputs.pinEdges ?? []) {
-          if (edge.pinId !== 'positive') continue
-          lastEdgeNs = edge.timeNs
-          if (edge.level) {
-            if (lastRiseNs !== null) {
-              const periodNs = edge.timeNs - lastRiseNs
-              if (periodNs > 0n) {
-                const freq = 1_000_000_000 / Number(periodNs)
-                if (freq >= 20 && freq <= 20_000) {
-                  measuredFreqHz = Math.round(freq * 10) / 10
-                }
-              }
-            }
-            lastRiseNs = edge.timeNs
-          }
+        if (grounded) {
+          const pwm = pwmTone(positive)
+          if (pwm) return sound(pwm.hz, pwm.volume)
+          if (toggledHz.positive > 0) return sound(toggledHz.positive, 1)
         }
-
-        let active = false
-        let frequencyHz = 0
-        let volume = 0
-
-        if (
-          pos &&
-          typeof pos.frequencyHz === 'number' &&
-          pos.frequencyHz >= 20 &&
-          pos.frequencyHz <= 20_000 &&
-          typeof pos.pwmDuty === 'number' &&
-          pos.pwmDuty > 0.01 &&
-          pos.pwmDuty < 0.99
-        ) {
-          active = true
-          frequencyHz = Math.round(pos.frequencyHz * 10) / 10
-          volume = 1 - Math.abs(pos.pwmDuty - 0.5) * 2
-        } else if (
-          measuredFreqHz > 0 &&
-          lastEdgeNs !== null &&
-          inputs.timeNs - lastEdgeNs <= PASSIVE_SILENCE_TIMEOUT_NS
-        ) {
-          active = true
-          frequencyHz = measuredFreqHz
-          volume = 1
-        } else {
-          measuredFreqHz = 0
+        if (supplied) {
+          const pwm = pwmTone(negative)
+          if (pwm) return sound(pwm.hz, pwm.volume)
+          if (toggledHz.negative > 0) return sound(toggledHz.negative, 1)
         }
-
-        return {
-          visual: {
-            kind: 'buzzer',
-            active,
-            frequencyHz,
-            volume: Math.min(1, Math.max(0, volume)),
-          },
-        }
+        return sound(0, 0)
       },
       reset() {
-        lastRiseNs = null
-        lastEdgeNs = null
-        measuredFreqHz = 0
+        meters.positive.reset()
+        meters.negative.reset()
       },
     }
   },

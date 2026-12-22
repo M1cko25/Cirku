@@ -28,7 +28,7 @@ import {
   type WorldSimulation,
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
-import { BuzzerAudioController } from '@/services/buzzerAudio'
+import { BuzzerAudioController, buzzerTones } from '@/services/buzzerAudio'
 import {
   decodeUf2Firmware,
   getArduinoBoardSpec,
@@ -436,20 +436,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (snap.visuals) {
       partVisualByPartId.value = snap.visuals
       showScriptStoppedBadges(snap.visuals)
-      // Drive optional Web Audio tone for the first active buzzer (safely no-ops in headless Node)
-      let activeBuzzerFreq = 0
-      let activeBuzzerVol = 0
-      for (const vis of Object.values(snap.visuals)) {
-        if (vis.kind === 'buzzer' && vis.active && vis.frequencyHz > 0) {
-          activeBuzzerFreq = vis.frequencyHz
-          activeBuzzerVol = vis.volume
-          break
-        }
-      }
-      if (status.value === 'running') {
-        buzzerAudio.update(activeBuzzerFreq > 0, activeBuzzerFreq, activeBuzzerVol)
-      }
     }
+    // On every snapshot, not only when `visuals` changed: a buzzer that is on when the run starts or
+    // resumes has no change to report.
+    if (status.value === 'running') buzzerAudio.update(buzzerTones(partVisualByPartId.value))
 
     if (snap.network || snap.packets) useNetworkStore().apply(snap.network, snap.packets)
     for (const chunk of snap.uart) pushSerialBytes(chunk.boardId, chunk.bytes, chunk.timesNs)

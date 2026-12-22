@@ -10,7 +10,8 @@
     "flash_mb": 4,
     "wifi": true,
     "bluetooth": true,
-    "builtin_led": "D2"
+    "builtin_led": "D2",
+    "usb_out_pins": ["VIN"]
   },
   "mount": {
     "header": "esp32_devkit_30",

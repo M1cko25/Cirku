@@ -37,6 +37,15 @@ export function isPowerSourcePin(manifest: PartManifest | undefined, pin: PartPi
   return manifest !== undefined && POWER_SOURCE_CATEGORIES.has(manifest.category)
 }
 
+/**
+ * Whether a board feeds this pin from its USB plug when nothing else does (`properties.usb_out_pins`:
+ * the VIN of an ESP32 DevKit or a NodeMCU, which carries the 5 V of USB behind a diode).
+ */
+function isUsbOutPin(manifest: PartManifest | undefined, pinId: string): boolean {
+  const pins = manifest?.properties?.usb_out_pins
+  return Array.isArray(pins) && pins.includes(pinId)
+}
+
 export type NetDriverKind = 'vcc' | 'gnd' | 'output_high' | 'output_low' | 'input_pullup'
 
 export type NetLevel = 'high' | 'low' | 'pullup_high' | 'floating' | 'conflict'
@@ -1196,6 +1205,22 @@ function solvePass(
             voltage: nominalV,
           })
         }
+      }
+    }
+
+    // USB power on a VIN pin gives way to any other source on the net (its diode blocks).
+    if (!drivers.some((d) => d.kind === 'vcc' || d.kind === 'output_high')) {
+      for (const ref of pins) {
+        const part = partById.get(ref.partInstanceId)
+        const manifest = part ? input.catalog.get(part.partId) : undefined
+        if (!part || !isUsbOutPin(manifest, ref.pinId)) continue
+        if (part.mount !== undefined && manifest?.mount?.hostPowered === true) continue
+        drivers.push({
+          partInstanceId: ref.partInstanceId,
+          pinId: ref.pinId,
+          kind: 'vcc',
+          voltage: findManifestPin(manifest, ref.pinId)?.voltage ?? defaultSupplyVoltage,
+        })
       }
     }
 

@@ -528,6 +528,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   flash_mb: { kind: 'read-only', label: 'Flash', unit: 'MB' },
   ram_gb: { kind: 'read-only', label: 'RAM', unit: 'GB' },
   builtin_led: { kind: 'read-only', label: 'Built-in LED' },
+  usb_out_pins: { kind: 'read-only', label: 'Pins fed from USB' },
   // --- Camera modules (9.1, ADR-095) ---
   sensor: { kind: 'read-only', label: 'Image sensor' },
   picture_source: {

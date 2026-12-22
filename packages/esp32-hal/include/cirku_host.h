@@ -13,6 +13,8 @@ extern "C" {
 
 CIRKU_IMPORT(pin_mode) void cirku_pin_mode(int32_t pin, int32_t mode);
 CIRKU_IMPORT(digital_write) void cirku_digital_write(int32_t pin, int32_t value);
+// PWM on an output pin: duty 0..1, for `ms` milliseconds (0 = until the pin is written again).
+CIRKU_IMPORT(pwm_write) void cirku_pwm_write(int32_t pin, double hz, double duty, int32_t ms);
 CIRKU_IMPORT(digital_read) int32_t cirku_digital_read(int32_t pin);
 CIRKU_IMPORT(analog_read) int32_t cirku_analog_read(int32_t pin);
 CIRKU_IMPORT(sleep_us) void cirku_sleep_us(int64_t us);

@@ -1,75 +1,87 @@
+import type { PartVisualState } from '@cirku/parts/sdk'
+
+/** One sounding buzzer. */
+export interface BuzzerTone {
+  readonly id: string
+  readonly frequencyHz: number
+  /** `[0, 1]`. */
+  readonly volume: number
+}
+
+/** The buzzers that sound right now, from the parts' visual states. */
+export function buzzerTones(visuals: Readonly<Record<string, PartVisualState>>): BuzzerTone[] {
+  const tones: BuzzerTone[] = []
+  for (const [id, v] of Object.entries(visuals)) {
+    if (v.kind === 'buzzer' && v.active && v.frequencyHz >= 20 && v.volume > 0) {
+      tones.push({ id, frequencyHz: v.frequencyHz, volume: v.volume })
+    }
+  }
+  return tones
+}
+
+interface Voice {
+  readonly osc: OscillatorNode
+  readonly gain: GainNode
+  frequencyHz: number
+}
+
+/** Gain of one buzzer at full volume; shared out when several sound, so the sum never clips. */
+const VOICE_GAIN = 0.12
+const MAX_TOTAL_GAIN = 0.5
+
 /**
- * Optional lightweight Web Audio tone controller for active/passive buzzers in the desktop webview.
- * Safely no-ops in headless Node / jsdom environments where `AudioContext` is unavailable.
+ * Web Audio tones for the buzzers in the desktop webview, one voice per buzzer. Does nothing where
+ * `AudioContext` is unavailable (headless Node, jsdom).
  */
 export class BuzzerAudioController {
   #ctx: AudioContext | null = null
-  #osc: OscillatorNode | null = null
-  #gain: GainNode | null = null
-  #activeFreqHz = 0
+  readonly #voices = new Map<string, Voice>()
 
-  update(active: boolean, frequencyHz: number, volume = 1): void {
-    if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return
-    const clampedFreq = Math.min(20_000, Math.max(20, frequencyHz))
-    const clampedGain = active && frequencyHz >= 20 ? Math.min(1, Math.max(0, volume)) * 0.06 : 0
-
-    if (clampedGain <= 0.0001) {
+  update(tones: readonly BuzzerTone[]): void {
+    if (typeof AudioContext === 'undefined') return
+    if (tones.length === 0) {
       this.silence()
       return
     }
-
     try {
-      if (!this.#ctx) {
-        this.#ctx = new AudioContext()
+      const ctx = (this.#ctx ??= new AudioContext())
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+      const sounding = new Set(tones.map((t) => t.id))
+      for (const [id, voice] of this.#voices) {
+        if (!sounding.has(id)) voice.gain.gain.setValueAtTime(0, ctx.currentTime)
       }
-      if (this.#ctx.state === 'suspended') {
-        void this.#ctx.resume()
-      }
-      if (!this.#osc || !this.#gain) {
-        this.#gain = this.#ctx.createGain()
-        this.#gain.gain.value = clampedGain
-        this.#gain.connect(this.#ctx.destination)
-
-        this.#osc = this.#ctx.createOscillator()
-        this.#osc.type = 'square'
-        this.#osc.frequency.value = clampedFreq
-        this.#osc.connect(this.#gain)
-        this.#osc.start()
-        this.#activeFreqHz = clampedFreq
-      } else {
-        if (Math.abs(this.#activeFreqHz - clampedFreq) > 0.5) {
-          this.#osc.frequency.setValueAtTime(clampedFreq, this.#ctx.currentTime)
-          this.#activeFreqHz = clampedFreq
+      const perVoice = Math.min(VOICE_GAIN, MAX_TOTAL_GAIN / tones.length)
+      for (const tone of tones) {
+        const frequencyHz = Math.min(20_000, Math.max(20, tone.frequencyHz))
+        const voice = this.#voices.get(tone.id) ?? this.#addVoice(ctx, tone.id)
+        if (Math.abs(voice.frequencyHz - frequencyHz) > 0.5) {
+          voice.osc.frequency.setValueAtTime(frequencyHz, ctx.currentTime)
+          voice.frequencyHz = frequencyHz
         }
-        this.#gain.gain.setValueAtTime(clampedGain, this.#ctx.currentTime)
+        voice.gain.gain.setValueAtTime(Math.min(1, tone.volume) * perVoice, ctx.currentTime)
       }
-    } catch {
-      // Ignore Web Audio autoplay/policy errors in restricted environments
+    } catch (err) {
+      console.warn('Buzzer sound is not available', err)
     }
   }
 
   silence(): void {
-    if (this.#gain && this.#ctx) {
-      try {
-        this.#gain.gain.setValueAtTime(0, this.#ctx.currentTime)
-      } catch {
-        // Ignore
-      }
+    if (!this.#ctx) return
+    for (const { gain } of this.#voices.values()) {
+      gain.gain.setValueAtTime(0, this.#ctx.currentTime)
     }
   }
 
-  dispose(): void {
-    try {
-      this.#osc?.stop()
-      this.#osc?.disconnect()
-      this.#gain?.disconnect()
-      void this.#ctx?.close()
-    } catch {
-      // Ignore
-    }
-    this.#osc = null
-    this.#gain = null
-    this.#ctx = null
-    this.#activeFreqHz = 0
+  #addVoice(ctx: AudioContext, id: string): Voice {
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    gain.connect(ctx.destination)
+    const osc = ctx.createOscillator()
+    osc.type = 'square'
+    osc.connect(gain)
+    osc.start()
+    const voice: Voice = { osc, gain, frequencyHz: 0 }
+    this.#voices.set(id, voice)
+    return voice
   }
 }

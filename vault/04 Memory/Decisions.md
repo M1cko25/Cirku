@@ -844,3 +844,13 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **LM2596:** the `vout` property now wins over the pin's nominal voltage in the net solver. The live reading of a power pin shows volts instead of HIGH.
   - **Passive and `nc` pins** need no voltage in the save checklist.
 - **Limits:** a knob is turned with a slider, not by dragging the model; the MQ-135 model has no screw (inspector only); no clickable spots on user-built parts in the 2D view.
+
+## ADR-100 — Buzzers: tones as PWM, followed through resistors and transistors
+- **Date:** 2026-12-22 · **Status:** accepted · **Decided by:** Claude (Opus 5.6), from Mico's report that both buzzers are silent ([[ADR-024]], [[ADR-046]])
+- **Context:** five faults kept buzzers silent: `tone()` on the ESP32 HAL only set the pin HIGH; the ESP32's VIN gave no 5 V on USB; a tone was lost behind a resistor or a transistor; the buzzer's `negative` pin was a `gnd` driver, so it was grounded with nothing wired; and a steady buzzer that was on when a run started or resumed was never sent to the audio.
+- **Decision:**
+  - **HAL:** new import `cirku_pwm_write(pin, hz, duty, ms)` (guest call `gpio_pwm`, `pwm:change` event). `tone()`, `analogWrite()` and the LEDC calls of core 2.x and 3.x use it.
+  - **VIN:** `properties.usb_out_pins` names pins a board feeds from USB. They drive their net only when nothing else does, and not while the board sits in a base board.
+  - **Following a tone:** the circuit is solved once per slice, too slow for audio. The part bridge finds the board pins that reach a buzzer terminal through resistors or switch it through a transistor, and hands the buzzer their edges and PWM.
+  - **Sound:** one voice per buzzer, at twice the old level (0.12), shared out when many sound.
+- **Limits:** transistors behind a pressed button or a relay are not followed; two transistors in a row are not followed; the Pi (`RPi.GPIO` PWM, gpiozero) still has no tone; several `tone()` pins at once work here, while a real ESP32 core plays one.

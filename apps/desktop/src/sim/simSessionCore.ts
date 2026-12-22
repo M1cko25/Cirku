@@ -904,7 +904,14 @@ export class SimSessionCore {
     for (const led of solved.leds) leds[led.partInstanceId] = led.lit ? led.brightness : 0
 
     const visuals: Record<string, PartVisualState> = {}
-    for (const bridge of this.#bridges) Object.assign(visuals, bridge.getAllVisualStates())
+    for (const bridge of this.#bridges) {
+      for (const [id, visual] of Object.entries(bridge.getAllVisualStates())) {
+        // Every board's bridge steps every part, but only the board that drives a buzzer hears it.
+        const seen = visuals[id]
+        if (visual.kind === 'buzzer' && seen?.kind === 'buzzer' && seen.active) continue
+        visuals[id] = visual
+      }
+    }
 
     const supplies: Record<string, BenchSupplyEvaluation> = {}
     for (const supply of solved.supplies) supplies[supply.partInstanceId] = supply

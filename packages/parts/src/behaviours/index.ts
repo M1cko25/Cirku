@@ -64,7 +64,12 @@ export { rgbLedBehaviour } from './rgbLed'
 export { SEG7_SEGMENT_PINS, seg7OneDigitBehaviour } from './seg7'
 export { solenoidBehaviour } from './solenoid'
 export { Tm1637Decoder, tm1637Behaviour, type Tm1637State } from './tm1637'
-export { bjtSwitchBehaviour, mosfetSwitchBehaviour } from './transistor'
+export {
+  bjtSwitchBehaviour,
+  mosfetSwitchBehaviour,
+  TRANSISTOR_PINS,
+  transistorConducts,
+} from './transistor'
 export {
   buildDhtResponsePulses,
   decodeDht22Frame,

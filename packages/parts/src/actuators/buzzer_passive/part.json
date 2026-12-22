@@ -17,8 +17,7 @@
     {
       "id": "negative",
       "label": "-",
-      "type": "gnd",
-      "voltage": 0
+      "type": "passive"
     }
   ],
   "model": "model.glb",
