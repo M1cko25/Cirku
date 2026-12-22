@@ -1,4 +1,4 @@
-import { RPI_GPIO_PY, GPIOZERO_PY } from './gpio'
+import { RPI_GPIO_PY, GPIOZERO_PY, GPIOZERO_TONES_PY } from './gpio'
 import {
   ADAFRUIT_MOTOR_PY,
   ADAFRUIT_MOTORKIT_PY,
@@ -33,6 +33,7 @@ export const CIRKU_PYTHON_MODULES: Readonly<Record<string, string>> = {
   'RPi/__init__.py': '',
   'RPi/GPIO.py': RPI_GPIO_PY,
   'gpiozero/__init__.py': GPIOZERO_PY,
+  'gpiozero/tones.py': GPIOZERO_TONES_PY,
   'smbus2/__init__.py': SMBUS2_PY,
   'smbus.py': SMBUS_PY,
   'spidev.py': SPIDEV_PY,

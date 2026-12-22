@@ -377,6 +377,8 @@ export class GuestEmulator implements McuEmulator {
 
   #exit(code: number, error?: string): void {
     this.#exited = { code, error }
+    // PWM ends with the program, as on a Pi; a finished script must not leave a buzzer on.
+    for (const id of [...this.#pwm.keys()]) this.#stopPwm(id, this.#guestNs)
     if (error) this.#print(`\n${error}\n`)
     this.#pending = null
     this.dispose()

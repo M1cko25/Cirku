@@ -148,3 +148,98 @@ describe('buzzers on an Uno (a toggled pin)', () => {
     }
   })
 })
+
+describe('buzzers on a Raspberry Pi', () => {
+  const pi = (python: string): SimBoardConfig => ({
+    id: 'board',
+    partId: 'pi4b',
+    mcu: 'pi',
+    hex: '',
+    python,
+  })
+  /** A passive buzzer straight on GPIO17 and one behind an NPN on GPIO18, both boards' usual ways. */
+  function circuit(): AuditCircuit {
+    const c = new AuditCircuit().add('board', 'pi4b').add('pin', 'buzzer_passive')
+    c.wire('board.GPIO17', 'pin.positive').wire('pin.negative', 'board.GND_1')
+    behindNpn(c, 'npn', 'buzzer_passive', 'GPIO18', '5V_1')
+    return c
+  }
+
+  it('plays an RPi.GPIO PWM melody and goes quiet when the script ends', async () => {
+    const run = await start(circuit(), [
+      pi(`
+import RPi.GPIO as GPIO
+import time
+GPIO.setmode(GPIO.BCM)
+GPIO.setup([17, 18], GPIO.OUT)
+a = GPIO.PWM(17, 262)
+b = GPIO.PWM(18, 330)
+a.start(50)
+b.start(50)
+time.sleep(0.2)
+a.ChangeFrequency(392)
+b.stop()
+time.sleep(0.2)
+`),
+    ])
+    expect(run(100)).toEqual({ pin: 262, npn: 330 })
+    expect(run(200)).toEqual({ pin: 392, npn: 0 })
+    expect(run(200)).toEqual({ pin: 0, npn: 0 })
+  }, 120_000)
+
+  it('plays notes with gpiozero TonalBuzzer', async () => {
+    const run = await start(circuit(), [
+      pi(`
+from gpiozero import TonalBuzzer
+from gpiozero.tones import Tone
+from time import sleep
+a = TonalBuzzer(17)
+b = TonalBuzzer(18, octaves=2)
+a.play(Tone("A4"))
+b.play("C6")
+sleep(0.2)
+a.play(Tone(midi=60))
+b.stop()
+sleep(0.2)
+a.value = 1
+sleep(0.2)
+try:
+    a.play("C7")
+except ValueError as e:
+    a.stop()
+sleep(1)
+`),
+    ])
+    expect(run(100)).toEqual({ pin: 440, npn: 1046.5 })
+    expect(run(200)).toEqual({ pin: 261.6, npn: 0 })
+    expect(run(200)).toEqual({ pin: 880, npn: 0 })
+    expect(run(200)).toEqual({ pin: 0, npn: 0 })
+  }, 120_000)
+})
+
+it('dims a PWMLED on a Raspberry Pi', async () => {
+  const c = new AuditCircuit().add('board', 'pi4b').add('r', 'resistor', { resistance: 330 })
+  c.add('led', 'led_5mm').wire('board.GPIO17', 'r.1').wire('r.2', 'led.anode')
+  c.wire('led.cathode', 'board.GND_1')
+  const python = `
+from gpiozero import PWMLED
+from time import sleep
+led = PWMLED(17)
+led.value = 0.25
+sleep(0.2)
+led.on()
+sleep(5)
+`
+  const core = new SimSessionCore(
+    c.config([{ id: 'board', partId: 'pi4b', mcu: 'pi', hex: '', python }]),
+    { guestLauncher: createNodeGuestLauncher() },
+  )
+  cores.push(core)
+  await core.bootGuests()
+  core.stepSlices(100)
+  const dim = core.takeSnapshot().leds?.led ?? 0
+  core.stepSlices(200)
+  const full = core.takeSnapshot().leds?.led ?? 0
+  expect(full).toBeGreaterThan(0)
+  expect(dim / full).toBeCloseTo(0.25, 2)
+}, 120_000)
