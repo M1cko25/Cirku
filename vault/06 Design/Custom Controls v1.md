@@ -6,7 +6,7 @@ status: approved by Mico 2026-12-22; built on `feat/custom-controls` (ADR-099)
 ---
 # Custom Controls v1 (hands-on controls for user-built parts)
 
-Plan and written UI description for v1.1.0, per [[Decisions]] ADR-015: Mico agreed to the idea on 2026-12-22 and approved the screens the same day. Extends section E of [[World and Custom Parts v1]].
+Plan and written UI description for v1.0.2 (first planned as v1.1.0), per [[Decisions]] ADR-015: Mico agreed to the idea on 2026-12-22 and approved the screens the same day. Extends section E of [[World and Custom Parts v1]].
 
 **Why:** a custom part can react by itself (copy of a part, template, or script) but a person can't press, slide or tap anything on it. The live controls of the inspector and the 3D view are tied to fixed library part ids.
 

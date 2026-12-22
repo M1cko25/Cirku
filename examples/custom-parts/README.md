@@ -1,6 +1,6 @@
 # Example custom parts with controls
 
-Two parts people can press and move while the simulation runs. Neither needs a script. They are for Cirku v1.1.0 or newer.
+Two parts people can press and move while the simulation runs. Neither needs a script. They are for Cirku v1.0.2 or newer.
 
 | File                         | What it is                                                                          |
 | ---------------------------- | ----------------------------------------------------------------------------------- |

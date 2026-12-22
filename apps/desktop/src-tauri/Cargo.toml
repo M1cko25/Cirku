@@ -1,6 +1,6 @@
 [package]
 name = "cirku"
-version = "1.0.1"
+version = "1.0.2"
 description = "Cirku: 3D IoT simulator"
 authors = ["Cirku contributors"]
 license = "GPL-3.0-only"
