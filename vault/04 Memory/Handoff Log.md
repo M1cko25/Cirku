@@ -1,9 +1,9 @@
 ---
 tags: [memory, log]
 ---
-## 2026-12-22 — Claude (Opus 5.6) — Phase 10 changed to documentation
-- **Changed:** [[Implementation Phases]] Phase 10 (steps 10.1–10.12 and exit gate), [[ADR-101]], a note on ADR-048, [[Open Questions]], [[00 Home]]. Branch `plan/phase-10-docs`. Plan only, no docs pages or code.
-- **Left:** Mico's go on the plan. Cloud features stay as they are ([[Open Questions]]). The site still shows the "Use my own Supabase" stub (removed in 10.12).
+## 2026-12-22 — Claude (Opus 5.6) — Phase 10 changed to the website and manual
+- **Changed:** [[Implementation Phases]] Phase 10 (steps 10.1–10.12 and exit gate), [[ADR-101]], a note on ADR-048, [[Open Questions]], [[00 Home]], 11.1 (marketplace joins the same website). New screens description [[Website and Manual v1]]. Branch `plan/phase-10-docs`. Plan only, no docs pages or code.
+- **Left:** Mico's approval of [[Website and Manual v1]]. Cloud features stay as they are ([[Open Questions]]). The site still shows the "Use my own Supabase" stub (removed in 10.12).
 ## 2026-12-22 — Claude (Opus 5.6) — Custom controls and onboard potentiometers built (v1.1.0)
 - **Branch:** `feat/custom-controls`, [[ADR-099]], screens and rules in [[Custom Controls v1]] (section G = onboard potentiometers, added by Mico the same day). Up to date with main, including PRs 100 and 101 (v1.0.1).
 - **Built:** `controls` in the part manifest, `inputs.controls` in scripts, *Connect two pins* and *Set a pin's voltage* without a script; Controls section and Potentiometer item in the Part Builder; controls and screws in the inspector and on the 3D model; copies keep the controls of the original; `controls`, `set_control` and `screw` for outside AIs; LM2596 output and LCD contrast now simulate.

@@ -10,7 +10,7 @@ Root entry point for agents: `../AGENTS.md`.
 ## Start here
 - [[Project State]] — current phase, done, next, blockers (read first, update last)
 - [[Agent Guide]] — how agents work here and hand off
-- [[Implementation Phases]] — the phased step list (Phase 10, documentation, ADR-101; Phase 11, parts marketplace website, ADR-049)
+- [[Implementation Phases]] — the phased step list (Phase 10, website and manual, ADR-101; Phase 11, parts marketplace website, ADR-049)
 - [[Linux Board Simulation]] — how Cirku runs Pi 4 / Pi 5 (Python-on-Pi now, full Linux VM later; proposed)
 
 ## 01 Plan
@@ -53,6 +53,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
 - [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
 - [[Custom Controls v1]] — buttons, sliders and tap controls on user-built parts (v1.0.2), plus onboard potentiometers; approved 2026-12-22, built on `feat/custom-controls` (ADR-099, examples in `examples/custom-parts/`)
+- [[Website and Manual v1]] — Phase 10 website: home page, manual layout and page list, parts and tutorials; waiting for Mico
 - [[Viewport Tools v1]] — Hand/Select tools, box select and multi-select, shorter AI rail label; approved and built 2026-12-18
 - [[Phase 9 UI v1]] — gate IC levels in the inspector, mounting shields/HATs/base boards, camera preview; approved 2026-12-21
 - [[Phase 7 UI v1]] — written description of the Phase 7 UI (splash, animated-logo loading, wiring snap, Part Builder scroll fields, behaviour scripts, templates, tour, feedback); waiting for Mico
