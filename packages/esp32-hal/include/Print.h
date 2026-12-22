@@ -32,18 +32,26 @@ public:
 
   size_t print(const String &s) { return write(s.c_str(), s.length()); }
   size_t print(const char *s) { return write(s); }
+  size_t print(const __FlashStringHelper *s) { return write(reinterpret_cast<const char *>(s)); }
   size_t print(char c) { return write((uint8_t)c); }
-  size_t print(unsigned char v, int base = 10) { return print(String(v, (unsigned char)base)); }
-  size_t print(int v, int base = 10) { return print(String(v, (unsigned char)base)); }
-  size_t print(unsigned int v, int base = 10) { return print(String(v, (unsigned char)base)); }
-  size_t print(long v, int base = 10) { return print(String(v, (unsigned char)base)); }
-  size_t print(unsigned long v, int base = 10) { return print(String(v, (unsigned char)base)); }
-  size_t print(long long v, int base = 10) { return print(String(v, (unsigned char)base)); }
+  size_t print(unsigned char v, int base = 10) { return printBased(v, base); }
+  size_t print(int v, int base = 10) { return printBased(v, base); }
+  size_t print(unsigned int v, int base = 10) { return printBased(v, base); }
+  size_t print(long v, int base = 10) { return printBased(v, base); }
+  size_t print(unsigned long v, int base = 10) { return printBased(v, base); }
+  size_t print(long long v, int base = 10) { return printBased(v, base); }
   size_t print(unsigned long long v, int base = 10) {
-    return print(String(v, (unsigned char)base));
+    return printBased(v, base);
   }
   size_t print(double v, int digits = 2) { return print(String(v, (unsigned char)digits)); }
   size_t print(const Printable &p) { return p.printTo(*this); }
+
+  // print(255, HEX) is "FF" in the Arduino cores, while String(255, HEX) is "ff".
+  template <class T> size_t printBased(T v, int base) {
+    String s(v, (unsigned char)base);
+    if (base > 10) s.toUpperCase();
+    return print(s);
+  }
 
   size_t println() { return write("\r\n"); }
   template <class T> size_t println(const T &v) { return print(v) + println(); }

@@ -47,11 +47,15 @@ typedef uint16_t word;
 #define ARDUINO 10819
 #endif
 #ifdef __cplusplus
-class __FlashStringHelper; // F("x") is a plain `const char*` here; libraries only name the type
+// Flash and RAM share one address space here, but F("x") keeps its own type as in the ESP cores:
+// libraries return it and overload on it.
+class __FlashStringHelper;
+#define FPSTR(p) (reinterpret_cast<const __FlashStringHelper *>(p))
+#define F(s) FPSTR(PSTR(s))
 #endif
-#define F(s) (s)
 #define PSTR(s) (s)
 #define PROGMEM
+#include "pgmspace.h" // the ESP cores' Arduino.h brings pgm_read_* in too
 #define IRAM_ATTR
 #define bit(b) (1UL << (b))
 #define bitRead(value, b) (((value) >> (b)) & 0x01)
@@ -98,6 +102,7 @@ inline volatile uint32_t cirku_scratch_port;
 static const uint8_t D0 = 16, D1 = 5, D2 = 4, D3 = 0, D4 = 2, D5 = 14, D6 = 12, D7 = 13, D8 = 15;
 static const uint8_t RX = 3, TX = 1, SDA = 4, SCL = 5, A0 = 17;
 static const uint8_t SD2 = 9, SD3 = 10;
+static const uint8_t SS = 15, MOSI = 13, MISO = 12, SCK = 14;
 #endif
 #else
 #define PWMRANGE 255
@@ -106,6 +111,9 @@ static const uint8_t SD2 = 9, SD3 = 10;
 #define ESP_CPU_MHZ 240
 #define ESP_FREE_HEAP 280000
 #define ESP_HEAP_SIZE 327680
+#ifdef __cplusplus
+static const uint8_t SDA = 21, SCL = 22, SS = 5, MOSI = 23, MISO = 19, SCK = 18;
+#endif
 #endif
 
 #ifdef __cplusplus

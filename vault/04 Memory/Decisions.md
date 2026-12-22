@@ -816,3 +816,17 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **Manifest fixes the templates exposed (ERC said "5 V wired into a 0 V pin" / "into a 3.3 V pin"):** sensor shield `I2C_GND` and `SER_GND` and motor shield `EXT_PWR_GND` were not marked as ground (voltage 0, `direction: ground`); the servo `SIG` pin is an input, so a servo on an ESP32 GPIO is no longer an overvoltage.
   - **LCD keypad RST:** pressing the shield's RST key (`setKeypadKeyPressed(..., 'RST')`) resets the board the shield is mounted on, through stacked shields (`#resetHostBoard`).
 - **Not done:** **Sense HAT live orientation** — the IMU reads the part rotation at run start (`ctx.rotation`); making it live needs part transforms in the world sync (types, worker API, store, bridge) and the Move and Rotate tools are locked while the simulation runs ("Stop the simulation to edit"), so nothing can change a rotation mid-run today; not small, skipped. A gate output read by an Arduino input has no test of its own. Template pictures and layout were checked by numbers (mounts, footprints), not seen in the app.
+
+## ADR-098 — RFID, MQ-135 and IR obstacle: an SPI slave hook on every board, one shared card field, no Crypto1
+- **Date:** 2026-12-22 · **Status:** accepted · **Decided by:** Mico (the three sensors must work in v1.0.1; controls approved, [[RFID Gas IR UI v1]]); Claude (Opus 5.6) for the engineering ([[ADR-018]], [[ADR-092]], [[ADR-094]])
+- **Context:** `rfid_rc522`, `rfid_card`, `rfid_tag`, `mq135` and `ir_obstacle` were 3D models with no behaviour.
+- **Decision:**
+  - **SPI parts:** a part behaviour can offer an `spi` slave (chip select pin, `transfer`, optional `pinEdge` for lines such as RST that must act at their exact time). AVR, RP2040, the ESP32/ESP8266 HAL and the Pi (`spidev`) all route their hardware SPI to it. The Uno's ICSP pins are an alias of the same bus.
+  - **RC522 = the chip, not the library:** registers, FIFO, CRC, timer and Transceive/MFAuthent are modelled, so the stock `MFRC522` library (1.4.12, Unlicense, now bundled) runs unchanged. The Pi gets an `mfrc522` stand-in (`MFRC522`, `SimpleMFRC522`) that talks to the same chip.
+  - **Cards:** one `RfidField` per session holds every card (4 or 7 byte UID, 1 KB, keys A/B). The UI sends tap / hold / release / move; a tap lasts 1 s of simulated time. Card memory and held positions live for one run only.
+  - **MQ-135:** new world value `gasPpm` (default 400, slider and curves 300 to 5000) through the datasheet power law into the load resistor; DO is an LM393 threshold. The `warmup_s` property is gone because there is no warm-up.
+  - **IR obstacle:** a world ray along local +X between the two range limits, or the "Object in front" switch.
+  - **ERC:** optional pin field `input_max_v` (5.5 on the RC522 signal pins). A 3.3 V part with it on 5 V pins gives one non-blocking warning instead of an error, because the usual Uno wiring works in practice and would have blocked Run.
+  - **HAL:** `F()` now gives `const __FlashStringHelper*` and `print(x, HEX)` prints uppercase, as in the Arduino core.
+  - **World rays** no longer count a box that the sensor itself is inside (a room model without wall boxes). This also changes the HC-SR04 in that case.
+- **Limits:** no Crypto1 (authentication compares keys, traffic is in the clear), sector access bits are stored but not enforced, two cards at once do not collide bit by bit (the reader selects one), no Ultralight or DESFire cards; gas has no zones; the IR sensor ignores colour and sunlight.

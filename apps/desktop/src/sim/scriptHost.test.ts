@@ -56,6 +56,7 @@ function inputs(ms: number, sigHigh: boolean): PartBehaviourInputs {
       lightNormalized: 0.4,
       soilMoisture: 0.4,
       soilMoisturePct: 40,
+      gasPpm: 400,
       zoneId: 'global',
     },
     world: undefined as never,

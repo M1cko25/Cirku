@@ -10,6 +10,11 @@ export interface PartPin {
    * regulator IN+), so the net solver does not treat it as a voltage source.
    */
   direction?: string
+  /**
+   * Highest voltage the pin survives when that is above `voltage` (an RC522 on a 5 V Uno works in
+   * practice): between the two the wiring check warns instead of blocking Run.
+   */
+  input_max_v?: number
 }
 
 export interface BreadboardRailConnectivity {

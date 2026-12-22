@@ -335,6 +335,16 @@ export function roundVec3(v: Vec3): Vec3 {
   ]
 }
 
+/** The beam of the selected obstacle sensor, drawn from its lens to what it hits. */
+export interface ViewportSensorBeam {
+  partId: string
+  origin: Vec3
+  direction: Vec3
+  lengthM: number
+  /** Something is in front: the beam turns red. */
+  hit: boolean
+}
+
 /** A camera part in the scene (9.2, 9.5): where its lens is and what it renders. */
 export interface ViewportCameraItem {
   /** The camera part's id. */

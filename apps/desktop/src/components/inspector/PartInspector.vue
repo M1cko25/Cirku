@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { AlertTriangle, Copy, Trash2 } from '@lucide/vue'
 import type { PartInstance } from '@cirku/project-format'
+import { RFID_CARD_PART_IDS, RFID_READER_PART_ID } from '@cirku/parts'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
@@ -9,11 +10,13 @@ import LogicIcSection from '@/components/inspector/LogicIcSection.vue'
 import MountSection from '@/components/inspector/MountSection.vue'
 import CameraSection from '@/components/inspector/CameraSection.vue'
 import { useCameraStore } from '@/stores/camera'
+import RfidSection from '@/components/inspector/RfidSection.vue'
 import SensorCurveSection from '@/components/inspector/SensorCurveSection.vue'
 import { sensorFieldsOf } from '@/services/sensorCurves/sensorCurveUi'
 import NetworkInspectorSection from '@/components/inspector/NetworkInspectorSection.vue'
 import PartPinsSection from '@/components/inspector/PartPinsSection.vue'
 import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.vue'
+import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import { isWifiBoard } from '@/services/networkFormat'
 import { createDuplicatePartPayload } from '@/services/partPlacement'
@@ -43,6 +46,11 @@ const isBenchSupply = computed(() =>
   isBenchSupplyManifest(getEffectiveManifestCatalog().get(props.part.partId)),
 )
 const BENCH_SUPPLY_KEYS = ['v_set', 'i_limit', 'output_on'] as const
+
+/** RFID cards and readers: UID, Tap card and what the reader sees (RFID, Gas and IR UI v1). */
+const isRfidCard = computed(() => RFID_CARD_PART_IDS.has(props.part.partId))
+const isRfidPart = computed(() => isRfidCard.value || props.part.partId === RFID_READER_PART_ID)
+const RFID_CARD_KEYS = ['uid'] as const
 
 /** 74HC gate and shift-register chips (Phase 9): pinout drawing with live levels. */
 const isLogicIc = computed(() => isLogicIcPartId(props.part.partId))
@@ -238,6 +246,8 @@ const isDipSwitchPart = computed(() => props.part.partId === 'dip_switch_4')
 
 const isTouchPart = computed(() => props.part.partId === 'touch_ttp223')
 
+const isIrObstaclePart = computed(() => props.part.partId === 'ir_obstacle')
+
 const isKeypadPart = computed(() => props.part.partId === 'keypad_4x4')
 
 const isIrRemotePart = computed(() => props.part.partId === 'ir_remote_21')
@@ -308,6 +318,7 @@ const hasLiveInputControl = computed(
       (isButtonPart.value ||
         isPotPart.value ||
         isTouchPart.value ||
+        isIrObstaclePart.value ||
         isKeypadPart.value ||
         isIrRemotePart.value)),
 )
@@ -549,6 +560,18 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
           }}
         </button>
 
+        <div
+          v-else-if="isIrObstaclePart"
+          class="flex items-center justify-between text-xs text-cirku-text"
+        >
+          <span>Object in front</span>
+          <Switch
+            :model-value="isTouchActive"
+            aria-label="Object in front"
+            @update:model-value="void simStore.setTouchActive(part.id, Boolean($event))"
+          />
+        </div>
+
         <div v-else-if="isKeypadPart" class="grid grid-cols-4 gap-1">
           <template v-for="(row, rIdx) in KEYPAD_ROWS" :key="rIdx">
             <button
@@ -598,6 +621,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
         </div>
       </section>
 
+      <Separator class="bg-cirku-border" />
+    </template>
+
+    <!-- RFID cards and readers (RFID, Gas and IR UI v1) -->
+    <template v-if="isRfidPart">
+      <RfidSection :part="part" />
       <Separator class="bg-cirku-border" />
     </template>
 
@@ -690,7 +719,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       :manifest-properties="catalogEntry?.properties ?? {}"
       :pin-count="catalogEntry?.pinCount ?? 0"
       :fidelity="catalogEntry?.fidelity ?? 'unknown'"
-      :exclude-keys="isBenchSupply ? BENCH_SUPPLY_KEYS : undefined"
+      :exclude-keys="isBenchSupply ? BENCH_SUPPLY_KEYS : isRfidCard ? RFID_CARD_KEYS : undefined"
     />
 
     <Separator class="bg-cirku-border" />

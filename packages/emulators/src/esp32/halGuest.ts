@@ -250,6 +250,18 @@ export async function runHalGuest(init: GuestInit): Promise<void> {
       }
       return 0
     },
+    spi(sck: number, miso: number, mosi: number, wptr: number, rptr: number, len: number) {
+      // Transfers can change what an interrupt pin reads.
+      pinCache.clear()
+      const r = call({
+        op: 'spi',
+        sck: pinName(sck),
+        miso: pinName(miso),
+        mosi: pinName(mosi),
+        data: bytes(wptr, len),
+      })
+      put(rptr, (r.data as number[] | undefined) ?? [], len)
+    },
     wifi_begin(ssidPtr: number, ssidLen: number, passPtr: number, passLen: number) {
       call({
         op: 'wifi_begin',

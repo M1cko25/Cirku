@@ -30,6 +30,7 @@ export interface ScriptStepInput {
     readonly lightLux: number
     readonly lightNormalized: number
     readonly soilMoisturePct: number
+    readonly gasPpm: number
   }
 }
 
@@ -114,6 +115,7 @@ function toStepInput(inputs: PartBehaviourInputs): ScriptStepInput {
       lightLux: e.lightLux,
       lightNormalized: e.lightNormalized,
       soilMoisturePct: e.soilMoisturePct,
+      gasPpm: e.gasPpm,
     },
   }
 }

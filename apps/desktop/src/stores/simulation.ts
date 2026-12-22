@@ -43,6 +43,7 @@ import {
   getDayNightSettings,
   syncWorldSimulationFromProject,
   type SensorInspectorTelemetry,
+  type SensorReadings,
   type WorldProjectInput,
   type ZoneSparklineSample,
 } from '@/services/worldService'
@@ -53,7 +54,13 @@ import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { createRealNetSession, type RealNetSession } from '@/services/realNet/realNetSession'
 import { isPiPartId, piFilesOf, PI_HOME } from '@/services/piFiles'
 import { useNetworkStore } from '@/stores/network'
-import type { SimBoardConfig, SimSessionConfig, SimSnapshot } from '@/sim/simTypes'
+import {
+  RFID_TAP_NS,
+  type SimBoardConfig,
+  type SimRfidAction,
+  type SimSessionConfig,
+  type SimSnapshot,
+} from '@/sim/simTypes'
 import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
@@ -303,6 +310,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       projectStore.project,
       simTimeNs.value,
       mirror ? (id, sample, t) => mirror.apply(id, sample, t) : undefined,
+      (partVisualByPartId.value[part.id] as { readings?: SensorReadings } | undefined)?.readings,
     )
   }
 
@@ -555,6 +563,44 @@ export const useSimulationStore = defineStore('simulation', () => {
     else next.delete(partInstanceId)
     touchedPartIds.value = next
     await engine?.setTouchActive(partInstanceId, active)
+  }
+
+  /** RFID cards dragged in 3D while running; on Stop they are back where the project has them. */
+  const rfidCardPositions = ref<Record<string, readonly [number, number, number]>>({})
+  const rfidHolds = ref<Record<string, { readerId: string; untilNs: bigint | null }>>({})
+
+  /** The reader a card is tapped or held on now. */
+  function getRfidHold(cardId: string): { readerId: string; tapping: boolean } | null {
+    const hold = rfidHolds.value[cardId]
+    if (!hold || (hold.untilNs !== null && simTimeNs.value >= hold.untilNs)) return null
+    return { readerId: hold.readerId, tapping: hold.untilNs !== null }
+  }
+
+  /** Tap (one simulated second), hold, release or drag an RFID card while running. */
+  async function setRfidCard(cardId: string, action: SimRfidAction): Promise<void> {
+    if (!engine) return
+    if (action.kind === 'move') {
+      const next = { ...rfidCardPositions.value }
+      if (action.position) next[cardId] = action.position
+      else delete next[cardId]
+      rfidCardPositions.value = next
+    } else {
+      const next = { ...rfidHolds.value }
+      if (action.kind === 'release') delete next[cardId]
+      else {
+        next[cardId] = {
+          readerId: action.readerId,
+          untilNs: action.kind === 'tap' ? simTimeNs.value + RFID_TAP_NS : null,
+        }
+      }
+      rfidHolds.value = next
+    }
+    await engine.setRfidCard(cardId, action)
+  }
+
+  function clearRfidCards() {
+    rfidCardPositions.value = {}
+    rfidHolds.value = {}
   }
 
   async function toggleTouchActive(partInstanceId: string): Promise<void> {
@@ -825,6 +871,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     pressedButtonIds.value = new Set()
     pressedKeypadKeys.value = {}
     touchedPartIds.value = new Set()
+    clearRfidCards()
     pressedIrKeyByPartId.value = {}
 
     realNet?.dispose()
@@ -931,6 +978,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     pressedButtonIds.value = new Set()
     pressedKeypadKeys.value = {}
     touchedPartIds.value = new Set()
+    clearRfidCards()
     pressedIrKeyByPartId.value = {}
     commitBenchSupplyLive()
     ledBrightnessByPartId.value = {}
@@ -977,6 +1025,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     dipStates,
     pressedKeypadKeys,
     touchedPartIds,
+    rfidCardPositions,
+    getRfidHold,
+    setRfidCard,
     pressedIrKeyByPartId,
     benchSupplyLive,
     benchSupplyById,

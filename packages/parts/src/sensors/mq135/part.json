@@ -5,9 +5,9 @@
   "fidelity": "behavioural",
   "properties": {
     "heater_v": 5,
-    "warmup_s": 60,
     "rl_ohm": 10000,
     "r0_ohm": 76000,
+    "threshold_ppm": 1000,
     "curve": {
       "a": 116.6,
       "b": -2.77

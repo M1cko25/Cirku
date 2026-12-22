@@ -42,6 +42,8 @@ export {
   type DynamicPinBridge,
   type EnvironmentSample,
   type I2cSlaveBehaviour,
+  type RfidCardHandle,
+  type SpiSlaveBehaviour,
   type I2cTransaction,
   type LedVisualState,
   type NeoPixelVisualState,
