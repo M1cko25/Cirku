@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-22 — Claude (Opus 5.6) — custom part scripts never ran, keypad missed fast scans
+- **Bugs (both in v1.0.0):** (1) the behaviour script of a custom part stopped with "the script is not running" on every Run: the session steps all parts once at t = 0, before `bootGuests()` started the script worker. (2) A matrix keypad did not answer sketches that read the columns right after pulling a row low (what the `Keypad` library does): board pins joined by a key only followed each other at the next solve, up to 4 ms later.
+- **Changed:** branch `fix/live-scripts-and-keypad`: `scriptHost.ts` returns no output until its worker has started; `simSessionCore.ts` passes a level on at once between pins of one board on a net that only the board drives (`#followLinkedPins`).
+- **Checked:** `simSessionCore.inputs.test.ts` fails on main and passes here (real Uno sketch, `fixtures/custom-controls-uno`, also used by the v1.1.0 custom controls work). All `apps/desktop/src/sim` tests pass except the 5 Pi camera ones that need the numpy/OpenCV download. Not run in the Windows app.
+- **Left:** merge into v1.0.1 (Mico decides).
 ## 2026-12-22 — Claude (Opus 5.6) — RFID, MQ-135 and IR obstacle sensors work
 - **Branch:** `feat/rfid-gas-ir-sensors`, [[ADR-098]], UI in [[RFID Gas IR UI v1]] (approved). For v1.0.1 with the import fix.
 - **Built:** RC522 on Uno, Mega, ESP32, NodeMCU, Pico and Pi; cards tapped by dragging or from the inspector; MQ-135 with a gas slider and curves; IR obstacle with a 3D beam; `MFRC522` library bundled; circuit skill section 3g.

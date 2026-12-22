@@ -74,6 +74,9 @@ export const SOLVE_EVERY_SLICES = 4
 /** Board TX/RX LEDs stay lit this long after a byte (simulated time). */
 const UART_LED_PULSE_NS = 60_000_000n
 
+/** Ways a board pin itself sets the level of its net. */
+const GPIO_DRIVES: ReadonlySet<string> = new Set(['output_high', 'output_low', 'input_pullup'])
+
 /** At most this many pin badges per snapshot (the store shows the last 4). */
 const MAX_BADGES_PER_SNAPSHOT = 8
 /** Packet inspector rows kept between two snapshots (older ones are dropped while busy). */
@@ -212,6 +215,8 @@ export class SimSessionCore {
   readonly #pinStates = new Map<string, PinStateRecord>()
   readonly #partPinIdCache = new Map<string, readonly string[]>()
   readonly #lastExternalPinSent = new Map<string, boolean>()
+  /** Pins of one board joined by a net only that board drives (a closed keypad key), by pin key. */
+  readonly #linkedPins = new Map<string, readonly string[]>()
   readonly #lastAdcSent = new Map<string, number>()
   readonly #txPulseUntilNs = new Map<string, bigint>()
   readonly #rxPulseUntilNs = new Map<string, bigint>()
@@ -335,6 +340,8 @@ export class SimSessionCore {
         ledPin: ledPinOf(board.mcu, board.partId),
         ledActiveLow: board.mcu === 'esp8266-hal',
       })
+      const runtime = this.#boards.at(-1)!
+      emulator.addPinCycleListener((ev) => this.#followLinkedPins(runtime, ev.pinId, ev.mode))
       if (!hasInteractiveParts) continue
       // Servo, relay, OLED, NeoPixel, buzzer and sensors run cycle-accurately next to the MCU (ADR-024).
       const bridge = new AvrPartRuntimeBridge({
@@ -1039,7 +1046,52 @@ export class SimSessionCore {
     })
   }
 
+  /**
+   * A closed key, button or wire that joins two pins of the same board passes a level on at once, not
+   * at the next solve: sketches scan a keypad matrix by pulling one row low and reading the columns
+   * microseconds later. Nets that anything else drives are left to the solver.
+   */
+  #followLinkedPins(board: BoardRuntime, pinId: string, mode: PinDriverMode): void {
+    const linked = this.#linkedPins.get(makePinKey(board.id, pinId))
+    if (!linked) return
+    const modes = linked.map((id) => (id === pinId ? mode : board.emulator.getPinState(id)))
+    const high = modes.includes('output_low')
+      ? false
+      : modes.includes('output_high') || modes.includes('input_pullup')
+        ? true
+        : null
+    if (high === null) return
+    linked.forEach((id, i) => {
+      if (modes[i] === 'output_high' || modes[i] === 'output_low') return
+      const key = makePinKey(board.id, id)
+      if (this.#lastExternalPinSent.get(key) === high) return
+      for (const alias of this.#partPinIds(board.id, id)) {
+        this.#lastExternalPinSent.set(makePinKey(board.id, alias), high)
+      }
+      board.emulator.setPin(id, high)
+    })
+  }
+
+  /** Find the nets that join two or more pins of one board and that only the board itself drives. */
+  #indexLinkedPins(solved: NetSolverResult): void {
+    this.#linkedPins.clear()
+    for (const net of solved.nets) {
+      if (net.pins.length < 2) continue
+      for (const board of this.#boards) {
+        const own = net.pins.filter((p) => p.partInstanceId === board.id)
+        if (own.length < 2) continue
+        if (net.drivers.some((d) => d.partInstanceId !== board.id || !GPIO_DRIVES.has(d.kind))) {
+          continue
+        }
+        const ids = [...new Set(own.map((p) => board.emulator.resolvePinAlias(p.pinId)))]
+        if (ids.length < 2) continue
+        for (const id of ids) this.#linkedPins.set(makePinKey(board.id, id), ids)
+      }
+    }
+  }
+
   #syncExternalInputsToBoards(solved: NetSolverResult): void {
+    this.#indexLinkedPins(solved)
     for (const board of this.#boards) {
       const manifest = this.#catalog.get(board.partId)
       if (!manifest) continue
