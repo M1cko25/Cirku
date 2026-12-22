@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-12-18",
+  "updated": "2026-12-22",
   "libraries": [
     {
       "dir": "DHT_sensor_library",
@@ -114,6 +114,17 @@
       "url": "https://github.com/adafruit/Adafruit_NeoPixel",
       "gpl3Compatible": true,
       "note": "LGPL-3.0 can be used under GPL-3.0. 1.16.0 does not build on the bundled arduino-pico 3.9.5 core (needs a newer pico-sdk), 1.12.5 does. Added so NeoPixel sketches compile offline (output parts audit, ADR-067)."
+    },
+    {
+      "dir": "MFRC522",
+      "name": "MFRC522",
+      "version": "1.4.12",
+      "author": "GithubCommunity",
+      "license": "Unlicense",
+      "licenseFile": "UNLICENSE",
+      "url": "https://github.com/miguelbalboa/rfid",
+      "gpl3Compatible": true,
+      "note": "Public domain. Added so RC522 RFID sketches compile offline."
     }
   ]
 }

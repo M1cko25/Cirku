@@ -223,6 +223,7 @@ export function evaluateCircuitErc(
   }
 
   // Static check 1: catch 5V board GPIO wired directly to a 3.3V pin before Run
+  const overvoltageNotedParts = new Set<string>()
   for (const net of result.nets) {
     let maxCapableVoltage = 0
     for (const ref of net.pins) {
@@ -259,6 +260,23 @@ export function evaluateCircuitErc(
       if (!part || !pin || pin.type === 'power' || pin.type === 'gnd') continue
       if (typeof pin.voltage === 'number' && maxCapableVoltage > pin.voltage + 0.35) {
         reportedOvervoltageKeys.add(key)
+        if (pin.input_max_v !== undefined && maxCapableVoltage <= pin.input_max_v) {
+          // One note per part: all its signal pins are on the same board.
+          if (overvoltageNotedParts.has(part.id)) continue
+          overvoltageNotedParts.add(part.id)
+          pushProblem(
+            {
+              id: `erc:above_rating:${part.id}`,
+              source: 'erc',
+              severity: 'warning',
+              partInstanceId: part.id,
+              wireId: relatedWire?.id,
+              message: `${part.name} is a ${pin.voltage} V module on ${maxCapableVoltage} V pins. It usually works; a level shifter is safer.`,
+            },
+            false,
+          )
+          continue
+        }
         pushProblem(
           {
             id: `erc:overvoltage:${key}`,

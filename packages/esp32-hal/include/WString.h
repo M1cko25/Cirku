@@ -5,9 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+class __FlashStringHelper;
+
 class String {
 public:
   String(const char *s = "") { assign(s ? s : "", s ? strlen(s) : 0); }
+  String(const __FlashStringHelper *s) : String(reinterpret_cast<const char *>(s)) {}
   String(const String &o) { assign(o.buf_, o.len_); }
   String(String &&o) noexcept : buf_(o.buf_), len_(o.len_), cap_(o.cap_) {
     o.buf_ = nullptr;

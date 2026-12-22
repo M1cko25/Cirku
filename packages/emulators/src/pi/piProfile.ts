@@ -19,6 +19,10 @@ export const PI_TIER1_PROFILE: GuestBoardProfile = {
   },
   logicVoltage: 3.3,
   i2cBusPins: ['GPIO2', 'GPIO3', 'SDA', 'SCL'],
+  spiBuses: [
+    { sck: 'GPIO11', mosi: 'GPIO10', miso: 'GPIO9', cs: ['GPIO8', 'GPIO7'] },
+    { sck: 'GPIO21', mosi: 'GPIO20', miso: 'GPIO19', cs: ['GPIO18', 'GPIO17', 'GPIO16'] },
+  ],
   // A Python GPIO call on a Pi 4 takes roughly 5-20 us.
   syscallCostNs: 20_000n,
   bootNs: 0n,

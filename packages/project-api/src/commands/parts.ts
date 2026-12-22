@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { partCatalog } from '@cirku/parts'
+import { freeRfidUid, partCatalog, RFID_CARD_PART_IDS } from '@cirku/parts'
 import {
   findMountOffer,
   mountedDescendants,
@@ -25,6 +25,22 @@ function findPart(project: ProjectDocument, id: string): PartInstance {
   const part = project.parts.find((p) => p.id === id)
   if (!part) throw new CommandError(`No part with id "${id}".`)
   return part
+}
+
+/** Properties of a new RFID card: a UID of its own, so a sketch can tell the cards apart. */
+function cardProperties(
+  project: ProjectDocument,
+  partId: string,
+  id: string,
+  properties: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!RFID_CARD_PART_IDS.has(partId)) return properties
+  const uidOf = (p: { partId: string; properties: Record<string, unknown> }) =>
+    p.properties.uid ?? partCatalog.get(p.partId)?.properties?.uid
+  const wanted = uidOf({ partId, properties })
+  const taken = project.parts.filter((p) => RFID_CARD_PART_IDS.has(p.partId)).map(uidOf)
+  const uid = freeRfidUid(wanted, taken, id)
+  return uid === wanted ? properties : { ...properties, uid }
 }
 
 function sameTransform(a: Transform, b: Transform): boolean {
@@ -156,7 +172,7 @@ export const addPart = defineCommand({
       partId: input.partId,
       name: input.name,
       transform: input.transform ?? IDENTITY_TRANSFORM,
-      properties: {},
+      properties: cardProperties(project, input.partId, input.id, {}),
       pinLabels: {},
     }
     if (input.mountOn) {
@@ -370,7 +386,12 @@ export const duplicatePart = defineCommand({
       partId: source.partId,
       name,
       transform: nextTransform,
-      properties: JSON.parse(JSON.stringify(source.properties)) as Record<string, unknown>,
+      properties: cardProperties(
+        project,
+        source.partId,
+        newId,
+        JSON.parse(JSON.stringify(source.properties)) as Record<string, unknown>,
+      ),
       pinLabels: { ...source.pinLabels },
     }
     return {

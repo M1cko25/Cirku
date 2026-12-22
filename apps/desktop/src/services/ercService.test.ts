@@ -115,6 +115,24 @@ describe('ercService', () => {
     expect(erc.blockingErrors[0]!.partInstanceId).toBe('esp-1')
   })
 
+  it('an RC522 wired straight to a 5 V Uno runs, with one note', () => {
+    const parts = [makePart('uno-1', 'uno', 'Uno 1'), makePart('r', 'rfid_rc522', 'RC522 1')]
+    const wires = Object.entries({
+      SDA: 'D10',
+      SCK: 'D13',
+      MOSI: 'D11',
+      MISO: 'D12',
+      RST: 'D9',
+      VCC: '3V3',
+      GND: 'GND_1',
+    }).map(([pin, uno], i) => makeWire(`w${i}`, 'r', pin, 'uno-1', uno))
+    const erc = evaluateCircuitErc(parts, wires)
+    expect(erc.blockingErrors).toHaveLength(0)
+    expect(erc.problems.map((p) => p.message)).toEqual([
+      'RC522 1 is a 3.3 V module on 5 V pins. It usually works; a level shifter is safer.',
+    ])
+  })
+
   it.each(['pi4b', 'pi5'])(
     'flags the %s 5 V header pin wired to a GPIO as a blocking error (step 5.11)',
     (partId) => {

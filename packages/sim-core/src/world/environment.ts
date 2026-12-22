@@ -23,6 +23,9 @@ export const DEFAULT_GLOBAL_ENVIRONMENT: EnvironmentFields = {
   soilMoisture: 0.4,
 }
 
+/** Gas level of clean air (ppm). The room has no gas field: a sensor's slider or curve sets it. */
+export const CLEAN_AIR_PPM = 400
+
 /** Default illuminance (lux) corresponding to normalized light `1.0`. */
 export const DEFAULT_LIGHT_REFERENCE_LUX = 1000
 
@@ -407,6 +410,7 @@ export class EnvironmentModel {
       lightNormalized: luxToNormalized(lightLux, this.lightReferenceLux),
       soilMoisture,
       soilMoisturePct: soilMoisture * 100,
+      gasPpm: CLEAN_AIR_PPM,
       zoneId: activeZoneId,
     }
   }

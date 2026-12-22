@@ -6,6 +6,15 @@ tags: [memory, log]
 - **Changed:** branch `fix/live-scripts-and-keypad`: `scriptHost.ts` returns no output until its worker has started; `simSessionCore.ts` passes a level on at once between pins of one board on a net that only the board drives (`#followLinkedPins`).
 - **Checked:** `simSessionCore.inputs.test.ts` fails on main and passes here (real Uno sketch, `fixtures/custom-controls-uno`, also used by the v1.1.0 custom controls work). All `apps/desktop/src/sim` tests pass except the 5 Pi camera ones that need the numpy/OpenCV download. Not run in the Windows app.
 - **Left:** merge into v1.0.1 (Mico decides).
+## 2026-12-22 — Claude (Opus 5.6) — RFID, MQ-135 and IR obstacle sensors work
+- **Branch:** `feat/rfid-gas-ir-sensors`, [[ADR-098]], UI in [[RFID Gas IR UI v1]] (approved). For v1.0.1 with the import fix.
+- **Built:** RC522 on Uno, Mega, ESP32, NodeMCU, Pico and Pi; cards tapped by dragging or from the inspector; MQ-135 with a gas slider and curves; IR obstacle with a 3D beam; `MFRC522` library bundled; circuit skill section 3g.
+- **Tests:** `simSessionCore.rfid.test.ts` and `simSessionCore.gasIr.test.ts` run real compiled sketches (sources beside the fixtures), `gasIrRfid.test.ts`, `RfidSection.test.ts`, ERC test.
+- **Seen running** in Chromium (`npm run dev:web`, prebuilt firmware): tap, hold, drag onto the reader, reader tile, gas slider, obstacle switch and beam, Stop puts cards back. Not run in the Windows app.
+- **Not run in the cloud sandbox:** 8 Pi camera tests (numpy/OpenCV download is blocked there); CI runs them.
+- **Left:** Mico to test, merge, then release v1.0.1.
+- **Found, not fixed:** `CirkuViewport.vue` does not forward `selectWireBend`, `wireBendsCommit` and `selectedWireBendIndex` to `SceneRig`, so dragging wire bend handles in 3D probably does not save.
+- **Gotchas:** the Pico's USB `Serial` is not simulated, sketches need `Serial1`.
 ## 2026-12-22 — Claude (Opus 5.6) — 3D model import fails in v1.0.0
 - **Bug:** File → Import 3D model showed "Failed to execute 'postMessage' on 'Worker': [object Object] could not be cloned" for every file. `ModelImportDialog.vue` passes `orientationDeg` from a Vue `ref`, a reactive proxy, and `postMessage` cannot clone proxies.
 - **Changed:** branch `fix/model-import-clone`: `packages/scene/src/modelImportClient.ts` sends a plain copy; new `modelImportClient.test.ts` runs the worker path with real clone rules (Node tests used the direct path, so they missed it).

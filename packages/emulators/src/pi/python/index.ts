@@ -9,6 +9,7 @@ import {
   SENSE_HAT_PY,
 } from './hats'
 import { SERIAL_PY, SMBUS2_PY, SMBUS_PY, SPIDEV_PY } from './buses'
+import { MFRC522_PY } from './rfid'
 import { LIBCAMERA_PY, PICAMERA2_PY } from './camera'
 import { CIRKU_BOOT_PY, CIRKU_INIT_PY, CIRKU_RUNNER_PY } from './cirkuCore'
 import {
@@ -35,6 +36,7 @@ export const CIRKU_PYTHON_MODULES: Readonly<Record<string, string>> = {
   'smbus2/__init__.py': SMBUS2_PY,
   'smbus.py': SMBUS_PY,
   'spidev.py': SPIDEV_PY,
+  'mfrc522/__init__.py': MFRC522_PY,
   'serial/__init__.py': SERIAL_PY,
   'paho/__init__.py': '',
   'paho/mqtt/__init__.py': "__version__ = '2.1.0 (Cirku)'\n",

@@ -3,7 +3,7 @@ import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
 import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
-import type { SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
+import type { SimRfidAction, SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
 
 /**
  * Main-thread handle on one simulation session (ADR-031). Calls that change what is shown resolve
@@ -26,6 +26,7 @@ export interface SimEngine {
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): Promise<void>
   setTouchActive(partInstanceId: string, active: boolean): Promise<void>
   setSensorValue(partInstanceId: string, field: SensorField, value: number | null): Promise<void>
+  setRfidCard(cardId: string, action: SimRfidAction): Promise<boolean>
   triggerIrKey(address: number, command: number): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
   syncWorld(input: SimWorldInput): Promise<void>
@@ -174,6 +175,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setTouchActive(partInstanceId, active) {
       await waitApplied(await api.setTouchActive(partInstanceId, active))
+    },
+    async setRfidCard(cardId, action) {
+      return applied(await api.setRfidCard(cardId, action))
     },
     async triggerIrKey(address, command) {
       await waitApplied(await api.triggerIrKey(address, command))

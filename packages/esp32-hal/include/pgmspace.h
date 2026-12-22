@@ -2,7 +2,7 @@
 // helpers read plain memory (same as the ESP cores).
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <Arduino.h>
+#include <stdint.h>
 #include <string.h>
 
 #define pgm_read_byte(addr) (*(const uint8_t *)(addr))

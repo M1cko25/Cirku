@@ -82,6 +82,19 @@ export interface SimSessionConfig {
   readonly sensorCurves?: readonly SensorCurveSpec[]
 }
 
+/** How long **Tap card** keeps a card on the reader (simulated time). */
+export const RFID_TAP_NS = 1_000_000_000n
+
+/** What the user does with an RFID card while running. */
+export type SimRfidAction =
+  /** A quick tap: on the reader for one simulated second. */
+  | { readonly kind: 'tap'; readonly readerId: string }
+  /** On the reader until released. */
+  | { readonly kind: 'hold'; readonly readerId: string }
+  | { readonly kind: 'release' }
+  /** Dragged in the 3D view; null = back to its place in the project. */
+  | { readonly kind: 'move'; readonly position: readonly [number, number, number] | null }
+
 export interface SimBadgeEvent {
   readonly partInstanceId: string
   readonly pinId: string

@@ -23,6 +23,38 @@ export interface McuI2cSlaveHandler {
   onRead?(timeNs: bigint): number
 }
 
+/** The three shared wires of an SPI bus, as board pin ids. */
+export interface McuSpiBus {
+  readonly sck: string
+  readonly mosi: string
+  readonly miso: string
+}
+
+/**
+ * A device on the hardware SPI bus (the W5100 of an Ethernet shield, an RC522 reader). It is
+ * selected while its chip-select pin is driven LOW; every SPI byte the sketch sends while it is
+ * selected goes to `transfer`, which returns the byte the device sends back.
+ */
+export interface McuSpiSlave {
+  /** Board pin id of the chip select (`D10`). */
+  readonly csPin: string
+  /** Board pins the device's bus is wired to; it only hears transfers on that bus. Absent: any. */
+  readonly bus?: McuSpiBus
+  select(): void
+  deselect(): void
+  transfer(byte: number, timeNs: bigint): number
+  /** See `SpiSlaveBehaviour.idleNs`. */
+  idleNs?(timeNs: bigint): bigint
+  /** The MCU was reset. */
+  reset?(): void
+}
+
+/** Whether `slave` is wired to the bus made of these pins. */
+export function onSpiBus(slave: McuSpiSlave, bus: McuSpiBus): boolean {
+  const b = slave.bus
+  return !b || (b.sck === bus.sck && b.mosi === bus.mosi && b.miso === bus.miso)
+}
+
 export interface McuEmulator {
   readonly deviceId: string
   /** Logic HIGH voltage (5 V AVR, 3.3 V RP2040). */
@@ -44,6 +76,8 @@ export interface McuEmulator {
   schedulePinChange(pinId: string, atNs: bigint, high: boolean): void
   addPinCycleListener(listener: McuPinCycleListener): () => void
   registerI2cDevice(address: number, handler: McuI2cSlaveHandler): () => void
+  /** Attach a device to the hardware SPI bus. Returns an unsubscribe function. */
+  registerSpiSlave(slave: McuSpiSlave): () => void
   drainI2cTransactions(): I2cTransaction[]
   getAdcChannelForPin(pinId: string): number | null
   setAdc(channel: number, voltage: number): void

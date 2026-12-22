@@ -9,6 +9,7 @@ Cirku bundles the following open-source Arduino libraries for offline compilatio
 | Adafruit SSD1306 | 2.5.18 | BSD-3-Clause | https://github.com/adafruit/Adafruit_SSD1306 |
 | Adafruit GFX Library | 2.0.1 | BSD-2-Clause | https://github.com/adafruit/Adafruit-GFX-Library |
 | Adafruit BusIO | 1.17.4 | MIT | https://github.com/adafruit/Adafruit_BusIO |
+| MFRC522 | 1.4.12 | Unlicense (public domain) | https://github.com/miguelbalboa/rfid |
 | Servo | 1.3.0 | LGPL-2.1-or-later | https://github.com/arduino-libraries/Servo |
 | LiquidCrystal | 1.0.7 | LGPL-2.1-or-later | https://github.com/arduino-libraries/LiquidCrystal |
 | Stepper | 1.1.3 | LGPL-2.1-or-later | https://github.com/arduino-libraries/Stepper |
