@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-22 — Claude (Opus 5.6) — 3D model import fails in v1.0.0
+- **Bug:** File → Import 3D model showed "Failed to execute 'postMessage' on 'Worker': [object Object] could not be cloned" for every file. `ModelImportDialog.vue` passes `orientationDeg` from a Vue `ref`, a reactive proxy, and `postMessage` cannot clone proxies.
+- **Changed:** branch `fix/model-import-clone`: `packages/scene/src/modelImportClient.ts` sends a plain copy; new `modelImportClient.test.ts` runs the worker path with real clone rules (Node tests used the direct path, so they missed it).
+- **Checked:** production build in Chromium with the app CSP: the error shows without the fix; with it `perf-room.glb` imports, rotates and renders. Not run in the Windows app. In the cloud sandbox 9 tests cannot run (numpy/OpenCV download blocked, breadboard `.glb` is an LFS pointer).
+- **Left:** merge, then a release with the fix (Mico decides on v1.0.0 / v1.0.1).
+- **Gotchas:** anything sent to a worker must be plain data; copy values that come from a `ref` or a store.
 ## 2026-12-21 — Claude (Opus 5.5) — 9.16 templates checked
 - **Checks (Andrei, 450020d):** typecheck, lint, prettier, full `npm run test` (1360 passed), `cargo check` + `cargo test --lib` (60 passed) and the Windows debug build pass. Phase 9 exit gate (`apps/desktop/src/sim/phase9.exitGate.test.ts`): all 6 items pass.
 - **Not done:** screenshot `06 Design/assets/phase9-templates.png` of the New project dialog. The File menu does not open under background control and the full-screen approval for Ctrl+N got no answer, so it waits for Mico. No template has been opened in the app yet.
