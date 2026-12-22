@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-22 — Claude (Opus 5.6) — custom part scripts never ran, keypad missed fast scans
+- **Bugs (both in v1.0.0):** (1) the behaviour script of a custom part stopped with "the script is not running" on every Run: the session steps all parts once at t = 0, before `bootGuests()` started the script worker. (2) A matrix keypad did not answer sketches that read the columns right after pulling a row low (what the `Keypad` library does): board pins joined by a key only followed each other at the next solve, up to 4 ms later.
+- **Changed:** branch `fix/live-scripts-and-keypad`: `scriptHost.ts` returns no output until its worker has started; `simSessionCore.ts` passes a level on at once between pins of one board on a net that only the board drives (`#followLinkedPins`).
+- **Checked:** `simSessionCore.inputs.test.ts` fails on main and passes here (real Uno sketch, `fixtures/custom-controls-uno`, also used by the v1.1.0 custom controls work). All `apps/desktop/src/sim` tests pass except the 5 Pi camera ones that need the numpy/OpenCV download. Not run in the Windows app.
+- **Left:** merge into v1.0.1 (Mico decides).
 ## 2026-12-22 — Claude (Opus 5.6) — 3D model import fails in v1.0.0
 - **Bug:** File → Import 3D model showed "Failed to execute 'postMessage' on 'Worker': [object Object] could not be cloned" for every file. `ModelImportDialog.vue` passes `orientationDeg` from a Vue `ref`, a reactive proxy, and `postMessage` cannot clone proxies.
 - **Changed:** branch `fix/model-import-clone`: `packages/scene/src/modelImportClient.ts` sends a plain copy; new `modelImportClient.test.ts` runs the worker path with real clone rules (Node tests used the direct path, so they missed it).
