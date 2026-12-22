@@ -1,7 +1,7 @@
 import { GPIOPinState, I2CMode, Simulator, type RP2040 } from 'rp2040js'
 import type { I2cTransaction } from '@cirku/parts/sdk'
 import type { PinDriverMode, SimEvent } from '@cirku/sim-core'
-import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
+import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener, McuSpiSlave } from '../mcu'
 import { CIRKU_RP2040_BOOTROM } from './bootrom.generated'
 import { loadUf2Into, type Uf2Image } from './uf2'
 
@@ -48,6 +48,17 @@ function modeToLevel(mode: PinDriverMode): boolean | null {
   return mode === 'output_high' ? true : mode === 'output_low' ? false : null
 }
 
+/** GPIO function number of the SPI controllers. */
+const FUNCTION_SPI = 1
+
+/** Which SPI controller and signal a GPIO carries when its function is SPI (RP2040 table 2). */
+function spiRole(gpio: number): { index: number; role: 'miso' | 'cs' | 'sck' | 'mosi' } {
+  return {
+    index: (gpio >> 3) & 1,
+    role: (['miso', 'cs', 'sck', 'mosi'] as const)[gpio & 3]!,
+  }
+}
+
 interface I2cActive {
   address: number
   read: boolean
@@ -72,6 +83,7 @@ export class Rp2040Emulator implements McuEmulator {
   #pinStateVersion = 0
   readonly #pinListeners = new Set<McuPinCycleListener>()
   readonly #i2cSlaves = new Map<number, McuI2cSlaveHandler>()
+  readonly #spiSlaves = new Set<McuSpiSlave>()
   #i2cTransactions: I2cTransaction[] = []
   readonly #i2cActive: (I2cActive | null)[] = [null, null]
   #uartRx: number[][] = [[], []]
@@ -183,6 +195,20 @@ export class Rp2040Emulator implements McuEmulator {
     }
   }
 
+  registerSpiSlave(slave: McuSpiSlave): () => void {
+    this.#spiSlaves.add(slave)
+    const off = this.addPinCycleListener((e) => {
+      if (e.pinId !== slave.csPin) return
+      if (e.level === false) slave.select()
+      else slave.deselect()
+    })
+    if (this.getPinState(slave.csPin) === 'output_low') slave.select()
+    return () => {
+      off()
+      this.#spiSlaves.delete(slave)
+    }
+  }
+
   drainI2cTransactions(): I2cTransaction[] {
     if (this.#i2cTransactions.length === 0) return []
     const out = this.#i2cTransactions
@@ -270,6 +296,20 @@ export class Rp2040Emulator implements McuEmulator {
           byte,
         })
     })
+    mcu.spi.forEach((spi, index) => {
+      spi.onTransmit = (value) => {
+        let reply = 0
+        for (const slave of this.#spiSlaves) {
+          if (!this.#onSpi(slave, index) || this.getPinState(slave.csPin) !== 'output_low') continue
+          reply = slave.transfer(value & 0xff, this.#currentNs())
+          break
+        }
+        const hz = spi.clockFrequency
+        const ns = hz > 0 ? (spi.dataBits * 1e9) / hz : 0
+        this.#clock.createAlarm(() => spi.completeTransmit(reply)).schedule(ns)
+      }
+    })
+    for (const slave of this.#spiSlaves) slave.reset?.()
     mcu.i2c.forEach((i2c, bus) => {
       i2c.onStart = () => i2c.completeStart()
       i2c.onConnect = (address, mode) => {
@@ -297,6 +337,22 @@ export class Rp2040Emulator implements McuEmulator {
         this.#finishI2c(bus)
         i2c.completeStop()
       }
+    })
+  }
+
+  /** The slave's bus wires sit on pins the sketch routed to SPI controller `index`. */
+  #onSpi(slave: McuSpiSlave, index: number): boolean {
+    if (!slave.bus) return true
+    return (['sck', 'mosi', 'miso'] as const).every((role) => {
+      const m = /^GP(\d+)$/.exec(slave.bus![role])
+      if (!m) return false
+      const n = Number(m[1])
+      const own = spiRole(n)
+      return (
+        own.index === index &&
+        own.role === role &&
+        this.#mcu.gpio[n]!.functionSelect === FUNCTION_SPI
+      )
     })
   }
 

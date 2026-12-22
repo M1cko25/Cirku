@@ -1296,7 +1296,8 @@ function solvePass(
         const manifestPin = findManifestPin(manifest, ref.pinId)
         if (!part || !manifestPin) continue
         if (manifestPin.type === 'power' || manifestPin.type === 'gnd') continue
-        if (typeof manifestPin.voltage === 'number' && voltage > manifestPin.voltage + 0.35) {
+        const maxV = manifestPin.input_max_v ?? manifestPin.voltage
+        if (typeof maxV === 'number' && voltage > maxV + 0.35) {
           diagnostics.push({
             code: 'overvoltage_pin',
             severity: 'error',

@@ -19,6 +19,7 @@ Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards
 
 ## Last session
 2026-12-22 — Claude (Opus 5.6): planned custom controls for user-built parts (v1.1.0, [[Custom Controls v1]], branch `plan/custom-controls`). **Next:** Mico approves the screens, then CC.1.
+2026-12-22 — Claude (Opus 5.6): **RC522 RFID, MQ-135 and IR obstacle now simulate** on branch `feat/rfid-gas-ir-sensors` (ADR-098, [[RFID Gas IR UI v1]]). **Next:** Mico tests and merges it, then release v1.0.1 (with the import fix, already merged).
 
 2026-12-22 — Claude (Opus 5.6): fixed 3D model import, broken for every file in v1.0.0 (branch `fix/model-import-clone`, see [[Handoff Log]]). **Next:** merge it and release the fix.
 

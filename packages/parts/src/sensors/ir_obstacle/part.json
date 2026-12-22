@@ -5,10 +5,8 @@
   "fidelity": "behavioural",
   "properties": {
     "active": "low",
-    "range_m": [
-      0.02,
-      0.3
-    ]
+    "range_min_m": 0.02,
+    "range_m": 0.3
   },
   "pins": [
     {

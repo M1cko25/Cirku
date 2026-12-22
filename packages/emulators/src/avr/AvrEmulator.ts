@@ -16,7 +16,13 @@ import {
   type TWIEventHandler,
 } from 'avr8js'
 import type { I2cTransaction } from '@cirku/parts/sdk'
-import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
+import {
+  onSpiBus,
+  type McuEmulator,
+  type McuI2cSlaveHandler,
+  type McuPinCycleListener,
+  type McuSpiSlave,
+} from '../mcu'
 import type { PinDriverMode, SimEvent } from '@cirku/sim-core'
 import { parseIntelHexInto } from '../intelHex'
 import { avrInstructionFast } from './fastInstruction.generated'
@@ -48,20 +54,10 @@ export interface AvrEmulatorOptions {
 
 export type AvrCoreLoop = 'fast' | 'avr8js'
 
-/**
- * A device on the hardware SPI bus (the W5100 of an Ethernet shield, 9.12). It is selected while
- * its chip-select pin is driven LOW by the sketch; every SPI byte the sketch sends while it is
- * selected goes to `transfer`, which returns the byte the device sends back.
- */
-export interface AvrSpiSlave {
-  /** Board pin id of the chip select (`D10`). */
-  readonly csPin: string
-  select(): void
-  deselect(): void
-  transfer(byte: number): number
-  /** The MCU was reset. */
-  reset?(): void
-}
+export type AvrSpiSlave = McuSpiSlave
+
+/** The same three SPI signals on the ICSP header. */
+const ICSP_SPI_BUS = { sck: 'ICSP_SCK', mosi: 'ICSP_MOSI', miso: 'ICSP_MISO' }
 
 /** Run `cpu` until `cpu.cycles >= targetCycles` with avr8js's own decoder and tick. */
 function runCyclesStock(cpu: CPU, targetCycles: number): void {
@@ -600,11 +596,18 @@ export class AvrEmulator implements McuEmulator {
       this.clockHz,
     )
     const spi = this.#spi
+    const bus =
+      this.mcu === 'atmega2560'
+        ? { sck: 'D52', mosi: 'D51', miso: 'D50' }
+        : { sck: 'D13', mosi: 'D11', miso: 'D12' }
     spi.onByte = (value) => {
       let reply = 0
       for (const slave of this.#spiSlaves) {
-        if (this.getPinState(slave.csPin) === 'output_low') {
-          reply = slave.transfer(value)
+        if (
+          (onSpiBus(slave, bus) || onSpiBus(slave, ICSP_SPI_BUS)) &&
+          this.getPinState(slave.csPin) === 'output_low'
+        ) {
+          reply = slave.transfer(value, this.#cyclesToNs(this.#cpu.cycles))
           break
         }
       }

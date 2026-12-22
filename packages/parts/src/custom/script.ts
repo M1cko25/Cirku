@@ -31,6 +31,7 @@ export interface ScriptStepInput {
     readonly lightLux: number
     readonly lightNormalized: number
     readonly soilMoisturePct: number
+    readonly gasPpm: number
   }
   /** The part's controls by id; empty when it has none (Custom Controls v1). */
   readonly controls: Readonly<Record<string, PartControlValue>>
@@ -120,6 +121,7 @@ function toStepInput(
       lightLux: e.lightLux,
       lightNormalized: e.lightNormalized,
       soilMoisturePct: e.soilMoisturePct,
+      gasPpm: e.gasPpm,
     },
     controls: controlScriptValues(controls, inputs.controls ?? {}),
   }

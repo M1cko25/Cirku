@@ -169,7 +169,8 @@ export class WorldSimulation implements WorldContext {
     for (const obs of this.listObstacles()) {
       if (obs.enabled === false) continue
       const hitDist = intersectRayAabb(origin, dir, obs.min, obs.max, maxRangeM)
-      if (hitDist !== null) {
+      // 0 = the sensor is inside the box (a room model without wall boxes): that is not in front.
+      if (hitDist !== null && hitDist > 0) {
         recordHit(hitDist, obs.id, obs.kind ?? 'obstacle')
       }
     }

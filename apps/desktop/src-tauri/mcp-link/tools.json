@@ -2810,7 +2810,8 @@
             "temperatureC",
             "humidityPct",
             "lightLux",
-            "soilMoisturePct"
+            "soilMoisturePct",
+            "gasPpm"
           ]
         },
         "curve": {

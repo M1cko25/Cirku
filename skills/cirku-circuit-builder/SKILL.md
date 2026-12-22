@@ -325,6 +325,27 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
    base with pump and servo, Sense HAT weather, ESP32-CAM stream, Pi camera motion detector and the half adder. Copy their
    layout instead of inventing one.
 
+## 3g. RFID, gas and obstacle sensors
+
+- **RC522 reader (`rfid_rc522`)** is a 3.3 V SPI module: `VCC` to `3V3`, never 5 V. Hardware SPI pins only:
+
+  | RC522 | Uno / Nano | Mega | ESP32 DevKit | NodeMCU | Pico | Raspberry Pi |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | SDA (SS) | D10 | D53 | D5 | D8 | GP17 | GPIO8 |
+  | SCK | D13 | D52 | D18 | D5 | GP18 | GPIO11 |
+  | MOSI | D11 | D51 | D23 | D7 | GP19 | GPIO10 |
+  | MISO | D12 | D50 | D19 | D6 | GP16 | GPIO9 |
+  | RST | D9 | D5 | D27 | D1 | GP20 | GPIO25 |
+
+  SDA and RST can move to other pins if the sketch says so. Leave `IRQ` open. Sketches use the `MFRC522` library (included);
+  Pi scripts use `mfrc522` (`SimpleMFRC522`). On 5 V boards Problems shows a level-shifter warning that does not block Run.
+- **Cards** are parts without pins: `rfid_card` and `rfid_tag`. Put them more than 5 cm from the reader, or they count as
+  tapped from the start. The user taps one in the app (drag it, or **Tap card** in the inspector). The `uid` property is 4 or
+  7 bytes in hex ("DE AD BE EF"); each card needs its own.
+- **MQ-135 (`mq135`)**: `AO` to an analog pin, `DO` (LOW above `threshold_ppm`) to a digital pin. `AO` can reach 5 V when it
+  is powered from 5 V: use a divider into a 3.3 V board. Drive it with a `gasPpm` sensor curve.
+- **IR obstacle (`ir_obstacle`)**: `OUT` is LOW when a person or room object is 2 to 30 cm in front. It looks along its own +X.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega

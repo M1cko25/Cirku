@@ -52,6 +52,9 @@ def build_rc522(part_id="rfid_rc522", tex_dir=None):
     _sense(col, root, "rfid", (ax, 0, top), kind="rfid", fov_deg=120.0, range_m=0.05)
     meta = pin_meta([("SDA", "spi", 3.3, "SDA (SS)"), ("SCK", "spi", 3.3), ("MOSI", "spi", 3.3), ("MISO", "spi", 3.3),
                      ("IRQ", "digital", 3.3), ("GND", "gnd", 0), ("RST", "digital", 3.3), ("VCC", "power", 3.3, "3.3V")])
+    for m in meta:
+        if m["type"] in ("spi", "digital"):
+            m["input_max_v"] = 5.5  # works on 5 V boards in practice: warn, don't block Run
     return root, dict(category="sensors", name="RFID reader RC522 (13.56 MHz)", budget="module", pins=meta,
                       fidelity="behavioural", properties={"protocol": "ISO14443A", "interface": "spi", "range_mm": 50})
 
@@ -121,7 +124,7 @@ def build_ir_obstacle(part_id="ir_obstacle", tex_dir=None):
     _sense(col, root, "ir", (w / 2 + 5.3, 0, ez), (0, 90, 0), kind="ir_reflect", fov_deg=35.0, range_m=0.3)
     meta = pin_meta([("OUT", "digital", 5), ("GND", "gnd", 0), ("VCC", "power", 5)])
     return root, dict(category="sensors", name="IR obstacle sensor module", budget="module", pins=meta,
-                      fidelity="behavioural", properties={"active": "low", "range_m": [0.02, 0.3]})
+                      fidelity="behavioural", properties={"active": "low", "range_min_m": 0.02, "range_m": 0.3})
 
 
 # --------------------------------------------------------------------------- IR receiver
@@ -189,7 +192,7 @@ def build_mq135(part_id="mq135", tex_dir=None):
     meta = pin_meta([("VCC", "power", 5), ("GND", "gnd", 0), ("DO", "digital", 5), ("AO", "analog", 5)])
     return root, dict(category="sensors", name="Air quality sensor MQ-135", budget="module", pins=meta,
                       fidelity="behavioural",
-                      properties={"heater_v": 5, "warmup_s": 60, "rl_ohm": 10000, "r0_ohm": 76000,
+                      properties={"heater_v": 5, "rl_ohm": 10000, "r0_ohm": 76000, "threshold_ppm": 1000,
                                   "curve": {"a": 116.6, "b": -2.77}})
 
 

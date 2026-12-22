@@ -18,7 +18,7 @@ import {
   type McuEmulator,
 } from '@cirku/emulators'
 import { ScriptHost, type ScriptWorkerLauncher } from './scriptHost'
-import { createDefaultBehaviourRegistry } from '@cirku/parts/behaviours'
+import { createDefaultBehaviourRegistry, RfidField } from '@cirku/parts/behaviours'
 import { mountedDescendants } from '@cirku/parts/mounting'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
 import {
@@ -59,6 +59,7 @@ import {
   buildWorldSimulationFromProject,
   syncWorldSimulationFromProject,
 } from '@/services/worldService'
+import { RFID_TAP_NS } from './simTypes'
 import type {
   LivePinReading,
   SimBadgeEvent,
@@ -67,6 +68,7 @@ import type {
   SimSnapshot,
   SimNetworkState,
   SimPacketRow,
+  SimRfidAction,
   SimUartChunk,
   SimWorldInput,
 } from './simTypes'
@@ -203,6 +205,8 @@ export class SimSessionCore {
   readonly cameraHub: CameraFrameHub
 
   readonly #config: SimSessionConfig
+  /** The project's RFID cards: one set for every reader and board of the run. */
+  readonly #rfid: RfidField
   readonly #catalog: ReadonlyMap<string, PartManifest>
   readonly #boards: BoardRuntime[] = []
   readonly #uartLinks = new Map<string, { emulator: McuEmulator; port: number }[]>()
@@ -274,6 +278,7 @@ export class SimSessionCore {
     this.#reuseSolve = options.reuseSolve ?? true
     this.#config = config
     this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
+    this.#rfid = new RfidField(config.parts, (id) => this.#catalog.get(id)?.properties?.uid)
     this.cameraHub = new CameraFrameHub(config.seed)
     this.#pressedButtons = new Set(config.pressedButtons)
     this.#potRatios = { ...config.potRatios }
@@ -380,6 +385,7 @@ export class SimSessionCore {
         seed: config.seed,
         userInputs: this.#bridgeUserInputs,
         environmentOverride: this.#environmentOverride,
+        rfid: this.#rfid,
       })
       this.#addBridge(bridge, board.id)
     }
@@ -400,6 +406,7 @@ export class SimSessionCore {
           seed: config.seed,
           userInputs: this.#bridgeUserInputs,
           environmentOverride: this.#environmentOverride,
+          rfid: this.#rfid,
         }),
         null,
       )
@@ -742,6 +749,26 @@ export class SimSessionCore {
       }
     }
     return out
+  }
+
+  /** Bring an RFID card to a reader or take it away. False when there is no such card. */
+  setRfidCard(cardId: string, action: SimRfidAction): boolean {
+    if (!this.#rfid.getCard(cardId)) return false
+    switch (action.kind) {
+      case 'tap':
+        this.#rfid.hold(cardId, action.readerId, this.nowNs + RFID_TAP_NS)
+        break
+      case 'hold':
+        this.#rfid.hold(cardId, action.readerId, null)
+        break
+      case 'release':
+        this.#rfid.release(cardId)
+        break
+      case 'move':
+        this.#rfid.move(cardId, action.position)
+        break
+    }
+    return true
   }
 
   triggerIrKey(address: number, command: number): void {

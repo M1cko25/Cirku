@@ -12,6 +12,7 @@ import {
   type ViewportMountHit,
   type ViewportCameraItem,
   type ViewportPartItem,
+  type ViewportSensorBeam,
   type ViewportPersonItem,
   type ViewportPinHighlight,
   type ViewportPinPick,
@@ -27,6 +28,9 @@ import DashboardView from '@/components/dashboard/DashboardView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
+import { RFID_CARD_PART_IDS } from '@cirku/parts'
+import { irObstacleBeam, irObstacleRange } from '@cirku/parts/behaviours'
+import type { PartInstance } from '@cirku/project-format'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
@@ -81,6 +85,47 @@ const splitRightOptions: readonly { value: SplitRightPane; label: string }[] = [
 ]
 const projectedBadges = ref<ViewportProjectedBadge[]>([])
 
+/** Height of a card held on a reader, above the reader's own position. */
+const CARD_ON_READER_M = 0.012
+
+/** Where an RFID card is while running, when that is not its place in the project. */
+function rfidCardPosition(part: PartInstance): Vec3 | null {
+  if (!simStore.isLive || !RFID_CARD_PART_IDS.has(part.partId)) return null
+  const hold = simStore.getRfidHold(part.id)
+  const reader = hold && projectStore.parts.find((p) => p.id === hold.readerId)
+  if (reader) {
+    const [x, y, z] = reader.transform.position
+    return [x, y + CARD_ON_READER_M, z]
+  }
+  const moved = simStore.rfidCardPositions[part.id]
+  return moved ? [moved[0], moved[1], moved[2]] : null
+}
+
+/** Beam of the selected IR obstacle sensor: up to its range, or to what it sees while running. */
+const sensorBeam = computed<ViewportSensorBeam | null>(() => {
+  const part = projectStore.parts.find((p) => p.id === editorStore.selectedPartId)
+  if (part?.partId !== 'ir_obstacle') return null
+  const live = editorStore.liveTransform
+  const { position, rotation } = live?.partId === part.id ? live.transform : part.transform
+  const { origin, direction } = irObstacleBeam(position, rotation)
+  const { maxM } = irObstacleRange({
+    ...getCatalogPart(part.partId)?.properties,
+    ...part.properties,
+  })
+  const readings = simStore.isLive
+    ? (simStore.partVisualByPartId[part.id] as { readings?: Record<string, unknown> } | undefined)
+        ?.readings
+    : undefined
+  const distanceM = Number(readings?.distanceM ?? -1)
+  return {
+    partId: part.id,
+    origin: [origin[0], origin[1], origin[2]],
+    direction: [direction[0], direction[1], direction[2]],
+    lengthM: distanceM >= 0 ? distanceM : maxM,
+    hit: readings?.obstacle === true,
+  }
+})
+
 const viewportParts = computed<ViewportPartItem[]>(() =>
   projectStore.parts.map((part) => {
     const catalog = getCatalogPart(part.partId)
@@ -116,7 +161,7 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
             simStore.benchSupplyById[part.id],
           )
         : undefined,
-      position: part.transform.position,
+      position: rfidCardPosition(part) ?? part.transform.position,
       rotation: part.transform.rotation,
       scale: part.transform.scale,
       visible: !editorStore.isPartHidden(part.id),
@@ -589,6 +634,12 @@ function onTouchInteract(partInstanceId: string, pressed: boolean) {
   }
 }
 
+function onRfidCardDrag(cardId: string, position: Vec3) {
+  // Dragging takes the card off a reader it was held on.
+  if (simStore.getRfidHold(cardId)) void simStore.setRfidCard(cardId, { kind: 'release' })
+  void simStore.setRfidCard(cardId, { kind: 'move', position })
+}
+
 function onIrKeyPress(partInstanceId: string, key: string, pressed: boolean) {
   if (!pressed) {
     void simStore.triggerIrRemoteKey(partInstanceId, null)
@@ -701,6 +752,7 @@ watch(
         :mount-targets="mountTargets"
         :mount-links="mountLinks"
         :cameras="viewportCameras"
+        :sensor-beam="sensorBeam"
         :locked="simStore.isEditingLocked"
         @camera-change="onCameraChange"
         @camera-move-start="editorStore.dismissCameraHint()"
@@ -724,6 +776,7 @@ watch(
         @dip-toggle="onDipToggle"
         @keypad-press="onKeypadPress"
         @touch-interact="onTouchInteract"
+        @rfid-card-drag="onRfidCardDrag"
         @ir-key-press="onIrKeyPress"
         @bench-supply-knob="onBenchSupplyKnob"
         @bench-supply-output-toggle="onBenchSupplyOutputToggle"

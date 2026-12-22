@@ -27,6 +27,8 @@ export interface EnvironmentSample {
   readonly soilMoisture: number
   /** Soil moisture percentage in `[0, 100]`. */
   readonly soilMoisturePct: number
+  /** Gas level in ppm as an air quality sensor sees it (about 400 in clean air). */
+  readonly gasPpm: number
   /** Active spatial zone id at the sampled coordinate (`'global'` if outside custom zones). */
   readonly zoneId: string
 }
@@ -38,6 +40,7 @@ export const DEFAULT_ENVIRONMENT_SAMPLE: EnvironmentSample = {
   lightNormalized: 0.4,
   soilMoisture: 0.4,
   soilMoisturePct: 40,
+  gasPpm: 400,
   zoneId: 'global',
 }
 
@@ -166,6 +169,16 @@ export interface PartBehaviourInputs {
   readonly pressedKeys?: readonly string[]
   /** What this part's own controls are set to, by control id (Custom Controls v1). */
   readonly controls?: PartControlValues
+  /** The user touches this part or holds something in front of it (TTP223, IR obstacle sensor). */
+  readonly touched?: boolean
+  /** RFID cards in this reader's field, nearest first. */
+  readonly rfidCards?: readonly RfidCardHandle[]
+}
+
+/** An RFID card as the simulation hands it to a reader; the reader's module knows the class. */
+export interface RfidCardHandle {
+  readonly id: string
+  readonly uid: readonly number[]
 }
 
 /** Digital drive asserted by a part onto one of its pins. */
@@ -427,10 +440,41 @@ export interface I2cSlaveBehaviour {
   read(address: number, timeNs: bigint): number
 }
 
+/**
+ * A part on the board's hardware SPI bus (the RC522 RFID reader). The bridge finds the board pins
+ * its `pins` are wired to and calls these synchronously while the sketch runs, between a chip
+ * select going LOW and HIGH. Keep them pure: state only, time comes in through `timeNs`.
+ */
+export interface SpiSlaveBehaviour {
+  /** The part's own pin ids. */
+  readonly pins: {
+    readonly cs: string
+    readonly sck: string
+    readonly mosi: string
+    readonly miso: string
+  }
+  select(): void
+  deselect(): void
+  /** One byte in, one byte out. */
+  transfer(byte: number, timeNs: bigint): number
+  /**
+   * When the master is only polling a flag that cannot change yet: how long until it can. Guest
+   * boards skip (part of) that time instead of polling thousands of times.
+   */
+  idleNs?(timeNs: bigint): bigint
+  /**
+   * An edge on one of the part's pins, at its exact time. `step` sees edges only at the end of the
+   * slice, too late for a reset pin that is pulsed right before the first transfer.
+   */
+  pinEdge?(edge: DigitalEdgeEvent): void
+}
+
 /** Live stateful instance of a part's deterministic simulation behaviour. */
 export interface PartBehaviourInstance {
   /** Present on parts that answer I2C reads: they own their addresses (no `i2c_address` property). */
   readonly i2c?: I2cSlaveBehaviour
+  /** Present on parts that sit on the SPI bus. */
+  readonly spi?: SpiSlaveBehaviour
   /** Advance the part by one simulation slice and produce electrical + visual outputs. */
   step(inputs: PartBehaviourInputs): PartBehaviourOutputs
   /** Reset all internal state back to virtual t = 0. */

@@ -26,6 +26,11 @@ CIRKU_IMPORT(serial_read) int32_t cirku_serial_read(int32_t port);
 CIRKU_IMPORT(i2c) int32_t cirku_i2c(int32_t addr, const uint8_t *wbuf, int32_t wlen, uint8_t *rbuf,
                                     int32_t rlen);
 
+// Full-duplex transfer of len bytes on the SPI bus made of these GPIOs; the chip select is a GPIO.
+CIRKU_IMPORT(spi)
+void cirku_spi(int32_t sck, int32_t miso, int32_t mosi, const uint8_t *wbuf, uint8_t *rbuf,
+               int32_t len);
+
 CIRKU_IMPORT(wifi_begin)
 void cirku_wifi_begin(const char *ssid, int32_t ssid_len, const char *pass, int32_t pass_len);
 CIRKU_IMPORT(wifi_disconnect) void cirku_wifi_disconnect(void);

@@ -253,11 +253,12 @@ export function createProjectHost(platform: Platform): ProjectHost {
       for (const part of projectStore.project.parts) {
         const telemetry = sim.getSensorTelemetry(part)
         if (!telemetry) continue
-        const { temperatureC, humidityPct, lightLux, soilMoisturePct } = telemetry.environmentHere
+        const { temperatureC, humidityPct, lightLux, soilMoisturePct, gasPpm } =
+          telemetry.environmentHere
         out.push({
           partId: part.id,
           name: part.name,
-          values: { temperatureC, humidityPct, lightLux, soilMoisturePct },
+          values: { temperatureC, humidityPct, lightLux, soilMoisturePct, gasPpm },
         })
       }
       return out

@@ -48,6 +48,30 @@ const SOIL: SensorFieldInfo = {
   step: 1,
 }
 
+const GAS: SensorFieldInfo = {
+  field: 'gasPpm',
+  label: 'Gas level',
+  unit: 'ppm',
+  min: 300,
+  max: 5000,
+  step: 10,
+}
+
+/** Starting curves for gas: clean air is about 400 ppm, far below the middle of the range. */
+const GAS_CURVES: Readonly<Record<Exclude<CurvePreset, 'none'>, SensorCurveRecord>> = {
+  dayNight: { kind: 'dayNight', min: 400, max: 1200, peakHour: 14 },
+  dryingSoil: { kind: 'dryingSoil', start: 3000, ratePerHour: 300, min: 400 },
+  noise: { kind: 'noise', base: 450, amount: 50 },
+  steps: {
+    kind: 'steps',
+    steps: [
+      { atHour: 0, value: 400 },
+      { atHour: 12, value: 1500 },
+    ],
+    loop: true,
+  },
+}
+
 const FIELDS_BY_PART: Readonly<Record<string, readonly SensorFieldInfo[]>> = {
   dht22: [TEMPERATURE, HUMIDITY],
   dht11: [TEMPERATURE, HUMIDITY],
@@ -57,6 +81,7 @@ const FIELDS_BY_PART: Readonly<Record<string, readonly SensorFieldInfo[]>> = {
   ldr: [LIGHT],
   ldr_module: [LIGHT],
   ldr_bare: [LIGHT],
+  mq135: [GAS],
 }
 
 export function sensorFieldsOf(partId: string): readonly SensorFieldInfo[] {
@@ -85,6 +110,7 @@ export function defaultCurve(
   preset: Exclude<CurvePreset, 'none'>,
   info: SensorFieldInfo,
 ): SensorCurveRecord {
+  if (info.field === 'gasPpm') return GAS_CURVES[preset]
   const span = info.max - info.min
   const mid = info.min + span / 2
   switch (preset) {

@@ -59,6 +59,7 @@ import {
   type ViewportMountHit,
   type ViewportMountLink,
   type ViewportCameraItem,
+  type ViewportSensorBeam,
   type ViewportCameraRequest3D,
   type ViewportMountTarget,
   type ViewportPlacingSpec,
@@ -189,6 +190,7 @@ import {
   type ZoneHandleDescriptor,
 } from './worldVisuals'
 import { createNetworkOverlayGroup, type ViewportNetworkOverlay } from './networkVisuals'
+import { RFID_CARD_PART_IDS } from '@cirku/parts'
 import { lensWorldPose, viewConeSegments } from './cameraPose'
 import {
   CameraFramePump,
@@ -229,6 +231,8 @@ const props = withDefaults(
     mountLinks?: readonly ViewportMountLink[]
     /** Camera parts (9.2, 9.5): view cone while selected, offscreen renders for the Camera panel and the simulation. */
     cameras?: readonly ViewportCameraItem[]
+    /** Beam of the selected obstacle sensor. */
+    sensorBeam?: ViewportSensorBeam | null
     locked?: boolean
     graphics?: GraphicsProfile
   }>(),
@@ -257,6 +261,7 @@ const props = withDefaults(
     mountTargets: () => [],
     mountLinks: () => [],
     cameras: () => [],
+    sensorBeam: null,
     locked: false,
   },
 )
@@ -290,6 +295,8 @@ const emit = defineEmits<{
   dipToggle: [partInstanceId: string, index: number]
   keypadPress: [partInstanceId: string, key: string, pressed: boolean]
   touchInteract: [partInstanceId: string, pressed: boolean]
+  /** An RFID card dragged while running: where it is now. */
+  rfidCardDrag: [partInstanceId: string, position: Vec3]
   irKeyPress: [partInstanceId: string, key: string, pressed: boolean]
   /** Mouse wheel over a bench supply knob while running: `steps` > 0 turns it clockwise. */
   benchSupplyKnob: [
@@ -561,6 +568,15 @@ let activePotDrag: {
   startRatio: number
 } | null = null
 
+let activeCardDrag: {
+  partId: string
+  startX: number
+  startY: number
+  offsetX: number
+  offsetZ: number
+  moved: boolean
+} | null = null
+
 function isButtonPartId(partId: string): boolean {
   return partId === 'button_6x6' || partId === 'button_12x12'
 }
@@ -695,6 +711,26 @@ function onViewportWheel(event: WheelEvent) {
   event.preventDefault()
   event.stopPropagation()
   emit('benchSupplyKnob', hit.partId, hit.control, event.deltaY < 0 ? 1 : -1, event.shiftKey)
+}
+
+function onWindowCardMove(event: PointerEvent) {
+  const drag = activeCardDrag
+  if (!drag) return
+  const dist = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY)
+  if (!drag.moved && dist < CLICK_DRAG_THRESHOLD_PX) return
+  drag.moved = true
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  const hit = ndc && raycastSurface(ndc.x, ndc.y, drag.partId)
+  if (!hit) return
+  emit('rfidCardDrag', drag.partId, [hit[0] + drag.offsetX, hit[1], hit[2] + drag.offsetZ])
+}
+
+function onWindowCardUp() {
+  window.removeEventListener('pointermove', onWindowCardMove)
+  window.removeEventListener('pointerup', onWindowCardUp)
+  window.removeEventListener('pointercancel', onWindowCardUp)
+  if (controls) controls.enabled = true
+  activeCardDrag = null
 }
 
 function onWindowPotMove(event: PointerEvent) {
@@ -3298,6 +3334,23 @@ function onCanvasPointerDown(event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowPotUp)
       return
     }
+    if (entry && RFID_CARD_PART_IDS.has(entry.partId)) {
+      const under = raycastSurface(ndc.x, ndc.y, entry.id)
+      activeCardDrag = {
+        partId: entry.id,
+        startX: event.clientX,
+        startY: event.clientY,
+        offsetX: under ? entry.group.position.x - under[0] : 0,
+        offsetZ: under ? entry.group.position.z - under[2] : 0,
+        moved: false,
+      }
+      if (controls) controls.enabled = false
+      emit('selectPart', entry.id)
+      window.addEventListener('pointermove', onWindowCardMove)
+      window.addEventListener('pointerup', onWindowCardUp)
+      window.addEventListener('pointercancel', onWindowCardUp)
+      return
+    }
     if (entry && isSwitchPartId(entry.partId)) {
       emit('switchToggle', entry.id)
       emit('selectPart', entry.id)
@@ -3748,6 +3801,8 @@ onMounted(() => {
   scene.value.add(pinHighlightMarker)
   scene.value.add(cameraCone)
   syncCameraCone()
+  scene.value.add(sensorBeamLine)
+  syncSensorBeam()
   setupControls()
   syncPlacedParts(props.parts)
   syncWires()
@@ -4158,11 +4213,37 @@ function syncCameraCone() {
   cameraCone.visible = true
 }
 
+/** Beam of the selected obstacle sensor: amber when clear, red when something is in front. */
+const sensorBeamMaterial = new LineBasicMaterial({
+  color: 0xf59e0b,
+  transparent: true,
+  opacity: 0.9,
+  depthTest: false,
+})
+const sensorBeamGeometry = new BufferGeometry()
+const sensorBeamLine = new LineSegments(sensorBeamGeometry, sensorBeamMaterial)
+sensorBeamLine.visible = false
+sensorBeamLine.renderOrder = 20
+sensorBeamLine.frustumCulled = false
+
+function syncSensorBeam() {
+  const beam = props.sensorBeam
+  sensorBeamLine.visible = beam !== null
+  if (!beam) return
+  const end = beam.origin.map((v, i) => v + beam.direction[i]! * beam.lengthM)
+  sensorBeamGeometry.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array([...beam.origin, ...end]), 3),
+  )
+  sensorBeamMaterial.color.set(beam.hit ? 0xdc2626 : 0xf59e0b)
+}
+
 const cameraRenderer = new CameraSceneRenderer(renderer as unknown as WebGLRenderer)
 /** Things that are editor furniture, not part of the room: left out of a camera's picture. */
 cameraRenderer.hide = () => {
   const hidden: Object3D[] = [
     cameraCone,
+    sensorBeamLine,
     ghostRoot,
     holeGlowRoot,
     netPinsRoot,
@@ -4244,6 +4325,7 @@ function renderCameraFrame(req: ViewportCameraRequest3D): RenderedCameraFrame | 
 }
 
 watch(() => [props.cameras, props.selectedPartId] as const, syncCameraCone)
+watch(() => props.sensorBeam, syncSensorBeam)
 watch(
   () => props.cameras.length,
   () => {
@@ -4383,6 +4465,10 @@ onBeforeUnmount(() => {
   scene.value.remove(modelsRoot)
 
   scene.value.remove(pinHighlightMarker)
+  onWindowCardUp()
+  scene.value.remove(sensorBeamLine)
+  sensorBeamGeometry.dispose()
+  sensorBeamMaterial.dispose()
   scene.value.remove(cameraCone)
   cameraConeGeometry.dispose()
   cameraConeMaterial.dispose()

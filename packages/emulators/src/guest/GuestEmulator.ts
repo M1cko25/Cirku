@@ -1,6 +1,13 @@
 import type { I2cTransaction } from '@cirku/parts/sdk'
 import type { NetworkModel, PinDriverMode, SimEvent, VirtualSdCard } from '@cirku/sim-core'
-import type { McuEmulator, McuI2cSlaveHandler, McuPinCycleListener } from '../mcu'
+import {
+  onSpiBus,
+  type McuEmulator,
+  type McuI2cSlaveHandler,
+  type McuPinCycleListener,
+  type McuSpiBus,
+  type McuSpiSlave,
+} from '../mcu'
 import { createGuestChannelBuffer, GuestChannelHost, type GuestMessage } from './channel'
 import { ESP_ERR_NOT_FOUND, GuestCamera, GuestSd, type GuestCameraBinding } from './guestCamera'
 import { PiCamera } from './piCamera'
@@ -45,6 +52,11 @@ export interface GuestBoardProfile {
   /** Canonical pin → ADC channel. */
   readonly adcPins?: Readonly<Record<string, number>>
   readonly i2cBusPins: readonly string[]
+  /**
+   * Hardware SPI buses by number, with the chip selects the controller drives itself (a Pi's CE0
+   * and CE1). Boards whose sketch names its SPI pins (ESP32 / ESP8266 HAL) send them instead.
+   */
+  readonly spiBuses?: readonly (McuSpiBus & { readonly cs: readonly string[] })[]
   /** Simulated cost of one HAL call (keeps polling loops advancing time). */
   readonly syscallCostNs: bigint
   /** Simulated time before the program starts (OS boot). */
@@ -96,6 +108,8 @@ interface Pending {
   poll(limitNs: bigint): { atNs: bigint; reply: GuestMessage } | null
 }
 
+/** Longest simulated time one SPI poll may skip. */
+const MAX_SPI_POLL_NS = 1_000_000n
 const DEFAULT_BOOT_TIMEOUT_MS = 120_000
 const DEFAULT_CALL_TIMEOUT_MS = 30_000
 const NS_PER_CYCLE_NOMINAL = 4n // nominal 250 MHz "cycle" for cycle-stamped listeners
@@ -128,6 +142,7 @@ export class GuestEmulator implements McuEmulator {
   #pinStateVersion = 0
   readonly #pinListeners = new Set<McuPinCycleListener>()
   readonly #i2cSlaves = new Map<number, McuI2cSlaveHandler>()
+  readonly #spiSlaves = new Set<McuSpiSlave>()
   #i2cTransactions: I2cTransaction[] = []
   #adc: number[] = []
   #uartRx: number[][] = [[], [], []]
@@ -260,6 +275,21 @@ export class GuestEmulator implements McuEmulator {
     this.#i2cSlaves.set(addr, handler)
     return () => {
       if (this.#i2cSlaves.get(addr) === handler) this.#i2cSlaves.delete(addr)
+    }
+  }
+
+  registerSpiSlave(slave: McuSpiSlave): () => void {
+    this.#spiSlaves.add(slave)
+    const cs = this.resolvePinAlias(slave.csPin)
+    const off = this.addPinCycleListener((e) => {
+      if (e.pinId !== cs) return
+      if (e.level === false) slave.select()
+      else slave.deselect()
+    })
+    if (this.getPinState(cs) === 'output_low') slave.select()
+    return () => {
+      off()
+      this.#spiSlaves.delete(slave)
     }
   }
 
@@ -430,11 +460,8 @@ export class GuestEmulator implements McuEmulator {
         return { kind: 'reply', reply: { n: this.#uartRx[num(req.port)]?.length ?? 0 } }
       case 'i2c':
         return { kind: 'reply', reply: this.#i2c(req), costNs: cost * 4n }
-      case 'spi': {
-        const data = Array.isArray(req.data) ? req.data : []
-        // No SPI devices on the part bridge yet: MISO reads high.
-        return { kind: 'reply', reply: { data: data.map(() => 0xff) } }
-      }
+      case 'spi':
+        return this.#spi(req, cost)
       default: {
         if (op.startsWith('picam_')) {
           const cam =
@@ -614,6 +641,40 @@ export class GuestEmulator implements McuEmulator {
       })
     }
     return { ack: true, data }
+  }
+
+  /**
+   * One SPI transfer. The HAL sends its pins (`sck`, `mosi`, `miso`) and drives the chip select as
+   * a GPIO; a Pi sends `bus` and `cs`, and the controller drives that chip select. MISO reads high
+   * when nothing answers.
+   */
+  #spi(req: GuestMessage, cost: bigint): GuestOpResult {
+    const data = (Array.isArray(req.data) ? req.data : []).map((b) => num(b) & 0xff)
+    const own = this.#profile.spiBuses?.[num(req.bus)]
+    const pin = (v: unknown, fallback?: string) =>
+      typeof v === 'string' ? this.resolvePinAlias(v) : (fallback ?? '')
+    const bus: McuSpiBus = {
+      sck: pin(req.sck, own?.sck),
+      mosi: pin(req.mosi, own?.mosi),
+      miso: pin(req.miso, own?.miso),
+    }
+    const hwCs = req.cs === undefined || req.cs === null ? null : own?.cs[num(req.cs)]
+    const slave = [...this.#spiSlaves].find(
+      (s) =>
+        onSpiBus(s, bus) &&
+        (this.resolvePinAlias(s.csPin) === hwCs || this.getPinState(s.csPin) === 'output_low'),
+    )
+    // 8 bits at about 4 MHz.
+    const costNs = cost + BigInt(data.length) * 2_000n
+    if (!slave) return { kind: 'reply', reply: { data: data.map(() => 0xff) }, costNs }
+    const hardware = this.resolvePinAlias(slave.csPin) === hwCs
+    if (hardware) slave.select()
+    const reply = data.map((b) => slave.transfer(b, this.#guestNs) & 0xff)
+    if (hardware) slave.deselect()
+    // A program polling a flag that cannot change yet: let up to 1 ms pass per poll.
+    const idle = slave.idleNs?.(this.#guestNs) ?? 0n
+    const skip = idle > MAX_SPI_POLL_NS ? MAX_SPI_POLL_NS : idle
+    return { kind: 'reply', reply: { data: reply }, costNs: costNs > skip ? costNs : skip }
   }
 
   #uartTx(port: number, bytes: readonly number[]): void {

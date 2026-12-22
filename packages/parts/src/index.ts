@@ -81,6 +81,13 @@ export {
   type ReadOnlyPropertyMeta,
 } from './propertyMeta'
 export {
+  formatRfidUid,
+  freeRfidUid,
+  parseRfidUid,
+  RFID_CARD_PART_IDS,
+  RFID_READER_PART_ID,
+} from './rfidUid'
+export {
   breadboardConnectivitySchema,
   breadboardRailConnectivitySchema,
   computeForwardVector,
