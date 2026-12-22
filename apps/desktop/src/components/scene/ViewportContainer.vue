@@ -142,14 +142,14 @@ const controlReaders = { trimmer: simStore.getTrimmerValue, controls: simStore.g
 function onKnobClick(partId: string, knobId: string, screenX: number, screenY: number) {
   controlHover.value = null
   const el = containerRef.value?.querySelector('[data-testid="viewport-3d"]')
-  // Beside the screw, so the screw stays in sight; w-52 is 208 px wide.
+  // Above and beside the screw, so it stays in sight while it turns; w-52 is 208 px wide.
   const maxLeft = Math.max(8, (el?.clientWidth ?? 800) - 216)
   const maxTop = Math.max(8, (el?.clientHeight ?? 500) - 72)
   openKnob.value = {
     partId,
     knobId,
     left: Math.round(Math.min(screenX + 18, maxLeft)),
-    top: Math.round(Math.min(Math.max(8, screenY - 28), maxTop)),
+    top: Math.round(Math.min(Math.max(8, screenY - 84), maxTop)),
   }
 }
 

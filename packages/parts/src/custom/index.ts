@@ -23,6 +23,7 @@ export { resolveControlSpots } from './controls'
 export {
   buildDraftManifest,
   checkCustomPartDraft,
+  pinNeedsVoltage,
   CUSTOM_PART_TRIANGLE_BUDGET,
   type CustomPartCheckContext,
   type CustomPartDraft,

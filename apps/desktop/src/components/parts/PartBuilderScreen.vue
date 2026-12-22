@@ -13,7 +13,7 @@ import {
   Upload,
 } from '@lucide/vue'
 import { BEHAVIOUR_TEMPLATE_LABELS, BEHAVIOUR_TEMPLATES, partCatalog } from '@cirku/parts'
-import { customPartBadge } from '@cirku/parts/custom'
+import { customPartBadge, pinNeedsVoltage } from '@cirku/parts/custom'
 import type { SpecFeature, SpecFeatureKind } from '@cirku/parts/spec'
 import { PartBuilderViewport } from '@cirku/scene'
 import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
@@ -928,7 +928,10 @@ watch(
                   type="number"
                   step="0.1"
                   :value="pin.voltage ?? ''"
-                  :class="[inputCls, pin.voltage === undefined && 'border-status-warn']"
+                  :class="[
+                    inputCls,
+                    pinNeedsVoltage(pin.type) && pin.voltage === undefined && 'border-status-warn',
+                  ]"
                   aria-label="Pin voltage"
                   @change="setPinVoltage(i, $event)"
                 />

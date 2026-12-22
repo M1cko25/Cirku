@@ -68,6 +68,11 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+/** Legs of buttons, potentiometers and resistors (passive), and unused pins, have no level of their own. */
+export function pinNeedsVoltage(type: string): boolean {
+  return type !== 'passive' && type !== 'nc'
+}
+
 /**
  * Builder checklist: every line is something still wrong. **Save** stays disabled until the list is
  * empty (World and Custom Parts v1, section E).
@@ -111,7 +116,7 @@ export function checkCustomPartDraft(
   const noLabel = draft.pins.filter((p) => !p.label.trim()).length
   if (noLabel > 0) issues.push(`${plural(noLabel, 'pin has', 'pins have')} no label`)
   const noVoltage = draft.pins.filter(
-    (p) => p.voltage === undefined || !Number.isFinite(p.voltage),
+    (p) => pinNeedsVoltage(p.type) && (p.voltage === undefined || !Number.isFinite(p.voltage)),
   ).length
   if (noVoltage > 0) issues.push(`${plural(noVoltage, 'pin has', 'pins have')} no voltage`)
 

@@ -12,6 +12,7 @@ import {
   checkCustomPartDraft,
   customPartMetaSchema,
   makeCustomPartId,
+  pinNeedsVoltage,
   CUSTOM_PART_TRIANGLE_BUDGET,
   type CustomPartBehaviour,
   type CustomPartDraft,
@@ -436,7 +437,9 @@ export function validateCustomPartDraft(
     errors.push(issue)
   }
 
-  const noVoltage = draft.pins.filter((p) => p.voltage === undefined).map((p) => p.id)
+  const noVoltage = draft.pins
+    .filter((p) => pinNeedsVoltage(p.type) && p.voltage === undefined)
+    .map((p) => p.id)
   if (noVoltage.length > 0) {
     errors.push(
       `No voltage for pin ${listText(noVoltage)}. Set it in pins, e.g. pins: [{ "id": "${noVoltage[0]}", "voltage": 5 }] (5 for 5 V logic, 3.3 for 3.3 V logic; supply pins use their supply level).`,

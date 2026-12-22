@@ -135,4 +135,21 @@ describe('board items as click spots (Custom Controls v1)', () => {
     expect(findSpecFeatureAt(spec, [0.01, 0.004, 0.005])).toBe('bar')
     expect(findSpecFeatureAt(spec, [0.015, 0.004, 0])).toBeNull()
   })
+
+  it('builds a potentiometer whose slot turns by itself', () => {
+    const board = partSpecSchema.parse({
+      body: { widthMm: 40, depthMm: 30 },
+      features: [
+        { kind: 'potentiometer', id: 'rv1', xMm: 5, yMm: 0 },
+        { kind: 'potentiometer', id: 'rv2', xMm: -10, yMm: 0, style: 'knob', sizeMm: 12 },
+      ],
+    })
+    const names = buildSpecGeometry(board).primitives.map((p) => p.name)
+    for (const id of ['rv1', 'rv2']) {
+      expect(names).toEqual(expect.arrayContaining([`pot_${id}`, `turn_${id}`, `ctrl_${id}`]))
+    }
+    const spot = getSpecFeatureSpot(board, 'rv2')!
+    expect(spot.sizeMm[0]).toBeCloseTo(12)
+    expect(findSpecFeatureAt(board, [0.005, spot.position[1], 0])).toBe('rv1')
+  })
 })
