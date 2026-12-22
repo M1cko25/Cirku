@@ -74,7 +74,8 @@ export async function runModelImportInWorker(
       bytes: copyBuffer,
       unitScale: options.unitScale,
       extraScale: options.extraScale,
-      orientationDeg: options.orientationDeg,
+      // A Vue `ref` hands over a reactive proxy, which `postMessage` cannot clone: send a plain copy.
+      orientationDeg: options.orientationDeg && [...options.orientationDeg],
       compress: options.compress,
     }
     worker.postMessage(req, [copyBuffer])
