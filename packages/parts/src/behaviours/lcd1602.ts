@@ -113,6 +113,7 @@ export const lcd1602I2cBehaviour: PartBehaviourModule = {
 
     return {
       step(inputs): PartBehaviourOutputs {
+        const contrast = readNumber(ctx.properties, 'contrast', 50) / 100 // screw on the backpack
         const powered = isSupplied(inputs.pins.VCC, inputs.pins.GND, 3.0)
         if (!powered) {
           if (wasPowered) {
@@ -121,7 +122,7 @@ export const lcd1602I2cBehaviour: PartBehaviourModule = {
             backlight = false
           }
           wasPowered = false
-          return { visual: lcd.snapshot(false, color) }
+          return { visual: lcd.snapshot(false, color, contrast) }
         }
         wasPowered = true
         for (const tx of inputs.i2cTransactions ?? []) {
@@ -135,7 +136,7 @@ export const lcd1602I2cBehaviour: PartBehaviourModule = {
             prevE = e
           }
         }
-        return { visual: lcd.snapshot(backlight, color) }
+        return { visual: lcd.snapshot(backlight, color, contrast) }
       },
       reset() {
         lcd.reset()

@@ -89,6 +89,8 @@ export interface SimWorkerApi {
   step(): number
   setButtonPressed(partInstanceId: string, pressed: boolean): number
   setPotRatio(partInstanceId: string, ratio: number): number
+  /** Onboard potentiometer of a module; -1 when the part has none for that property. */
+  setTrimmer(partInstanceId: string, property: string, value: number): number
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): number
   setSwitchPosition(partInstanceId: string, position: 0 | 1): number
   setDipSwitch(partInstanceId: string, index: number, on: boolean): number
@@ -316,6 +318,10 @@ export function createSimWorkerTarget(
     },
     setPotRatio(partInstanceId, ratio) {
       requireCore().setPotRatio(partInstanceId, ratio)
+      return emit()
+    },
+    setTrimmer(partInstanceId, property, value) {
+      if (!requireCore().setTrimmer(partInstanceId, property, value)) return -1
       return emit()
     },
     setBenchSupply(partInstanceId, settings) {

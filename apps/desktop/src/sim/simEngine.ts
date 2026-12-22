@@ -21,6 +21,7 @@ export interface SimEngine {
   step(): Promise<void>
   setButtonPressed(partInstanceId: string, pressed: boolean): Promise<void>
   setPotRatio(partInstanceId: string, ratio: number): Promise<void>
+  setTrimmer(partInstanceId: string, property: string, value: number): Promise<boolean>
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): Promise<void>
   setSwitchPosition(partInstanceId: string, position: 0 | 1): Promise<void>
   setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void>
@@ -164,6 +165,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setPotRatio(partInstanceId, ratio) {
       await waitApplied(await api.setPotRatio(partInstanceId, ratio))
+    },
+    async setTrimmer(partInstanceId, property, value) {
+      return applied(await api.setTrimmer(partInstanceId, property, value))
     },
     async setBenchSupply(partInstanceId, settings) {
       await waitApplied(await api.setBenchSupply(partInstanceId, settings))

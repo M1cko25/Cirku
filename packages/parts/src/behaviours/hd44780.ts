@@ -213,7 +213,7 @@ export class Hd44780 {
     return (row === 0 ? 0x00 : 0x40) + c
   }
 
-  snapshot(backlight: boolean, backlightColor: string): LcdVisualState {
+  snapshot(backlight: boolean, backlightColor: string, contrast?: number): LcdVisualState {
     const chars = new Uint8Array(this.cols * this.rows).fill(0x20)
     const visibleRows = this.twoLine ? Math.min(2, this.rows) : 1
     for (let r = 0; r < visibleRows; r++) {
@@ -244,6 +244,7 @@ export class Hd44780 {
       cursor,
       backlight,
       backlightColor,
+      ...(contrast === undefined ? {} : { contrast }),
     }
   }
 }

@@ -27,9 +27,9 @@ export const mq135Behaviour: PartBehaviourModule = {
     const curve = (ctx.properties.curve ?? {}) as Record<string, unknown>
     const a = readNumber(curve, 'a', 116.6)
     const b = readNumber(curve, 'b', -2.77)
-    const threshold = readNumber(ctx.properties, 'threshold_ppm', 1000)
     return {
       step(inputs): PartBehaviourOutputs {
+        const threshold = readNumber(ctx.properties, 'threshold_ppm', 1000) // can turn while running
         const gasPpm = Math.max(0, inputs.environment.gasPpm)
         if (!isSupplied(inputs.pins.VCC, inputs.pins.GND, 3)) {
           return {

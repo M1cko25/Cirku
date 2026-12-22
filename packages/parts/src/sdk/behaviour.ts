@@ -275,6 +275,8 @@ export interface LcdVisualState {
   readonly backlight: boolean
   /** Backlight colour name from the part properties (`blue`, `green`, ...). */
   readonly backlightColor: string
+  /** Contrast screw, `0..1` (0.5 = sharp; absent = 0.5). */
+  readonly contrast?: number
 }
 
 export interface MotorVisualState {

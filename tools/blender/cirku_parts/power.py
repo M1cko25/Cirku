@@ -102,7 +102,7 @@ def build_lm2596(part_id="buck_lm2596", tex_dir=None):
                      ("OUT_N", "gnd", 0, "OUT-")])
     return root, dict(category="power", name="Buck converter LM2596 (adjustable)", budget="module", pins=meta,
                       fidelity="behavioural",
-                      properties={"vin_range": [4.5, 40], "vout_range": [1.25, 35], "i_max_a": 3.0, "efficiency": 0.85,
+                      properties={"vin_range": [4.5, 40], "vout_range": [1.25, 35], "vout": 5, "i_max_a": 3.0, "efficiency": 0.85,
                                   "dropout_v": 1.5})
 
 

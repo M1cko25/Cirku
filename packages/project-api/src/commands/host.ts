@@ -332,7 +332,7 @@ export const screenshotView = defineHostCommand({
 export const triggerEvent = defineHostCommand({
   name: 'trigger_event',
   description:
-    "Poke the running simulation like a user would: press or release a button, turn a potentiometer (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
+    "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
   group: 'world',
   ...actionBase,
   costly: false,
@@ -342,6 +342,12 @@ export const triggerEvent = defineHostCommand({
       kind: z.literal('set_potentiometer'),
       partId: z.string().min(1),
       ratio: z.number().min(0).max(1),
+      screw: z
+        .string()
+        .optional()
+        .describe(
+          'Onboard potentiometer of a module (sensitivity, delay, vout, contrast); default its first one.',
+        ),
     }),
     z.object({
       kind: z.literal('set_control'),

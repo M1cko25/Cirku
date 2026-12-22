@@ -98,6 +98,8 @@ export interface ViewportLcdVisualState {
   cursor: { col: number; row: number } | null
   backlight: boolean
   backlightColor: string
+  /** Contrast screw, `0..1`: text fades out below 0.4, all the pixels show above 0.6. */
+  contrast?: number
 }
 
 /** Spinning part (fan, motor, wheel): speed as a signed fraction of the rated speed. */

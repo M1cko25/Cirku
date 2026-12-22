@@ -81,3 +81,4 @@ export {
   type WorldMotionSample,
   type WorldObstacleHit,
 } from './behaviour'
+export * from './trimmers'

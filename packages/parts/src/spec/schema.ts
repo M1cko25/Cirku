@@ -95,6 +95,14 @@ export const specButtonSchema = z.object({
   sizeMm: z.number().finite().min(2).max(20).default(6),
 })
 
+/** A potentiometer: a small screw trimmer, or a knob. Sliders placed on it turn it in 3D. */
+export const specPotentiometerSchema = z.object({
+  kind: z.literal('potentiometer'),
+  ...placed,
+  style: z.enum(['screw', 'knob']).default('screw'),
+  sizeMm: z.number().finite().min(3).max(30).default(6.5),
+})
+
 export const specLedSchema = z.object({
   kind: z.literal('led'),
   ...placed,
@@ -146,6 +154,7 @@ export const specFeatureSchema = z.discriminatedUnion('kind', [
   specUsbSchema,
   specDcJackSchema,
   specButtonSchema,
+  specPotentiometerSchema,
   specLedSchema,
   specCrystalSchema,
   specScrewTerminalSchema,
@@ -160,6 +169,7 @@ export const SPEC_FEATURE_KINDS = [
   'usb',
   'dc_jack',
   'button',
+  'potentiometer',
   'led',
   'crystal',
   'screw_terminal',
@@ -250,6 +260,8 @@ export function createDefaultSpecFeature(kind: SpecFeatureKind, id: string): Spe
       return specDcJackSchema.parse({ kind, ...base })
     case 'button':
       return specButtonSchema.parse({ kind, ...base })
+    case 'potentiometer':
+      return specPotentiometerSchema.parse({ kind, ...base })
     case 'led':
       return specLedSchema.parse({ kind, ...base })
     case 'crystal':

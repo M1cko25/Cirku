@@ -7,8 +7,11 @@ import {
   controlStartValue,
   initialControlValues,
   normaliseControlValue,
+  trimmersOf,
+  trimmerValue,
   type PartControlValue,
   type PartControlValues,
+  type PartTrimmer,
 } from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
 import type { PartInstance, ProjectDocument } from '@cirku/project-format'
@@ -776,6 +779,67 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
   }
 
+  /** Onboard potentiometers turned since Run: part id → property → value. */
+  const trimmerLive = ref<Record<string, Record<string, number>>>({})
+
+  /** Where an onboard potentiometer stands: turned while running, else the part's own setting. */
+  function getTrimmerValue(part: PartInstance, trimmer: PartTrimmer): number {
+    return (
+      trimmerLive.value[part.id]?.[trimmer.property] ??
+      trimmerValue(
+        trimmer,
+        part.properties,
+        getEffectiveManifestCatalog().get(part.partId)?.properties,
+      )
+    )
+  }
+
+  /**
+   * Turn an onboard potentiometer of a module. When stopped this is an undoable project edit; while
+   * running it applies live and is written to the project on Stop, like a real screw stays put.
+   */
+  async function setTrimmer(
+    partInstanceId: string,
+    trimmerId: string,
+    value: number,
+  ): Promise<boolean> {
+    const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+    if (!part || !Number.isFinite(value)) return false
+    const manifest = getEffectiveManifestCatalog().get(part.partId)
+    const trimmer = trimmersOf(part.partId, manifest).find((t) => t.id === trimmerId)
+    if (!trimmer) return false
+    const next = Math.min(trimmer.max, Math.max(trimmer.min, value))
+    if (status.value === 'idle') {
+      if (isEditingLocked.value) return false
+      if (next !== getTrimmerValue(part, trimmer)) {
+        projectStore.run('set_part_property', { id: part.id, key: trimmer.property, value: next })
+      }
+      return true
+    }
+    if (!engine) return false
+    trimmerLive.value = {
+      ...trimmerLive.value,
+      [part.id]: { ...trimmerLive.value[part.id], [trimmer.property]: next },
+    }
+    return engine.setTrimmer(part.id, trimmer.property, next)
+  }
+
+  /** On Stop, keep the screws where they were turned to (undoable). */
+  function commitTrimmersLive() {
+    const live = trimmerLive.value
+    trimmerLive.value = {}
+    for (const [partId, values] of Object.entries(live)) {
+      const part = projectStore.project.parts.find((p) => p.id === partId)
+      if (!part) continue
+      const manifest = getEffectiveManifestCatalog().get(part.partId)
+      for (const t of trimmersOf(part.partId, manifest)) {
+        const value = values[t.property]
+        if (value === undefined || value === getTrimmerValue(part, t)) continue
+        projectStore.run('set_part_property', { id: partId, key: t.property, value })
+      }
+    }
+  }
+
   /**
    * Sensor sliders (Phase 8, 8.4): `partId|field` → value while running. The inspector reads
    * through `sensorMirror`, a main-thread copy of the worker's curve runner.
@@ -1079,6 +1143,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     controlValuesByPartId.value = {}
     controlTapEndNs.clear()
     commitBenchSupplyLive()
+    commitTrimmersLive()
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
     partVisualByPartId.value = {}
@@ -1167,6 +1232,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     setBenchSupplySetting,
     setButtonPressed,
     setPotRatio,
+    trimmerLive,
+    getTrimmerValue,
+    setTrimmer,
     setSpeed,
     setBaudRate,
     setLineEnding,

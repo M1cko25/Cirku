@@ -701,15 +701,15 @@ function solveWithRegulators(input: NetSolverInput): NetSolverResult {
           .map((p) => result.getPinNet(part.id, p.id))
           .find((n) => n !== undefined)
         const inputVoltage = inNet && inNet.level !== 'floating' ? inNet.voltage : null
-        const setVoltage =
+        // An adjustable converter gives what its screw is set to (`vout`), not the pin's nominal value.
+        const setVoltage = getNumericProperty(
+          part,
+          manifest,
+          'vout',
           typeof outPin.voltage === 'number'
             ? outPin.voltage
-            : getNumericProperty(
-                part,
-                manifest,
-                'vout',
-                input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE,
-              )
+            : (input.defaultSupplyVoltage ?? DEFAULT_SUPPLY_VOLTAGE),
+        )
         const dropoutV = getNumericProperty(
           part,
           manifest,

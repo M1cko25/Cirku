@@ -71,7 +71,7 @@ const sliderAction = z
 
 const unit = z.string().max(12).optional()
 
-/** Every kind of control; `place` is how button, switch and tap say where they are on the model. */
+/** Every kind of control; `place` is how button, switch, slider and tap say where they are on the model. */
 function controlUnion<P extends z.ZodType>(place: P) {
   return z.discriminatedUnion('kind', [
   z.object({
@@ -97,6 +97,7 @@ function controlUnion<P extends z.ZodType>(place: P) {
     start: finite,
     springBack: z.boolean().default(false),
     action: sliderAction,
+    spot: place,
   }),
   z.object({
     kind: z.literal('number'),
@@ -355,8 +356,8 @@ export function findControlAtPoint(
 /** Kinds that people can also work on the 3D model. */
 export function controlHasSpot(
   control: PartControl,
-): control is PartControlOf<'button' | 'switch' | 'tap'> {
-  return control.kind === 'button' || control.kind === 'switch' || control.kind === 'tap'
+): control is PartControlOf<'button' | 'switch' | 'slider' | 'tap'> {
+  return control.kind !== 'number' && control.kind !== 'text'
 }
 
 /** Library input parts with live controls of their own; a copy "based on" one keeps them. */

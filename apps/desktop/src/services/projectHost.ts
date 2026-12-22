@@ -2,7 +2,7 @@ import type { CompileSketchResult, Platform } from '@cirku/ui'
 import { partCatalog, type PartManifest } from '@cirku/parts'
 import { cameraPictureSource, isDeterministicPictureSource } from '@cirku/parts/camera'
 import { CommandError, draftToPackage } from '@cirku/project-api'
-import type { PartControl } from '@cirku/parts/sdk'
+import { trimmersOf, trimmerValueAt, type PartControl } from '@cirku/parts/sdk'
 import { renderSpecPng } from '@cirku/parts/spec'
 import { buildPartSpecInWorker } from '@cirku/scene'
 import { useAuthStore } from '@/stores/auth'
@@ -86,6 +86,28 @@ function controlErrorText(partInstanceId: string, controlId: string): string {
   return controls.length > 0
     ? `"${part.name}" has no control "${controlId}". It has: ${controls.map((c) => c.id).join(', ')}.`
     : `"${part.name}" has no controls of its own.`
+}
+
+/** `set_potentiometer`: a potentiometer part, or the onboard screw of a module. */
+async function turnPotentiometer(partId: string, ratio: number, screw?: string): Promise<void> {
+  const sim = useSimulationStore()
+  const part = useProjectStore().project.parts.find((p) => p.id === partId)
+  const trimmers = part
+    ? trimmersOf(part.partId, getEffectiveManifestCatalog().get(part.partId))
+    : []
+  if (trimmers.length === 0) {
+    if (screw !== undefined) {
+      throw new CommandError(`"${part?.name ?? partId}" has no onboard potentiometer.`)
+    }
+    return sim.setPotRatio(partId, ratio)
+  }
+  const trimmer = screw === undefined ? trimmers[0]! : trimmers.find((t) => t.id === screw)
+  if (!trimmer) {
+    throw new CommandError(
+      `"${part!.name}" has no potentiometer "${screw}". It has: ${trimmers.map((t) => t.id).join(', ')}.`,
+    )
+  }
+  await sim.setTrimmer(partId, trimmer.id, trimmerValueAt(trimmer, ratio))
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {
@@ -288,7 +310,7 @@ export function createProjectHost(platform: Platform): ProjectHost {
         case 'press_button':
           return sim.setButtonPressed(event.partId, event.pressed)
         case 'set_potentiometer':
-          return sim.setPotRatio(event.partId, event.ratio)
+          return turnPotentiometer(event.partId, event.ratio, event.screw)
         case 'set_control': {
           const ok = await sim.setControl(event.partId, event.control, event.value, event.holdMs)
           if (!ok) throw new CommandError(controlErrorText(event.partId, event.control))

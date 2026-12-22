@@ -219,6 +219,41 @@ function buildFeature(b: Builder, f: SpecFeature, topMm: number) {
       })
       return
     }
+    case 'potentiometer': {
+      const [cx, cz] = place(f, 0, 0)
+      const size = f.sizeMm * MM
+      const knob = f.style === 'knob'
+      const bodyH = 0.0048
+      const turnH = knob ? 0.008 : 0.0008
+      const turnD = size * (knob ? 0.9 : 0.5)
+      addPrim(b, {
+        name: `pot_${f.id}`,
+        shape: 'box',
+        center: [cx, top + bodyH / 2, cz],
+        size: [size, bodyH, size],
+        rotationY: rad,
+        color: knob ? '#2b2b2b' : '#1d4fa8',
+      })
+      addPrim(b, {
+        name: `turn_${f.id}`,
+        shape: 'cylinder',
+        center: [cx, top + bodyH + turnH / 2, cz],
+        size: [turnD, turnH, turnD],
+        rotationY: rad,
+        color: knob ? '#3a3a3a' : '#c9a227',
+        ...(knob ? {} : { metallic: true }),
+      })
+      // The slot (or the line on a knob) is what turns: the round part looks the same at any angle.
+      addPrim(b, {
+        name: `ctrl_${f.id}`,
+        shape: 'box',
+        center: [cx, top + bodyH + turnH + 0.0001, cz],
+        size: [turnD * 0.14, 0.0002, turnD * 0.86],
+        rotationY: rad,
+        color: knob ? '#f4f4f4' : '#3a2f0c',
+      })
+      return
+    }
     case 'led': {
       const [cx, cz] = place(f, 0, 0)
       addPrim(b, {

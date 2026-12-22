@@ -115,7 +115,7 @@ export interface CircuitProblem {
 
 export type WorldEventInput =
   | { kind: 'press_button'; partId: string; pressed: boolean }
-  | { kind: 'set_potentiometer'; partId: string; ratio: number }
+  | { kind: 'set_potentiometer'; partId: string; ratio: number; screw?: string }
   | {
       kind: 'set_control'
       partId: string

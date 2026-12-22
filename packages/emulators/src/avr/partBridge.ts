@@ -103,6 +103,8 @@ interface ManagedPart {
   readonly rng: Rng
   readonly i2cAddress: number | null
   readonly isImmediatePulse: boolean
+  /** Manifest defaults with the part's own values on top: the object the behaviour reads. */
+  readonly properties: Record<string, unknown>
   /** RFID readers: how far they read, in metres. */
   readonly rfidRangeM: number | null
   pendingEdges: DigitalEdgeEvent[]
@@ -236,6 +238,7 @@ export class AvrPartRuntimeBridge {
         manifest,
         instance,
         rng,
+        properties: mergedProps,
         i2cAddress,
         isImmediatePulse: IMMEDIATE_PULSE_PART_IDS.has(part.partId),
         rfidRangeM:
@@ -421,6 +424,12 @@ export class AvrPartRuntimeBridge {
 
   getLastCircuitResult(): NetSolverResult {
     return this.#lastSolved
+  }
+
+  /** A setting turned while running (an onboard potentiometer); behaviours read it on their next step. */
+  setPartProperty(partInstanceId: string, key: string, value: number): void {
+    const entry = this.#managedById.get(partInstanceId)
+    if (entry) entry.properties[key] = value
   }
 
   /** Hardware PWM seen on a board pin (`pwm:change` on the bus); `duty` 0 ends it. */

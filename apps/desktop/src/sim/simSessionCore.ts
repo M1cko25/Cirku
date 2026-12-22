@@ -27,6 +27,7 @@ import {
   initialControlValues,
   MIN_CONTROL_PRESS_NS,
   normaliseControlValue,
+  trimmersOf,
   type PartControl,
   type PartControlValue,
   type PartVisualState,
@@ -276,6 +277,11 @@ export class SimSessionCore {
    */
   constructor(config: SimSessionConfig, options: SimSessionCoreOptions = {}) {
     this.#reuseSolve = options.reuseSolve ?? true
+    // Own copies: onboard potentiometers change part properties while the session runs.
+    config = {
+      ...config,
+      parts: config.parts.map((p) => ({ ...p, properties: { ...p.properties } })),
+    }
     this.#config = config
     this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
     this.#rfid = new RfidField(config.parts, (id) => this.#catalog.get(id)?.properties?.uid)
@@ -599,6 +605,26 @@ export class SimSessionCore {
     this.#userInputsVersion++
     this.#potRatios = { ...this.#potRatios, [partInstanceId]: ratio }
     this.recompute()
+  }
+
+  /**
+   * Turn an onboard potentiometer (`trimmers.ts`). Only those properties change while running;
+   * returns `false` for any other one.
+   */
+  setTrimmer(partInstanceId: string, property: string, value: number): boolean {
+    const part = this.#config.parts.find((p) => p.id === partInstanceId)
+    if (!part || !Number.isFinite(value)) return false
+    const trimmer = trimmersOf(part.partId, this.#catalog.get(part.partId)).find(
+      (t) => t.property === property,
+    )
+    if (!trimmer) return false
+    const next = Math.min(trimmer.max, Math.max(trimmer.min, value))
+    part.properties[property] = next
+    for (const bridge of this.#bridges) bridge.setPartProperty(partInstanceId, property, next)
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.recompute()
+    return true
   }
 
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): void {
@@ -1273,6 +1299,8 @@ export class SimSessionCore {
         } else if (net) {
           if (net.level === 'conflict') {
             partMap[pin.id] = { label: 'CONFLICT', tone: 'conflict' }
+          } else if (net.level === 'high' && pin.type === 'power' && net.voltage !== null) {
+            partMap[pin.id] = { label: `${+net.voltage.toFixed(2)} V`, tone: 'high' }
           } else if (net.level === 'high' || net.level === 'pullup_high') {
             partMap[pin.id] = { label: 'HIGH', tone: 'high' }
           } else if (net.level === 'low') {
