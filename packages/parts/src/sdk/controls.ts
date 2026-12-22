@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Hands-on controls of a user-built part (Custom Controls v1, ADR-098): what a person presses,
+ * Hands-on controls of a user-built part (Custom Controls v1, ADR-099): what a person presses,
  * slides, types or taps while the simulation runs. They live in the part's `part.json`, so they
  * travel with `.cirkupart` files, projects and shares. Pure data and pure functions only.
  */

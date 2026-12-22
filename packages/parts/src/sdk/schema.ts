@@ -197,7 +197,7 @@ export const partManifestSchema = z
     connectivity: partConnectivitySchema.optional(),
     mount: partMountSpecSchema.optional(),
     camera: partCameraSpecSchema.optional(),
-    /** Hands-on controls of a user-built part (Custom Controls v1, ADR-098). */
+    /** Hands-on controls of a user-built part (Custom Controls v1, ADR-099). */
     controls: z.array(partControlSchema).max(PART_CONTROL_LIMITS.maxControls).optional(),
     pins: z.array(partPinSchema),
     model: partModelFieldSchema.optional(),

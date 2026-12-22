@@ -238,7 +238,7 @@ export class SimSessionCore {
   #dipStates: Record<string, boolean[]>
   #pressedKeypadKeys: Record<string, string[]>
   #touchedParts: Set<string>
-  /** What the controls of user-built parts are set to, and the pins they connect (ADR-098). */
+  /** What the controls of user-built parts are set to, and the pins they connect (ADR-099). */
   #controls: Record<string, Record<string, PartControlValue>> = {}
   #controlContacts: PinContact[] = []
   /** Simulated time each held button / tapped object went on, by `part|control`. */
@@ -1143,7 +1143,7 @@ export class SimSessionCore {
   /**
    * A closed key, button or wire that joins two pins of the same board passes a level on at once, not
    * at the next solve: sketches scan a keypad matrix by pulling one row low and reading the columns
-   * microseconds later (ADR-098). Nets that anything else drives are left to the solver.
+   * microseconds later (ADR-099). Nets that anything else drives are left to the solver.
    */
   #followLinkedPins(board: BoardRuntime, pinId: string, mode: PinDriverMode): void {
     const linked = this.#linkedPins.get(makePinKey(board.id, pinId))
