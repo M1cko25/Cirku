@@ -145,8 +145,9 @@ describe('SimSessionCore (simulation worker core, ADR-031)', () => {
     // b9b9037 plus only the ATmega2560 data-space fix (f75d6a5), i.e. before any speed work: stock
     // avr8js loop, old bridge and solve. The optimised code must give the same snapshots.
     // Re-baselined 2026-12-18 (ADR-067): the only change is pinReadings (a sensor's own pin drive, e.g. the PIR OUT, is now in the session solve).
-    expect(snapshotDigest(runSnapshots(pirDht22Config(3)))).toBe('6bb467b3')
-    expect(snapshotDigest(runSnapshots(threeBoardConfig(5)))).toBe('25dc14c8')
+    // Re-baselined 2026-12-22 (ADR-099): the only change is the label of 5 V power pins, "5 V" instead of "HIGH".
+    expect(snapshotDigest(runSnapshots(pirDht22Config(3)))).toBe('c8f3c141')
+    expect(snapshotDigest(runSnapshots(threeBoardConfig(5)))).toBe('31e0e1b0')
   }, 120_000)
 
   it('solves the circuit on a fixed simulated-time grid', () => {
