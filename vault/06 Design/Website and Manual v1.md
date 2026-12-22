@@ -56,6 +56,11 @@ Written UI description per [[Decisions]] ADR-015 for the Cirku website with the 
 - Pages are readable without JavaScript; search and the theme switch need it.
 
 ## G. Where it lives
-- `apps/site`, rebuilt with VitePress (Vue and Markdown, built-in search and dark mode; stable 1.x), home page included. Still published by `pages.yml` at https://m1cko25.github.io/Cirku/, no new cost. Old addresses and the web viewer (`/p/`) keep working.
-- GitHub does not allow Pages to host an e-commerce site ([GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), read 2026-12-22), so the marketplace needs other hosting in Phase 11. An own domain bought before then would keep links from changing; optional, Mico decides.
+- A **Next.js** website in `apps/site`, hosted on **Vercel's free Hobby plan** (Mico, 2026-12-22, ADR-102). Manual pages are Markdown/MDX files in the repo, built to static pages. Planned docs kit: Fumadocs (sidebar, search, dark mode on Next.js), to confirm in 10.1.
+- **The web viewer stays on GitHub Pages** (`https://m1cko25.github.io/Cirku/p/`): released apps make share links to that address, and it is a Vue app. The old Pages home and docs addresses forward to the new site.
+- Vercel's Hobby plan is for personal or non-commercial use only ([terms](https://vercel.com/legal/terms), section 4, read 2026-12-22). Fine for the manual; the marketplace needs a paid plan ($20 a month per developer, [Hobby plan page](https://vercel.com/docs/plans/hobby)) or other hosting in Phase 11.
 - No accounts, cookies or trackers on the website in Phase 10.
+
+## H. Figma
+- [Cirku UI Proposal](https://www.figma.com/design/a2K4eG5NHplvaUPKUhjB8y), page "Website (Phase 10)": home, manual (light and dark), Parts, one part, Tutorials. App pictures there are drawings, to be replaced with real screenshots.
+- Phone home and manual are not drawn yet: the Figma Starter plan's monthly tool-call limit was reached on 2026-12-22.
