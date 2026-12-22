@@ -435,6 +435,12 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     const f = d?.spec.features[index]
     if (!d || !f) return
     d.spec.features[index] = { ...f, ...patch } as SpecFeature
+    const id = patch.id
+    if (id === undefined || id === f.id) return
+    // Controls stay on the board item when it gets another id.
+    d.controls = d.controls.map((c) =>
+      'spot' in c && c.spot?.featureId === f.id ? { ...c, spot: { ...c.spot, featureId: id } } : c,
+    )
   }
 
   function removeFeature(index: number) {
@@ -524,6 +530,17 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     if (!d || !d.controls[index] || to < 0 || to >= d.controls.length) return
     const [control] = d.controls.splice(index, 1)
     d.controls.splice(to, 0, control!)
+  }
+
+  /** Put a new potentiometer on the board and let this slider turn it. */
+  function addPotentiometerFor(index: number) {
+    const d = draft.value
+    const control = d?.controls[index]
+    if (!d || control?.kind !== 'slider' || d.modelSource !== 'spec') return
+    addFeature('potentiometer')
+    const feature = d.spec.features.at(-1)!
+    d.controls[index] = { ...control, spot: featureSpot(d.spec, feature.id) ?? undefined }
+    selectedControlId.value = control.id
   }
 
   function startPickingControl(controlId: string | null) {
@@ -723,6 +740,7 @@ export const usePartBuilderStore = defineStore('partBuilder', () => {
     copyControl,
     moveControl,
     startPickingControl,
+    addPotentiometerFor,
     pickControlSpot,
     placePinAt,
     setBehaviour,

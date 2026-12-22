@@ -2,13 +2,17 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AmbientLight,
+  BoxGeometry,
   Box3,
   Box3Helper,
   Color,
   DirectionalLight,
+  EdgesGeometry,
   GridHelper,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
@@ -40,8 +44,10 @@ const props = withDefaults(
     pickMode?: 'none' | 'place'
     /** Feature id being edited (scrolled or dragged): its part of the model is outlined. */
     highlightId?: string | null
+    /** Where the selected control is on the model: outlined in orange. */
+    spot?: { position: Vec3; sizeMm: readonly [number, number]; rotationDeg: number } | null
   }>(),
-  { pins: () => [], selectedPinId: null, pickMode: 'none', highlightId: null },
+  { pins: () => [], selectedPinId: null, pickMode: 'none', highlightId: null, spot: null },
 )
 
 const emit = defineEmits<{
@@ -99,6 +105,30 @@ function syncHighlight() {
   highlightBox = new Box3Helper(box, new Color('#2563eb'))
   highlightBox.renderOrder = 11
   scene.add(highlightBox)
+}
+
+let spotOutline: LineSegments | null = null
+
+/** Outline the selected control's clickable area, just above the surface it sits on. */
+function syncSpot() {
+  if (spotOutline) {
+    scene?.remove(spotOutline)
+    spotOutline.geometry.dispose()
+    ;(spotOutline.material as Material).dispose()
+    spotOutline = null
+  }
+  const spot = props.spot
+  if (!spot || !scene) return
+  const plate = new BoxGeometry(spot.sizeMm[0] / 1000, 0.0006, spot.sizeMm[1] / 1000)
+  spotOutline = new LineSegments(
+    new EdgesGeometry(plate),
+    new LineBasicMaterial({ color: '#f97316', depthTest: false }),
+  )
+  plate.dispose()
+  spotOutline.position.set(spot.position[0], spot.position[1], spot.position[2])
+  spotOutline.rotation.y = (spot.rotationDeg * Math.PI) / 180
+  spotOutline.renderOrder = 12
+  scene.add(spotOutline)
 }
 
 function markerRadius(): number {
@@ -233,6 +263,7 @@ async function capture(size = 256): Promise<Uint8Array | null> {
   scene.background = new Color('#f1f3f6')
   if (grid) grid.visible = false
   pinsRoot.visible = false
+  if (spotOutline) spotOutline.visible = false
   const savedPos = camera.position.clone()
   const savedTarget = controls?.target.clone()
   frame(modelRoot)
@@ -247,6 +278,7 @@ async function capture(size = 256): Promise<Uint8Array | null> {
   scene.background = prevBg
   if (grid) grid.visible = true
   pinsRoot.visible = true
+  if (spotOutline) spotOutline.visible = true
   camera.position.copy(savedPos)
   if (savedTarget && controls) {
     controls.target.copy(savedTarget)
@@ -298,6 +330,7 @@ onMounted(() => {
   }
   syncSize()
   loadModel()
+  syncSpot()
 
   const loop = () => {
     rafId = requestAnimationFrame(loop)
@@ -322,7 +355,14 @@ watch(
   () => syncHighlight(),
 )
 
+watch(
+  () => props.spot,
+  () => syncSpot(),
+  { deep: true },
+)
+
 onBeforeUnmount(() => {
+  spotOutline?.geometry.dispose()
   if (rafId !== null) cancelAnimationFrame(rafId)
   resizeObserver?.disconnect()
   if (renderer) {
