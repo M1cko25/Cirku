@@ -43,6 +43,7 @@ import {
   type ViewportBenchSupplyState,
   type ViewportBoardLedState,
   type ViewportCameraRequest,
+  type ViewportControlHover,
   type ViewportDraftWire,
   type ViewportNeoPixelVisualState,
   type ViewportLcdVisualState,
@@ -191,6 +192,15 @@ import {
 } from './worldVisuals'
 import { createNetworkOverlayGroup, type ViewportNetworkOverlay } from './networkVisuals'
 import { RFID_CARD_PART_IDS } from '@cirku/parts'
+import type { PartControl } from '@cirku/parts/sdk'
+import {
+  applyKnobs,
+  applyPressedControls,
+  findControlHit,
+  knobsEqual,
+  type ControlHit,
+  type ViewportKnob,
+} from './partControls'
 import { lensWorldPose, viewConeSegments } from './cameraPose'
 import {
   CameraFramePump,
@@ -298,6 +308,12 @@ const emit = defineEmits<{
   /** An RFID card dragged while running: where it is now. */
   rfidCardDrag: [partInstanceId: string, position: Vec3]
   irKeyPress: [partInstanceId: string, key: string, pressed: boolean]
+  /** A control of a user-built part was pressed or let go on the model. */
+  controlPress: [partInstanceId: string, controlId: string, pressed: boolean]
+  /** A screw or potentiometer was clicked; the position is inside the viewport. */
+  knobClick: [partInstanceId: string, knobId: string, screenX: number, screenY: number]
+  /** The control under the pointer, for its tooltip. */
+  controlHover: [hover: ViewportControlHover | null]
   /** Mouse wheel over a bench supply knob while running: `steps` > 0 turns it clockwise. */
   benchSupplyKnob: [
     partInstanceId: string,
@@ -416,6 +432,11 @@ interface PlacedPartEntry {
   pressedKeypadKeys: readonly string[]
   touchLit: boolean
   pressedIrKey: string | null
+  /** Library part whose controls it has (a copy keeps the original's). */
+  controlPartId: string
+  controls: readonly PartControl[]
+  pressedControls: readonly string[]
+  knobs: readonly ViewportKnob[]
   benchSupply?: ViewportBenchSupplyState
   group: Group
   content: Group | null
@@ -561,6 +582,7 @@ let activeButtonPressId: string | null = null
 let activeTouchPressId: string | null = null
 let activeKeypadPress: { partId: string; key: string } | null = null
 let activeIrKeyPress: { partId: string; key: string } | null = null
+let activeControlPress: { partId: string; controlId: string } | null = null
 let activePotDrag: {
   partId: string
   startX: number
@@ -611,6 +633,58 @@ function raycastEntrySubObject(ndcX: number, ndcY: number, entry: PlacedPartEntr
   tempNdc.set(ndcX, ndcY)
   raycaster.setFromCamera(tempNdc, cam)
   return raycaster.intersectObject(entry.content, true)[0] ?? null
+}
+
+/** The screw, button, switch, slider or tap spot under the pointer on this part. */
+function controlUnderPointer(ndcX: number, ndcY: number, partId: string): ControlHit | null {
+  const entry = partEntries.get(partId)
+  if (!entry?.content || entry.contentOwned) return null
+  if (entry.knobs.length === 0 && entry.controls.length === 0) return null
+  const hit = raycastEntrySubObject(ndcX, ndcY, entry)
+  return hit ? findControlHit(entry.content, hit.point, entry.knobs, entry.controls) : null
+}
+
+/** Clicking a screw or potentiometer opens its slider, stopped or running. */
+function clickKnob(partId: string, event: PointerEvent) {
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  const hit = ndc && controlUnderPointer(ndc.x, ndc.y, partId)
+  if (hit?.kind !== 'knob') return
+  const rect = renderer.domElement.getBoundingClientRect()
+  emit('knobClick', partId, hit.knob.id, event.clientX - rect.left, event.clientY - rect.top)
+}
+
+let hoveredControlKey: string | null = null
+
+function syncControlHover(partId: string | null, event?: PointerEvent) {
+  const ndc = event && clientToNdc(event.clientX, event.clientY)
+  const hit = partId && ndc ? controlUnderPointer(ndc.x, ndc.y, partId) : null
+  // Buttons, switches and tap spots only do something while the simulation runs.
+  const target =
+    hit?.kind === 'knob' ? hit.knob : hit?.kind === 'control' && props.locked ? hit.control : null
+  const key = target ? `${partId}|${target.id}` : null
+  if (key === hoveredControlKey) return
+  hoveredControlKey = key
+  if (!target || !event) {
+    emit('controlHover', null)
+    return
+  }
+  const rect = renderer.domElement.getBoundingClientRect()
+  emit('controlHover', {
+    label: target.label,
+    screenX: event.clientX - rect.left,
+    screenY: event.clientY - rect.top,
+  })
+}
+
+function onWindowControlRelease() {
+  window.removeEventListener('pointerup', onWindowControlRelease)
+  window.removeEventListener('pointercancel', onWindowControlRelease)
+  if (controls) controls.enabled = true
+  if (activeControlPress) {
+    const { partId, controlId } = activeControlPress
+    activeControlPress = null
+    emit('controlPress', partId, controlId, false)
+  }
 }
 
 function onWindowTouchRelease() {
@@ -1816,25 +1890,29 @@ function setEntryContent(
   }
   if (!owned) applyLiveStates(entry, content)
 
-  if (!owned && isButtonPartId(entry.partId)) {
+  if (!owned && isButtonPartId(entry.controlPartId)) {
     applyButtonCapState(content, entry.pressed)
   }
-  if (!owned && isPotPartId(entry.partId)) {
+  if (!owned && isPotPartId(entry.controlPartId)) {
     applyPotKnobState(content, entry.potRatio)
   }
-  if (!owned && isSwitchPartId(entry.partId)) {
-    applySwitchLeverState(content, entry.partId, entry.switchPosition)
+  if (!owned && isSwitchPartId(entry.controlPartId)) {
+    applySwitchLeverState(content, entry.controlPartId, entry.switchPosition)
   }
-  if (!owned && isDipSwitchPartId(entry.partId)) {
+  if (!owned) {
+    applyKnobs(content, entry.knobs)
+    applyPressedControls(content, entry.controls, entry.pressedControls)
+  }
+  if (!owned && isDipSwitchPartId(entry.controlPartId)) {
     applyDipSwitchState(content, entry.dipState)
   }
-  if (!owned && isKeypadPartId(entry.partId)) {
+  if (!owned && isKeypadPartId(entry.controlPartId)) {
     applyKeypadState(content, entry.pressedKeypadKeys)
   }
-  if (!owned && isTouchPartId(entry.partId)) {
+  if (!owned && isTouchPartId(entry.controlPartId)) {
     applyTouchSensorState(content, entry.touchLit, entry.overrideMaterials)
   }
-  if (!owned && isIrRemotePartId(entry.partId)) {
+  if (!owned && isIrRemotePartId(entry.controlPartId)) {
     applyIrRemoteState(content, entry.pressedIrKey)
   }
   if (!owned && entry.benchSupply) {
@@ -1920,6 +1998,10 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         pressedKeypadKeys: part.pressedKeypadKeys ?? [],
         touchLit: part.touchLit ?? false,
         pressedIrKey: part.pressedIrKey ?? null,
+        controlPartId: part.controlPartId ?? part.partId,
+        controls: part.controls ?? [],
+        pressedControls: part.pressedControls ?? [],
+        knobs: part.knobs ?? [],
         benchSupply: part.benchSupply,
         group,
         content: null,
@@ -2080,7 +2162,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         const nextPressed = part.pressed ?? false
         if (entry.pressed !== nextPressed) {
           entry.pressed = nextPressed
-          if (entry.content && !entry.contentOwned && isButtonPartId(entry.partId)) {
+          if (entry.content && !entry.contentOwned && isButtonPartId(entry.controlPartId)) {
             applyButtonCapState(entry.content, nextPressed)
           }
         }
@@ -2098,15 +2180,15 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         const nextPot = part.potRatio ?? 0.5
         if (Math.abs(entry.potRatio - nextPot) > 1e-4) {
           entry.potRatio = nextPot
-          if (entry.content && !entry.contentOwned && isPotPartId(entry.partId)) {
+          if (entry.content && !entry.contentOwned && isPotPartId(entry.controlPartId)) {
             applyPotKnobState(entry.content, nextPot)
           }
         }
         const nextSwitch: 0 | 1 = part.switchPosition ?? 0
         if (entry.switchPosition !== nextSwitch) {
           entry.switchPosition = nextSwitch
-          if (entry.content && !entry.contentOwned && isSwitchPartId(entry.partId)) {
-            applySwitchLeverState(entry.content, entry.partId, nextSwitch)
+          if (entry.content && !entry.contentOwned && isSwitchPartId(entry.controlPartId)) {
+            applySwitchLeverState(entry.content, entry.controlPartId, nextSwitch)
           }
         }
         const nextDip = part.dipState ?? [false, false, false, false]
@@ -2115,7 +2197,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           entry.dipState.some((v, idx) => v !== nextDip[idx])
         ) {
           entry.dipState = [...nextDip]
-          if (entry.content && !entry.contentOwned && isDipSwitchPartId(entry.partId)) {
+          if (entry.content && !entry.contentOwned && isDipSwitchPartId(entry.controlPartId)) {
             applyDipSwitchState(entry.content, entry.dipState)
           }
         }
@@ -2125,21 +2207,35 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
           entry.pressedKeypadKeys.some((v, idx) => v !== nextKeys[idx])
         ) {
           entry.pressedKeypadKeys = [...nextKeys]
-          if (entry.content && !entry.contentOwned && isKeypadPartId(entry.partId)) {
+          if (entry.content && !entry.contentOwned && isKeypadPartId(entry.controlPartId)) {
             applyKeypadState(entry.content, entry.pressedKeypadKeys)
           }
         }
         const nextTouchLit = part.touchLit ?? false
         if (entry.touchLit !== nextTouchLit) {
           entry.touchLit = nextTouchLit
-          if (entry.content && !entry.contentOwned && isTouchPartId(entry.partId)) {
+          if (entry.content && !entry.contentOwned && isTouchPartId(entry.controlPartId)) {
             applyTouchSensorState(entry.content, nextTouchLit, entry.overrideMaterials)
+          }
+        }
+        entry.controlPartId = part.controlPartId ?? part.partId
+        entry.controls = part.controls ?? []
+        const nextKnobs = part.knobs ?? []
+        if (!knobsEqual(entry.knobs, nextKnobs)) {
+          entry.knobs = nextKnobs
+          if (entry.content && !entry.contentOwned) applyKnobs(entry.content, nextKnobs)
+        }
+        const nextControls = part.pressedControls ?? []
+        if (entry.pressedControls.join('|') !== nextControls.join('|')) {
+          entry.pressedControls = [...nextControls]
+          if (entry.content && !entry.contentOwned) {
+            applyPressedControls(entry.content, entry.controls, nextControls)
           }
         }
         const nextIrKey = part.pressedIrKey ?? null
         if (entry.pressedIrKey !== nextIrKey) {
           entry.pressedIrKey = nextIrKey
-          if (entry.content && !entry.contentOwned && isIrRemotePartId(entry.partId)) {
+          if (entry.content && !entry.contentOwned && isIrRemotePartId(entry.controlPartId)) {
             applyIrRemoteState(entry.content, nextIrKey)
           }
         }
@@ -3311,7 +3407,7 @@ function onCanvasPointerDown(event: PointerEvent) {
       return
     }
     const entry = partEntries.get(hitId)
-    if (entry && isButtonPartId(entry.partId)) {
+    if (entry && isButtonPartId(entry.controlPartId)) {
       activeButtonPressId = entry.id
       if (controls) controls.enabled = false
       emit('buttonPress', entry.id, true)
@@ -3320,7 +3416,19 @@ function onCanvasPointerDown(event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowButtonRelease)
       return
     }
-    if (entry && isPotPartId(entry.partId)) {
+    const own = entry && entry.controls.length > 0 && controlUnderPointer(ndc.x, ndc.y, entry.id)
+    if (entry && own && own.kind === 'control') {
+      emit('selectPart', entry.id)
+      emit('controlPress', entry.id, own.control.id, true)
+      if (own.control.kind === 'button') {
+        activeControlPress = { partId: entry.id, controlId: own.control.id }
+        if (controls) controls.enabled = false
+        window.addEventListener('pointerup', onWindowControlRelease)
+        window.addEventListener('pointercancel', onWindowControlRelease)
+      }
+      return
+    }
+    if (entry && isPotPartId(entry.controlPartId)) {
       activePotDrag = {
         partId: entry.id,
         startX: event.clientX,
@@ -3351,12 +3459,12 @@ function onCanvasPointerDown(event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowCardUp)
       return
     }
-    if (entry && isSwitchPartId(entry.partId)) {
+    if (entry && isSwitchPartId(entry.controlPartId)) {
       emit('switchToggle', entry.id)
       emit('selectPart', entry.id)
       return
     }
-    if (entry && isDipSwitchPartId(entry.partId)) {
+    if (entry && isDipSwitchPartId(entry.controlPartId)) {
       const subHit = raycastEntrySubObject(ndc.x, ndc.y, entry)
       let idx = subHit ? findDipSwitchIndex(subHit.object) : null
       if (idx === null && subHit && entry.content) {
@@ -3371,7 +3479,7 @@ function onCanvasPointerDown(event: PointerEvent) {
       emit('selectPart', entry.id)
       return
     }
-    if (entry && isTouchPartId(entry.partId)) {
+    if (entry && isTouchPartId(entry.controlPartId)) {
       activeTouchPressId = entry.id
       if (controls) controls.enabled = false
       emit('touchInteract', entry.id, true)
@@ -3380,7 +3488,7 @@ function onCanvasPointerDown(event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowTouchRelease)
       return
     }
-    if (entry && isKeypadPartId(entry.partId)) {
+    if (entry && isKeypadPartId(entry.controlPartId)) {
       const subHit = raycastEntrySubObject(ndc.x, ndc.y, entry)
       const key = subHit ? findKeypadKey(subHit.object) : null
       if (key) {
@@ -3393,7 +3501,7 @@ function onCanvasPointerDown(event: PointerEvent) {
         return
       }
     }
-    if (entry && isIrRemotePartId(entry.partId)) {
+    if (entry && isIrRemotePartId(entry.controlPartId)) {
       const subHit = raycastEntrySubObject(ndc.x, ndc.y, entry)
       const key = subHit ? findIrRemoteKey(subHit.object) : null
       if (key) {
@@ -3551,7 +3659,7 @@ function onWindowSlideMove(event: PointerEvent) {
   emit('partTransformPreview', surfaceSlide.partId, readGroupTransform(entry.group))
 }
 
-function onWindowSlideUp() {
+function onWindowSlideUp(event?: PointerEvent) {
   publishSnapPreview(null)
   showSnapHoleGlow(null)
   window.removeEventListener('pointermove', onWindowSlideMove)
@@ -3592,8 +3700,10 @@ function onWindowSlideUp() {
   updateMountFollowers()
   mountFollowers = []
   if (!slide.moved) {
-    if (slide.mode === 'replace') emit('selectPart', slide.partId)
-    else emit('selectParts', [slide.partId], slide.mode)
+    if (slide.mode === 'replace') {
+      emit('selectPart', slide.partId)
+      if (event) clickKnob(slide.partId, event)
+    } else emit('selectParts', [slide.partId], slide.mode)
     return
   }
   if (slide.group) {
@@ -3678,6 +3788,7 @@ function onCanvasPointerMove(event: PointerEvent) {
     setHoveredWirePin(null)
   }
   setHoveredPart(props.activeTool === 'hand' ? null : raycastParts(ndc.x, ndc.y))
+  syncControlHover(hoveredPartId, event)
 }
 
 function onCanvasPointerUp(event: PointerEvent) {
@@ -3730,8 +3841,10 @@ function onCanvasPointerUp(event: PointerEvent) {
   if (click.hitWireId) {
     emit('selectWire', click.hitWireId)
   } else if (click.hitPartId) {
-    if (clickMode === 'replace') emit('selectPart', click.hitPartId)
-    else emit('selectParts', [click.hitPartId], clickMode)
+    if (clickMode === 'replace') {
+      emit('selectPart', click.hitPartId)
+      clickKnob(click.hitPartId, event)
+    } else emit('selectParts', [click.hitPartId], clickMode)
   } else if (clickMode !== 'replace') {
     // Shift/Ctrl on empty space keeps the selection.
   } else if (click.hitPersonId) {
@@ -3751,6 +3864,7 @@ function onCanvasPointerUp(event: PointerEvent) {
 }
 
 function onCanvasPointerLeave() {
+  syncControlHover(null)
   setHoveredPart(null)
   setHoveredWirePin(null)
 }
@@ -4407,6 +4521,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointercancel', onWindowWorldDragUp)
   window.removeEventListener('pointerup', onWindowButtonRelease)
   window.removeEventListener('pointercancel', onWindowButtonRelease)
+  window.removeEventListener('pointerup', onWindowControlRelease)
+  window.removeEventListener('pointercancel', onWindowControlRelease)
   window.removeEventListener('pointermove', onWindowPotMove)
   window.removeEventListener('pointerup', onWindowPotUp)
   window.removeEventListener('pointercancel', onWindowPotUp)

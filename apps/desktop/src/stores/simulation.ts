@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { PartVisualState } from '@cirku/parts'
 import {
   CONTROL_TAP_MS,
@@ -9,6 +9,7 @@ import {
   normaliseControlValue,
   trimmersOf,
   trimmerValue,
+  type PartControlOf,
   type PartControlValue,
   type PartControlValues,
   type PartTrimmer,
@@ -142,7 +143,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   /** Controls of user-built parts moved since Run, by part and control id (Custom Controls v1). */
   const controlValuesByPartId = ref<Record<string, PartControlValues>>({})
   /** Simulated time a Tap ends, by `part|control`: the control then shows "nothing" again. */
-  const controlTapEndNs = new Map<string, bigint>()
+  const controlTapEndNs = reactive(new Map<string, bigint>())
   /** Bench supply settings changed while running (knobs / inspector); written to the project on Stop. */
   const benchSupplyLive = ref<Record<string, Partial<BenchSupplySettings>>>({})
   /** Solved CV / CC operating point of every bench supply while running. */
@@ -647,6 +648,24 @@ export const useSimulationStore = defineStore('simulation', () => {
       controlTapEndNs.set(key, simTimeNs.value + BigInt(Math.round(holdMs)) * 1_000_000n)
     }
     return engine.setControl(partInstanceId, controlId, next, holdMs)
+  }
+
+  /** Object each tap spot uses (`partId|controlId` → name), chosen in the inspector. */
+  const tapObjects = ref<Record<string, string>>({})
+
+  function chooseTapObject(partInstanceId: string, controlId: string, object: string) {
+    tapObjects.value = { ...tapObjects.value, [`${partInstanceId}|${controlId}`]: object }
+  }
+
+  /** The object a tap uses: the chosen one, else the first of the list. */
+  function getTapObject(partInstanceId: string, control: PartControlOf<'tap'>): string {
+    const chosen = tapObjects.value[`${partInstanceId}|${control.id}`]
+    return control.objects.find((o) => o.name === chosen)?.name ?? control.objects[0]!.name
+  }
+
+  /** Is an object on the part only for the second a Tap takes? */
+  function isTapping(partInstanceId: string, controlId: string): boolean {
+    return controlTapEndNs.has(`${partInstanceId}|${controlId}`)
   }
 
   /** Put an object on the part for one simulated second. */
@@ -1224,6 +1243,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     controlValuesByPartId,
     getControlValues,
     setControl,
+    chooseTapObject,
+    getTapObject,
+    isTapping,
     tapControl,
     setTouchActive,
     toggleTouchActive,

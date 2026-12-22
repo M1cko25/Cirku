@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { AlertTriangle, Copy, Trash2 } from '@lucide/vue'
 import type { PartInstance } from '@cirku/project-format'
 import { RFID_CARD_PART_IDS, RFID_READER_PART_ID } from '@cirku/parts'
+import { CONTROL_VALUES_PROPERTY, controlSourcePartId, trimmersOf } from '@cirku/parts/sdk'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
@@ -10,6 +11,8 @@ import LogicIcSection from '@/components/inspector/LogicIcSection.vue'
 import MountSection from '@/components/inspector/MountSection.vue'
 import CameraSection from '@/components/inspector/CameraSection.vue'
 import { useCameraStore } from '@/stores/camera'
+import CustomControlsSection from '@/components/inspector/CustomControlsSection.vue'
+import TrimmersSection from '@/components/inspector/TrimmersSection.vue'
 import RfidSection from '@/components/inspector/RfidSection.vue'
 import SensorCurveSection from '@/components/inspector/SensorCurveSection.vue'
 import { sensorFieldsOf } from '@/services/sensorCurves/sensorCurveUi'
@@ -41,16 +44,26 @@ const catalogEntry = computed(() => getCatalogPart(props.part.partId))
 const liveSensorTelemetry = computed(() => simStore.getSensorTelemetry(props.part))
 const hasSensorCurves = computed(() => sensorFieldsOf(props.part.partId).length > 0)
 
+const manifest = computed(() => getEffectiveManifestCatalog().get(props.part.partId))
+const trimmers = computed(() => trimmersOf(props.part.partId, manifest.value))
+const hasOwnControls = computed(() => (manifest.value?.controls?.length ?? 0) > 0)
+
 /** Bench power supply (3.11): Output section at the top; its settings leave the Properties list. */
-const isBenchSupply = computed(() =>
-  isBenchSupplyManifest(getEffectiveManifestCatalog().get(props.part.partId)),
-)
+const isBenchSupply = computed(() => isBenchSupplyManifest(manifest.value))
 const BENCH_SUPPLY_KEYS = ['v_set', 'i_limit', 'output_on'] as const
 
 /** RFID cards and readers: UID, Tap card and what the reader sees (RFID, Gas and IR UI v1). */
 const isRfidCard = computed(() => RFID_CARD_PART_IDS.has(props.part.partId))
 const isRfidPart = computed(() => isRfidCard.value || props.part.partId === RFID_READER_PART_ID)
 const RFID_CARD_KEYS = ['uid'] as const
+
+/** Settings that have their own section leave the Properties list. */
+const sectionKeys = computed<readonly string[]>(() => [
+  CONTROL_VALUES_PROPERTY,
+  ...(isBenchSupply.value ? BENCH_SUPPLY_KEYS : []),
+  ...(isRfidCard.value ? RFID_CARD_KEYS : []),
+  ...trimmers.value.map((t) => t.property),
+])
 
 /** 74HC gate and shift-register chips (Phase 9): pinout drawing with live levels. */
 const isLogicIc = computed(() => isLogicIcPartId(props.part.partId))
@@ -230,27 +243,30 @@ function deleteCurrentPart() {
   editorStore.selectPart(null)
 }
 
+/** The library part whose live controls it has: a copy keeps the original's (Custom Controls v1, D). */
+const controlPartId = computed(() => controlSourcePartId(props.part.partId, manifest.value))
+
 const isButtonPart = computed(
-  () => props.part.partId === 'button_6x6' || props.part.partId === 'button_12x12',
+  () => controlPartId.value === 'button_6x6' || controlPartId.value === 'button_12x12',
 )
 
 const isPotPart = computed(
-  () => props.part.partId === 'pot_rotary_10k' || props.part.partId === 'pot_trimmer_10k',
+  () => controlPartId.value === 'pot_rotary_10k' || controlPartId.value === 'pot_trimmer_10k',
 )
 
 const isSwitchPart = computed(
-  () => props.part.partId === 'switch_toggle' || props.part.partId === 'switch_slide',
+  () => controlPartId.value === 'switch_toggle' || controlPartId.value === 'switch_slide',
 )
 
-const isDipSwitchPart = computed(() => props.part.partId === 'dip_switch_4')
+const isDipSwitchPart = computed(() => controlPartId.value === 'dip_switch_4')
 
-const isTouchPart = computed(() => props.part.partId === 'touch_ttp223')
+const isTouchPart = computed(() => controlPartId.value === 'touch_ttp223')
 
-const isIrObstaclePart = computed(() => props.part.partId === 'ir_obstacle')
+const isIrObstaclePart = computed(() => controlPartId.value === 'ir_obstacle')
 
-const isKeypadPart = computed(() => props.part.partId === 'keypad_4x4')
+const isKeypadPart = computed(() => controlPartId.value === 'keypad_4x4')
 
-const isIrRemotePart = computed(() => props.part.partId === 'ir_remote_21')
+const isIrRemotePart = computed(() => controlPartId.value === 'ir_remote_21')
 
 const isButtonPressed = computed(() => simStore.pressedButtonIds.has(props.part.id))
 const potRatioPct = computed(() => Math.round(simStore.getPotRatio(props.part.id) * 100))
@@ -624,6 +640,18 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       <Separator class="bg-cirku-border" />
     </template>
 
+    <!-- Controls of a user-built part (Custom Controls v1, B) -->
+    <template v-if="hasOwnControls">
+      <CustomControlsSection :part="part" />
+      <Separator class="bg-cirku-border" />
+    </template>
+
+    <!-- Onboard potentiometers (Custom Controls v1, G) -->
+    <template v-if="trimmers.length > 0">
+      <TrimmersSection :part="part" />
+      <Separator class="bg-cirku-border" />
+    </template>
+
     <!-- RFID cards and readers (RFID, Gas and IR UI v1) -->
     <template v-if="isRfidPart">
       <RfidSection :part="part" />
@@ -719,7 +747,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       :manifest-properties="catalogEntry?.properties ?? {}"
       :pin-count="catalogEntry?.pinCount ?? 0"
       :fidelity="catalogEntry?.fidelity ?? 'unknown'"
-      :exclude-keys="isBenchSupply ? BENCH_SUPPLY_KEYS : isRfidCard ? RFID_CARD_KEYS : undefined"
+      :exclude-keys="sectionKeys"
     />
 
     <Separator class="bg-cirku-border" />

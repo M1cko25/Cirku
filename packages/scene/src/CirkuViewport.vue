@@ -15,6 +15,7 @@ import type {
   SceneCameraPose,
   Vec3,
   ViewportCameraRequest,
+  ViewportControlHover,
   ViewportDraftWire,
   ViewportFloatingBadge,
   ViewportPartItem,
@@ -136,6 +137,9 @@ const emit = defineEmits<{
   touchInteract: [partInstanceId: string, pressed: boolean]
   rfidCardDrag: [partInstanceId: string, position: Vec3]
   irKeyPress: [partInstanceId: string, key: string, pressed: boolean]
+  controlPress: [partInstanceId: string, controlId: string, pressed: boolean]
+  knobClick: [partInstanceId: string, knobId: string, screenX: number, screenY: number]
+  controlHover: [hover: ViewportControlHover | null]
   benchSupplyKnob: [
     partInstanceId: string,
     control: 'voltage' | 'current',
@@ -266,6 +270,9 @@ defineExpose({
         @touch-interact="(id, pressed) => emit('touchInteract', id, pressed)"
         @rfid-card-drag="(id, position) => emit('rfidCardDrag', id, position)"
         @ir-key-press="(id, key, pressed) => emit('irKeyPress', id, key, pressed)"
+        @control-press="(id, control, pressed) => emit('controlPress', id, control, pressed)"
+        @knob-click="(id, knob, x, y) => emit('knobClick', id, knob, x, y)"
+        @control-hover="emit('controlHover', $event)"
         @bench-supply-knob="
           (id, control, steps, fine) => emit('benchSupplyKnob', id, control, steps, fine)
         "

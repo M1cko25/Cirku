@@ -94,7 +94,7 @@ const propertyRows = computed(() => {
 
   // Any extra override keys not in the manifest fall back to plain read-only rows.
   for (const [key, value] of Object.entries(props.part.properties)) {
-    if (seen.has(key)) continue
+    if (seen.has(key) || props.excludeKeys?.includes(key)) continue
     const meta = getPropertyMeta(key)
     readOnly.push({
       key,

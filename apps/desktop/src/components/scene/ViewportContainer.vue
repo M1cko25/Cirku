@@ -11,6 +11,7 @@ import {
   type ViewportDayNightState,
   type ViewportMountHit,
   type ViewportCameraItem,
+  type ViewportControlHover,
   type ViewportPartItem,
   type ViewportSensorBeam,
   type ViewportPersonItem,
@@ -27,14 +28,17 @@ import Breadboard2DView from '@/components/scene/Breadboard2DView.vue'
 import DashboardView from '@/components/dashboard/DashboardView.vue'
 import ViewportCameraBar from '@/components/scene/ViewportCameraBar.vue'
 import ViewportHintBar from '@/components/scene/ViewportHintBar.vue'
+import KnobSlider from '@/components/scene/KnobSlider.vue'
 import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
 import { RFID_CARD_PART_IDS } from '@cirku/parts'
+import { controlSourcePartId } from '@cirku/parts/sdk'
 import { irObstacleBeam, irObstacleRange } from '@cirku/parts/behaviours'
 import type { PartInstance } from '@cirku/project-format'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
 import { viewportLiveState } from '@/services/viewportVisuals'
+import { viewportControlState } from '@/services/partControlsView'
 import { describeLogicPinById } from '@/services/logicIcView'
 import { buildMoveSteps } from '@/services/selectionActions'
 import { computeMountTargets, mountLinksOf } from '@/services/mountTargets'
@@ -126,8 +130,60 @@ const sensorBeam = computed<ViewportSensorBeam | null>(() => {
   }
 })
 
-const viewportParts = computed<ViewportPartItem[]>(() =>
-  projectStore.parts.map((part) => {
+/** Slider opened by clicking a screw or potentiometer in 3D. */
+const openKnob = ref<{ partId: string; knobId: string; left: number; top: number } | null>(null)
+const openKnobPart = computed(
+  () => projectStore.parts.find((p) => p.id === openKnob.value?.partId) ?? null,
+)
+const knobPreview = ref<{ partId: string; id: string; value: number } | null>(null)
+const controlHover = ref<ViewportControlHover | null>(null)
+const controlReaders = { trimmer: simStore.getTrimmerValue, controls: simStore.getControlValues }
+
+function onKnobClick(partId: string, knobId: string, screenX: number, screenY: number) {
+  controlHover.value = null
+  const el = containerRef.value?.querySelector('[data-testid="viewport-3d"]')
+  // Beside the screw, so the screw stays in sight; w-52 is 208 px wide.
+  const maxLeft = Math.max(8, (el?.clientWidth ?? 800) - 216)
+  const maxTop = Math.max(8, (el?.clientHeight ?? 500) - 72)
+  openKnob.value = {
+    partId,
+    knobId,
+    left: Math.round(Math.min(screenX + 18, maxLeft)),
+    top: Math.round(Math.min(Math.max(8, screenY - 28), maxTop)),
+  }
+}
+
+function onKnobPreview(value: number | null) {
+  const open = openKnob.value
+  knobPreview.value =
+    open && value !== null ? { partId: open.partId, id: open.knobId, value } : null
+}
+
+/** A button is held as long as the pointer; a switch flips; a tap spot takes the chosen object. */
+function onControlPress(partInstanceId: string, controlId: string, pressed: boolean) {
+  const part = projectStore.parts.find((p) => p.id === partInstanceId)
+  const control = part
+    ? getEffectiveManifestCatalog()
+        .get(part.partId)
+        ?.controls?.find((c) => c.id === controlId)
+    : undefined
+  if (!part || !control) return
+  if (control.kind === 'button') {
+    void simStore.setControl(part.id, controlId, pressed)
+  } else if (pressed && control.kind === 'switch') {
+    void simStore.setControl(
+      part.id,
+      controlId,
+      simStore.getControlValues(part)[controlId] !== true,
+    )
+  } else if (pressed && control.kind === 'tap') {
+    void simStore.tapControl(part.id, controlId, simStore.getTapObject(part.id, control))
+  }
+}
+
+const viewportParts = computed<ViewportPartItem[]>(() => {
+  const manifests = getEffectiveManifestCatalog()
+  return projectStore.parts.map((part) => {
     const catalog = getCatalogPart(part.partId)
     const rawColor = Object.hasOwn(part.properties, 'color')
       ? part.properties.color
@@ -149,12 +205,13 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       dipState: simStore.getDipState(part.id),
       pressedKeypadKeys: simStore.getPressedKeypadKeys(part.id),
       touchLit:
-        part.partId === 'touch_ttp223' &&
+        controlSourcePartId(part.partId, manifests.get(part.partId)) === 'touch_ttp223' &&
         simStore.isLive &&
         simStore.touchedPartIds.has(part.id) &&
         simStore.livePinReadingsByPartId[part.id]?.IO !== undefined &&
         simStore.livePinReadingsByPartId[part.id]?.IO?.tone !== 'floating',
       pressedIrKey: simStore.pressedIrKeyByPartId[part.id] ?? null,
+      ...viewportControlState(part, manifests.get(part.partId), controlReaders, knobPreview.value),
       benchSupply: isBenchSupplyManifest(getEffectiveManifestCatalog().get(part.partId))
         ? buildBenchSupplyViewState(
             simStore.getBenchSupplySettings(part),
@@ -166,8 +223,8 @@ const viewportParts = computed<ViewportPartItem[]>(() =>
       scale: part.transform.scale,
       visible: !editorStore.isPartHidden(part.id),
     }
-  }),
-)
+  })
+})
 
 /** Camera parts for the viewport: view cone while selected, preview of the one the panel shows (9.5). */
 const viewportCameras = computed<ViewportCameraItem[]>(() => {
@@ -778,6 +835,9 @@ watch(
         @touch-interact="onTouchInteract"
         @rfid-card-drag="onRfidCardDrag"
         @ir-key-press="onIrKeyPress"
+        @control-press="onControlPress"
+        @knob-click="onKnobClick"
+        @control-hover="controlHover = $event"
         @bench-supply-knob="onBenchSupplyKnob"
         @bench-supply-output-toggle="onBenchSupplyOutputToggle"
         @projected-badges="onProjectedBadges"
@@ -852,6 +912,25 @@ watch(
         class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
       >
         Click on the floor to add path points · Enter to finish · Right-click a dot to delete
+      </div>
+
+      <!-- Screw or potentiometer clicked in 3D: its slider, and the label while hovering -->
+      <KnobSlider
+        v-if="openKnob && openKnobPart"
+        :key="`${openKnob.partId}|${openKnob.knobId}`"
+        :part="openKnobPart"
+        :knob-id="openKnob.knobId"
+        :style="{ left: `${openKnob.left}px`, top: `${openKnob.top}px` }"
+        @preview="onKnobPreview"
+        @close="openKnob = null"
+      />
+      <div
+        v-else-if="controlHover"
+        :style="{ left: `${controlHover.screenX + 14}px`, top: `${controlHover.screenY - 34}px` }"
+        class="pointer-events-none absolute z-20 rounded-lg bg-cirku-inverse/95 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white shadow-md select-none"
+        data-testid="control-tooltip"
+      >
+        {{ controlHover.label }}
       </div>
 
       <!-- Dark pin/hole hover tooltip (Wire tool; red when pin/hole is occupied) -->
