@@ -292,6 +292,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
     unit: 'V',
     min: 0,
   },
+  contrast: { kind: 'number', label: 'Contrast', unit: '%', min: 0, max: 100 },
   v_nominal: {
     kind: 'number',
     label: 'Nominal voltage',
@@ -510,7 +511,7 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
   v_full: { kind: 'read-only', label: 'Full voltage', unit: 'V' },
   heater_v: { kind: 'read-only', label: 'Heater voltage', unit: 'V' },
   vin_range: { kind: 'read-only', label: 'Input voltage', unit: 'V' },
-  vout_range: { kind: 'read-only', label: 'Output voltage', unit: 'V' },
+  vout_range: { kind: 'read-only', label: 'Output voltage range', unit: 'V' },
   vs_range: { kind: 'read-only', label: 'Supply voltage', unit: 'V' },
   vcc_range: { kind: 'read-only', label: 'Supply voltage', unit: 'V' },
   t_pd_ns: { kind: 'read-only', label: 'Propagation delay', unit: 'ns' },

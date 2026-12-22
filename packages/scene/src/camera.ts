@@ -1,3 +1,5 @@
+import type { PartControl } from '@cirku/parts/sdk'
+import type { ViewportKnob } from './partControls'
 import { SCENE_DEFAULTS } from './defaults'
 import type { WireEndType } from './wireGeometry'
 import type { WireBendCorner } from './wireLayout'
@@ -98,6 +100,8 @@ export interface ViewportLcdVisualState {
   cursor: { col: number; row: number } | null
   backlight: boolean
   backlightColor: string
+  /** Contrast screw, `0..1`: text fades out below 0.4, all the pixels show above 0.6. */
+  contrast?: number
 }
 
 /** Spinning part (fan, motor, wheel): speed as a signed fraction of the rated speed. */
@@ -165,6 +169,13 @@ export interface ViewportProjectedBadge {
   screenY: number
 }
 
+/** Tooltip of the control under the pointer (viewport coordinates). */
+export interface ViewportControlHover {
+  label: string
+  screenX: number
+  screenY: number
+}
+
 export interface ViewportPartItem {
   id: string
   partId: string
@@ -211,6 +222,14 @@ export interface ViewportPartItem {
   touchLit?: boolean
   /** Runtime pressed key label on an IR remote (`ir_remote_21`). */
   pressedIrKey?: string | null
+  /** Library part whose live controls it has: itself, or the original of a user's copy. */
+  controlPartId?: string
+  /** Controls of a user-built part that have a place on the model. */
+  controls?: readonly PartControl[]
+  /** Ids of its buttons that are held and switches that are on. */
+  pressedControls?: readonly string[]
+  /** Onboard screws and potentiometers, turned to where they stand. */
+  knobs?: readonly ViewportKnob[]
   /** Bench power supply displays, LEDs and knobs. */
   benchSupply?: ViewportBenchSupplyState
   position: Vec3

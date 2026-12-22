@@ -13,6 +13,7 @@ import {
   type I2cTransaction,
   type PartBehaviourInstance,
   type PartBehaviourRegistry,
+  type PartControlValues,
   type PartVisualState,
   type PinElectricalState,
   type WorldContext,
@@ -55,6 +56,9 @@ export interface BridgeUserInputs {
   readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
   readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
   readonly touchedParts?: ReadonlySet<string>
+  /** Controls of user-built parts: values by part, and the pins their buttons connect right now. */
+  readonly controls?: Readonly<Record<string, PartControlValues>>
+  readonly controlContacts?: readonly PinContact[]
   readonly irSignal?: {
     readonly seq: number
     readonly address: number
@@ -99,6 +103,8 @@ interface ManagedPart {
   readonly rng: Rng
   readonly i2cAddress: number | null
   readonly isImmediatePulse: boolean
+  /** Manifest defaults with the part's own values on top: the object the behaviour reads. */
+  readonly properties: Record<string, unknown>
   /** RFID readers: how far they read, in metres. */
   readonly rfidRangeM: number | null
   pendingEdges: DigitalEdgeEvent[]
@@ -232,6 +238,7 @@ export class AvrPartRuntimeBridge {
         manifest,
         instance,
         rng,
+        properties: mergedProps,
         i2cAddress,
         isImmediatePulse: IMMEDIATE_PULSE_PART_IDS.has(part.partId),
         rfidRangeM:
@@ -288,6 +295,7 @@ export class AvrPartRuntimeBridge {
         rng: entry.rng,
         irSignal: user?.irSignal ?? null,
         pressedKeys: user?.pressedKeypadKeys?.[entry.part.id],
+        controls: user?.controls?.[entry.part.id],
         touched: user?.touchedParts?.has(entry.part.id) ?? false,
         rfidCards:
           entry.rfidRangeM !== null
@@ -416,6 +424,12 @@ export class AvrPartRuntimeBridge {
 
   getLastCircuitResult(): NetSolverResult {
     return this.#lastSolved
+  }
+
+  /** A setting turned while running (an onboard potentiometer); behaviours read it on their next step. */
+  setPartProperty(partInstanceId: string, key: string, value: number): void {
+    const entry = this.#managedById.get(partInstanceId)
+    if (entry) entry.properties[key] = value
   }
 
   /** Hardware PWM seen on a board pin (`pwm:change` on the bus); `duty` 0 ends it. */
@@ -642,7 +656,9 @@ export class AvrPartRuntimeBridge {
   }
 
   #solveAndIndexNow(): void {
-    const contacts: PinContact[] = [...this.#baseContacts]
+    const user = this.#userInputs?.()
+    // Closed control contacts are part of the key through `user.version`.
+    const contacts: PinContact[] = [...this.#baseContacts, ...(user?.controlContacts ?? [])]
     const pinDrivers: PinDriveInput[] = []
 
     for (const [pinId, mode] of this.#boardPinModes) {
@@ -671,7 +687,6 @@ export class AvrPartRuntimeBridge {
         boardKey += `${this.#boardId}|${pinId}|${mode}|${this.#boardPwm.get(pinId)?.duty ?? ''};`
       this.#boardKey = boardKey
     }
-    const user = this.#userInputs?.()
     let key = `${user?.version ?? 0}~${boardKey}`
     for (let i = boardDriverCount; i < pinDrivers.length; i++) {
       const d = pinDrivers[i]!

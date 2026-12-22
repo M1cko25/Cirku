@@ -557,8 +557,18 @@ export function lcdFrameRgba(
     target && target.length === width * height * 4 ? target : new Uint8Array(width * height * 4)
   const palette = LCD_PALETTES[state.backlightColor] ?? LCD_PALETTES.blue!
   const bg = state.backlight ? palette.bg : LCD_UNLIT
-  const off = state.backlight ? palette.off : LCD_UNLIT_PIXEL
-  const on = state.backlight ? palette.on : LCD_UNLIT_PIXEL.map((v) => v + 14)
+  const contrast = Math.min(1, Math.max(0, state.contrast ?? 0.5))
+  const mix = (from: readonly number[], to: readonly number[], t: number) =>
+    from.map((v, i) => Math.round(v + (to[i]! - v) * t))
+  const lit = state.backlight ? palette.on : LCD_UNLIT_PIXEL.map((v) => v + 14)
+  const unlit = state.backlight ? palette.off : LCD_UNLIT_PIXEL
+  // Like the real glass: too little contrast shows nothing, too much shows solid blocks.
+  const on = mix(bg, lit, Math.min(1, contrast / 0.4))
+  const off = mix(
+    mix(bg, unlit, Math.min(1, contrast / 0.4)),
+    lit,
+    Math.max(0, contrast - 0.6) / 0.4,
+  )
 
   const put = (x: number, y: number, rgb: readonly number[]) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return

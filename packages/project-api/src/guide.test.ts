@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { createEmptyProject } from '@cirku/project-format'
 import { BUILDING_GUIDE } from './commands/guide'
+import { createCommandRunner, createProjectApi } from './index'
 import { listMcpTools } from './mcp'
 import { registry } from './registry'
+import { guideControlExamples, keypad4x3Example } from './testing/controlExamples'
+import { stubHost } from './testing/stubHost'
+
+function setup() {
+  const now = '2026-12-22T00:00:00.000Z'
+  const api = createProjectApi(createEmptyProject({ id: 'p1', name: 'Guide', now }))
+  return { runner: createCommandRunner({ api, host: stubHost(() => api.project).host }) }
+}
 
 describe('get_building_guide', () => {
   it('serves the circuit-building skill without its front matter', () => {
@@ -47,6 +57,19 @@ describe('get_building_guide', () => {
       'half adder',
     ]) {
       expect(BUILDING_GUIDE).toContain(name)
+    }
+  })
+
+  it('shows controls with examples that are valid as they stand', async () => {
+    const examples = [...guideControlExamples(), keypad4x3Example()]
+    expect(examples).toHaveLength(3)
+    const { runner } = setup()
+    for (const example of examples) {
+      const made = (await runner.invoke('create_custom_part', example, { author: 'ai' })).output
+      expect(made).toMatchObject({ valid: true, errors: [] })
+      expect((made as { controls: unknown[] }).controls).toHaveLength(
+        (example.controls as unknown[]).length,
+      )
     }
   })
 

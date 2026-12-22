@@ -12,6 +12,7 @@
       1.25,
       35
     ],
+    "vout": 5,
     "i_max_a": 3,
     "efficiency": 0.85,
     "dropout_v": 1.5

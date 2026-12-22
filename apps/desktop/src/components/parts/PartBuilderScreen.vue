@@ -13,10 +13,11 @@ import {
   Upload,
 } from '@lucide/vue'
 import { BEHAVIOUR_TEMPLATE_LABELS, BEHAVIOUR_TEMPLATES, partCatalog } from '@cirku/parts'
-import { customPartBadge } from '@cirku/parts/custom'
+import { customPartBadge, pinNeedsVoltage } from '@cirku/parts/custom'
 import type { SpecFeature, SpecFeatureKind } from '@cirku/parts/spec'
 import { PartBuilderViewport } from '@cirku/scene'
 import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
+import ControlsSection from '@/components/parts/ControlsSection.vue'
 import { usePlatform } from '@cirku/ui'
 import {
   DropdownMenu,
@@ -26,7 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useNumberScrub } from '@/composables/useNumberScrub'
 import { pickCirkuPartFile, pickGlbFile, pickSpecFile } from '@/services/customPartsService'
-import { BUILDER_CATEGORIES, BUILDER_PIN_TYPES } from '@/services/partBuilderService'
+import { BUILDER_CATEGORIES, BUILDER_PIN_TYPES, featureSpot } from '@/services/partBuilderService'
 import { listLibraryParts } from '@/services/partsCatalog'
 import { BASED_ON_PART_IDS, usePartBuilderStore } from '@/stores/partBuilder'
 import type { Vec3 } from '@/types/customParts'
@@ -69,6 +70,7 @@ const FEATURE_KINDS: { kind: SpecFeatureKind; label: string }[] = [
   { kind: 'chip', label: 'Chip' },
   { kind: 'usb', label: 'USB' },
   { kind: 'button', label: 'Button' },
+  { kind: 'potentiometer', label: 'Potentiometer' },
   { kind: 'led', label: 'LED' },
   { kind: 'label', label: 'Label' },
   { kind: 'crystal', label: 'Crystal' },
@@ -114,8 +116,32 @@ const badge = computed(() =>
   d.value ? customPartBadge({ origin: d.value.origin, verified: d.value.verified }) : null,
 )
 
+const pickingControl = computed(() =>
+  d.value?.controls.find((c) => c.id === builder.pickingControlId),
+)
+/** The selected control's place, outlined in the preview. */
+const controlSpot = computed(() => {
+  const c = d.value?.controls.find((x) => x.id === builder.selectedControlId)
+  if (!c || !('spot' in c) || !c.spot) return null
+  if (d.value!.modelSource === 'spec' && c.spot.featureId) {
+    return featureSpot(d.value!.spec, c.spot.featureId)
+  }
+  return c.spot
+})
+const pickMessage = ref('')
+watch(
+  () => builder.pickingControlId,
+  () => (pickMessage.value = ''),
+)
+
 const hintText = computed(() => {
   if (!d.value) return ''
+  if (pickMessage.value) return pickMessage.value
+  if (pickingControl.value) {
+    return d.value.modelSource === 'spec'
+      ? `Click the item on the board for ${pickingControl.value.label}`
+      : `Click on the model where ${pickingControl.value.label} is`
+  }
   if (d.value.modelSource === 'glb') {
     if (builder.placingPinId) return `Click on the model to place pin ${builder.placingPinId}`
     return 'Pick "Place" next to a pin, then click on the model'
@@ -211,6 +237,11 @@ function onPinClick(pinId: string) {
 }
 
 function onModelPick(point: Vec3) {
+  if (builder.pickingControlId) {
+    const placed = builder.pickControlSpot(point)
+    if (!placed) pickMessage.value = 'That is the bare board. Click a button, box or other item.'
+    return
+  }
   builder.placePinAt(point)
 }
 
@@ -232,7 +263,7 @@ function onKeydown(ev: KeyboardEvent) {
       return
     }
   }
-  if (ev.key === 'Escape' && builder.placingPinId) {
+  if (ev.key === 'Escape' && (builder.placingPinId || builder.pickingControlId)) {
     builder.startPlacingPin(null)
     ev.stopPropagation()
   }
@@ -683,6 +714,28 @@ watch(
                       @change="setFeatureNum(i, 'sizeMm', $event)"
                   /></label>
                 </template>
+                <template v-else-if="f.kind === 'potentiometer'">
+                  <label class="space-y-0.5"
+                    ><span :class="labelCls">Type</span>
+                    <select
+                      :value="f.style"
+                      :class="inputCls"
+                      @change="setFeatureStr(i, 'style', $event)"
+                    >
+                      <option value="screw">Small screw</option>
+                      <option value="knob">Knob</option>
+                    </select></label
+                  >
+                  <label class="space-y-0.5"
+                    ><span :class="labelCls">Size mm</span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      :value="f.sizeMm"
+                      :class="inputCls"
+                      @change="setFeatureNum(i, 'sizeMm', $event)"
+                  /></label>
+                </template>
                 <template v-else-if="f.kind === 'led'">
                   <label class="space-y-0.5"
                     ><span :class="labelCls">Colour</span>
@@ -875,7 +928,10 @@ watch(
                   type="number"
                   step="0.1"
                   :value="pin.voltage ?? ''"
-                  :class="[inputCls, pin.voltage === undefined && 'border-status-warn']"
+                  :class="[
+                    inputCls,
+                    pinNeedsVoltage(pin.type) && pin.voltage === undefined && 'border-status-warn',
+                  ]"
                   aria-label="Pin voltage"
                   @change="setPinVoltage(i, $event)"
                 />
@@ -911,6 +967,8 @@ watch(
               </div>
             </div>
           </section>
+
+          <ControlsSection />
 
           <!-- Behaviour -->
           <section :class="[sectionCls, 'border-b-0']">
@@ -1000,7 +1058,8 @@ watch(
                 v-if="
                   builder.scriptCheck.status === 'passed' &&
                   (builder.scriptCheck.summary?.reads.length ||
-                    builder.scriptCheck.summary?.drives.length)
+                    builder.scriptCheck.summary?.drives.length ||
+                    builder.scriptCheck.summary?.controls?.length)
                 "
                 class="w-full text-left text-xs"
                 data-testid="script-summary"
@@ -1016,6 +1075,10 @@ watch(
                     <td class="font-mono">{{ pin }}</td>
                     <td>read</td>
                   </tr>
+                  <tr v-for="id in builder.scriptCheck.summary?.controls" :key="'c' + id">
+                    <td class="font-mono">{{ id }}</td>
+                    <td>used this control</td>
+                  </tr>
                   <tr v-for="drive in builder.scriptCheck.summary?.drives" :key="'d' + drive.pin">
                     <td class="font-mono">{{ drive.pin }}</td>
                     <td>drove ({{ drive.value }})</td>
@@ -1030,7 +1093,8 @@ watch(
                 in a sandbox: no network, no storage, no screen, 100 ms limit per step.
                 <code>Math.random</code> is seeded and <code>Date.now()</code> is the simulated
                 clock, so the result is the same every run. If it fails while simulating, only this
-                part shows "Script stopped".
+                part shows "Script stopped". Controls are in <code>inputs.controls</code> by their
+                id, for example <code>if (inputs.controls.up) {…}</code>.
               </p>
             </div>
           </section>
@@ -1045,7 +1109,10 @@ watch(
           :pins="previewPins"
           :selected-pin-id="builder.selectedPinId"
           :highlight-id="highlightId"
-          :pick-mode="d.modelSource === 'glb' && builder.placingPinId ? 'place' : 'none'"
+          :spot="controlSpot"
+          :pick-mode="
+            pickingControl || (d.modelSource === 'glb' && builder.placingPinId) ? 'place' : 'none'
+          "
           @model-pick="onModelPick"
           @pin-click="onPinClick"
         />

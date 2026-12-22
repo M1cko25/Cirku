@@ -375,13 +375,15 @@ When a component is missing from `list_parts`:
 
 1. Call `get_part_spec_schema` first for the feature kinds and limits. Feature
    kinds: `header`, `chip` (`dip`, `soic`, `qfp`, `qfn`), `usb`, `dc_jack`,
-   `button`, `led`, `crystal`, `screw_terminal`, `box`, `cylinder`, `label`.
+   `button`, `led`, `crystal`, `screw_terminal`, `potentiometer`, `box`,
+   `cylinder`, `label`.
 2. Make the part recognizable at a glance, never a plain box with one cylinder:
    - Realistic PCB colour, `cornerRadiusMm`, corner mounting `holes`.
    - Stack `box` and `cylinder` features with `zMm` to build real silhouettes:
      - BNC connector: square metal base, silver barrel, white PTFE ring, gold
        centre pin.
-     - Trimpot: blue body with a brass adjustment screw on top.
+     - Trimpot: the `potentiometer` feature (`style`: `screw` or `knob`), not a
+       box with a cylinder.
      - Probe / sensor: cable gland, metal or dark barrel, coloured tip or
        stainless guard ring.
      - Float switch: flange, vertical stem, raised float ring, retaining clip.
@@ -397,6 +399,136 @@ When a component is missing from `list_parts`:
 5. `save_custom_part_local(partId)` saves it to *My parts*. Saving again with
    the **same name and the same pin ids** replaces the model in place without
    breaking existing wires.
+
+## 5b. Controls on a custom part
+
+A `button`, `box` or `cylinder` feature is only a shape. To let the person press,
+slide, type or tap something while the simulation runs, pass `controls` to
+`create_custom_part`:
+
+| Kind     | What the person does            | Value the script reads        |
+| -------- | ------------------------------- | ----------------------------- |
+| `button` | holds it down                   | `true` while held             |
+| `switch` | flips it, it stays              | `true` / `false`              |
+| `slider` | drags it (`springBack` = stick) | a number from `min` to `max`  |
+| `number` | types or steps a number         | a number                      |
+| `text`   | types text                      | the text                      |
+| `tap`    | holds an object against it      | that object's `value`, `null` |
+
+- `spot` is the id of the board feature people click in 3D. Without it the
+  control is only in the Inspector.
+- A `slider` whose `spot` is a `potentiometer` feature is an onboard
+  potentiometer: a click on it opens a small slider and it turns in 3D. For a
+  sensitivity or volume screw, add the feature, then the slider with that `spot`.
+- **No script needed** when a button or switch only connects two pins
+  (`connect_pins`), or a slider only sets a pin's voltage (`set_voltage`).
+  Prefer this for keypads, joysticks, limit switches and knobs.
+- Otherwise the part needs a `script`, which reads `inputs.controls.<id>`.
+- A copy of a library part (`basedOn: "button_6x6"`, `"pot_rotary_10k"`,
+  `"keypad_4x4"`, ...) keeps that part's own controls. Do not add them again.
+- A press lasts at least 50 ms of simulated time, so sketches that poll see it.
+
+**Keypad.** One button per key, each connecting its row pin to its column pin.
+This is the first 2 × 2 corner; add the other keys the same way. A keypad has no
+ground pin, so ignore that warning.
+
+```json
+{
+  "name": "Mini keypad 2x2",
+  "category": "input",
+  "spec": {
+    "body": { "widthMm": 30, "depthMm": 40, "color": "#1b1b1f", "cornerRadiusMm": 2 },
+    "features": [
+      { "kind": "button", "id": "key1", "xMm": -7, "yMm": -11, "sizeMm": 9 },
+      { "kind": "button", "id": "key2", "xMm": 7, "yMm": -11, "sizeMm": 9 },
+      { "kind": "button", "id": "key4", "xMm": -7, "yMm": 3, "sizeMm": 9 },
+      { "kind": "button", "id": "key5", "xMm": 7, "yMm": 3, "sizeMm": 9 },
+      { "kind": "header", "id": "j1", "xMm": 0, "yMm": 17, "cols": 4, "gender": "male", "pinIds": ["R1", "R2", "C1", "C2"] }
+    ]
+  },
+  "pins": [
+    { "id": "R1", "voltage": 5 },
+    { "id": "R2", "voltage": 5 },
+    { "id": "C1", "voltage": 5 },
+    { "id": "C2", "voltage": 5 }
+  ],
+  "controls": [
+    { "kind": "button", "id": "k1", "label": "1", "spot": "key1", "action": { "kind": "connect_pins", "pins": ["R1", "C1"] } },
+    { "kind": "button", "id": "k2", "label": "2", "spot": "key2", "action": { "kind": "connect_pins", "pins": ["R1", "C2"] } },
+    { "kind": "button", "id": "k4", "label": "4", "spot": "key4", "action": { "kind": "connect_pins", "pins": ["R2", "C1"] } },
+    { "kind": "button", "id": "k5", "label": "5", "spot": "key5", "action": { "kind": "connect_pins", "pins": ["R2", "C2"] } }
+  ]
+}
+```
+
+**Joystick.** Two sliders that spring back to the middle, and a button to ground.
+
+```json
+{
+  "name": "Joystick module",
+  "category": "input",
+  "spec": {
+    "body": { "widthMm": 26, "depthMm": 34, "color": "#1d3f72", "cornerRadiusMm": 1.5 },
+    "features": [
+      { "kind": "box", "id": "base", "xMm": 0, "yMm": -4, "widthMm": 18, "depthMm": 18, "heightMm": 8, "color": "#2b2b2b" },
+      { "kind": "cylinder", "id": "stick", "xMm": 0, "yMm": -4, "zMm": 8, "diameterMm": 6, "heightMm": 6, "color": "#1a1a1a" },
+      { "kind": "cylinder", "id": "cap", "xMm": 0, "yMm": -4, "zMm": 14, "diameterMm": 15, "heightMm": 4, "color": "#111111" },
+      { "kind": "header", "id": "j1", "xMm": 0, "yMm": 14, "cols": 5, "gender": "male", "pinIds": ["GND", "5V", "VRX", "VRY", "SW"] }
+    ]
+  },
+  "pins": [
+    { "id": "VRX", "type": "analog", "voltage": 5 },
+    { "id": "VRY", "type": "analog", "voltage": 5 },
+    { "id": "SW", "type": "digital", "voltage": 5 }
+  ],
+  "controls": [
+    { "kind": "slider", "id": "x", "label": "X", "min": -100, "max": 100, "start": 0, "unit": "%", "springBack": true, "action": { "kind": "set_voltage", "pin": "VRX", "atMin": 0, "atMax": 5 } },
+    { "kind": "slider", "id": "y", "label": "Y", "min": -100, "max": 100, "start": 0, "unit": "%", "springBack": true, "action": { "kind": "set_voltage", "pin": "VRY", "atMin": 0, "atMax": 5 } },
+    { "kind": "button", "id": "sw", "label": "Press stick", "spot": "cap", "action": { "kind": "connect_pins", "pins": ["SW", "GND"] } }
+  ]
+}
+```
+
+**With a script.** A reader that raises `OUT` while a known card is on it:
+
+```js
+module.exports = {
+  create() {
+    return {
+      step(inputs) {
+        const known = inputs.controls.card === 'A1B2C3'
+        return { pinDrives: { OUT: { mode: known ? 'output_high' : 'output_low' } } }
+      },
+      reset() {},
+    }
+  },
+}
+```
+
+with `controls: [{ "kind": "tap", "id": "card", "label": "Card", "objects":
+[{ "name": "Blue card", "value": "A1B2C3" }, { "name": "White card", "value": "FFFFFF" }] }]`.
+
+Test the controls while it runs: `trigger_event` with `kind: "set_control"`, the
+placed part's id, `control` and `value` (`holdMs` lets a button or tap go by
+itself), then `read_serial` or `read_pins`.
+
+**Screws on built-in modules.** These work before and during a run. Before it,
+use `set_part_property`. During it, use `trigger_event` with
+`kind: "set_potentiometer"`, the part's id, `screw` and `ratio` (0 = fully down,
+1 = fully up):
+
+| Part           | `screw`       | Property        | Range                               |
+| -------------- | ------------- | --------------- | ----------------------------------- |
+| `ldr_module`   | `sensitivity` | `threshold`     | 0 to 1, when `DO` switches          |
+| `soil_module`  | `sensitivity` | `threshold`     | 0 to 1, when `DO` switches          |
+| `pir_hcsr501`  | `sensitivity` | `range_m`       | 3 to 7 m                            |
+| `pir_hcsr501`  | `delay`       | `delay_s`       | 0.3 to 300 s                        |
+| `ir_obstacle`  | `sensitivity` | `range_m`       | 0.02 to 0.3 m                       |
+| `mq135`        | `sensitivity` | `threshold_ppm` | 10 to 10000 ppm, when `DO` switches |
+| `buck_lm2596`  | `vout`        | `vout`          | 1.25 to 35 V                        |
+| `lcd_1602_i2c` | `contrast`    | `contrast`      | 0 to 100, 50 is easy to read        |
+
+An LM2596 starts at 5 V. Set `vout` before you wire a 3.3 V board to it.
 
 ## 6. Verify before you finish
 

@@ -289,6 +289,19 @@ Added by Mico 2026-12-16 ("put it in next of the last phase"). Needs Phase 5 (ES
 
 **Release:** when Phase 9 passes its exit gate, tag and publish **v1.0.0** (Mico, 2026-12-21: "after phase 9, I think its good to release a v1.0.0").
 
+## v1.1.0 — Custom controls for user-built parts
+Agreed by Mico 2026-12-22; screens in [[Custom Controls v1]] approved the same day.
+- [x] CC.1 Data model, checklist and file format
+- [x] CC.2 Simulation: control values to scripts, pin connections and pin voltages
+- [x] CC.3 Copies of built-in input parts keep their controls
+- [x] CC.4 Part builder "Controls" section
+- [x] CC.5 Inspector and 3D controls (after the v1.0.1 RFID work is merged)
+- [x] CC.6 Outside AIs: `controls` input, `set_control`, building guide
+- [x] CC.7 Tests, example keypad and joystick (`examples/custom-parts/`), exit gate
+- [x] CC.8 Onboard potentiometers on the built-in modules and on user-built boards (added by Mico 2026-12-22, section G)
+
+Built on `feat/custom-controls` (ADR-099). Not run in the Windows app yet.
+
 ## Phase 10 — Use my own Supabase
 Added by Mico 2026-12-17 ("stick to adding the 'use my own Supabase' option. Make it in Phase 10 or the last phase"). There is **no hosted public Cirku cloud** ([[Decisions]] ADR-048): everything works offline with no account, and the cloud features of Phase 4 (sign in, sync, share links, part upload) work against a Supabase project the user owns. Mico's own Supabase project stays for development and testing only.
 - [ ] 10.1 **Settings → Cloud server:** "Use my own Supabase" with fields for the project URL and the publishable key (never a secret key; the app refuses `sb_secret_` keys, as `supabase-client` already does). Test connection; show which server is in use. UI: describe for Mico's approval first (ADR-015).

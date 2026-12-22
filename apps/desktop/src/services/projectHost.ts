@@ -1,7 +1,8 @@
 import type { CompileSketchResult, Platform } from '@cirku/ui'
 import { partCatalog, type PartManifest } from '@cirku/parts'
 import { cameraPictureSource, isDeterministicPictureSource } from '@cirku/parts/camera'
-import { draftToPackage } from '@cirku/project-api'
+import { CommandError, draftToPackage } from '@cirku/project-api'
+import { trimmersOf, trimmerValueAt, type PartControl } from '@cirku/parts/sdk'
 import { renderSpecPng } from '@cirku/parts/spec'
 import { buildPartSpecInWorker } from '@cirku/scene'
 import { useAuthStore } from '@/stores/auth'
@@ -53,6 +54,7 @@ function toDatasheet(m: PartManifest): PartDatasheet {
     ...(m.description ? { description: m.description } : {}),
     ...(m.info ? { info: m.info } : {}),
     properties: m.properties ?? {},
+    ...(m.controls?.length ? { controls: m.controls.map(describeControl) } : {}),
     pins: m.pins.map((p) => ({
       id: p.id,
       label: p.label,
@@ -61,6 +63,51 @@ function toDatasheet(m: PartManifest): PartDatasheet {
       direction: p.direction,
     })),
   }
+}
+
+/** What an AI needs to work a control with `trigger_event` kind `set_control`. */
+function describeControl(c: PartControl) {
+  return {
+    id: c.id,
+    kind: c.kind,
+    label: c.label,
+    ...(c.kind === 'slider' || c.kind === 'number' ? { min: c.min, max: c.max, step: c.step } : {}),
+    ...(c.kind === 'tap' ? { objects: c.objects.map((o) => o.name) } : {}),
+  }
+}
+
+/** Why `set_control` was refused, with the controls the part does have. */
+function controlErrorText(partInstanceId: string, controlId: string): string {
+  const part = useProjectStore().project.parts.find((p) => p.id === partInstanceId)
+  if (!part) return `There is no part "${partInstanceId}" in the project.`
+  const controls = getEffectiveManifestCatalog().get(part.partId)?.controls ?? []
+  const control = controls.find((c) => c.id === controlId)
+  if (control) return `That value does not fit ${JSON.stringify(describeControl(control))}.`
+  return controls.length > 0
+    ? `"${part.name}" has no control "${controlId}". It has: ${controls.map((c) => c.id).join(', ')}.`
+    : `"${part.name}" has no controls of its own.`
+}
+
+/** `set_potentiometer`: a potentiometer part, or the onboard screw of a module. */
+async function turnPotentiometer(partId: string, ratio: number, screw?: string): Promise<void> {
+  const sim = useSimulationStore()
+  const part = useProjectStore().project.parts.find((p) => p.id === partId)
+  const trimmers = part
+    ? trimmersOf(part.partId, getEffectiveManifestCatalog().get(part.partId))
+    : []
+  if (trimmers.length === 0) {
+    if (screw !== undefined) {
+      throw new CommandError(`"${part?.name ?? partId}" has no onboard potentiometer.`)
+    }
+    return sim.setPotRatio(partId, ratio)
+  }
+  const trimmer = screw === undefined ? trimmers[0]! : trimmers.find((t) => t.id === screw)
+  if (!trimmer) {
+    throw new CommandError(
+      `"${part!.name}" has no potentiometer "${screw}". It has: ${trimmers.map((t) => t.id).join(', ')}.`,
+    )
+  }
+  await sim.setTrimmer(partId, trimmer.id, trimmerValueAt(trimmer, ratio))
 }
 
 async function blobToBase64(blob: Blob): Promise<string> {
@@ -94,12 +141,13 @@ export function createProjectHost(platform: Platform): ProjectHost {
     partLibrary: () => getEffectiveManifestCatalog(),
     getCustomPartDraft: (partId) => useCustomPartDraftsStore().get(partId),
     putCustomPartDraft: (draft) => useCustomPartDraftsStore().put(draft),
-    async testBehaviourScript(script, pinIds) {
-      const r = await testBehaviourScript(script, pinIds)
+    async testBehaviourScript(script, pinIds, controls) {
+      const r = await testBehaviourScript(script, pinIds, controls)
       return r.ok
         ? {
             ok: true,
             reads: [...(r.summary?.reads ?? [])],
+            controls: [...(r.summary?.controls ?? [])],
             drives: [...(r.summary?.drives ?? [])].map((d) => ({ ...d })),
           }
         : { ok: false, message: r.message }
@@ -262,7 +310,12 @@ export function createProjectHost(platform: Platform): ProjectHost {
         case 'press_button':
           return sim.setButtonPressed(event.partId, event.pressed)
         case 'set_potentiometer':
-          return sim.setPotRatio(event.partId, event.ratio)
+          return turnPotentiometer(event.partId, event.ratio, event.screw)
+        case 'set_control': {
+          const ok = await sim.setControl(event.partId, event.control, event.value, event.holdMs)
+          if (!ok) throw new CommandError(controlErrorText(event.partId, event.control))
+          return
+        }
         case 'router_power':
           await sim.setRouterEnabled(event.routerId, event.enabled)
           return

@@ -269,6 +269,13 @@ describe('partVisuals — 7-segment, LCD, solenoid and motor', () => {
     // backlight off darkens the whole glass
     const dark = lcdFrameRgba({ ...state, backlight: false })
     expect(dark.rgba[0]).toBeLessThan(60)
+    // contrast screw: fully down hides the text, fully up fills every dot, the middle is normal
+    const at = (contrast: number, x: number) =>
+      lcdFrameRgba({ ...state, contrast }).rgba[(1 * width + x) * 4]!
+    expect(at(0, 3)).toBe(at(0, 1))
+    expect(at(1, 3)).toBe(at(1, 1))
+    expect(at(1, 1)).toBeGreaterThan(200)
+    expect(at(0.5, 3)).toBe(px(3, 1))
     // display off: no glyphs
     const off = lcdFrameRgba({ ...state, displayOn: false })
     expect(off.rgba[(1 * width + 3) * 4]).toBeLessThan(80)

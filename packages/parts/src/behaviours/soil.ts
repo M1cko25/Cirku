@@ -50,7 +50,6 @@ export const soilBehaviour: PartBehaviourModule = {
   fidelity: 'behavioural',
   create(ctx) {
     const isModule = ctx.partId === 'soil_module'
-    const threshold = clamp(readNum(ctx.properties, 'threshold', 0.5), 0, 1)
     const dryOhm = readNum(ctx.properties, 'dry_ohm', 100_000)
     const wetOhm = readNum(ctx.properties, 'wet_ohm', 1_000)
 
@@ -60,6 +59,8 @@ export const soilBehaviour: PartBehaviourModule = {
         const resistanceOhm = computeSoilProbeResistanceOhm(moisture, dryOhm, wetOhm)
 
         if (isModule) {
+          // The screw on the module can turn while running.
+          const threshold = clamp(readNum(ctx.properties, 'threshold', 0.5), 0, 1)
           const powered = isPowered(inputs.pins.VCC, inputs.pins.GND)
           if (!powered) {
             return {

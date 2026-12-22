@@ -12,15 +12,26 @@ import {
   checkCustomPartDraft,
   customPartMetaSchema,
   makeCustomPartId,
+  pinNeedsVoltage,
   CUSTOM_PART_TRIANGLE_BUDGET,
   type CustomPartBehaviour,
   type CustomPartDraft,
   type CustomPartPackage,
   type ScriptCheckState,
 } from '@cirku/parts/custom'
-import { PART_PIN_TYPES, partManifestSchema } from '@cirku/parts/sdk'
+import {
+  LIVE_CONTROL_PART_IDS,
+  PART_CONTROL_LIMITS,
+  PART_PIN_TYPES,
+  partControlInputSchema,
+  partControlSchema,
+  partManifestSchema,
+  type PartControl,
+  type PartControlSpot,
+} from '@cirku/parts/sdk'
 import {
   buildSpecGeometry,
+  getSpecFeatureSpot,
   getPartSpecJsonSchema,
   listSpecPinIds,
   parsePartSpec,
@@ -55,6 +66,8 @@ export interface CustomPartDraftData {
   madeBy: string
   spec: PartSpec
   pins: CustomPartDraftPin[]
+  /** What people press, slide, type or tap on the part (Custom Controls v1). */
+  controls: PartControl[]
   behaviour: CustomPartBehaviour
   /** JavaScript of a script behaviour (7.9); the draft cannot be saved until `scriptTest` passed. */
   behaviourScript?: string
@@ -67,6 +80,8 @@ export type ScriptTestResult =
   | {
       ok: true
       reads: string[]
+      /** Controls the script read. */
+      controls?: string[]
       drives: { pin: string; value: string }[]
     }
   | { ok: false; message: string }
@@ -107,6 +122,13 @@ export const customPartInputSchema = z.object({
     .describe(
       'Make the part behave like an existing part. For a board, name its MCU twin: "uno" (ATmega328P, Uno-compatible, e.g. gizDuino), "nano", "pro_mini" or "mega2560". It then compiles and runs sketches as that board. Pin ids must match that part (D13, A0, 5V, ...).',
     ),
+  controls: z
+    .array(partControlInputSchema)
+    .max(PART_CONTROL_LIMITS.maxControls)
+    .optional()
+    .describe(
+      'Hands-on controls people use while the simulation runs: button, switch, slider, number, text, or tap (hold an object from a list against the part, like a card or a finger). A script reads them as inputs.controls.<id>. Without a script, a button or switch can connect two pins (action { kind: "connect_pins", pins: ["OUT", "GND"] }) and a slider can set a pin voltage (action { kind: "set_voltage", pin: "VRX", atMin: 0, atMax: 5 }).',
+    ),
   template: z
     .enum(BEHAVIOUR_TEMPLATES)
     .optional()
@@ -116,7 +138,7 @@ export const customPartInputSchema = z.object({
     .max(64 * 1024)
     .optional()
     .describe(
-      'JavaScript behaviour instead of basedOn/template: `module.exports = { create(ctx) { return { step(inputs) { return { pinDrives: { OUT: { mode: "output_high" } }, analogVoltages: { AO: 1.2 } } }, reset() {} } } }`. inputs = { timeMs, dtMs, pins: { ID: { digital, voltage, level } }, environment }. It runs in a sandbox (no network, no storage, no real time; Math.random is seeded), about every 5 ms of simulated time, and is test-run before the part can be saved. Pin ids must be pins of the part.',
+      'JavaScript behaviour instead of basedOn/template: `module.exports = { create(ctx) { return { step(inputs) { return { pinDrives: { OUT: { mode: "output_high" } }, analogVoltages: { AO: 1.2 } } }, reset() {} } } }`. inputs = { timeMs, dtMs, pins: { ID: { digital, voltage, level } }, environment, controls: { ID: value } }. It runs in a sandbox (no network, no storage, no real time; Math.random is seeded), about every 5 ms of simulated time, and is test-run before the part can be saved. Pin ids must be pins of the part.',
     ),
 })
 export type CustomPartInput = z.infer<typeof customPartInputSchema>
@@ -146,7 +168,7 @@ const BOARD_ALIASES = ['uno', 'nano', 'pro_mini', 'mega2560']
 /** Library parts a custom part can copy its behaviour from (parts with a behaviour, plus the AVR boards). */
 export function listBasedOnChoices(library: ReadonlyMap<string, PartManifest>): string[] {
   const ids = new Set(createDefaultBehaviourRegistry().listPartIds())
-  for (const id of BOARD_ALIASES) ids.add(id)
+  for (const id of [...BOARD_ALIASES, ...LIVE_CONTROL_PART_IDS]) ids.add(id)
   return [...ids].filter((id) => library.has(id)).sort()
 }
 
@@ -228,6 +250,33 @@ export function createCustomPartDraft(
       )
     }
   }
+  const controls: PartControl[] = []
+  for (const control of input.controls ?? []) {
+    let spot: PartControlSpot | undefined
+    const on = 'spot' in control ? control.spot : undefined
+    if (on !== undefined) {
+      const at = getSpecFeatureSpot(spec, on)
+      if (!at) {
+        errors.push(
+          `controls: "${control.id}" has spot "${on}", which is not a feature id of the spec. Use one of: ${spec.features.map((f) => f.id).join(', ') || '(none yet)'}.`,
+        )
+        continue
+      }
+      spot = {
+        featureId: on,
+        position: [at.position[0], at.position[1], at.position[2]],
+        sizeMm: [at.sizeMm[0], at.sizeMm[1]],
+        rotationDeg: at.rotationDeg,
+      }
+    }
+    const parsed = partControlSchema.safeParse({ ...control, spot })
+    if (parsed.success) controls.push(parsed.data)
+    else {
+      for (const i of parsed.error.issues.slice(0, 3)) {
+        errors.push(`controls: "${control.id}" ${i.path.join('.')} ${i.message}`)
+      }
+    }
+  }
   if (errors.length > 0) return { ok: false, errors }
 
   const base = behaviour.kind === 'based_on' ? library.get(behaviour.partId) : undefined
@@ -265,6 +314,7 @@ export function createCustomPartDraft(
       madeBy: input.madeBy?.trim() || 'AI',
       spec,
       pins,
+      controls,
       behaviour,
       ...(behaviour.kind === 'script' ? { behaviourScript: input.script } : {}),
       properties,
@@ -285,7 +335,10 @@ function scriptState(draft: CustomPartDraftData): ScriptCheckState {
   const t = draft.scriptTest
   if (!t) return { status: 'none' }
   return t.ok
-    ? { status: 'passed', summary: { reads: t.reads, drives: t.drives } }
+    ? {
+        status: 'passed',
+        summary: { reads: t.reads, controls: t.controls ?? [], drives: t.drives },
+      }
     : { status: 'failed', message: t.message }
 }
 
@@ -299,6 +352,7 @@ export function draftToCheckInput(draft: CustomPartDraftData): CustomPartDraft {
     datasheet: isUrl(draft.datasheet) ? draft.datasheet : null,
     properties: draft.properties,
     pins: draft.pins,
+    controls: draft.controls,
     spec: draft.spec,
     meta: { modelSource: 'spec', behaviour: draft.behaviour },
     hasModel: true,
@@ -383,7 +437,9 @@ export function validateCustomPartDraft(
     errors.push(issue)
   }
 
-  const noVoltage = draft.pins.filter((p) => p.voltage === undefined).map((p) => p.id)
+  const noVoltage = draft.pins
+    .filter((p) => pinNeedsVoltage(p.type) && p.voltage === undefined)
+    .map((p) => p.id)
   if (noVoltage.length > 0) {
     errors.push(
       `No voltage for pin ${listText(noVoltage)}. Set it in pins, e.g. pins: [{ "id": "${noVoltage[0]}", "voltage": 5 }] (5 for 5 V logic, 3.3 for 3.3 V logic; supply pins use their supply level).`,
@@ -548,6 +604,7 @@ export const SPEC_GUIDE: readonly string[] = [
   'Pins come from "header" (rows × cols, pitchMm) and "screw_terminal" features. Name them with pinIds, row by row; without pinIds they are "<featureId>_1", "<featureId>_2", …',
   'Other features (chip, usb, dc_jack, button, led, crystal, box, cylinder, label) are for looks only; they have no pins.',
   'For a microcontroller board set basedOn to its MCU twin ("uno" for ATmega328P/644 Uno-compatibles). Name its pins like the twin: D0–D13, A0–A5, 5V, 3V3, GND_1, VIN.',
+  'A "button", "box" or "cylinder" feature is only a shape. To make it work, add a control with `spot` set to its feature id.',
   'Limits: board 3–300 mm, at most 200 features and 400 pins.',
 ]
 

@@ -1,8 +1,17 @@
 import { findTemplateOutputPin } from '../behaviours/templates'
+import {
+  CONTROL_KIND_LABEL,
+  controlNeedsScript,
+  findControlIssues,
+  PART_CONTROL_LIMITS,
+  partControlSchema,
+  type PartControl,
+} from '../sdk/controls'
 import { partManifestSchema } from '../sdk/schema'
 import type { PartManifest } from '../types'
 import { listSpecPinIds } from '../spec/geometry'
 import { PART_SPEC_LIMITS, partSpecSchema, type PartSpec } from '../spec/schema'
+import { resolveControlSpots } from './controls'
 import type { CustomPartBehaviour, CustomPartMeta } from './package'
 
 /** Triangle budget for one custom part model (3D Asset Plan 7.6). */
@@ -26,6 +35,7 @@ export interface CustomPartDraft {
   /** Default properties (copied from the base part or the template). */
   readonly properties?: Readonly<Record<string, unknown>>
   readonly pins: readonly CustomPartDraftPin[]
+  readonly controls?: readonly PartControl[]
   readonly spec: PartSpec | null
   readonly meta: Pick<CustomPartMeta, 'modelSource' | 'behaviour'>
   readonly hasModel: boolean
@@ -40,6 +50,7 @@ export type ScriptCheckState =
       /** What the script read and drove in the test run ("What it did"). */
       readonly summary?: {
         readonly reads: readonly string[]
+        readonly controls?: readonly string[]
         readonly drives: readonly { readonly pin: string; readonly value: string }[]
       }
     }
@@ -55,6 +66,11 @@ export interface CustomPartCheckContext {
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
+}
+
+/** Legs of buttons, potentiometers and resistors (passive), and unused pins, have no level of their own. */
+export function pinNeedsVoltage(type: string): boolean {
+  return type !== 'passive' && type !== 'nc'
 }
 
 /**
@@ -100,7 +116,7 @@ export function checkCustomPartDraft(
   const noLabel = draft.pins.filter((p) => !p.label.trim()).length
   if (noLabel > 0) issues.push(`${plural(noLabel, 'pin has', 'pins have')} no label`)
   const noVoltage = draft.pins.filter(
-    (p) => p.voltage === undefined || !Number.isFinite(p.voltage),
+    (p) => pinNeedsVoltage(p.type) && (p.voltage === undefined || !Number.isFinite(p.voltage)),
   ).length
   if (noVoltage > 0) issues.push(`${plural(noVoltage, 'pin has', 'pins have')} no voltage`)
 
@@ -123,6 +139,7 @@ export function checkCustomPartDraft(
     )
   }
 
+  issues.push(...checkControls(draft))
   issues.push(...checkBehaviour(draft.meta.behaviour, draft, ctx))
 
   const manifest = buildDraftManifest(draft)
@@ -130,6 +147,42 @@ export function checkCustomPartDraft(
   if (!parsed.success && issues.length === 0) {
     const first = parsed.error.issues[0]
     issues.push(`part.json: ${first ? `${first.path.join('.')} ${first.message}` : 'invalid'}`)
+  }
+  return issues
+}
+
+function checkControls(draft: CustomPartDraft): string[] {
+  const controls = draft.controls ?? []
+  const issues: string[] = []
+  if (controls.length > PART_CONTROL_LIMITS.maxControls) {
+    issues.push(`Too many controls (${controls.length}, limit ${PART_CONTROL_LIMITS.maxControls})`)
+  }
+  for (const c of controls) {
+    const parsed = partControlSchema.safeParse(c)
+    const first = parsed.success ? undefined : parsed.error.issues[0]
+    if (first) {
+      issues.push(
+        `${CONTROL_KIND_LABEL[c.kind]} "${c.id}": ${first.path.join('.')} ${first.message}`,
+      )
+    }
+  }
+  issues.push(...findControlIssues(controls, new Set(draft.pins.map((p) => p.id))))
+  if (draft.meta.behaviour.kind !== 'script') {
+    for (const c of controls) {
+      if (!controlNeedsScript(c)) continue
+      issues.push(
+        `${CONTROL_KIND_LABEL[c.kind]} "${c.id}" sends its value to a script, but the part has no script`,
+      )
+    }
+  }
+  if (draft.meta.modelSource === 'spec' && draft.spec) {
+    const features = new Set(draft.spec.features.map((f) => f.id))
+    for (const c of controls) {
+      const on = 'spot' in c ? c.spot?.featureId : undefined
+      if (on !== undefined && !features.has(on)) {
+        issues.push(`${CONTROL_KIND_LABEL[c.kind]} "${c.id}" is on "${on}", which isn't on the board`)
+      }
+    }
   }
   return issues
 }
@@ -200,6 +253,9 @@ export function buildDraftManifest(draft: CustomPartDraft): Record<string, unkno
   }
   if (draft.properties && Object.keys(draft.properties).length > 0) {
     manifest.properties = { ...draft.properties }
+  }
+  if (draft.controls && draft.controls.length > 0) {
+    manifest.controls = resolveControlSpots(draft.controls, draft.spec)
   }
   if (draft.description?.trim()) manifest.description = draft.description.trim()
   if (draft.datasheet?.trim()) manifest.datasheet = draft.datasheet.trim()

@@ -1,5 +1,6 @@
 import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
 import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
+import type { PartControlValue } from '@cirku/parts/sdk'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { transportFromHost, type RealNetHostApi } from './realNetBridge'
 import { SimSessionCore, type SimSessionCoreOptions } from './simSessionCore'
@@ -88,11 +89,20 @@ export interface SimWorkerApi {
   step(): number
   setButtonPressed(partInstanceId: string, pressed: boolean): number
   setPotRatio(partInstanceId: string, ratio: number): number
+  /** Onboard potentiometer of a module; -1 when the part has none for that property. */
+  setTrimmer(partInstanceId: string, property: string, value: number): number
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): number
   setSwitchPosition(partInstanceId: string, position: 0 | 1): number
   setDipSwitch(partInstanceId: string, index: number, on: boolean): number
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): number
   setTouchActive(partInstanceId: string, active: boolean): number
+  /** Control of a user-built part; -1 when there is no such control or the value does not fit it. */
+  setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): number
   /** Sensor slider while running (8.4); `null` gives the sensor back to its curve or the room. */
   setSensorValue(partInstanceId: string, field: SensorField, value: number | null): number
   /** Tap, hold, release or move an RFID card; -1 when there is no such card. */
@@ -310,6 +320,10 @@ export function createSimWorkerTarget(
       requireCore().setPotRatio(partInstanceId, ratio)
       return emit()
     },
+    setTrimmer(partInstanceId, property, value) {
+      if (!requireCore().setTrimmer(partInstanceId, property, value)) return -1
+      return emit()
+    },
     setBenchSupply(partInstanceId, settings) {
       requireCore().setBenchSupply(partInstanceId, settings)
       return emit()
@@ -332,6 +346,10 @@ export function createSimWorkerTarget(
     },
     setTouchActive(partInstanceId, active) {
       requireCore().setTouchActive(partInstanceId, active)
+      return emit()
+    },
+    setControl(partInstanceId, controlId, value, holdMs) {
+      if (!requireCore().setControl(partInstanceId, controlId, value, holdMs)) return -1
       return emit()
     },
     setRfidCard(cardId, action) {

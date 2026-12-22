@@ -2,7 +2,7 @@ import type { RealNetPolicy, SensorCurveSpec } from '@cirku/sim-core'
 import type { SupportedMcu } from '@cirku/emulators'
 import type { BreadboardPinContact } from '@cirku/parts/breadboard'
 import type { CustomPartPackage } from '@cirku/parts/custom'
-import type { PartVisualState } from '@cirku/parts/sdk'
+import type { PartControlValues, PartVisualState } from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
 import type { PartInstance, Wire } from '@cirku/project-format'
 import type { BenchSupplyEvaluation, BenchSupplySettings } from '@cirku/sim-core'
@@ -72,6 +72,8 @@ export interface SimSessionConfig {
   readonly dipStates?: Readonly<Record<string, readonly boolean[]>>
   readonly pressedKeypadKeys?: Readonly<Record<string, readonly string[]>>
   readonly touchedParts?: readonly string[]
+  /** Start values of user-built parts' controls, by part (Custom Controls v1). */
+  readonly controlValues?: Readonly<Record<string, PartControlValues>>
   /**
    * Real-internet bridge rules (Phase 8, ADR-077). Absent or `enabled: false` = every call stays
    * on the built-in broker and HTTP mock. The calls themselves go through the session's

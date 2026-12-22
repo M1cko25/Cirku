@@ -1,6 +1,17 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-22 — Claude (Opus 5.6) — Custom controls and onboard potentiometers built (v1.1.0)
+- **Branch:** `feat/custom-controls`, [[ADR-099]], screens and rules in [[Custom Controls v1]] (section G = onboard potentiometers, added by Mico the same day). Up to date with main, including PRs 100 and 101 (v1.0.1).
+- **Built:** `controls` in the part manifest, `inputs.controls` in scripts, *Connect two pins* and *Set a pin's voltage* without a script; Controls section and Potentiometer item in the Part Builder; controls and screws in the inspector and on the 3D model; copies keep the controls of the original; `controls`, `set_control` and `screw` for outside AIs; LM2596 output and LCD contrast now simulate.
+- **Tests:** `simSessionCore.controls.test.ts` (12-key keypad and joystick on an Uno), `simSessionCore.trimmers.test.ts`, `trimmers.test.ts`, `partControls.test.ts`, `partControlsView.test.ts`, `exampleParts.test.ts` (checks `examples/custom-parts/` against the building guide).
+- **Seen running** in Chromium (`npx vite --port 1420` in `apps/desktop`): PIR screws, the builder's Controls section, an own part on an Uno (press, potentiometer to `analogRead`, tap), a copied push button. Not run in the Windows app.
+- **Not run in the cloud sandbox:** Pi camera tests (numpy/OpenCV download is blocked there); CI runs them.
+- **Left:** Mico to test and merge; dragging a knob on the model and clickable spots in the 2D view are not in this version.
+- **Gotchas:** a pin's own `voltage` used to win over a regulator's `vout`; MQ-135's model has no screw, so its threshold is in the inspector only.
+## 2026-12-22 — Claude (Opus 5.6) — Custom controls plan (v1.1.0)
+- **Written:** [[Custom Controls v1]] (screens A–F, steps CC.1–CC.7) and a v1.1.0 section in [[Implementation Phases]], branch `plan/custom-controls`. No code.
+- **Left:** Mico's OK on the screens, then CC.1. CC.5 waits for the v1.0.1 RFID work, which adds Tap / Hold controls to the same inspector code.
 ## 2026-12-22 — Claude (Opus 5.6) — custom part scripts never ran, keypad missed fast scans
 - **Bugs (both in v1.0.0):** (1) the behaviour script of a custom part stopped with "the script is not running" on every Run: the session steps all parts once at t = 0, before `bootGuests()` started the script worker. (2) A matrix keypad did not answer sketches that read the columns right after pulling a row low (what the `Keypad` library does): board pins joined by a key only followed each other at the next solve, up to 4 ms later.
 - **Changed:** branch `fix/live-scripts-and-keypad`: `scriptHost.ts` returns no output until its worker has started; `simSessionCore.ts` passes a level on at once between pins of one board on a net that only the board drives (`#followLinkedPins`).

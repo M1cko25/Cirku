@@ -51,7 +51,6 @@ export const irObstacleBehaviour: PartBehaviourModule = {
   partIds: ['ir_obstacle'],
   fidelity: 'behavioural',
   create(ctx) {
-    const { minM, maxM } = irObstacleRange(ctx.properties)
     const { origin, direction } = irObstacleBeam(ctx.position, ctx.rotation)
     const activeLow = ctx.properties.active !== 'high'
     return {
@@ -62,6 +61,7 @@ export const irObstacleBehaviour: PartBehaviourModule = {
           }
         }
         const vcc = pinDrive(inputs.pins.VCC)?.voltage ?? 5
+        const { minM, maxM } = irObstacleRange(ctx.properties) // the screw can turn while running
         const hit = inputs.world.raycast(origin, direction, maxM, inputs.timeNs)
         const seen = hit !== null && hit.distanceM >= minM
         const obstacle = seen || inputs.touched === true

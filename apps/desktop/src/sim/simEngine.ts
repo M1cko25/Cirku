@@ -1,6 +1,7 @@
 import * as Comlink from 'comlink'
 import type { BenchSupplySettings, SensorField } from '@cirku/sim-core'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
+import type { PartControlValue } from '@cirku/parts/sdk'
 import type { RealNetHostApi } from './realNetBridge'
 import { createSimWorkerTarget, type SimWorkerApi } from './simWorkerApi'
 import type { SimRfidAction, SimSessionConfig, SimSnapshot, SimWorldInput } from './simTypes'
@@ -20,11 +21,18 @@ export interface SimEngine {
   step(): Promise<void>
   setButtonPressed(partInstanceId: string, pressed: boolean): Promise<void>
   setPotRatio(partInstanceId: string, ratio: number): Promise<void>
+  setTrimmer(partInstanceId: string, property: string, value: number): Promise<boolean>
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): Promise<void>
   setSwitchPosition(partInstanceId: string, position: 0 | 1): Promise<void>
   setDipSwitch(partInstanceId: string, index: number, on: boolean): Promise<void>
   setKeypadKeyPressed(partInstanceId: string, key: string, pressed: boolean): Promise<void>
   setTouchActive(partInstanceId: string, active: boolean): Promise<void>
+  setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): Promise<boolean>
   setSensorValue(partInstanceId: string, field: SensorField, value: number | null): Promise<void>
   setRfidCard(cardId: string, action: SimRfidAction): Promise<boolean>
   triggerIrKey(address: number, command: number): Promise<void>
@@ -158,6 +166,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     async setPotRatio(partInstanceId, ratio) {
       await waitApplied(await api.setPotRatio(partInstanceId, ratio))
     },
+    async setTrimmer(partInstanceId, property, value) {
+      return applied(await api.setTrimmer(partInstanceId, property, value))
+    },
     async setBenchSupply(partInstanceId, settings) {
       await waitApplied(await api.setBenchSupply(partInstanceId, settings))
     },
@@ -175,6 +186,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setTouchActive(partInstanceId, active) {
       await waitApplied(await api.setTouchActive(partInstanceId, active))
+    },
+    async setControl(partInstanceId, controlId, value, holdMs) {
+      return applied(await api.setControl(partInstanceId, controlId, value, holdMs))
     },
     async setRfidCard(cardId, action) {
       return applied(await api.setRfidCard(cardId, action))

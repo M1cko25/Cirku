@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyProject } from '@cirku/project-format'
 import { readCirkuPart, writeCirkuPart } from '@cirku/parts/custom'
 import { CommandError, createCommandRunner, createProjectApi, listCommandSchemas } from './index'
-import { specExample } from './customParts'
+import { draftToPackage, specExample } from './customParts'
+import { guideControlExamples } from './testing/controlExamples'
 import { stubHost } from './testing/stubHost'
 
 const NOW = '2026-12-17T00:00:00.000Z'
@@ -344,5 +345,55 @@ describe('create_custom_part with a behaviour script (7.9)', () => {
     await expect(
       call(runner, 'create_custom_part', { ...(gizduino() as object), script: SCRIPT }),
     ).rejects.toThrow(/only one of basedOn, template or script/)
+  })
+})
+
+describe('controls (Custom Controls v1)', () => {
+  const joystick = () => guideControlExamples()[1]!
+
+  it('puts clickable controls on their board item and keeps them in the .cirkupart file', async () => {
+    const { runner, customParts } = setup('read-write')
+    const made = await call(runner, 'create_custom_part', joystick())
+    expect(made.controls).toEqual([
+      { id: 'x', kind: 'slider', label: 'X' },
+      { id: 'y', kind: 'slider', label: 'Y' },
+      { id: 'sw', kind: 'button', label: 'Press stick' },
+    ])
+    const draft = customParts.host.getCustomPartDraft(String(made.partId))!
+    const pkg = draftToPackage(draft, { modelGlb: null, thumbnailPng: null, now: NOW })
+    const sw = pkg.manifest.controls!.find((c) => c.id === 'sw')!
+    expect(sw).toMatchObject({ spot: { featureId: 'cap', sizeMm: [15, 15] } })
+    const back = readCirkuPart(writeCirkuPart({ ...pkg, modelGlb: new Uint8Array([1]) }))
+    expect(back).toMatchObject({ ok: true })
+    if (back.ok) expect(back.pkg.manifest.controls).toEqual(pkg.manifest.controls)
+  })
+
+  it('says how to fix a spot or a pin that does not exist', async () => {
+    const { runner } = setup()
+    const button = (extra: object) => ({
+      ...joystick(),
+      controls: [{ kind: 'button', id: 'b', label: 'B', ...extra }],
+    })
+    await expect(runner.invoke('create_custom_part', button({ spot: 'nope' }))).rejects.toThrow(
+      /"nope", which is not a feature id.*Use one of: base, stick, cap, j1/,
+    )
+    const pin = await call(
+      runner,
+      'create_custom_part',
+      button({ action: { kind: 'connect_pins', pins: ['SW', 'Q9'] } }),
+    )
+    expect((pin.errors as string[]).join()).toMatch(/connects pin "Q9", which doesn't exist/)
+    const noScript = await call(runner, 'create_custom_part', button({}))
+    expect((noScript.errors as string[]).join()).toMatch(/the part has no script/)
+  })
+
+  it('passes a control value on to the simulation', async () => {
+    const { runner, host } = setup('read-write')
+    const seen: unknown[] = []
+    host.triggerEvent = async (e) => void seen.push(e)
+    await call(runner, 'start', {})
+    const event = { kind: 'set_control', partId: 'p', control: 'sw', value: true, holdMs: 100 }
+    await call(runner, 'trigger_event', event)
+    expect(seen).toEqual([event])
   })
 })

@@ -1,3 +1,4 @@
+import { findControlIssues, PART_CONTROL_LIMITS, partControlSchema } from './controls'
 import { z } from 'zod'
 import { getPropertyMeta, PROPERTY_META, type PropertyMeta } from '../propertyMeta'
 import { resolveBreadboardHoleNet } from '../types'
@@ -196,6 +197,8 @@ export const partManifestSchema = z
     connectivity: partConnectivitySchema.optional(),
     mount: partMountSpecSchema.optional(),
     camera: partCameraSpecSchema.optional(),
+    /** Hands-on controls of a user-built part (Custom Controls v1, ADR-099). */
+    controls: z.array(partControlSchema).max(PART_CONTROL_LIMITS.maxControls).optional(),
     pins: z.array(partPinSchema),
     model: partModelFieldSchema.optional(),
     thumbnail: z.string().min(1).nullable().optional(),
@@ -216,6 +219,10 @@ export const partManifestSchema = z
         })
       }
       seenPins.add(pin.id)
+    }
+
+    for (const message of findControlIssues(manifest.controls ?? [], seenPins)) {
+      ctx.addIssue({ code: 'custom', path: ['controls'], message })
     }
 
     if (manifest.mount) {

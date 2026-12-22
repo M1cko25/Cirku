@@ -24,10 +24,7 @@ export const pirBehaviour: PartBehaviourModule = {
   partIds: ['pir_hcsr501'],
   fidelity: 'behavioural',
   create(ctx) {
-    const delayS = Math.max(0, readNum(ctx.properties, 'delay_s', 5))
-    const delayNs = BigInt(Math.round(delayS * 1_000_000_000))
     const retrigger = ctx.properties.retrigger !== false
-    const rangeM = Math.max(0.1, readNum(ctx.properties, 'range_m', 7))
     const fovDeg = Math.min(360, Math.max(10, readNum(ctx.properties, 'fov_deg', 110)))
 
     let holdUntilNs: bigint | null = null
@@ -45,6 +42,11 @@ export const pirBehaviour: PartBehaviourModule = {
             },
           }
         }
+
+        // The two screws on the module can turn while running.
+        const delayS = Math.max(0, readNum(ctx.properties, 'delay_s', 5))
+        const delayNs = BigInt(Math.round(delayS * 1_000_000_000))
+        const rangeM = Math.max(0.1, readNum(ctx.properties, 'range_m', 7))
 
         const sample = inputs.world.senseMotion(
           ctx.position,

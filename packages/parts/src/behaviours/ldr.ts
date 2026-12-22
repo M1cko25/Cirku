@@ -64,7 +64,6 @@ export const ldrBehaviour: PartBehaviourModule = {
     const r10Lux = readNum(ctx.properties, 'r_10lux_ohm', 10_000)
     const rDark = readNum(ctx.properties, 'r_dark_ohm', 1_000_000)
     const gamma = readNum(ctx.properties, 'gamma', 0.7)
-    const threshold = clamp(readNum(ctx.properties, 'threshold', 0.5), 0, 1)
     const fixedResistorOhm = 10_000
 
     return {
@@ -73,6 +72,8 @@ export const ldrBehaviour: PartBehaviourModule = {
         const resistanceOhm = computeLdrResistanceOhm(lux, r10Lux, rDark, gamma)
 
         if (isModule) {
+          // The screw on the module can turn while running.
+          const threshold = clamp(readNum(ctx.properties, 'threshold', 0.5), 0, 1)
           const powered = isPowered(inputs.pins.VCC, inputs.pins.GND)
           if (!powered) {
             return {

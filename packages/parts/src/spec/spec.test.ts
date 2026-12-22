@@ -3,9 +3,12 @@ import {
   buildSpecGeometry,
   createBlankPartSpec,
   createDefaultSpecFeature,
+  findSpecFeatureAt,
   getPartSpecJsonSchema,
+  getSpecFeatureSpot,
   listSpecPinIds,
   parsePartSpec,
+  partSpecSchema,
 } from './index'
 
 describe('spec.json DSL', () => {
@@ -106,5 +109,47 @@ describe('spec.json DSL', () => {
     const schema = getPartSpecJsonSchema()
     expect(schema.type).toBe('object')
     expect(JSON.stringify(schema)).toContain('screw_terminal')
+  })
+})
+
+describe('board items as click spots (Custom Controls v1)', () => {
+  const spec = partSpecSchema.parse({
+    body: { widthMm: 60, depthMm: 40 },
+    features: [
+      { kind: 'button', id: 'b1', xMm: -10, yMm: 5, sizeMm: 6 },
+      { kind: 'box', id: 'bar', xMm: 10, yMm: 0, widthMm: 12, depthMm: 4, heightMm: 3, rotationDeg: 90 },
+    ],
+  })
+
+  it('gives the footprint and the top of an item', () => {
+    const spot = getSpecFeatureSpot(spec, 'bar')!
+    expect(spot.sizeMm[0]).toBeCloseTo(12)
+    expect(spot.sizeMm[1]).toBeCloseTo(4)
+    expect(spot.position[0]).toBeCloseTo(0.01)
+    expect(spot.position[1]).toBeCloseTo(0.0046)
+    expect(getSpecFeatureSpot(spec, 'nope')).toBeNull()
+  })
+
+  it('finds the item under a click', () => {
+    expect(findSpecFeatureAt(spec, [-0.01, 0.005, 0.005])).toBe('b1')
+    expect(findSpecFeatureAt(spec, [0.01, 0.004, 0.005])).toBe('bar')
+    expect(findSpecFeatureAt(spec, [0.015, 0.004, 0])).toBeNull()
+  })
+
+  it('builds a potentiometer whose slot turns by itself', () => {
+    const board = partSpecSchema.parse({
+      body: { widthMm: 40, depthMm: 30 },
+      features: [
+        { kind: 'potentiometer', id: 'rv1', xMm: 5, yMm: 0 },
+        { kind: 'potentiometer', id: 'rv2', xMm: -10, yMm: 0, style: 'knob', sizeMm: 12 },
+      ],
+    })
+    const names = buildSpecGeometry(board).primitives.map((p) => p.name)
+    for (const id of ['rv1', 'rv2']) {
+      expect(names).toEqual(expect.arrayContaining([`pot_${id}`, `turn_${id}`, `ctrl_${id}`]))
+    }
+    const spot = getSpecFeatureSpot(board, 'rv2')!
+    expect(spot.sizeMm[0]).toBeCloseTo(12)
+    expect(findSpecFeatureAt(board, [0.005, spot.position[1], 0])).toBe('rv1')
   })
 })

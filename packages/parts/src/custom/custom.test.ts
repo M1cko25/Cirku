@@ -13,8 +13,7 @@ import {
   registerCustomPartBehaviours,
   writeCirkuPart,
   type CustomPartDraft,
-  type CustomPartPackage,
-} from './index'
+  type CustomPartPackage, pinNeedsVoltage } from './index'
 
 const library = new Map<string, PartManifest>([
   [
@@ -192,5 +191,14 @@ describe('.cirkupart package', () => {
     })
     const out = inst.step({} as never)
     expect(out.pinDrives).toEqual({ OUT: { mode: 'output_high' } })
+  })
+})
+
+describe('pins without a voltage', () => {
+  it('passive legs and unconnected pins do not need one', () => {
+    expect(pinNeedsVoltage('passive')).toBe(false)
+    expect(pinNeedsVoltage('nc')).toBe(false)
+    expect(pinNeedsVoltage('digital')).toBe(true)
+    expect(pinNeedsVoltage('power')).toBe(true)
   })
 })

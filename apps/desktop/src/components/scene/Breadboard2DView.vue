@@ -20,13 +20,15 @@ import {
   type SvgViewBox,
   type Vec2Mm,
 } from '@/services/breadboard2dLayout'
-import { getCatalogPart } from '@/services/partsCatalog'
+import { getCatalogPart, getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   buildProjectNetsSummary,
   countSignalWires,
   formatPinHoverTooltip,
   pickAutoWireColor,
 } from '@/services/wireService'
+
+import { controlSourcePartId } from '@cirku/parts/sdk'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
@@ -279,7 +281,12 @@ function onPartPointerDown(layout: Part2DLayout, event: PointerEvent) {
   event.stopPropagation()
 
   if (simStore.isEditingLocked) {
-    if (layout.partId === 'button_6x6' || layout.partId === 'button_12x12') {
+    // A user's copy of an input part works like the original (Custom Controls v1, D).
+    const source = controlSourcePartId(
+      layout.partId,
+      getEffectiveManifestCatalog().get(layout.partId),
+    )
+    if (source === 'button_6x6' || source === 'button_12x12') {
       activeButtonId = layout.part.id
       void simStore.setButtonPressed(layout.part.id, true)
       editorStore.selectPart(layout.part.id)
@@ -287,7 +294,7 @@ function onPartPointerDown(layout: Part2DLayout, event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowButtonUp)
       return
     }
-    if (layout.partId === 'pot_rotary_10k' || layout.partId === 'pot_trimmer_10k') {
+    if (source === 'pot_rotary_10k' || source === 'pot_trimmer_10k') {
       potDragState = {
         partId: layout.part.id,
         startX: event.clientX,
@@ -299,12 +306,12 @@ function onPartPointerDown(layout: Part2DLayout, event: PointerEvent) {
       window.addEventListener('pointercancel', onWindowPotUp)
       return
     }
-    if (layout.partId === 'switch_toggle' || layout.partId === 'switch_slide') {
+    if (source === 'switch_toggle' || source === 'switch_slide') {
       void simStore.toggleSwitchPosition(layout.part.id)
       editorStore.selectPart(layout.part.id)
       return
     }
-    if (layout.partId === 'touch_ttp223') {
+    if (source === 'touch_ttp223') {
       const mode = layout.part.properties.mode ?? 'momentary'
       if (mode === 'toggle') {
         void simStore.toggleTouchActive(layout.part.id)

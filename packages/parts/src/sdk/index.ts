@@ -1,3 +1,4 @@
+export * from './controls'
 export {
   breadboardConnectivitySchema,
   breadboardRailConnectivitySchema,
@@ -80,3 +81,4 @@ export {
   type WorldMotionSample,
   type WorldObstacleHit,
 } from './behaviour'
+export * from './trimmers'

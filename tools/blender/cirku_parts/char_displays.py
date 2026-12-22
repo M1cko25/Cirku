@@ -103,7 +103,7 @@ def build_lcd_i2c(part_id="lcd_1602_i2c", tex_dir=None):
         side_pin(col, root, pid, c, "-x")
     meta = pin_meta([("GND", "gnd", 0), ("VCC", "power", 5), ("SDA", "i2c", 5), ("SCL", "i2c", 5)])
     return root, dict(category="displays", name="LCD 16x2 with I2C backpack (PCF8574)", budget="module", pins=meta,
-                      fidelity="behavioural", properties={"cols": 16, "rows": 2, "i2c_address": "0x27", "backlight": "blue"})
+                      fidelity="behavioural", properties={"cols": 16, "rows": 2, "i2c_address": "0x27", "backlight": "blue", "contrast": 50})
 
 
 # --------------------------------------------------------------------------- 7-segment

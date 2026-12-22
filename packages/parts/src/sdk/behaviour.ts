@@ -1,4 +1,5 @@
 import type { PartManifest } from '../types'
+import type { PartControlValues } from './controls'
 import type { PartFidelity } from './schema'
 
 export type SimVec3 = readonly [number, number, number]
@@ -166,6 +167,8 @@ export interface PartBehaviourInputs {
   } | null
   /** Keys held down on this part (keypad-like parts such as the LCD keypad shield). */
   readonly pressedKeys?: readonly string[]
+  /** What this part's own controls are set to, by control id (Custom Controls v1). */
+  readonly controls?: PartControlValues
   /** The user touches this part or holds something in front of it (TTP223, IR obstacle sensor). */
   readonly touched?: boolean
   /** RFID cards in this reader's field, nearest first. */
@@ -272,6 +275,8 @@ export interface LcdVisualState {
   readonly backlight: boolean
   /** Backlight colour name from the part properties (`blue`, `green`, ...). */
   readonly backlightColor: string
+  /** Contrast screw, `0..1` (0.5 = sharp; absent = 0.5). */
+  readonly contrast?: number
 }
 
 export interface MotorVisualState {

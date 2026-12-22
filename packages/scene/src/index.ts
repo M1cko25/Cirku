@@ -13,6 +13,7 @@ export {
   type ViewportBenchSupplyState,
   type ViewportBoardLedState,
   type ViewportCameraRequest,
+  type ViewportControlHover,
   type ViewportDraftWire,
   type ViewportNeoPixelVisualState,
   type ViewportLcdVisualState,
@@ -282,3 +283,4 @@ export {
   type CameraPumpEntry,
   type RenderedCameraFrame,
 } from './cameraRenderer'
+export type { ViewportKnob } from './partControls'

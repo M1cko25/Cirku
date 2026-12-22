@@ -21,7 +21,17 @@ import { ScriptHost, type ScriptWorkerLauncher } from './scriptHost'
 import { createDefaultBehaviourRegistry, RfidField } from '@cirku/parts/behaviours'
 import { mountedDescendants } from '@cirku/parts/mounting'
 import { registerCustomPartBehaviours } from '@cirku/parts/custom'
-import type { PartVisualState } from '@cirku/parts/sdk'
+import {
+  controlPinPairs,
+  controlStartValue,
+  initialControlValues,
+  MIN_CONTROL_PRESS_NS,
+  normaliseControlValue,
+  trimmersOf,
+  type PartControl,
+  type PartControlValue,
+  type PartVisualState,
+} from '@cirku/parts/sdk'
 import { cameraPictureSource, getCameraSensor } from '@cirku/parts/camera'
 import type { PartManifest } from '@cirku/parts/types'
 import {
@@ -41,6 +51,7 @@ import {
   type BenchSupplyEvaluation,
   type BenchSupplySettings,
   type NetSolverResult,
+  type PinContact,
   type PinDriveInput,
   type PinDriverMode,
   type WorldSimulation,
@@ -232,6 +243,16 @@ export class SimSessionCore {
   #dipStates: Record<string, boolean[]>
   #pressedKeypadKeys: Record<string, string[]>
   #touchedParts: Set<string>
+  /** What the controls of user-built parts are set to, and the pins they connect (ADR-099). */
+  #controls: Record<string, Record<string, PartControlValue>> = {}
+  #controlContacts: PinContact[] = []
+  /** Simulated time each held button / tapped object went on, by `part|control`. */
+  readonly #controlDownNs = new Map<string, bigint>()
+  /** Releases waiting for their simulated time (quick clicks, the 1 s of a Tap). */
+  readonly #controlReleases = new Map<
+    string,
+    { partId: string; control: PartControl; atNs: bigint }
+  >()
   #irSignal: { seq: number; address: number; command: number } | null = null
   #irSeq = 0
   #solved: NetSolverResult
@@ -256,6 +277,11 @@ export class SimSessionCore {
    */
   constructor(config: SimSessionConfig, options: SimSessionCoreOptions = {}) {
     this.#reuseSolve = options.reuseSolve ?? true
+    // Own copies: onboard potentiometers change part properties while the session runs.
+    config = {
+      ...config,
+      parts: config.parts.map((p) => ({ ...p, properties: { ...p.properties } })),
+    }
     this.#config = config
     this.#catalog = new Map(config.manifests.map((m) => [m.id, m]))
     this.#rfid = new RfidField(config.parts, (id) => this.#catalog.get(id)?.properties?.uid)
@@ -271,6 +297,15 @@ export class SimSessionCore {
       Object.entries(config.pressedKeypadKeys ?? {}).map(([id, arr]) => [id, [...arr]]),
     )
     this.#touchedParts = new Set(config.touchedParts ?? [])
+    for (const part of config.parts) {
+      const controls = this.#catalog.get(part.partId)?.controls
+      if (!controls?.length) continue
+      this.#controls[part.id] = {
+        ...initialControlValues(controls, part.properties),
+        ...config.controlValues?.[part.id],
+      }
+    }
+    this.#controlContacts = this.#buildControlContacts()
 
     // The event log is not needed and would grow without bound in a long run.
     this.scheduler = new SimScheduler({
@@ -398,6 +433,8 @@ export class SimSessionCore {
     dipStates: this.#dipStates,
     pressedKeypadKeys: this.#pressedKeypadKeys,
     touchedParts: this.#touchedParts,
+    controls: this.#controls,
+    controlContacts: this.#controlContacts,
     irSignal: this.#irSignal,
   })
 
@@ -535,6 +572,7 @@ export class SimSessionCore {
   /** Advance `count` 1 ms slices, solving the circuit on the fixed grid. */
   stepSlices(count: number): void {
     for (let i = 0; i < count; i++) {
+      if (this.#controlReleases.size > 0) this.#releaseDueControls()
       this.scheduler.stepSliceSync(DEFAULT_SLICE_NS)
       this.#sliceCount++
       if (this.#sliceCount % SOLVE_EVERY_SLICES === 0) this.recompute()
@@ -567,6 +605,26 @@ export class SimSessionCore {
     this.#userInputsVersion++
     this.#potRatios = { ...this.#potRatios, [partInstanceId]: ratio }
     this.recompute()
+  }
+
+  /**
+   * Turn an onboard potentiometer (`trimmers.ts`). Only those properties change while running;
+   * returns `false` for any other one.
+   */
+  setTrimmer(partInstanceId: string, property: string, value: number): boolean {
+    const part = this.#config.parts.find((p) => p.id === partInstanceId)
+    if (!part || !Number.isFinite(value)) return false
+    const trimmer = trimmersOf(part.partId, this.#catalog.get(part.partId)).find(
+      (t) => t.property === property,
+    )
+    if (!trimmer) return false
+    const next = Math.min(trimmer.max, Math.max(trimmer.min, value))
+    part.properties[property] = next
+    for (const bridge of this.#bridges) bridge.setPartProperty(partInstanceId, property, next)
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.recompute()
+    return true
   }
 
   setBenchSupply(partInstanceId: string, settings: Partial<BenchSupplySettings>): void {
@@ -628,6 +686,95 @@ export class SimSessionCore {
     if (active) this.#touchedParts.add(partInstanceId)
     else this.#touchedParts.delete(partInstanceId)
     this.recompute()
+  }
+
+  /**
+   * Work a control of a user-built part (Custom Controls v1). A button or a tapped object stays on
+   * for at least `MIN_CONTROL_PRESS_NS` of simulated time, so a click that is shorter than a script
+   * step or a sketch's poll still counts. `holdMs` lets go by itself after that much simulated time.
+   * Returns `false` when the part has no such control or the value does not fit it.
+   */
+  setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): boolean {
+    const control = this.#controlOf(partInstanceId, controlId)
+    const next = control ? normaliseControlValue(control, value) : undefined
+    if (!control || next === undefined) return false
+    if (control.kind !== 'button' && control.kind !== 'tap') {
+      this.#applyControl(partInstanceId, controlId, next)
+      return true
+    }
+    const key = `${partInstanceId}|${controlId}`
+    if (next === controlStartValue(control)) {
+      const down = this.#controlDownNs.get(key)
+      if (down === undefined) return true
+      const atNs = down + MIN_CONTROL_PRESS_NS
+      if (atNs > this.nowNs) {
+        this.#controlReleases.set(key, { partId: partInstanceId, control, atNs })
+        return true
+      }
+      this.#releaseControl(key, partInstanceId, control)
+      return true
+    }
+    this.#controlDownNs.set(key, this.nowNs)
+    this.#controlReleases.delete(key)
+    if (holdMs !== undefined) {
+      const holdNs = BigInt(Math.max(0, Math.round(holdMs))) * 1_000_000n
+      this.#controlReleases.set(key, {
+        partId: partInstanceId,
+        control,
+        atNs: this.nowNs + (holdNs > MIN_CONTROL_PRESS_NS ? holdNs : MIN_CONTROL_PRESS_NS),
+      })
+    }
+    this.#applyControl(partInstanceId, controlId, next)
+    return true
+  }
+
+  #controlOf(partInstanceId: string, controlId: string): PartControl | undefined {
+    const part = this.#config.parts.find((p) => p.id === partInstanceId)
+    const controls = part ? this.#catalog.get(part.partId)?.controls : undefined
+    return controls?.find((c) => c.id === controlId)
+  }
+
+  #applyControl(partInstanceId: string, controlId: string, value: PartControlValue): void {
+    this.#controls = {
+      ...this.#controls,
+      [partInstanceId]: { ...this.#controls[partInstanceId], [controlId]: value },
+    }
+    this.#controlContacts = this.#buildControlContacts()
+    this.#inputsVersion++
+    this.#userInputsVersion++
+    this.recompute()
+  }
+
+  #releaseControl(key: string, partInstanceId: string, control: PartControl): void {
+    this.#controlDownNs.delete(key)
+    this.#controlReleases.delete(key)
+    this.#applyControl(partInstanceId, control.id, controlStartValue(control))
+  }
+
+  #releaseDueControls(): void {
+    for (const [key, r] of [...this.#controlReleases]) {
+      if (r.atNs <= this.nowNs) this.#releaseControl(key, r.partId, r.control)
+    }
+  }
+
+  #buildControlContacts(): PinContact[] {
+    const out: PinContact[] = []
+    for (const part of this.#config.parts) {
+      const controls = this.#catalog.get(part.partId)?.controls
+      if (!controls) continue
+      for (const [a, b] of controlPinPairs(controls, this.#controls[part.id] ?? {})) {
+        out.push({
+          from: { partInstanceId: part.id, pinId: a },
+          to: { partInstanceId: part.id, pinId: b },
+        })
+      }
+    }
+    return out
   }
 
   /** Bring an RFID card to a reader or take it away. False when there is no such card. */
@@ -1025,7 +1172,7 @@ export class SimSessionCore {
     }
     // What the parts do to the circuit: a relay or a transistor closing a path, an L298N driving
     // its outputs. Without them the LEDs behind a switch never light.
-    const contacts = [...this.#config.contacts]
+    const contacts = [...this.#config.contacts, ...this.#controlContacts]
     for (const bridge of this.#bridges) {
       contacts.push(...bridge.getDynamicContacts())
       pinDrivers.push(...bridge.getPartPinDrives())
@@ -1152,6 +1299,8 @@ export class SimSessionCore {
         } else if (net) {
           if (net.level === 'conflict') {
             partMap[pin.id] = { label: 'CONFLICT', tone: 'conflict' }
+          } else if (net.level === 'high' && pin.type === 'power' && net.voltage !== null) {
+            partMap[pin.id] = { label: `${+net.voltage.toFixed(2)} V`, tone: 'high' }
           } else if (net.level === 'high' || net.level === 'pullup_high') {
             partMap[pin.id] = { label: 'HIGH', tone: 'high' }
           } else if (net.level === 'low') {

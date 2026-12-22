@@ -1,6 +1,19 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { PartVisualState } from '@cirku/parts'
+import {
+  CONTROL_TAP_MS,
+  CONTROL_VALUES_PROPERTY,
+  controlStartValue,
+  initialControlValues,
+  normaliseControlValue,
+  trimmersOf,
+  trimmerValue,
+  type PartControlOf,
+  type PartControlValue,
+  type PartControlValues,
+  type PartTrimmer,
+} from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
 import type { PartInstance, ProjectDocument } from '@cirku/project-format'
 import type { ViewportBoardLedState, ViewportFloatingBadge } from '@cirku/scene'
@@ -127,6 +140,10 @@ export const useSimulationStore = defineStore('simulation', () => {
   const pressedKeypadKeys = ref<Record<string, string[]>>({})
   const touchedPartIds = ref<Set<string>>(new Set())
   const pressedIrKeyByPartId = ref<Record<string, string | null>>({})
+  /** Controls of user-built parts moved since Run, by part and control id (Custom Controls v1). */
+  const controlValuesByPartId = ref<Record<string, PartControlValues>>({})
+  /** Simulated time a Tap ends, by `part|control`: the control then shows "nothing" again. */
+  const controlTapEndNs = reactive(new Map<string, bigint>())
   /** Bench supply settings changed while running (knobs / inspector); written to the project on Stop. */
   const benchSupplyLive = ref<Record<string, Partial<BenchSupplySettings>>>({})
   /** Solved CV / CC operating point of every bench supply while running. */
@@ -405,6 +422,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   function applySnapshot(snap: SimSnapshot) {
     if (status.value === 'idle') return
     simTimeNs.value = snap.simTimeNs
+    if (controlTapEndNs.size > 0) endFinishedTaps(snap.simTimeNs)
     if (snap.realTimeRatio !== undefined && status.value === 'running') {
       realTimeRatio.value = snap.realTimeRatio
     }
@@ -557,6 +575,104 @@ export const useSimulationStore = defineStore('simulation', () => {
     await engine?.setKeypadKeyPressed(partInstanceId, key, pressed)
   }
 
+  function controlsOf(partInstanceId: string) {
+    const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+    const manifest = part ? getEffectiveManifestCatalog().get(part.partId) : undefined
+    return part && manifest?.controls ? { part, controls: manifest.controls } : null
+  }
+
+  /** What a user-built part's controls are set to: live while running, else its start values. */
+  function getControlValues(part: PartInstance): PartControlValues {
+    const controls = getEffectiveManifestCatalog().get(part.partId)?.controls
+    return {
+      ...initialControlValues(controls, part.properties),
+      ...controlValuesByPartId.value[part.id],
+    }
+  }
+
+  function showControlValue(partInstanceId: string, controlId: string, value: PartControlValue) {
+    controlValuesByPartId.value = {
+      ...controlValuesByPartId.value,
+      [partInstanceId]: { ...controlValuesByPartId.value[partInstanceId], [controlId]: value },
+    }
+  }
+
+  function endFinishedTaps(nowNs: bigint) {
+    for (const [key, endNs] of [...controlTapEndNs]) {
+      if (endNs > nowNs) continue
+      controlTapEndNs.delete(key)
+      const cut = key.lastIndexOf('|')
+      const partId = key.slice(0, cut)
+      const control = controlsOf(partId)?.controls.find((c) => c.id === key.slice(cut + 1))
+      if (control) showControlValue(partId, control.id, controlStartValue(control))
+    }
+  }
+
+  /**
+   * Work a control of a user-built part. While running it goes to the simulation; while stopped it
+   * sets the part's start value (an undoable edit; buttons and taps have none). Returns `false`
+   * when the part has no such control or the value does not fit.
+   */
+  async function setControl(
+    partInstanceId: string,
+    controlId: string,
+    value: PartControlValue,
+    holdMs?: number,
+  ): Promise<boolean> {
+    const found = controlsOf(partInstanceId)
+    const control = found?.controls.find((c) => c.id === controlId)
+    const next = control ? normaliseControlValue(control, value) : undefined
+    if (!found || !control || next === undefined) return false
+
+    if (status.value === 'idle') {
+      if (control.kind === 'button' || control.kind === 'tap') return false
+      if (isEditingLocked.value) return false
+      const raw = found.part.properties[CONTROL_VALUES_PROPERTY]
+      const saved: Record<string, unknown> = {
+        ...(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}),
+      }
+      if (next === controlStartValue(control)) delete saved[controlId]
+      else saved[controlId] = next
+      projectStore.run('set_part_property', {
+        id: partInstanceId,
+        key: CONTROL_VALUES_PROPERTY,
+        value: Object.keys(saved).length > 0 ? saved : null,
+      })
+      return true
+    }
+    if (!engine) return false
+    const key = `${partInstanceId}|${controlId}`
+    controlTapEndNs.delete(key)
+    showControlValue(partInstanceId, controlId, next)
+    if (holdMs !== undefined && next !== controlStartValue(control)) {
+      controlTapEndNs.set(key, simTimeNs.value + BigInt(Math.round(holdMs)) * 1_000_000n)
+    }
+    return engine.setControl(partInstanceId, controlId, next, holdMs)
+  }
+
+  /** Object each tap spot uses (`partId|controlId` → name), chosen in the inspector. */
+  const tapObjects = ref<Record<string, string>>({})
+
+  function chooseTapObject(partInstanceId: string, controlId: string, object: string) {
+    tapObjects.value = { ...tapObjects.value, [`${partInstanceId}|${controlId}`]: object }
+  }
+
+  /** The object a tap uses: the chosen one, else the first of the list. */
+  function getTapObject(partInstanceId: string, control: PartControlOf<'tap'>): string {
+    const chosen = tapObjects.value[`${partInstanceId}|${control.id}`]
+    return control.objects.find((o) => o.name === chosen)?.name ?? control.objects[0]!.name
+  }
+
+  /** Is an object on the part only for the second a Tap takes? */
+  function isTapping(partInstanceId: string, controlId: string): boolean {
+    return controlTapEndNs.has(`${partInstanceId}|${controlId}`)
+  }
+
+  /** Put an object on the part for one simulated second. */
+  function tapControl(partInstanceId: string, controlId: string, object: string) {
+    return setControl(partInstanceId, controlId, object, CONTROL_TAP_MS)
+  }
+
   async function setTouchActive(partInstanceId: string, active: boolean): Promise<void> {
     const next = new Set(touchedPartIds.value)
     if (active) next.add(partInstanceId)
@@ -679,6 +795,67 @@ export const useSimulationStore = defineStore('simulation', () => {
       const saved = resolveBenchSupplySettings(part, manifest)
       const next = resolveBenchSupplySettings(part, manifest, settings)
       writeBenchSupplyToProject(partInstanceId, saved, next)
+    }
+  }
+
+  /** Onboard potentiometers turned since Run: part id → property → value. */
+  const trimmerLive = ref<Record<string, Record<string, number>>>({})
+
+  /** Where an onboard potentiometer stands: turned while running, else the part's own setting. */
+  function getTrimmerValue(part: PartInstance, trimmer: PartTrimmer): number {
+    return (
+      trimmerLive.value[part.id]?.[trimmer.property] ??
+      trimmerValue(
+        trimmer,
+        part.properties,
+        getEffectiveManifestCatalog().get(part.partId)?.properties,
+      )
+    )
+  }
+
+  /**
+   * Turn an onboard potentiometer of a module. When stopped this is an undoable project edit; while
+   * running it applies live and is written to the project on Stop, like a real screw stays put.
+   */
+  async function setTrimmer(
+    partInstanceId: string,
+    trimmerId: string,
+    value: number,
+  ): Promise<boolean> {
+    const part = projectStore.project.parts.find((p) => p.id === partInstanceId)
+    if (!part || !Number.isFinite(value)) return false
+    const manifest = getEffectiveManifestCatalog().get(part.partId)
+    const trimmer = trimmersOf(part.partId, manifest).find((t) => t.id === trimmerId)
+    if (!trimmer) return false
+    const next = Math.min(trimmer.max, Math.max(trimmer.min, value))
+    if (status.value === 'idle') {
+      if (isEditingLocked.value) return false
+      if (next !== getTrimmerValue(part, trimmer)) {
+        projectStore.run('set_part_property', { id: part.id, key: trimmer.property, value: next })
+      }
+      return true
+    }
+    if (!engine) return false
+    trimmerLive.value = {
+      ...trimmerLive.value,
+      [part.id]: { ...trimmerLive.value[part.id], [trimmer.property]: next },
+    }
+    return engine.setTrimmer(part.id, trimmer.property, next)
+  }
+
+  /** On Stop, keep the screws where they were turned to (undoable). */
+  function commitTrimmersLive() {
+    const live = trimmerLive.value
+    trimmerLive.value = {}
+    for (const [partId, values] of Object.entries(live)) {
+      const part = projectStore.project.parts.find((p) => p.id === partId)
+      if (!part) continue
+      const manifest = getEffectiveManifestCatalog().get(part.partId)
+      for (const t of trimmersOf(part.partId, manifest)) {
+        const value = values[t.property]
+        if (value === undefined || value === getTrimmerValue(part, t)) continue
+        projectStore.run('set_part_property', { id: partId, key: t.property, value })
+      }
     }
   }
 
@@ -873,6 +1050,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     touchedPartIds.value = new Set()
     clearRfidCards()
     pressedIrKeyByPartId.value = {}
+    controlValuesByPartId.value = {}
+    controlTapEndNs.clear()
 
     realNet?.dispose()
     realNet = createRealNetSession(projectStore)
@@ -980,7 +1159,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     touchedPartIds.value = new Set()
     clearRfidCards()
     pressedIrKeyByPartId.value = {}
+    controlValuesByPartId.value = {}
+    controlTapEndNs.clear()
     commitBenchSupplyLive()
+    commitTrimmersLive()
     ledBrightnessByPartId.value = {}
     boardLedsByPartId.value = {}
     partVisualByPartId.value = {}
@@ -1058,6 +1240,13 @@ export const useSimulationStore = defineStore('simulation', () => {
     toggleDipSwitch,
     getPressedKeypadKeys,
     setKeypadKeyPressed,
+    controlValuesByPartId,
+    getControlValues,
+    setControl,
+    chooseTapObject,
+    getTapObject,
+    isTapping,
+    tapControl,
     setTouchActive,
     toggleTouchActive,
     triggerIrRemoteKey,
@@ -1065,6 +1254,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     setBenchSupplySetting,
     setButtonPressed,
     setPotRatio,
+    trimmerLive,
+    getTrimmerValue,
+    setTrimmer,
     setSpeed,
     setBaudRate,
     setLineEnding,

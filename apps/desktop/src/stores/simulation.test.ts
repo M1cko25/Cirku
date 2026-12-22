@@ -479,11 +479,34 @@ describe('useSimulationStore', () => {
 
     expect(await simStore.stepOnce(platform)).toBe(true)
     expect(simStore.ledBrightnessByPartId.led!).toBeGreaterThan(0.5)
-    expect(simStore.livePinReadingsByPartId.buck?.OUT_P?.label).toBe('HIGH')
+    expect(simStore.livePinReadingsByPartId.buck?.OUT_P?.label).toBe('5 V')
 
     await simStore.setBenchSupplySetting('psu', { outputOn: false })
     expect(simStore.ledBrightnessByPartId.led ?? 0).toBe(0)
     expect(simStore.livePinReadingsByPartId.buck?.OUT_P?.label).toBe('FLOAT')
     simStore.stop()
+  })
+
+  it('keeps an onboard potentiometer where it was turned while running, as an undoable edit', async () => {
+    const platform = createMockPlatform()
+    const projectStore = useProjectStore()
+    const simStore = useSimulationStore()
+    projectStore.run('add_part', { id: 'uno-1', partId: 'uno', name: 'Uno 1' })
+    projectStore.run('add_part', { id: 'pir', partId: 'pir_hcsr501', name: 'PIR' })
+    const pir = () => projectStore.project.parts.find((p) => p.id === 'pir')!
+
+    expect(await simStore.setTrimmer('pir', 'delay', 9)).toBe(true)
+    expect(pir().properties.delay_s).toBe(9)
+    expect(await simStore.setTrimmer('pir', 'vout', 9)).toBe(false)
+    expect(await simStore.setTrimmer('uno-1', 'delay', 9)).toBe(false)
+
+    await simStore.stepOnce(platform)
+    expect(await simStore.setTrimmer('pir', 'delay', 1000)).toBe(true)
+    expect(pir().properties.delay_s).toBe(9)
+    expect(simStore.trimmerLive.pir).toEqual({ delay_s: 300 })
+    simStore.stop()
+    expect(pir().properties.delay_s).toBe(300)
+    projectStore.undo()
+    expect(pir().properties.delay_s).toBe(9)
   })
 })

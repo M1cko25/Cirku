@@ -84,3 +84,20 @@ describe('part builder undo (7.13)', () => {
     expect(b.draft!.pins.length).toBe(before + 1)
   })
 })
+
+describe('part builder: controls on the board', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('puts a slider on a new potentiometer and keeps it there when the item is renamed', async () => {
+    const b = await openBlank()
+    b.addControl('slider')
+    b.addPotentiometerFor(0)
+    expect(b.draft!.spec.features.map((f) => f.kind)).toEqual(['potentiometer'])
+    const spot = () => (b.draft!.controls[0] as { spot?: { featureId?: string } }).spot
+    expect(spot()?.featureId).toBe('potentiometer1')
+    b.updateFeature(0, { id: 'volume' })
+    expect(spot()?.featureId).toBe('volume')
+    b.updateFeature(0, { xMm: 4 })
+    expect(spot()?.featureId).toBe('volume')
+  })
+})
