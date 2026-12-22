@@ -1,6 +1,9 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-22 — Claude (Opus 5.6) — Custom controls plan (v1.1.0)
+- **Written:** [[Custom Controls v1]] (screens A–F, steps CC.1–CC.7) and a v1.1.0 section in [[Implementation Phases]], branch `plan/custom-controls`. No code.
+- **Left:** Mico's OK on the screens, then CC.1. CC.5 waits for the v1.0.1 RFID work, which adds Tap / Hold controls to the same inspector code.
 ## 2026-12-22 — Claude (Opus 5.6) — 3D model import fails in v1.0.0
 - **Bug:** File → Import 3D model showed "Failed to execute 'postMessage' on 'Worker': [object Object] could not be cloned" for every file. `ModelImportDialog.vue` passes `orientationDeg` from a Vue `ref`, a reactive proxy, and `postMessage` cannot clone proxies.
 - **Changed:** branch `fix/model-import-clone`: `packages/scene/src/modelImportClient.ts` sends a plain copy; new `modelImportClient.test.ts` runs the worker path with real clone rules (Node tests used the direct path, so they missed it).
