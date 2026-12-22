@@ -830,3 +830,17 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **HAL:** `F()` now gives `const __FlashStringHelper*` and `print(x, HEX)` prints uppercase, as in the Arduino core.
   - **World rays** no longer count a box that the sensor itself is inside (a room model without wall boxes). This also changes the HC-SR04 in that case.
 - **Limits:** no Crypto1 (authentication compares keys, traffic is in the clear), sector access bits are stored but not enforced, two cards at once do not collide bit by bit (the reader selects one), no Ultralight or DESFire cards; gas has no zones; the IR sensor ignores colour and sunlight.
+
+## ADR-099 — Custom controls and onboard potentiometers: values in, pin connections and voltages out
+- **Date:** 2026-12-22 · **Status:** accepted · **Decided by:** Mico (controls on user-built parts, no-script controls, onboard potentiometers; screens in [[Custom Controls v1]]); Claude (Opus 5.6) for the engineering ([[ADR-071]], [[ADR-098]])
+- **Context:** a user-built part could react by itself but nobody could press, slide or tap it, because live controls were tied to fixed library part ids. The screws on built-in modules were only shapes.
+- **Decision:**
+  - **Controls live in the manifest** (`controls` in `part.json`, at most 32), so they travel in `.cirkupart` files, projects and shares without a format change. Older versions ignore the field.
+  - **One path in:** `setControl(partId, controlId, value)` from inspector, 3D view and `trigger_event`. A script reads `inputs.controls`. A quick press is latched so it always reaches a script step.
+  - **No script needed** for *Connect two pins* and *Set a pin's voltage*: they use the same bridge and drive outputs as built-in behaviours.
+  - **Copies** resolve to the part they are based on (`controlSourcePartId`) wherever the app checked fixed ids.
+  - **Clickable spots** are board items by id. The generated model has nodes `ctrl_<id>` (click area) and, for potentiometers, `turn_<id>` (the part that rotates).
+  - **Onboard potentiometers are normal part properties** listed in `PART_TRIMMERS` (`packages/parts/src/sdk/trimmers.ts`), not controls. They are saved with the project. While running, `setTrimmer` changes a session copy; the project gets one undoable edit on Stop, so editing stays locked during a run.
+  - **LM2596:** the `vout` property now wins over the pin's nominal voltage in the net solver. The live reading of a power pin shows volts instead of HIGH.
+  - **Passive and `nc` pins** need no voltage in the save checklist.
+- **Limits:** a knob is turned with a slider, not by dragging the model; the MQ-135 model has no screw (inspector only); no clickable spots on user-built parts in the 2D view.

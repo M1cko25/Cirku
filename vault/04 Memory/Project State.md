@@ -18,6 +18,7 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
+2026-12-22 — Claude (Opus 5.6): **custom controls and onboard potentiometers are built** (v1.1.0, CC.1–CC.8, [[Custom Controls v1]], ADR-099) on branch `feat/custom-controls`, which contains the v1.0.1 sensor branch (PR 100). **Next:** Mico merges PRs 100 and 101 and releases v1.0.1, then tests and merges this one for v1.1.0.
 2026-12-22 — Claude (Opus 5.6): planned custom controls for user-built parts (v1.1.0, [[Custom Controls v1]], branch `plan/custom-controls`). **Next:** Mico approves the screens, then CC.1.
 2026-12-22 — Claude (Opus 5.6): **RC522 RFID, MQ-135 and IR obstacle now simulate** on branch `feat/rfid-gas-ir-sensors` (ADR-098, [[RFID Gas IR UI v1]]). **Next:** Mico tests and merges it, then release v1.0.1 (with the import fix, already merged).
 

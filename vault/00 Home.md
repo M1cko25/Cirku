@@ -52,7 +52,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[RFID Gas IR UI v1]] — RFID card tapping, gas level slider and obstacle sensor controls; approved 2026-12-22, built for v1.0.1 (ADR-098)
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
 - [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
-- [[Custom Controls v1]] — buttons, sliders and tap controls on user-built parts (v1.1.0): plan and screens; approved 2026-12-22
+- [[Custom Controls v1]] — buttons, sliders and tap controls on user-built parts (v1.1.0), plus onboard potentiometers; approved 2026-12-22, built on `feat/custom-controls` (ADR-099, examples in `examples/custom-parts/`)
 - [[Viewport Tools v1]] — Hand/Select tools, box select and multi-select, shorter AI rail label; approved and built 2026-12-18
 - [[Phase 9 UI v1]] — gate IC levels in the inspector, mounting shields/HATs/base boards, camera preview; approved 2026-12-21
 - [[Phase 7 UI v1]] — written description of the Phase 7 UI (splash, animated-logo loading, wiring snap, Part Builder scroll fields, behaviour scripts, templates, tour, feedback); waiting for Mico

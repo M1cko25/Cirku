@@ -2,7 +2,7 @@
 tags: [design, ui, plan]
 updated: 2026-12-22
 author: Claude
-status: approved by Mico 2026-12-22
+status: approved by Mico 2026-12-22; built on `feat/custom-controls` (ADR-099)
 ---
 # Custom Controls v1 (hands-on controls for user-built parts)
 
@@ -27,7 +27,7 @@ Plan and written UI description for v1.1.0, per [[Decisions]] ADR-015: Mico agre
   - *Send to the script* (default when the behaviour is a script).
   - Button and Switch: *Connect two pins*, with two pin pickers. Works like a real push button, no script needed.
   - Slider: *Set a pin's voltage*, with one pin picker and the voltages at min and max. No script needed.
-- **Where it is on the model** (Button, Switch, Tap an object; optional): **Pick on model**, then click a piece of the board (built boards) or a spot on the model (own `.glb`, with a spot size in mm). The spot is outlined in orange while the card is selected. Without one, the control is only in the inspector.
+- **Where it is on the model** (Button, Switch, Tap an object, and since section G also Slider; optional): **Pick on model**, then click a piece of the board (built boards) or a spot on the model (own `.glb`, with a spot size in mm). The spot is outlined in orange while the card is selected. Without one, the control is only in the inspector.
 - The behaviour help text and the starter script gain an example: `if (inputs.controls.up) …`.
 - **Test** also works each control once, and "What the script did" lists the controls it read.
 - Checklist lines that block Save: "Two controls use the id up", "Slider level: min must be below max", "Button up connects a pin that doesn't exist", "Control up sends to a script, but the part has no script".
@@ -44,7 +44,7 @@ Plan and written UI description for v1.1.0, per [[Decisions]] ADR-015: Mico agre
 ## C. 3D view while running
 - Hovering a clickable spot shows a hand cursor and a tooltip with the label.
 - Button: press and hold; a button built in the part builder sinks a little. Switch: click to flip. Tap an object: click taps the object chosen in the inspector (the first one by default).
-- Sliders, numbers and text are inspector only. The 2D breadboard view has no clickable spots on custom parts in this version.
+- Numbers and text are inspector only, and so is a slider without a potentiometer on the board (section G). The 2D breadboard view has no clickable spots on custom parts in this version; copies of built-in input parts work there as before.
 
 ## D. Copies of built-in parts
 - A copy of a button, switch, potentiometer, DIP switch, touch sensor, keypad or IR remote gets the original's live controls in the inspector and in 3D, with nothing to set up.
@@ -56,10 +56,31 @@ Plan and written UI description for v1.1.0, per [[Decisions]] ADR-015: Mico agre
 - `get_building_guide` gets a short section with a keypad and a joystick example.
 
 ## F. Rules
+- A passive leg or an unconnected pin needs no voltage before the part can be saved, so a copied push button saves as it is.
 - Controls travel with the part in `.cirkupart` files, in projects and in shares. Parts without controls stay as they are.
 - A project that uses controls still opens in v1.0.x, without the controls. A script written for controls may show "Script stopped" there.
 - A quick press always reaches the script, even if it is shorter than its 5 ms step.
 - The simulation stays repeatable: a control only changes something at the simulated moment it was used.
+
+## G. Onboard potentiometers (added by Mico 2026-12-22)
+Mico asked for the little screws on modules to work too, and for user-built boards to have them.
+- **Built-in modules:** hovering the screw on the 3D model shows its name and value; a click opens a small slider above it, and the screw turns with the slider. Escape or a click elsewhere closes it. The inspector shows the same sliders under **Potentiometer**.
+- They work while stopped (one undoable edit) and while running. A change made while running takes effect at once, and is kept as an undoable edit on Stop.
+
+| Module | Screw | Property | Range |
+|---|---|---|---|
+| Light sensor, soil sensor | DO threshold | `threshold` | 0 to 100 % |
+| PIR HC-SR501 | Range, Hold delay | `range_m`, `delay_s` | 3 to 7 m, 0.3 to 300 s |
+| IR obstacle | Range | `range_m` | 2 to 30 cm |
+| MQ-135 | DO threshold (inspector only: the 3D model has no screw) | `threshold_ppm` | 10 to 10 000 ppm |
+| LM2596 buck converter | Output voltage | `vout` | 1.25 to 35 V |
+| LCD 16x2 I2C | Contrast (the screw is on the underside) | `contrast` | 0 to 100 % |
+
+- **Part builder:** "Parts on the board" has a **Potentiometer** (screw or knob, size in mm). A slider's **Where it is on the model** offers **Pick on model** or adds a new potentiometer in one click. That slider then opens from a click in 3D and turns the potentiometer. It can send to a script or set a pin's voltage like any slider.
+- **Outside AIs:** the `potentiometer` board item, `spot` on sliders, and `trigger_event` `set_potentiometer` with `screw` for the modules.
+
+## Example parts
+`examples/custom-parts/`: `keypad-4x3.cirkupart` and `joystick-module.cirkupart`, both without a script.
 
 ## Steps
 - **CC.1 Data model:** `controls` schema in `packages/parts/src/custom`, limits, checklist rules, read/write in `.cirkupart`, embedded project copies and shares; old files load unchanged. Check that manifest/meta parsing in v1.0.x ignores the new field.
@@ -73,6 +94,6 @@ Plan and written UI description for v1.1.0, per [[Decisions]] ADR-015: Mico agre
 **Exit gate:** a custom 12-key keypad and a custom joystick, built once by hand and once by an outside AI, drive an Uno sketch: pressing a key in 3D and in the inspector prints it on Serial, and the joystick sliders change `analogRead`. A copied push button works without any setup. Export and import keep the controls.
 
 ## Not in this version
-- Dragging sliders or knobs on the 3D model; animated custom levers.
+- Dragging a knob directly on the 3D model (a click opens a slider instead); animated custom levers.
 - Controls that change the part's look (screens, lights) from the script.
 - Bringing real RFID cards of the scene to a custom reader.
