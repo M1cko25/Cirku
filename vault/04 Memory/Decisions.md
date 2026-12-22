@@ -853,4 +853,5 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **VIN:** `properties.usb_out_pins` names pins a board feeds from USB. They drive their net only when nothing else does, and not while the board sits in a base board.
   - **Following a tone:** the circuit is solved once per slice, too slow for audio. The part bridge finds the board pins that reach a buzzer terminal through resistors or switch it through a transistor, and hands the buzzer their edges and PWM.
   - **Sound:** one voice per buzzer, at twice the old level (0.12), shared out when many sound.
-- **Limits:** transistors behind a pressed button or a relay are not followed; two transistors in a row are not followed; the Pi (`RPi.GPIO` PWM, gpiozero) still has no tone; several `tone()` pins at once work here, while a real ESP32 core plays one.
+- **Limits:** transistors behind a pressed button or a relay are not followed; two transistors in a row are not followed; several `tone()` pins at once work here, while a real ESP32 core plays one.
+- **Raspberry Pi (added 2026-12-22, Mico asked for it):** `RPi.GPIO.PWM` and gpiozero's `PWMOutputDevice` / `PWMLED` send frequency and duty through the same `gpio_pwm` call; `TonalBuzzer` and `gpiozero.tones.Tone` are new. PWM stops when the script ends. Not there: `pigpio`, `rpi_hardware_pwm`, gpiozero `Servo` and `RGBLED`.

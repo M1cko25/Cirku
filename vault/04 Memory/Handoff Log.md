@@ -881,5 +881,10 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 
 ## 2026-12-22 — Claude (Opus 5.6): silent buzzers fixed
 - **Changed:** branch `fix/silent-buzzer`, ADR-100 in [[Decisions]]. ESP32/ESP8266 `tone()`, `analogWrite()` and LEDC make real PWM; ESP32 DevKit and NodeMCU VIN gives 5 V on USB; buzzers sound behind a resistor or transistor, several at once.
-- **Verify:** `npx vitest run apps/desktop/src/sim/buzzers.test.ts`. By ear in the app: not done yet.
-- **Left:** Mico tests by ear; tones on the Raspberry Pi.
+- **Verify:** `npx vitest run apps/desktop/src/sim/buzzers.test.ts`. Mico heard it work in the app (2026-12-22).
+- **Left:** nothing; the Raspberry Pi is in the next entry.
+
+## 2026-12-22 — Claude (Opus 5.6): buzzer notes and PWM on the Raspberry Pi
+- **Changed:** branch `feat/pi-buzzer-tones`, ADR-100 in [[Decisions]]. Real PWM in `RPi.GPIO` and gpiozero (`PWMLED` dims, fades and pulses), new `TonalBuzzer` and `gpiozero.tones`.
+- **Verify:** `npx vitest run apps/desktop/src/sim/buzzers.test.ts`. Not heard in the app yet.
+- **Left:** goes in v1.0.2 (Mico). Whether v1.0.2 also carries the custom controls (PR 103) is Mico's call; the version is not bumped yet.
