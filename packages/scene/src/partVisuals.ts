@@ -564,7 +564,11 @@ export function lcdFrameRgba(
   const unlit = state.backlight ? palette.off : LCD_UNLIT_PIXEL
   // Like the real glass: too little contrast shows nothing, too much shows solid blocks.
   const on = mix(bg, lit, Math.min(1, contrast / 0.4))
-  const off = mix(mix(bg, unlit, Math.min(1, contrast / 0.4)), lit, Math.max(0, contrast - 0.6) / 0.4)
+  const off = mix(
+    mix(bg, unlit, Math.min(1, contrast / 0.4)),
+    lit,
+    Math.max(0, contrast - 0.6) / 0.4,
+  )
 
   const put = (x: number, y: number, rgb: readonly number[]) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return
