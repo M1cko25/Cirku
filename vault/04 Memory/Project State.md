@@ -18,7 +18,8 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
-2026-12-22 — Claude (Opus 5.6): **buzzers sound on every board** (PR 104 merged; Raspberry Pi on branch `feat/pi-buzzer-tones`, ADR-100). **Next:** merge the Pi branch, then release v1.0.2 once Mico says what goes in it.
+2026-12-22 — Claude (Opus 5.6): **v1.0.2 prepared** (branch `release/v1.0.2`): buzzer fixes and the custom controls first planned as v1.1.0 (Mico's choice). **Next:** merge it, tag `v1.0.2` on main from Mico's PC, Mico publishes the draft.
+2026-12-22 — Claude (Opus 5.6): **buzzers sound on every board** (PR 104 merged; Raspberry Pi on branch `feat/pi-buzzer-tones`, ADR-100). Merged (PR 105).
 2026-12-22 — Claude (Opus 5.6): **custom controls and onboard potentiometers are built** (v1.1.0, CC.1–CC.8, [[Custom Controls v1]], ADR-099) on branch `feat/custom-controls`. **Next:** v1.0.1 is released from main first; then Mico tests and merges this one for v1.1.0.
 2026-12-22 — Claude (Opus 5.6): planned custom controls for user-built parts (v1.1.0, [[Custom Controls v1]], branch `plan/custom-controls`). **Next:** Mico approves the screens, then CC.1.
 2026-12-22 — Claude (Opus 5.6): **RC522 RFID, MQ-135 and IR obstacle now simulate** on branch `feat/rfid-gas-ir-sensors` (ADR-098, [[RFID Gas IR UI v1]]). **Next:** Mico tests and merges it, then release v1.0.1 (with the import fix, already merged).

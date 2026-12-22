@@ -385,7 +385,7 @@ const COPY_HINTS: readonly (readonly [string, (p: Record<string, unknown>) => bo
 
 /**
  * The library part whose live controls a part has: itself, or for a custom part the one it is
- * "based on". Copies of passive input parts made before v1.1.0 did not record that, so they are
+ * "based on". Copies of passive input parts made before v1.0.2 did not record that, so they are
  * recognised by the properties they copied.
  */
 export function controlSourcePartId(

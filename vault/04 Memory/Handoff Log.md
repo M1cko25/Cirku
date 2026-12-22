@@ -888,3 +888,7 @@ Newest entry on top. One entry per agent session. Template: [[Handoff Template]]
 - **Changed:** branch `feat/pi-buzzer-tones`, ADR-100 in [[Decisions]]. Real PWM in `RPi.GPIO` and gpiozero (`PWMLED` dims, fades and pulses), new `TonalBuzzer` and `gpiozero.tones`.
 - **Verify:** `npx vitest run apps/desktop/src/sim/buzzers.test.ts`. Not heard in the app yet.
 - **Left:** goes in v1.0.2 (Mico). Whether v1.0.2 also carries the custom controls (PR 103) is Mico's call; the version is not bumped yet.
+
+## 2026-12-22 — Claude (Opus 5.6): v1.0.2 prepared
+- **Changed:** version 1.0.2 on branch `release/v1.0.2`. Contents since v1.0.1: PR 103 (custom controls, onboard potentiometers; first planned as v1.1.0), PR 104 and PR 105 (buzzers, PWM).
+- **Left:** merge, push tag `v1.0.2` on that merge commit (Mico's typed OK), publish the draft.
