@@ -2,9 +2,9 @@
 tags: [design, ui, plan]
 updated: 2026-12-23
 author: Claude
-status: approved by Mico 2026-12-23 (v1.0.8, water puts out fire, fire spreads); section I approved too
+status: approved by Mico 2026-12-23 (ships in v1.1.0, water puts out fire, fire spreads); section I approved too
 ---
-# Fire and Smoke Simulation v1 (v1.0.8)
+# Fire and Smoke Simulation v1 (v1.1.0)
 
 **Goal:** test fire alarms, smoke alarms and automatic sprinklers, and see the fire and smoke in 3D, without lag.
 
@@ -62,7 +62,7 @@ A sensor slider or curve still wins over the fire, as it does today.
 ## E. Decided by Mico (2026-12-23)
 - Water from hoses and rain puts out fire.
 - Fire spreads to objects marked as burnable. The screens are in section I.
-- It ships as v1.0.8. v1.0.7 with the wire joints does not wait for it.
+- It ships in v1.1.0 together with [[Wire Joints v1]] (Mico, 2026-12-24; before that, v1.0.8 and v1.0.7).
 
 ## F. Keeping it fast
 - At most 8 fires, and one fixed limit on puffs for the whole scene: 600 on High, 400 on Medium, 120 on Low, however many fires there are.
