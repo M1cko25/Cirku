@@ -105,6 +105,6 @@ Same project format version; the new fields are optional and stay under `environ
 - [x] MO.4 World panel, import window and **Make it move**.
 - [x] MO.5 Parking sensor template, first-run tour text, AI building guide.
 - [x] MO.6 Tests: old projects unchanged; HC-SR04 reads the car's bumper distance; PIR ignores the ball; resume does not jump; the template marks the spot taken and free again.
-- [ ] MO.7 Manual pull request in Cirku-web; version 1.0.4 and release notes.
+- [x] MO.7 Manual pull request in Cirku-web; version 1.0.4 and release notes.
 
 **Done when:** Mico runs the Parking sensor template, sees a car drive in and reverse out while the distance changes, then does the same with an own 3D file.

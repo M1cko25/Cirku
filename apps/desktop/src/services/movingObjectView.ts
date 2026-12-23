@@ -17,5 +17,5 @@ export function focusMovingObject(id: string): void {
   const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2
   const span = (v: number[]) => Math.max(...v) - Math.min(...v)
   const extent = Math.hypot(span(xs), span(zs)) + sizeM
-  useEditorStore().requestCameraFocus([mid(xs), 0, mid(zs)], Math.min(16, extent * 1.2))
+  useEditorStore().requestCameraFocus([mid(xs), 0, mid(zs)], Math.min(20, extent * 1.6))
 }
