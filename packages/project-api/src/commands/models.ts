@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  burnSchema,
   modelRoleSchema,
   modelSetupSchema,
   modelUnitScaleSchema,
@@ -39,7 +40,8 @@ export const addModel = defineCommand({
 
 export const updateModel = defineCommand({
   name: 'update_model',
-  description: 'Update an imported 3D model transform, lock/visibility, role, or Model Setup data.',
+  description:
+    'Update an imported 3D model transform, lock/visibility, role, whether it can burn, or Model Setup data.',
   group: 'build',
   mutates: true,
   costly: false,
@@ -55,6 +57,10 @@ export const updateModel = defineCommand({
     sizeM: vec3Schema.optional(),
     glbBase64: z.string().min(1).optional(),
     setup: modelSetupSchema.nullable().optional(),
+    burn: burnSchema
+      .nullable()
+      .optional()
+      .describe('Lets fire spread to an obstacle or prop; null = it cannot burn.'),
   }),
   execute(project, patch) {
     const models = project.scene.models ?? []
@@ -80,6 +86,8 @@ export const updateModel = defineCommand({
     } else if (patch.setup !== undefined) {
       updated.setup = patch.setup
     }
+    if (patch.burn === null) delete updated.burn
+    else if (patch.burn) updated.burn = patch.burn
 
     return {
       project: {
@@ -104,6 +112,7 @@ export const updateModel = defineCommand({
           sizeM: existing.sizeM,
           glbBase64: existing.glbBase64,
           setup: existing.setup ?? null,
+          burn: existing.burn ?? null,
         },
       },
     }

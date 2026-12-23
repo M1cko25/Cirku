@@ -161,6 +161,9 @@ REGISTRY = {
     "water_flow_sensor": (water.build_flow, dict(tex_dir=TEX)),
     "turbidity_sensor": (water.build_turbidity, dict(tex_dir=TEX)),
     "salinity_sensor": (water.build_salinity, dict(tex_dir=TEX)),
+    # v1.0.8: fire and smoke (ADR-106)
+    "mq2": (sensors_more.build_mq2, dict(tex_dir=TEX)),
+    "flame_sensor": (sensors_more.build_flame, dict(tex_dir=TEX)),
 }
 
 

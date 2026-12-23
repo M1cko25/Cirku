@@ -44,6 +44,7 @@ import {
 } from './worldVisuals'
 import type { ViewportNetworkOverlay } from './networkVisuals'
 import type { WaterEnd } from '@cirku/project-format'
+import type { ViewportFire } from './fireVisuals'
 import type { ViewportWater } from './waterVisuals'
 
 const props = withDefaults(
@@ -59,6 +60,8 @@ const props = withDefaults(
     people?: readonly ViewportPersonItem[]
     /** Tanks, pots, taps, hoses, puddles and rain (Water Simulation v1). */
     water?: ViewportWater | null
+    /** Candles, fires, smoke and burnable boxes (Fire and Smoke Simulation v1). */
+    fire?: ViewportFire | null
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId?: string | null
@@ -96,6 +99,7 @@ const props = withDefaults(
     network: null,
     people: () => [],
     water: null,
+    fire: null,
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedPartId: null,
@@ -171,6 +175,8 @@ const emit = defineEmits<{
   waterHoseSelect: [hoseId: string]
   waterItemMove: [itemId: string, position: Vec3]
   waterHosePick: [end: WaterEnd]
+  fireItemSelect: [itemId: string]
+  fireItemMove: [itemId: string, position: Vec3]
   personWaypointAdd: [personId: string, point: Vec3]
   personWaypointMove: [personId: string, index: number, point: Vec3]
   personWaypointDelete: [personId: string, index: number]
@@ -239,6 +245,7 @@ defineExpose({
         :network="network"
         :people="people"
         :water="water"
+        :fire="fire"
         :day-night="dayNight"
         :drawing-path-person-id="drawingPathPersonId"
         :selected-part-id="selectedPartId"
@@ -304,6 +311,8 @@ defineExpose({
         @water-hose-select="emit('waterHoseSelect', $event)"
         @water-item-move="(id, position) => emit('waterItemMove', id, position)"
         @water-hose-pick="emit('waterHosePick', $event)"
+        @fire-item-select="emit('fireItemSelect', $event)"
+        @fire-item-move="(id, position) => emit('fireItemMove', id, position)"
         @person-waypoint-add="(personId, point) => emit('personWaypointAdd', personId, point)"
         @person-waypoint-move="
           (personId, index, point) => emit('personWaypointMove', personId, index, point)

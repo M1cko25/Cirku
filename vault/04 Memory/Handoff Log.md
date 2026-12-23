@@ -1,6 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6): fire and smoke simulation (v1.0.8)
+- **Changed:** branch `claude/project-thread-r30mmj`, ADR-106, [[Fire and Smoke Simulation v1]]. World panel → Fire and smoke (candle, small fire, smoke, burnable box, room, clearing), **Light**, **Put out** and **More smoke** during a run, **Can burn** in the inspector of an imported model. New parts: KY-026 flame sensor and MQ-2. MQ-135, DHT11/22 and light sensors read the fire. New template Fire alarm. New tools `add_/update_/remove_fire_item`, `set_smoke_room`, `burn` on `update_model`, `trigger_event` kind `fire`; skill section 3j. The web viewer shows fires unlit.
+- **How:** engine in `packages/sim-core/src/world/fire.ts`, sizes and spreading in `packages/project-format/src/fire.ts`, sensors in `packages/parts/src/behaviours/fire.ts` and `gas.ts`, drawing in `packages/scene/src/fireVisuals.ts`, models in `tools/blender/cirku_parts/sensors_more.py`.
+- **Gotchas:** flames write alpha only for blending, so the canvas alpha has its own blend factors, or the page shines through. `build_family.py` rewrites `assets-src/build_report.json` with only the parts it built: restore it.
+- **Verify:** `npx vitest run fire Fire`. Seen in Chromium by day and at night; not run in the Windows app.
+- **Left:** the lag test on Mico's laptop: `make-world-perf-project.mjs` with nothing, `--fire normal` and `--fire worst`, each with `measure-sim-fps.mjs`. Then merge, version bump to 1.0.8 after v1.0.6 and v1.0.7, and the manual page in Cirku-web.
+
 ## 2026-12-23 — Claude (Opus 5.6): wire joints on loose leads (v1.0.7)
 - **Changed:** branch `claude/project-thread-00zgzt`, ADR-105, [[Wire Joints v1]]: `wireJoints.ts` in `packages/parts`, sleeve / bare tip and the smoother cable in `packages/scene/src/wireGeometry.ts` and `wireLayout.ts`, wire inspector, 2D view, circuit skill.
 - **Gotchas:** two sleeves sit 1.6 mm apart on the pump, so the sleeve radius must stay under 0.8 mm.

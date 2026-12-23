@@ -62,6 +62,7 @@ export {
   DEFAULT_GLOBAL_ENVIRONMENT,
   DEFAULT_LIGHT_REFERENCE_LUX,
   distanceToZoneShape,
+  CLEAN_AIR_PPM,
   EnvironmentModel,
   evaluateZoneWeight,
   luxToNormalized,
@@ -114,6 +115,16 @@ export {
   type WaterPuddle,
   type WaterState,
 } from './world/water'
+
+export {
+  FIRE_STEP_NS,
+  FireSimulation,
+  waterToPutOutL,
+  type FireAction,
+  type FireItemState,
+  type FireState,
+  type FireWater,
+} from './world/fire'
 
 export * from './network'
 export {

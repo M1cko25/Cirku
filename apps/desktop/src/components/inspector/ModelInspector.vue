@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Box, Lock, Route, SlidersHorizontal, Trash2, Unlock } from '@lucide/vue'
-import type { ModelRole, SceneModel } from '@cirku/project-format'
+import {
+  DEFAULT_BURN,
+  movingModelIds,
+  type ModelRole,
+  type SceneModel,
+} from '@cirku/project-format'
 import { formatDimensionsMetres } from '@cirku/scene'
 import { Separator } from '@/components/ui/separator'
+import BurnSettings from '@/components/world/BurnSettings.vue'
+import FireRunButtons from '@/components/world/FireRunButtons.vue'
+import { fireReading } from '@/services/fireView'
 import { focusMovingObject } from '@/services/movingObjectView'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
@@ -44,6 +52,21 @@ function toggleLock() {
 function setRole(role: ModelRole) {
   if (simStore.isEditingLocked) return
   projectStore.run('update_model', { id: props.model.id, role })
+}
+
+/** Fire spreads to obstacles and props, not to a room or a moving object. */
+const burnPossible = computed(
+  () =>
+    props.model.role !== 'room' &&
+    !movingModelIds(projectStore.project.environment.people).has(props.model.id),
+)
+const liveFire = computed(() =>
+  simStore.isLive ? simStore.fireState?.items[props.model.id] : undefined,
+)
+
+function setBurn(burn: SceneModel['burn'] | null) {
+  if (simStore.isEditingLocked) return
+  projectStore.run('update_model', { id: props.model.id, burn })
 }
 
 /** Turn this model into a moving object that starts where it stands and drives 2 m forward. */
@@ -140,6 +163,26 @@ function removeCurrentModel() {
     </section>
 
     <Separator class="bg-cirku-border" />
+
+    <template v-if="burnPossible">
+      <section class="space-y-2.5" aria-label="Fire">
+        <BurnSettings
+          :can-burn="Boolean(model.burn)"
+          :burn="model.burn ?? DEFAULT_BURN"
+          :disabled="simStore.isEditingLocked"
+          @can-burn="setBurn($event ? { ...DEFAULT_BURN } : null)"
+          @burn="setBurn"
+        />
+        <template v-if="liveFire">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-cirku-muted">Now</span>
+            <span class="font-mono text-cirku-text">{{ fireReading(liveFire) }}</span>
+          </div>
+          <FireRunButtons :item-id="model.id" kind="box" />
+        </template>
+      </section>
+      <Separator class="bg-cirku-border" />
+    </template>
 
     <div class="space-y-2">
       <button

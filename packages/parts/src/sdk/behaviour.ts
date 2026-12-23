@@ -103,6 +103,11 @@ export interface WorldContext {
   ): WorldMotionSample
   /** Water around a placed part; absent when the world has no water. */
   sampleWater?(partInstanceId: string, position: SimVec3): WaterSample
+  /**
+   * Infrared of the flames inside a cone, in kW of fire per square metre of distance; 0 = none in
+   * view. Absent when the world has no fire.
+   */
+  senseFlame?(origin: SimVec3, direction: SimVec3, fovDeg: number, timeNs: bigint): number
 }
 
 /** No-op world context returning default ambient environment and no obstacles/motion. */

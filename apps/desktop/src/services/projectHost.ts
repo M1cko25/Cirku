@@ -19,7 +19,7 @@ import type {
   SimStatusInfo,
   WorldEventInput,
 } from '@cirku/project-api'
-import { waterItems } from '@cirku/project-format'
+import { MAX_BURNING, waterItems } from '@cirku/project-format'
 import { evaluateCircuitErc } from '@/services/ercService'
 import { captureViewportThumbnail } from '@/services/viewportCapture'
 import { getEffectiveManifestCatalog, listCatalogParts } from '@/services/partsCatalog'
@@ -318,6 +318,19 @@ export function createProjectHost(platform: Platform): ProjectHost {
         hoses: { ...water.hoses },
       }
     },
+    fireValues() {
+      const fire = sim.fireState
+      if (!fire) return undefined
+      return {
+        items: Object.fromEntries(
+          Object.entries(fire.items).map(([id, s]) => [
+            id,
+            { burning: s.burning ? 1 : 0, level: s.level, heat: s.heat, burnt: s.burnt ? 1 : 0 },
+          ]),
+        ),
+        smoke: { ceilingPpm: fire.ceilingPpm, tablePpm: fire.tablePpm },
+      }
+    },
     async screenshot() {
       const blob = await captureViewportThumbnail()
       if (!blob) throw new Error('The 3D view is not open, so there is nothing to capture.')
@@ -335,6 +348,13 @@ export function createProjectHost(platform: Platform): ProjectHost {
           if (!ok) throw new CommandError(controlErrorText(event.partId, event.control))
           return
         }
+        case 'fire':
+          if (!(await sim.fireAction(event.itemId, { kind: event.action }))) {
+            throw new CommandError(
+              `"${event.action}" does not work on "${event.itemId}" now. Burnt things stay burnt, at most ${MAX_BURNING} things burn at once, and more smoke needs a burning fire.`,
+            )
+          }
+          return
         case 'water':
           if (!(await sim.waterAction(event.itemId, event.action))) {
             throw new CommandError(

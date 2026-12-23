@@ -247,6 +247,13 @@ export {
   type WaterPartPlace,
 } from './waterVisuals'
 export {
+  FIRE_PUFFS,
+  FireView,
+  type ViewportFire,
+  type ViewportFireItemState,
+  type ViewportFireState,
+} from './fireVisuals'
+export {
   createNetworkOverlayGroup,
   rangeForRssi,
   roomFadeFactor,

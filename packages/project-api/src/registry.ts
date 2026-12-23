@@ -43,6 +43,13 @@ import {
   updateZone,
 } from './commands/world'
 import {
+  addFireItem,
+  removeFireItem,
+  restoreFire,
+  setSmokeRoom,
+  updateFireItem,
+} from './commands/fire'
+import {
   addHose,
   addWaterItem,
   placeInWater,
@@ -73,6 +80,11 @@ const WORLD_COMMANDS = new Set([
   'set_rain',
   'place_in_water',
   'restore_water',
+  'add_fire_item',
+  'update_fire_item',
+  'remove_fire_item',
+  'set_smoke_room',
+  'restore_fire',
 ])
 
 const baseDocumentCommands = [
@@ -119,6 +131,11 @@ const baseDocumentCommands = [
   setRain,
   placeInWater,
   restoreWater,
+  addFireItem,
+  updateFireItem,
+  removeFireItem,
+  setSmokeRoom,
+  restoreFire,
   addModel,
   updateModel,
   removeModel,

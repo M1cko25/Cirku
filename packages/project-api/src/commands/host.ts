@@ -305,7 +305,7 @@ export const getMqttMessages = defineHostCommand({
 export const getSensorValues = defineHostCommand({
   name: 'get_sensor_values',
   description:
-    'What each sensor in the scene currently reads (temperature, light, distance...), and while running the litres, cloudiness, salt or soil moisture of every tank and pot (`water`) and the flow in each hose in L/min.',
+    'What each sensor in the scene currently reads (temperature, light, distance...), and while running the litres, cloudiness, salt or soil moisture of every tank and pot (`water`) and the flow in each hose in L/min, and of every fire and burnable thing how strongly it burns (`fire`) with the smoke in ppm.',
   group: 'observe',
   ...readOnlyBase,
   input: z.object({}),
@@ -319,10 +319,21 @@ export const getSensorValues = defineHostCommand({
         hoses: z.record(z.string(), z.number()),
       })
       .optional(),
+    fire: z
+      .object({
+        items: z.record(z.string(), z.record(z.string(), z.number())),
+        smoke: z.record(z.string(), z.number()),
+      })
+      .optional(),
   }),
   execute(host) {
     const water = host.waterValues?.()
-    return { sensors: host.sensorValues(), ...(water ? { water } : {}) }
+    const fire = host.fireValues?.()
+    return {
+      sensors: host.sensorValues(),
+      ...(water ? { water } : {}),
+      ...(fire ? { fire } : {}),
+    }
   },
 })
 
@@ -342,7 +353,7 @@ export const screenshotView = defineHostCommand({
 export const triggerEvent = defineHostCommand({
   name: 'trigger_event',
   description:
-    "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, do something to a tank, pot or tap (water), cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
+    "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, do something to a tank, pot or tap (water), light a fire, put it out or make more smoke (fire), cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
   group: 'world',
   ...actionBase,
   costly: false,
@@ -392,6 +403,14 @@ export const triggerEvent = defineHostCommand({
         z.object({ kind: z.literal('leak'), leak: z.enum(['off', 'drip', 'hole']) }),
         z.object({ kind: z.literal('tap'), open: z.boolean() }),
       ]),
+    }),
+    z.object({
+      kind: z.literal('fire'),
+      itemId: z
+        .string()
+        .min(1)
+        .describe('Id of a candle, fire, smoke source, burnable box or burnable model.'),
+      action: z.enum(['light', 'put_out', 'more_smoke']),
     }),
     z.object({ kind: z.literal('cut_wifi_link'), boardId, cut: z.boolean() }),
     z.object({ kind: z.literal('send_serial'), boardId, text: z.string().max(1000) }),

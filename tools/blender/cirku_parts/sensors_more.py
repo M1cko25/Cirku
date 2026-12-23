@@ -155,7 +155,21 @@ def build_ir_receiver(part_id="ir_receiver_vs1838b", tex_dir=None):
 # --------------------------------------------------------------------------- MQ-135
 
 def build_mq135(part_id="mq135", tex_dir=None):
-    """Gas sensor module: steel-mesh sensor can on top, comparator parts, AO/DO, 4 pins at the -X end."""
+    return _build_mq(part_id, tex_dir, dict(
+        name="Air quality sensor MQ-135", gas="co2_equiv",
+        properties={"heater_v": 5, "rl_ohm": 10000, "r0_ohm": 76000, "threshold_ppm": 1000,
+                    "curve": {"a": 116.6, "b": -2.77}}))
+
+
+def build_mq2(part_id="mq2", tex_dir=None):
+    return _build_mq(part_id, tex_dir, dict(
+        name="Smoke sensor MQ-2", gas="smoke", label="MQ-2",
+        properties={"heater_v": 5, "rl_ohm": 5000, "r0_ohm": 10000, "threshold_ppm": 1000,
+                    "curve": {"a": 3200, "b": -2.27}}))
+
+
+def _build_mq(part_id, tex_dir, spec):
+    """MQ gas sensor module: steel-mesh sensor can on top, comparator parts, AO/DO, 4 pins at the -X end."""
     col = part_collection(part_id)
     root = make_root(part_id, col, cirku_class="sensor")
     w, d = 32.0, 22.0
@@ -169,6 +183,8 @@ def build_mq135(part_id="mq135", tex_dir=None):
     silk.hole(w / 2 - 2.5, -d / 2 + 2.5, 1.4)
     silk.text(-6.5, d / 2 - 1.3, "PWR", 0.7)
     silk.text(-6.5, -d / 2 + 1.3, "DO", 0.7)
+    if spec.get("label"):
+        silk.text(4.0, d / 2 - 0.9, spec["label"], 0.9)
     top = pcb(col, root, part_id, w, d, silk, tex_dir)
     lay = Layout((-6.6, -6.6, 6.6, 6.6), background="#a7abb0")  # fits inside the r 9.5 can top
     for i in range(-5, 6):
@@ -188,12 +204,47 @@ def build_mq135(part_id="mq135", tex_dir=None):
     smd_led(col, root, "power", -6.5, d / 2 - 2.8, top, "#ff3020")
     smd_led(col, root, "do", -6.5, -d / 2 + 2.8, top, "#38e05a")
     pins(col, root, ids, contacts)
-    _sense(col, root, "gas", (sx, 0, top + 12.0), kind="gas", fov_deg=180.0, range_m=0.0, gas="co2_equiv")
+    _sense(col, root, "gas", (sx, 0, top + 12.0), kind="gas", fov_deg=180.0, range_m=0.0, gas=spec["gas"])
     meta = pin_meta([("VCC", "power", 5), ("GND", "gnd", 0), ("DO", "digital", 5), ("AO", "analog", 5)])
-    return root, dict(category="sensors", name="Air quality sensor MQ-135", budget="module", pins=meta,
-                      fidelity="behavioural",
-                      properties={"heater_v": 5, "rl_ohm": 10000, "r0_ohm": 76000, "threshold_ppm": 1000,
-                                  "curve": {"a": 116.6, "b": -2.77}})
+    return root, dict(category="sensors", name=spec["name"], budget="module", pins=meta,
+                      fidelity="behavioural", properties=spec["properties"])
+
+
+# --------------------------------------------------------------------------- Flame sensor
+
+def build_flame(part_id="flame_sensor", tex_dir=None):
+    """KY-026 style: black IR photodiode at the +X end looking +X, LM393, trimmer, 4 pins at the -X end."""
+    col = part_collection(part_id)
+    root = make_root(part_id, col, cirku_class="sensor")
+    w, d = 34.0, 15.0
+    ids = ["AO", "GND", "VCC", "DO"]
+    hx = -w / 2 + 1.6
+    ys = [(1.5 - i) * PITCH for i in range(4)]
+    silk = Silk(w, d, "M_PCB_Red")
+    for pid, y in zip(ids, ys):
+        silk.text(hx + 2.0, y, pid, 0.8, align="LEFT")
+    silk.hole(11.0, 0, 1.5)
+    silk.text(-5.0, d / 2 - 1.1, "PWR", 0.7)
+    silk.text(-5.0, -d / 2 + 1.1, "FLAME", 0.7)
+    top = pcb(col, root, part_id, w, d, silk, tex_dir)
+    mb = MeshBuilder("components")
+    contacts = header_down_y(mb, hx, ys)
+    chip(mb, -6.0, 0.4, top, 4.0, 3.0, 1.3, 4, rot90=True)
+    passives(mb, [(-1.6, 5.0), (-1.6, -5.0), (7.0, 5.0)], top)
+    trimmer(col, root, mb, "sensitivity", 3.5, 0.0, top, size=6.5)
+    ez = top + 2.8
+    mb.cylinder((w / 2 + 2.0, 0, ez), 2.5, 5.0, "M_Plastic_Black", segments=16, rot_deg=(0, 90, 0))
+    mb.cylinder((w / 2 + 4.9, 0, ez), 2.5, 0.8, "M_Plastic_Black", segments=16, rot_deg=(0, 90, 0), radius2=1.6)
+    for s in (-1, 1):
+        mb.box((w / 2 - 1.5, s * 1.27, top + 1.4), (3.0, 0.4, 0.4), "M_Metal_Tin")
+    mb.build(col, root)
+    smd_led(col, root, "power", -5.0, d / 2 - 2.6, top, "#ff3020")
+    smd_led(col, root, "do", -5.0, -d / 2 + 2.6, top, "#38e05a")
+    pins(col, root, ids, contacts)
+    _sense(col, root, "flame", (w / 2 + 5.3, 0, ez), (0, 90, 0), kind="flame", fov_deg=60.0, range_m=1.0)
+    meta = pin_meta([("AO", "analog", 5), ("GND", "gnd", 0), ("VCC", "power", 5), ("DO", "digital", 5)])
+    return root, dict(category="sensors", name="Flame sensor module KY-026", budget="module", pins=meta,
+                      fidelity="behavioural", properties={"fov_deg": 60, "threshold": 0.3})
 
 
 _ = (math, SPACER, T)

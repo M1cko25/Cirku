@@ -44,9 +44,9 @@ const PHASE9_IDS: TemplateId[] = [
 afterEach(disposeTemplateRuns)
 
 describe('Phase 9 templates: structure (9.16)', () => {
-  it('lists the nine new starter templates after the four of Phase 7', () => {
-    expect(projectTemplates.slice(4).map((t) => t.meta.id)).toEqual(PHASE9_IDS)
-    for (const t of projectTemplates.slice(4)) {
+  it('lists the nine new starter templates after the first five', () => {
+    expect(projectTemplates.slice(5).map((t) => t.meta.id)).toEqual(PHASE9_IDS)
+    for (const t of projectTemplates.slice(5)) {
       expect(t.meta.name.length, t.meta.id).toBeGreaterThan(3)
       expect(t.meta.description.length, t.meta.id).toBeGreaterThan(10)
       for (const partId of t.meta.pictureParts) expect(partCatalog.has(partId), partId).toBe(true)

@@ -64,6 +64,8 @@ export const useEditorStore = defineStore('editor', () => {
   /** Tank, plant pot or tap picked in 3D or in the World panel (Water Simulation v1). */
   const selectedWaterItemId = ref<string | null>(null)
   const selectedHoseId = ref<string | null>(null)
+  /** Fire, smoke source or burnable box picked in 3D or in the World panel (Fire and Smoke v1). */
+  const selectedFireItemId = ref<string | null>(null)
   /** "Draw hose" is on; `from` is the end already picked. */
   const drawingHose = shallowRef<{ from: WaterEnd | null } | null>(null)
   const pendingModelImport = shallowRef<PickedModelFile | null>(null)
@@ -205,7 +207,7 @@ export const useEditorStore = defineStore('editor', () => {
       selectedWireId.value = null
       selectedModelId.value = null
       highlightedNetId.value = null
-      clearWaterSelection()
+      clearWorldItemSelection()
     }
     if (liveTransform.value && !ids.includes(liveTransform.value.partId)) {
       liveTransform.value = null
@@ -285,7 +287,7 @@ export const useEditorStore = defineStore('editor', () => {
       clearPartSelection()
       selectedModelId.value = null
       highlightedNetId.value = null
-      clearWaterSelection()
+      clearWorldItemSelection()
     }
   }
 
@@ -299,7 +301,7 @@ export const useEditorStore = defineStore('editor', () => {
       clearPartSelection()
       selectedWireId.value = null
       highlightedNetId.value = null
-      clearWaterSelection()
+      clearWorldItemSelection()
     }
   }
 
@@ -344,9 +346,10 @@ export const useEditorStore = defineStore('editor', () => {
     drawingPathPersonId.value = null
   }
 
-  function clearWaterSelection() {
+  function clearWorldItemSelection() {
     selectedWaterItemId.value = null
     selectedHoseId.value = null
+    selectedFireItemId.value = null
   }
 
   /** Delete acts on one thing, so picking water drops every other selection. */
@@ -359,6 +362,18 @@ export const useEditorStore = defineStore('editor', () => {
     }
     selectedWaterItemId.value = itemId
     selectedHoseId.value = hoseId
+    selectedFireItemId.value = null
+  }
+
+  function selectFireItem(id: string | null) {
+    if (id !== null) {
+      clearPartSelection()
+      selectedWireId.value = null
+      selectedModelId.value = null
+      highlightedNetId.value = null
+    }
+    clearWorldItemSelection()
+    selectedFireItemId.value = id
   }
 
   function selectWaterItem(id: string | null) {
@@ -702,6 +717,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedPersonId,
     drawingPathPersonId,
     selectedWaterItemId,
+    selectedFireItemId,
     selectedHoseId,
     drawingHose,
     pendingModelImport,
@@ -765,6 +781,7 @@ export const useEditorStore = defineStore('editor', () => {
     startDrawingPersonPath,
     stopDrawingPersonPath,
     selectWaterItem,
+    selectFireItem,
     selectHose,
     startDrawingHose,
     stopDrawingHose,

@@ -140,6 +140,13 @@ export const modelSetupSchema = z.object({
   colliders: z.array(modelColliderBoxSchema),
 })
 
+export const burnMaterialSchema = z.enum(['paper', 'wood', 'fabric'])
+/** What something is made of and how long it burns once fire reached it (ADR-106). */
+export const burnSchema = z.object({
+  material: burnMaterialSchema,
+  burnSec: z.number().min(1).max(3600),
+})
+
 export const sceneModelSchema = z.object({
   id,
   name: z.string().min(1).max(100),
@@ -156,6 +163,8 @@ export const sceneModelSchema = z.object({
   sizeM: vec3,
   triangleCount: z.number().int().min(0),
   setup: modelSetupSchema.optional(),
+  /** "Can burn"; absent = fire does not touch it. */
+  burn: burnSchema.optional(),
 })
 
 export const sceneSchema = z.object({
@@ -310,6 +319,44 @@ export const waterSettingsSchema = z.object({
   hoses: z.array(waterHoseSchema).optional(),
 })
 
+export const fireKindSchema = z.enum(['candle', 'fire', 'smoke', 'box'])
+/** Lit when the run starts, after `delaySec`, or only by hand. */
+export const fireStartSchema = z.enum(['run', 'delay', 'hand'])
+export const smokeClearingSchema = z.enum(['slow', 'normal', 'fast'])
+
+export const fireItemSchema = z.object({
+  id,
+  name: z.string().min(1).max(100),
+  kind: fireKindSchema,
+  /** Middle of the bottom, metres. */
+  position: vec3,
+  /** Width of a fire at full size, metres. A candle has a fixed size. */
+  sizeM: z.number().min(0.05).max(1).optional(),
+  /** Smoke it makes: 0 (low) to 1 (heavy). */
+  smoke: z.number().min(0).max(1).optional(),
+  start: fireStartSchema.optional(),
+  delaySec: z.number().min(0).max(3600).optional(),
+  /** Seconds until a fire has its full size; 0 or absent = at once. */
+  growSec: z.number().min(0).max(3600).optional(),
+  /** Burnable box: width, height and depth, metres. */
+  boxM: z
+    .tuple([z.number().min(0.02).max(5), z.number().min(0.02).max(5), z.number().min(0.02).max(5)])
+    .optional(),
+  /** Burnable box: false makes it a plain box. */
+  canBurn: z.boolean().optional(),
+  burn: burnSchema.optional(),
+})
+
+/** Fires and smoke in the room (Fire and Smoke Simulation v1, ADR-106). */
+export const fireSettingsSchema = z.object({
+  items: z.array(fireItemSchema).optional(),
+  /** Width, depth and height of the room the smoke collects in, metres, around the middle. */
+  roomM: z
+    .tuple([z.number().min(1).max(50), z.number().min(1).max(50), z.number().min(1).max(20)])
+    .optional(),
+  clearing: smokeClearingSchema.optional(),
+})
+
 /** Room conditions, spatial zones, day/night cycle, and walking-person agents (Phase 3). */
 export const environmentSchema = z.object({
   temperatureC: z.number(),
@@ -320,6 +367,7 @@ export const environmentSchema = z.object({
   zones: z.array(environmentZoneSchema).optional(),
   people: z.array(walkingPersonSchema).optional(),
   water: waterSettingsSchema.optional(),
+  fire: fireSettingsSchema.optional(),
 })
 
 /** Source files (firmware, Pi scripts), keyed by path such as `uno-1/main.ino`. */
@@ -502,6 +550,13 @@ export type WaterItemKind = WaterItem['kind']
 export type WaterHose = z.infer<typeof waterHoseSchema>
 export type WaterLeak = z.infer<typeof waterLeakSchema>
 export type WaterRain = z.infer<typeof waterRainSchema>
+export type BurnMaterial = z.infer<typeof burnMaterialSchema>
+export type Burn = z.infer<typeof burnSchema>
+export type FireKind = z.infer<typeof fireKindSchema>
+export type FireStart = z.infer<typeof fireStartSchema>
+export type SmokeClearing = z.infer<typeof smokeClearingSchema>
+export type FireItem = z.infer<typeof fireItemSchema>
+export type FireSettings = z.infer<typeof fireSettingsSchema>
 export type WaterSettings = z.infer<typeof waterSettingsSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>

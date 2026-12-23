@@ -1,5 +1,5 @@
 import * as Comlink from 'comlink'
-import type { BenchSupplySettings, SensorField, WaterAction } from '@cirku/sim-core'
+import type { BenchSupplySettings, FireAction, SensorField, WaterAction } from '@cirku/sim-core'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
 import type { PartControlValue } from '@cirku/parts/sdk'
 import type { RealNetHostApi } from './realNetBridge'
@@ -36,6 +36,8 @@ export interface SimEngine {
   setSensorValue(partInstanceId: string, field: SensorField, value: number | null): Promise<void>
   setRfidCard(cardId: string, action: SimRfidAction): Promise<boolean>
   waterAction(itemId: string, action: WaterAction): Promise<boolean>
+  /** Light, put out or more smoke; false when it does not fit. */
+  fireAction(itemId: string, action: FireAction): Promise<boolean>
   triggerIrKey(address: number, command: number): Promise<void>
   sendUart(boardId: string, bytes: number[]): Promise<boolean>
   syncWorld(input: SimWorldInput): Promise<void>
@@ -190,6 +192,9 @@ export function createSimEngine(options: SimEngineOptions): SimEngine {
     },
     async setControl(partInstanceId, controlId, value, holdMs) {
       return applied(await api.setControl(partInstanceId, controlId, value, holdMs))
+    },
+    async fireAction(itemId, action) {
+      return applied(await api.fireAction(itemId, action))
     },
     async waterAction(itemId, action) {
       return applied(await api.waterAction(itemId, action))

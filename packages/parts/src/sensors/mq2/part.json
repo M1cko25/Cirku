@@ -1,0 +1,46 @@
+{
+  "id": "mq2",
+  "name": "Smoke sensor MQ-2",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "heater_v": 5,
+    "rl_ohm": 5000,
+    "r0_ohm": 10000,
+    "threshold_ppm": 1000,
+    "curve": {
+      "a": 3200,
+      "b": -2.27
+    }
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "DO",
+      "label": "DO",
+      "type": "digital",
+      "voltage": 5
+    },
+    {
+      "id": "AO",
+      "label": "AO",
+      "type": "analog",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

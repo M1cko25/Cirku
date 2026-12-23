@@ -37,6 +37,18 @@ const threshold: PartTrimmer = {
   node: 'ctrl_sensitivity',
 }
 
+const gasThreshold: PartTrimmer = {
+  id: 'sensitivity',
+  label: 'DO threshold',
+  property: 'threshold_ppm',
+  min: 10,
+  max: 10_000,
+  step: 10,
+  fallback: 1000,
+  unit: 'ppm',
+  log: true,
+}
+
 export const PART_TRIMMERS: Readonly<Record<string, readonly PartTrimmer[]>> = {
   ldr_module: [threshold],
   soil_module: [threshold],
@@ -79,19 +91,9 @@ export const PART_TRIMMERS: Readonly<Record<string, readonly PartTrimmer[]>> = {
       node: 'ctrl_sensitivity',
     },
   ],
-  mq135: [
-    {
-      id: 'sensitivity',
-      label: 'DO threshold',
-      property: 'threshold_ppm',
-      min: 10,
-      max: 10_000,
-      step: 10,
-      fallback: 1000,
-      unit: 'ppm',
-      log: true,
-    },
-  ],
+  mq135: [gasThreshold],
+  mq2: [gasThreshold],
+  flame_sensor: [{ ...threshold, label: 'Flame threshold', min: 0.02, fallback: 0.3 }],
   rain_sensor: [{ ...threshold, fallback: 0.3 }],
   turbidity_sensor: [
     {

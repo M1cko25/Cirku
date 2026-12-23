@@ -327,6 +327,12 @@ const COVERED_ELSEWHERE = new Set([
   'set_rain',
   'place_in_water',
   'restore_water',
+  // fire.test.ts
+  'add_fire_item',
+  'update_fire_item',
+  'remove_fire_item',
+  'set_smoke_room',
+  'restore_fire',
 ])
 
 describe('commands: execute, undo, redo', () => {

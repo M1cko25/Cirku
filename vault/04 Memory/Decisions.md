@@ -900,3 +900,16 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** a black Dupont plug stood upright on every wire end, also on bare leads and in front of screw terminals.
 - **Decision:** `packages/parts/src/wireJoints.ts` lists the pins that are loose leads or screw terminals. The direction comes from the model's `pin_` node, whose +Z in Blender (+Y in the GLB) already points the way a wire leaves. Nothing is saved in the project. Details: [[Wire Joints v1]].
 - **Consequences:** a new part with loose leads or terminals must be added to that list; a test fails if a pin of type `terminal` is missing. `endA` / `endB` have no effect on those pins.
+
+## ADR-106 — Fire and smoke are calculated per fire and per room, and drawn by the graphics card
+- **Date:** 2026-12-23 · **Status:** accepted (Mico approved [[Fire and Smoke Simulation v1]], with water putting fire out and fire spreading)
+- **Context:** Mico wants fire and smoke without lag. A fluid simulation is too heavy for the laptops Cirku targets, and it would not give the same result on every machine.
+- **Decision:**
+  - `environment.fire` (optional, no new schema version) holds `items` (candle, fire, smoke, box), `roomM` and `clearing`; an imported model gets `burn` (material, burn time). Projects without them run exactly as before. Older apps drop the fields.
+  - `FireSimulation` (`packages/sim-core/src/world/fire.ts`) steps every 50 ms of simulated time. A fire is one heat output; smoke is one level under the ceiling and one at table height; what a sensor gets follows from its distance.
+  - Parts read it through the environment (temperature, light, gas) and `world.senseFlame` (KY-026, line of sight). A sensor slider or curve still wins.
+  - Spreading: radiant heat from every flame to the nearest side of a burnable thing until its material is hot enough (paper 20, fabric 40, wood 90 kJ per square metre). At most 8 things burn at once and 30 boxes can wait.
+  - Water: hose ends on the floor and rain wet what they land on; a bigger fire needs more litres.
+  - Undo of every fire command is one snapshot command, `restore_fire`.
+  - 3D (`fireVisuals.ts`): all flames are one draw call and all smoke another. The shader moves the puffs from a clock, so the CPU writes them only when a fire changes. Fixed limits for the whole scene (600 High, 400 Medium, 120 Low), a limit on how much of the picture one puff covers, and one light without shadows that is made with the first fire of a project, not when it is lit (a new light makes every material compile again).
+- **Limits:** the numbers are believable, not for fire safety; smoke does not go around objects or through doors; parts, wires, people and moving objects do not burn; the MQ-2 curve is a typical one because its datasheet gives only a drawing.

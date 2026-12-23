@@ -25,6 +25,8 @@ import {
   SensorCurveRunner,
   type SensorField,
   type WalkingPersonState,
+  type FireAction,
+  type FireState,
   type WaterAction,
   type WaterState,
   type WorldSimulation,
@@ -163,6 +165,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const benchSupplyById = ref<Record<string, BenchSupplyEvaluation>>({})
   /** Levels, flows and puddles of the running simulation; null when idle (Water Simulation v1). */
   const waterState = shallowRef<WaterState | null>(null)
+  /** Fires and smoke of the running simulation; null when idle (Fire and Smoke Simulation v1). */
+  const fireState = shallowRef<FireState | null>(null)
   const livePinReadingsByPartId = ref<Record<string, Record<string, LivePinReading>>>({})
   const floatingBadges = ref<ViewportFloatingBadge[]>([])
   const serialLinesByBoardId = ref<Record<string, SerialOutputLine[]>>({})
@@ -444,6 +448,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (snap.water) {
       waterState.value = snap.water
       activeWorld?.water.applyState(snap.water)
+    }
+    if (snap.fire) {
+      fireState.value = snap.fire
+      activeWorld?.fire.applyState(snap.fire)
     }
     if (controlTapEndNs.size > 0) endFinishedTaps(snap.simTimeNs)
     if (snap.realTimeRatio !== undefined && status.value === 'running') {
@@ -727,6 +735,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     await engine.setRfidCard(cardId, action)
   }
 
+  /** Light, Put out or More smoke while running. */
+  async function fireAction(itemId: string, action: FireAction): Promise<boolean> {
+    return (await engine?.fireAction(itemId, action)) ?? false
+  }
+
   /** Add water, Empty, Add dirt, Add salt, Leak or open a tap while running. */
   async function waterAction(itemId: string, action: WaterAction): Promise<boolean> {
     return (await engine?.waterAction(itemId, action)) ?? false
@@ -907,6 +920,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     buzzerAudio.silence()
     activeWorld = null
     waterState.value = null
+    fireState.value = null
     lastSparklineRecordSec = -1
     activeBadges = []
     floatingBadges.value = []
@@ -1061,6 +1075,7 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     activeWorld = buildWorldSimulationFromProject(projectStore.project, 1)
     waterState.value = projectStore.project.environment.water ? activeWorld.water.state() : null
+    fireState.value = activeWorld.fire.isEmpty ? null : activeWorld.fire.state()
     sparklineByZoneId.value = {}
     lastSparklineRecordSec = -1
     simTimeNs.value = 0n
@@ -1232,6 +1247,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     setRfidCard,
     waterState,
     waterAction,
+    fireState,
+    fireAction,
     pressedIrKeyByPartId,
     benchSupplyLive,
     benchSupplyById,
