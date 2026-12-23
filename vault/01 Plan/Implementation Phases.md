@@ -321,6 +321,8 @@ Readers, in this order: people building their first circuit, people who know Ard
 
 Status 2026-12-23: the first version of the site is merged in Cirku-web (PR 1): home, Why Cirku, Install, Blink an LED, Limitations, one page per part and per template, search. Not ticked yet: 10.1 needs the site online and the old Pages links forwarded, 10.2 needs the first launch guide, 10.5 lacks known limits, 10.6 lacks wiring and code, and 10.9 lacks troubleshooting and FAQ.
 
+Later on 2026-12-23: a manual page for every feature is merged (Cirku-web PR 2), which covers the text of 10.2–10.4 and 10.7–10.9. Still open: four screenshots that need the installed app (World panel, compile error, Camera tab, packet list), running the example code in the app, the code explanations in 10.6, 10.10 and 10.11.
+
 Order: 10.1, 10.2 and 10.10 first (they help the SignPath reapplication and new visitors), then 10.3–10.9, then 10.11 and 10.12. English only for now.
 
 **Exit gate:** the website is live with the whole manual; someone who has never used Cirku installs it, finishes the blink tutorial and builds one template using only the manual; every feature on the list has a guide; every built-in part has a page; a new contributor gets the app running from `CONTRIBUTING.md`; CI link and sketch checks pass.

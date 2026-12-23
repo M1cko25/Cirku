@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) with Orca workers "Joshua" (code) and "Ken" (text) — the rest of the manual
+- **Changed:** repo Cirku-web, PR 2 (merged): 39 new manual pages (43 in total), 21 screenshots of v1.0.2 (`scripts/screenshots.mjs`), wiring and code on the 13 template pages, tests for broken links and pages missing from the sidebar. Outline and briefs are in that repo under `docs/manual/`.
+- **Checked:** text against the v1.0.2 code; lint, types, tests, build; every manual and template page at three widths. Uno and ESP32 examples compile.
+- **Not checked:** the Pico sketch is not compiled; no example was run in the app.
+- **Left:** screenshots of the World panel, a compile error, the Camera tab and the packet list (they need the installed app); code explanations on template pages; 10.10, 10.11.
+- **Found, not fixed:** `NewProjectDialog.vue` has no scrolling, so with 13 templates its top and bottom are probably cut off on small screens. The Network panel names the Pico W as a Wi-Fi board, but its Wi-Fi is not simulated.
 ## 2026-12-23 — Claude (Opus 5.6) and Orca worker "Joshua" — first version of the website
 - **Changed:** repo Cirku-web, PR 1 (merged): Next.js site from the approved screens, four manual pages, 105 part pages, 13 template pages, search over all of them. Part data and pictures come from this repo through `scripts/sync-from-app.mjs`; run it again after parts change.
 - **Checked:** lint, types, 25 tests, build; nine pages at five widths. Facts checked against this repo.
