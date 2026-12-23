@@ -1,6 +1,20 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) with Orca workers "Joshua" (code) and "Ken" (text) — the rest of the manual
+- **Changed:** repo Cirku-web, PR 2 (merged): 39 new manual pages (43 in total), 21 screenshots of v1.0.2 (`scripts/screenshots.mjs`), wiring and code on the 13 template pages, tests for broken links and pages missing from the sidebar. Outline and briefs are in that repo under `docs/manual/`.
+- **Checked:** text against the v1.0.2 code; lint, types, tests, build; every manual and template page at three widths. Uno and ESP32 examples compile.
+- **Not checked:** the Pico sketch is not compiled; no example was run in the app.
+- **Left:** a screenshot of the packet list from the installed app (the World panel, compile error and Camera tab were added in PR 3); code explanations on template pages; 10.10, 10.11.
+- **Found, not fixed:** `NewProjectDialog.vue` has no scrolling, so with 13 templates its top and bottom are probably cut off on small screens. The Network panel names the Pico W as a Wi-Fi board, but its Wi-Fi is not simulated.
+## 2026-12-23 — Claude (Opus 5.6) and Orca worker "Joshua" — first version of the website
+- **Changed:** repo Cirku-web, PR 1 (merged): Next.js site from the approved screens, four manual pages, 105 part pages, 13 template pages, search over all of them. Part data and pictures come from this repo through `scripts/sync-from-app.mjs`; run it again after parts change.
+- **Checked:** lint, types, 25 tests, build; nine pages at five widths. Facts checked against this repo.
+- **Written:** [[Manual Feature List v1]], the page list for the rest of the manual, from the app's code.
+- **Left:** Vercel (set `NEXT_PUBLIC_SITE_URL`), forwarding the old Pages links, the rest of 10.2–10.12. The macOS "Open Anyway" steps are not tested on a Mac. 81 parts have no description in their manifest, so their pages have none either.
+## 2026-12-22 — Claude (Opus 5.6) — Phase 10 changed to the website and manual
+- **Changed:** [[Implementation Phases]] Phase 10 (steps 10.1–10.12 and exit gate), [[ADR-101]], a note on ADR-048, [[Open Questions]], [[00 Home]], 11.1 (marketplace joins the same website). New screens description [[Website and Manual v1]], drawn in Figma (page "Website (Phase 10)"); Next.js on Vercel ([[ADR-102]]). Branch `plan/phase-10-docs`. Plan only, no docs pages or code.
+- **Left:** Mico's approval of [[Website and Manual v1]]. Phone screens not drawn (Figma monthly call limit). Cloud features stay as they are ([[Open Questions]]). The site still shows the "Use my own Supabase" stub (removed in 10.12).
 ## 2026-12-22 — Claude (Opus 5.6) — Custom controls and onboard potentiometers built (v1.1.0)
 - **Branch:** `feat/custom-controls`, [[ADR-099]], screens and rules in [[Custom Controls v1]] (section G = onboard potentiometers, added by Mico the same day). Up to date with main, including PRs 100 and 101 (v1.0.1).
 - **Built:** `controls` in the part manifest, `inputs.controls` in scripts, *Connect two pins* and *Set a pin's voltage* without a script; Controls section and Potentiometer item in the Part Builder; controls and screws in the inspector and on the 3D model; copies keep the controls of the original; `controls`, `set_control` and `screw` for outside AIs; LM2596 output and LCD contrast now simulate.

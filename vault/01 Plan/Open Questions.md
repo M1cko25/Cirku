@@ -25,3 +25,6 @@ When one is answered, move it to [[Decisions]] and update affected plan pages.
 - Code signing (needed before 7.6): Windows can use **SignPath Foundation**, free for open source (OSI licence, signed builds from CI, a "Code signing policy" page, MFA, a first public release before applying; https://signpath.org/terms, checked 2026-12-15). macOS needs the paid Apple Developer account at launch. Not decided yet.
 - ~~Ship the AVR core inside the installer or download it~~ — answered by ADR-009: bundled; ESP32/Pico download on first use.
 - Pi Tier 2 guest image: Cirku Debian image + bring-your-own (recommended) or ship Raspberry Pi OS (licence check needed). See [[Linux Board Simulation]].
+
+## Cloud until the marketplace earns money (2026-12-22, ADR-101)
+Phase 10 no longer adds "Use my own Supabase". Until Phase 11 brings income, do cloud save, share links and part upload stay on the project's own Supabase, or are they switched off? They stay on for now; revisit if Supabase costs grow.
