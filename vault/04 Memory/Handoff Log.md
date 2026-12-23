@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6): wire joints on loose leads (v1.0.7)
+- **Changed:** branch `claude/project-thread-00zgzt`, ADR-105, [[Wire Joints v1]]: `wireJoints.ts` in `packages/parts`, sleeve / bare tip and the smoother cable in `packages/scene/src/wireGeometry.ts` and `wireLayout.ts`, wire inspector, 2D view, circuit skill.
+- **Gotchas:** two sleeves sit 1.6 mm apart on the pump, so the sleeve radius must stay under 0.8 mm.
+- **Verify:** open the Greenhouse template and look at the pump, battery and relay. Seen in Chromium, not in the Windows app.
+- **Left:** Mico checks the look; merge after the `v1.0.6` tag; no version bump in it.
+
 ## 2026-12-23 — Claude (Opus 5.6): water simulation (v1.0.6)
 - **Changed:** branch `feat/water-simulation`, ADR-104, [[Water Simulation v1]]. World panel → Water (tanks, pots, taps, rain), **Draw hose** on pumps, taps, valves, flow sensors and tanks, live buttons during a run. New parts: water level sensor, float switch, rain sensor, 12 V water valve, flow sensor, turbidity sensor, salinity sensor. Plant monitor has a tank, a hose and a pot instead of a soil curve. New tools `add_/update_/remove_water_item`, `add_hose`, `remove_hose`, `set_rain`, `place_in_water`, and `trigger_event` kind `water`; skill section 3i. The web viewer shows water at rest.
 - **How:** engine in `packages/sim-core/src/world/water.ts`, sensors in `packages/parts/src/behaviours/water.ts`, drawing in `packages/scene/src/waterVisuals.ts`, models in `tools/blender/cirku_parts/water.py`.

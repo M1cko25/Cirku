@@ -176,3 +176,80 @@ describe('solderless jumpers (straight / bent)', () => {
     expect(group.children.some((c) => c.name === 'cirku-wire-outlines')).toBe(true)
   })
 })
+
+describe('loose leads and screw terminals (Wire Joints v1)', () => {
+  const lead = { kind: 'lead' as const, dir: [-1, 0, 0] as [number, number, number] }
+  const screw = { kind: 'screw' as const, dir: [0, 0, 1] as [number, number, number] }
+  const wire = {
+    id: 'w1',
+    start: [0, 0.012, 0] as [number, number, number],
+    end: [0.05, 0.01, 0.04] as [number, number, number],
+    bends3d: [],
+    color: '#eab308',
+    style: 'curved' as const,
+    endA: 'female' as const,
+    endB: 'male' as const,
+  }
+  const partsOf = (group: ReturnType<typeof createWireBatch>) =>
+    group.children
+      .filter((c): c is InstancedMesh => 'isInstancedMesh' in c)
+      .map((m) => [m.geometry.type, m.count])
+
+  it('lines the cable up with a loose lead: it starts at the tip and goes straight on', () => {
+    const { points, endA } = buildJumperPath(
+      ...([wire.start, wire.end, [], 'curved', 'female', 'male'] as const),
+      { a: lead },
+    )
+    expect(endA.type).toBe('lead')
+    expect(points[0]).toEqual(wire.start)
+    expect(points[1]![0]).toBeLessThan(-0.0065)
+    expect(points[1]![1]).toBeCloseTo(wire.start[1], 9)
+    expect(points[1]![2]).toBeCloseTo(wire.start[2], 9)
+  })
+
+  it('keeps user bends between two joints', () => {
+    const bend: [number, number, number] = [0.02, 0.04, 0.03]
+    const { interior } = buildJumperPath(
+      ...([wire.start, wire.end, [bend], 'curved', 'female', 'male'] as const),
+      { a: lead, b: screw },
+    )
+    expect(interior).toEqual([bend])
+  })
+
+  it('draws a sleeve at a lead and a bare tip at a screw, with a housing only at the hole', () => {
+    const sleeved = partsOf(
+      createWireBatch({ wires: [{ ...wire, jointA: lead }], outlinedIds: new Set() }),
+    )
+    expect(sleeved).toContainEqual(['LatheGeometry', 1])
+    expect(sleeved).toContainEqual(['BoxGeometry', 1])
+    const both = partsOf(
+      createWireBatch({
+        wires: [{ ...wire, jointA: lead, jointB: screw }],
+        outlinedIds: new Set(['w1']),
+      }),
+    )
+    expect(both).toEqual([
+      ['LatheGeometry', 1],
+      ['CylinderGeometry', 1],
+    ])
+  })
+
+  it.each(['straight', 'bent'] as const)('joins %s wires too, clear of the part', (style) => {
+    const group = createWireBatch({
+      wires: [{ ...wire, style, jointA: lead, jointB: screw }],
+      outlinedIds: new Set(),
+    })
+    const laid = group.userData.wireLayout.get('w1')
+    expect(laid.joints.map((j: { type: string }) => j.type)).toEqual(['lead', 'screw'])
+    expect(laid.legs[0].bottom[0]).toBeLessThan(wire.start[0])
+    expect(laid.legs[1].bottom[2]).toBeGreaterThan(wire.end[2])
+  })
+
+  it('selects the wire when its sleeve is clicked', () => {
+    const group = createWireBatch({ wires: [{ ...wire, jointA: lead }], outlinedIds: new Set() })
+    const sleeve = group.children.find(
+      (c) => (c as InstancedMesh).geometry?.type === 'LatheGeometry',
+    )!
+    expect(resolveWireHit({ object: sleeve, instanceId: 0 })).toBe('w1')
+  })
+})

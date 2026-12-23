@@ -397,6 +397,8 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
    header sockets get a `male` end, other board and module pins a `female` end.
+   Loose leads (pumps, motors, batteries) get a heat-shrink sleeve and screw
+   terminals a bare wire tip, whatever `endA` / `endB` say.
    That is almost always right. Override only when needed with `add_wire` or
    `update_wire` (`endA` / `endB`: `"male"`, `"female"`, or `null` for
    automatic). `connect_pins` always uses the automatic ends.

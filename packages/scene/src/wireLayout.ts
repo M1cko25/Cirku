@@ -1,6 +1,14 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
 import type { Vec3, WireVisualStyle } from './camera'
-import { buildJumperPath, roundWireCorners, type JumperEnd, type WireEndType } from './wireGeometry'
+import {
+  buildJumperPath,
+  computeJointEnd,
+  flatWireJointPoint,
+  roundWireCorners,
+  type JumperEnd,
+  type WireEndType,
+  type WireJoint,
+} from './wireGeometry'
 
 /**
  * Wire crossings (Wire Hop-overs v1). Wires are laid out in project order: a newer wire never
@@ -40,6 +48,9 @@ export interface WireLayoutInput {
   readonly style: WireVisualStyle
   readonly endA: WireEndType
   readonly endB: WireEndType
+  /** Loose lead or screw terminal at that end (Wire Joints v1). */
+  readonly jointA?: WireJoint
+  readonly jointB?: WireJoint
   /** Bent wires only; absent = auto. */
   readonly bendCorner?: WireBendCorner
 }
@@ -50,6 +61,8 @@ export interface LaidOutSolderless {
   /** Cable centre line, already a polyline (corners rounded, hops included). */
   readonly points: Vec3[]
   readonly legs: readonly { readonly top: Vec3; readonly bottom: Vec3 }[]
+  /** Sleeves and bare tips at loose leads and screw terminals (Wire Joints v1). */
+  readonly joints: readonly JumperEnd[]
   /** Height of the flat run (without hops). */
   readonly flatY: number
   /** Where each user bend sits on the cable, for the bend handles. */
@@ -334,7 +347,16 @@ function applyHops(route: readonly Vec3[], y: number, hops: readonly Hop[]): Vec
   return out
 }
 
-function layoutSolderless(w: WireLayoutInput, placed: readonly Placed[]): LaidOutSolderless {
+function layoutSolderless(wire: WireLayoutInput, placed: readonly Placed[]): LaidOutSolderless {
+  // At a joint the leg comes down in front of the part, where the sleeve or bare tip ends.
+  const w = {
+    ...wire,
+    start: flatWireJointPoint(wire.start, wire.jointA),
+    end: flatWireJointPoint(wire.end, wire.jointB),
+  }
+  const joints: JumperEnd[] = []
+  if (wire.jointA) joints.push(computeJointEnd(wire.start, wire.jointA))
+  if (wire.jointB) joints.push(computeJointEnd(wire.end, wire.jointB))
   const y0 = Math.max(w.start[1], w.end[1]) + SOLID_LIFT_M
   const corner = w.bendCorner ?? 'auto'
   const routeAt = (y: number): Vec3[] =>
@@ -351,6 +373,7 @@ function layoutSolderless(w: WireLayoutInput, placed: readonly Placed[]): LaidOu
   return {
     kind: 'solderless',
     points,
+    joints,
     flatY: y,
     legs: [
       { top: [w.start[0], y, w.start[2]], bottom: w.start },
@@ -405,10 +428,17 @@ function curveDeficit(poly: readonly Vec3[], placed: readonly Placed[]): number 
 }
 
 function layoutJumper(w: WireLayoutInput, placed: readonly Placed[]): LaidOutJumper {
-  const base = buildJumperPath(w.start, w.end, w.bends3d, w.style, w.endA, w.endB)
-  const first = base.points.slice(0, 2)
-  const last = base.points.slice(-2)
-  let interior = base.points.slice(2, -2)
+  const base = buildJumperPath(w.start, w.end, w.bends3d, w.style, w.endA, w.endB, {
+    a: w.jointA,
+    b: w.jointB,
+  })
+  const first = base.head
+  const last = base.tail
+  let interior = base.interior
+  // A cable between joints bulges up in the middle, so it still leaves each joint level.
+  const smooth = (w.jointA || w.jointB) && w.bends3d.length === 0
+  const n = interior.length
+  const share = (i: number) => (smooth ? Math.sin((Math.PI * (i + 1)) / (n + 1)) : 1)
   let lift = 0
   // Raise the arch until it clears the older wires it crosses (a few tries, capped).
   for (let k = 0; k < 4 && interior.length > 0; k++) {
@@ -416,7 +446,7 @@ function layoutJumper(w: WireLayoutInput, placed: readonly Placed[]): LaidOutJum
     if (deficit <= 1e-6 || lift >= MAX_CURVE_LIFT_M) break
     const step = Math.min(deficit + 0.0005, MAX_CURVE_LIFT_M - lift)
     lift += step
-    interior = interior.map((p): Vec3 => [p[0], p[1] + step, p[2]])
+    interior = interior.map((p, i): Vec3 => [p[0], p[1] + step * share(i), p[2]])
   }
   return {
     kind: 'jumper',

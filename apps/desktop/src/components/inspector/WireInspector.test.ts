@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Wire } from '@cirku/project-format'
+import { useProjectStore } from '@/stores/project'
 import WireInspector from './WireInspector.vue'
 
 function wire(style?: 'curved' | 'straight' | 'bent'): Wire {
@@ -28,6 +29,29 @@ describe('WireInspector Male/Female switch (solderless jumpers)', () => {
     const w = mount(WireInspector, { props: { wire: wire(style) } })
     expect(w.find('[data-testid="wire-ends"]').exists()).toBe(false)
     expect(w.text()).not.toContain('Female')
+  })
+})
+
+describe('WireInspector ends at loose leads and terminals (Wire Joints v1)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('names the joint instead of offering Male / Female', () => {
+    const store = useProjectStore()
+    store.run('add_part', { id: 'pump', name: 'Pump', partId: 'pump_mini' })
+    store.run('add_part', { id: 'relay', name: 'Relay', partId: 'relay_1ch' })
+    const w = mount(WireInspector, {
+      props: {
+        wire: {
+          ...wire(),
+          from: { partInstanceId: 'pump', pinId: 'positive' },
+          to: { partInstanceId: 'relay', pinId: 'NO' },
+        },
+      },
+    })
+    const ends = w.find('[data-testid="wire-ends"]')
+    expect(ends.text()).toContain('Heat-shrink sleeve')
+    expect(ends.text()).toContain('Bare wire tip')
+    expect(ends.text()).not.toContain('Female')
   })
 })
 
