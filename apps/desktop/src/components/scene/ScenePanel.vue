@@ -19,6 +19,7 @@ import {
 import type { PartInstance, SceneModel } from '@cirku/project-format'
 import { selectModeFromModifiers } from '@cirku/scene'
 import { getCatalogPart } from '@/services/partsCatalog'
+import { sceneryModels } from '@/services/worldService'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
@@ -29,7 +30,8 @@ const editorStore = useEditorStore()
 const simStore = useSimulationStore()
 
 const parts = computed(() => projectStore.project.parts)
-const models = computed(() => projectStore.project.scene.models ?? [])
+// Files of moving objects are listed in the World panel instead.
+const models = computed(() => sceneryModels(projectStore.project))
 
 function iconForPart(part: PartInstance) {
   const group: PartGroupKey = getCatalogPart(part.partId)?.group ?? 'other'

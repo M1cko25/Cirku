@@ -49,10 +49,12 @@ export const parkingSensorTemplate: ProjectTemplate = {
         {
           id: 'car-1',
           name: 'Car',
+          // The middle of a 4.2 m car: its front bumper stops 20 cm from the sensor, then it reverses.
           waypoints: [
-            [0.3, 0, 3.0],
-            [0.3, 0, 0.6],
+            [0.3, 0, 4.9],
+            [0.3, 0, 2.6],
           ],
+          kind: 'car',
           speedPreset: 'slow',
           speedMps: 0.5,
           loopMode: 'ping-pong',

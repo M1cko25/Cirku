@@ -206,6 +206,16 @@ export const environmentZoneSchema = z.object({
 export const personSpeedPresetSchema = z.enum(['slow', 'walk', 'run'])
 export const personLoopModeSchema = z.enum(['loop', 'ping-pong', 'once'])
 
+/** What a moving object looks like (ADR-103). `model` shows an imported file from `scene.models`. */
+export const movingObjectKindSchema = z.enum(['person', 'car', 'ball', 'model'])
+/** Back-and-forth paths: turn around at the end, or drive back in reverse. */
+export const movingObjectWayBackSchema = z.enum(['turn', 'reverse'])
+
+/**
+ * A thing that moves along a path while the simulation runs. The fields after `visible` came with
+ * v1.0.4 and are optional: without them it is a 1.70 m walking person, as in older projects, and
+ * older versions of the app read a newer file by ignoring them.
+ */
 export const walkingPersonSchema = z.object({
   id,
   name: z.string().min(1).max(100),
@@ -215,6 +225,14 @@ export const walkingPersonSchema = z.object({
   loopMode: personLoopModeSchema,
   paused: z.boolean(),
   visible: z.boolean(),
+  kind: movingObjectKindSchema.optional(),
+  /** Person: height. Car: length. Ball: diameter. Own file: longest side. Metres. */
+  sizeM: z.number().min(0.01).max(20).optional(),
+  /** Gives off heat, so PIR sensors see it move. */
+  warm: z.boolean().optional(),
+  wayBack: movingObjectWayBackSchema.optional(),
+  /** `scene.models` entry shown when `kind` is `model`. */
+  modelId: id.optional(),
 })
 
 /** Room conditions, spatial zones, day/night cycle, and walking-person agents (Phase 3). */
@@ -396,6 +414,8 @@ export type EnvironmentZoneShape = z.infer<typeof environmentZoneShapeSchema>
 export type EnvironmentZoneRecord = z.infer<typeof environmentZoneSchema>
 export type PersonSpeedPreset = z.infer<typeof personSpeedPresetSchema>
 export type PersonLoopMode = z.infer<typeof personLoopModeSchema>
+export type MovingObjectKind = z.infer<typeof movingObjectKindSchema>
+export type MovingObjectWayBack = z.infer<typeof movingObjectWayBackSchema>
 export type WalkingPersonRecord = z.infer<typeof walkingPersonSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>

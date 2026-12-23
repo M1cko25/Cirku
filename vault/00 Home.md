@@ -53,6 +53,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
 - [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
 - [[Custom Controls v1]] — buttons, sliders and tap controls on user-built parts (v1.0.2), plus onboard potentiometers; approved 2026-12-22, built on `feat/custom-controls` (ADR-099, examples in `examples/custom-parts/`)
+- [[Moving Objects v1]] — people, cars, balls and own 3D files that move during a run (v1.0.4); approved 2026-12-23, built on `feat/moving-objects` (ADR-103)
 - [[Website and Manual v1]] — Phase 10 website: home page, manual layout and page list, parts and tutorials; approved 2026-12-23
 - [[Manual Feature List v1]] — every feature in v1.0.2, grouped by the manual page that explains it; for Mico's review
 - [[Viewport Tools v1]] — Hand/Select tools, box select and multi-select, shorter AI rail label; approved and built 2026-12-18

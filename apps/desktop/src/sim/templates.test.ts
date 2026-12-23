@@ -213,6 +213,9 @@ describe('project templates (step 7.1)', () => {
     )
     expect(cms.length).toBeGreaterThan(1)
     expect(serial['pi-1']).toContain('connected to broker')
-    expect(seen.get('parking/occupied')).toContain('1')
+    // The car drives in, stops about 20 cm from the sensor and reverses out again.
+    expect(Math.min(...cms)).toBeLessThan(40)
+    expect(Math.max(...cms)).toBeGreaterThan(200)
+    expect([...(seen.get('parking/occupied') ?? [])]).toEqual(expect.arrayContaining(['1', '0']))
   }, 300_000)
 })

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createEmptyProject, IDENTITY_TRANSFORM } from '@cirku/project-format'
+import { createEmptyProject, createMovingObject, IDENTITY_TRANSFORM } from '@cirku/project-format'
 import {
   appendSparklineSample,
   buildSparklineSvgPoints,
   buildWorldSimulationFromProject,
-  createDefaultPersonPayload,
   createDefaultZonePayload,
   evaluateSensorInspectorTelemetry,
   formatHourOfDay,
@@ -25,7 +24,7 @@ describe('worldService (3.5, 3.6)', () => {
   it('hydrates WorldSimulation from project and syncs live edits while running', () => {
     const project = createEmptyProject({ id: 'p1', now: '2026-12-16T00:00:00.000Z' })
     const room = createDefaultZonePayload([], 'zone-room')
-    const person = createDefaultPersonPayload([], 'person-1')
+    const person = createMovingObject({ id: 'person-1', kind: 'person', existing: [] })
     project.environment.zones = [room]
     project.environment.people = [person]
 
@@ -53,6 +52,42 @@ describe('worldService (3.5, 3.6)', () => {
     expect(world.sampleEnvironment([0, 0.5, 0], 2_000_000_000n).temperatureC).toBe(31.5)
     expect(world.dayNight?.enabled).toBe(true)
     expect(world.getPerson('person-1')?.paused).toBe(true)
+  })
+
+  it('uses an own 3D file as a moving body, not as standing scenery', () => {
+    const project = createEmptyProject({ id: 'p3', now: '2026-12-16T00:00:00.000Z' })
+    const model = {
+      id: 'm1',
+      name: 'Robot',
+      sourceFileName: 'robot.glb',
+      sourceFormat: 'glb' as const,
+      unitScale: 'm' as const,
+      glbBase64: 'x',
+      transform: { ...IDENTITY_TRANSFORM },
+      orientationDeg: [0, 0, 0] as [number, number, number],
+      locked: false,
+      visible: true,
+      role: 'obstacle' as const,
+      sizeM: [1, 1, 2] as [number, number, number],
+      triangleCount: 12,
+    }
+    project.scene.models = [model]
+    expect(buildWorldSimulationFromProject(project).listObstacles()).toHaveLength(1)
+
+    project.environment.people = [
+      {
+        ...createMovingObject({ id: 'r1', kind: 'model', existing: [], model }),
+        waypoints: [
+          [0, 0, 5],
+          [0, 0, 3],
+        ],
+        sizeM: 4,
+      },
+    ]
+    const world = buildWorldSimulationFromProject(project)
+    expect(world.listObstacles()).toHaveLength(0)
+    // Twice the size of the file: 4 m long, so its front is 2 m ahead of its middle.
+    expect(world.raycast([0, 0.1, 0], [0, 0, 1], 4, 0n)?.distanceM).toBeCloseTo(3, 6)
   })
 
   it('evaluates live sensor readings and Environment here block for inspector', () => {

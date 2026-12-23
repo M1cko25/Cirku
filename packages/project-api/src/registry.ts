@@ -31,11 +31,14 @@ import { addModel, removeModel, updateModel } from './commands/models'
 import { setRealNetwork, setSensorCurve } from './commands/network'
 import { addWire, removeWire, updateWire } from './commands/wires'
 import {
+  addMovingObject,
   addPerson,
   addZone,
+  removeMovingObject,
   removePerson,
   removeZone,
   updateEnvironment,
+  updateMovingObject,
   updatePerson,
   updateZone,
 } from './commands/world'
@@ -49,6 +52,9 @@ const WORLD_COMMANDS = new Set([
   'add_person',
   'update_person',
   'remove_person',
+  'add_moving_object',
+  'update_moving_object',
+  'remove_moving_object',
 ])
 
 const baseDocumentCommands = [
@@ -84,6 +90,9 @@ const baseDocumentCommands = [
   addPerson,
   updatePerson,
   removePerson,
+  addMovingObject,
+  updateMovingObject,
+  removeMovingObject,
   addModel,
   updateModel,
   removeModel,

@@ -282,7 +282,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     () => {
       if (activeWorld) {
         syncWorldSimulationFromProject(activeWorld, projectStore.project, simTimeNs.value)
-        void engine?.syncWorld(worldInputFromProject(projectStore.project))
+        void engine?.syncWorld({
+          ...worldInputFromProject(projectStore.project),
+          atNs: String(simTimeNs.value),
+        })
         lastSparklineRecordSec = -1
         recordSparklineSamples(simTimeNs.value)
       }

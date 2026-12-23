@@ -18,6 +18,7 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
+2026-12-23 — Claude (Opus 5.6): **moving objects are built** for v1.0.4 (branch `feat/moving-objects`, ADR-103, [[Moving Objects v1]]). **Next:** Mico tests and merges, tag `v1.0.4`, publish, then merge the manual pull request in Cirku-web.
 2026-12-22 — Claude (Opus 5.6): **Phase 10 is now the website and manual, the marketplace joins it in Phase 11** (ADR-101, branch `plan/phase-10-docs`, plan only); "Use my own Supabase" is dropped. The site (PR 1) and a manual page for every feature (PR 2, 43 pages) are merged in Cirku-web (2026-12-23, ADR-102). The site is live at https://cirku-web.vercel.app. **Next:** v1.0.3 (New project window fix), then the packet list screenshot, tutorial explanations, 10.10 and 10.11.
 2026-12-22 — Claude (Opus 5.6): **v1.0.2 prepared** (branch `release/v1.0.2`): buzzer fixes and the custom controls first planned as v1.1.0 (Mico's choice). **Next:** merge it, tag `v1.0.2` on main from Mico's PC, Mico publishes the draft.
 2026-12-22 — Claude (Opus 5.6): **buzzers sound on every board** (PR 104 merged; Raspberry Pi on branch `feat/pi-buzzer-tones`, ADR-100). Merged (PR 105).

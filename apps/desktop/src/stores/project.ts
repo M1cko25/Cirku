@@ -36,6 +36,9 @@ export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   'add_person',
   'update_person',
   'remove_person',
+  'add_moving_object',
+  'update_moving_object',
+  'remove_moving_object',
 ])
 
 /**

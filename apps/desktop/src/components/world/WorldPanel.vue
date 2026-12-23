@@ -2,6 +2,9 @@
 import { computed, ref } from 'vue'
 import {
   Box,
+  Car,
+  ChevronDown,
+  CircleDot,
   Check,
   Eye,
   EyeOff,
@@ -14,32 +17,47 @@ import {
   Plus,
   Sun,
   Trash2,
+  Upload,
   User,
 } from '@lucide/vue'
-import type {
-  DayLengthPreset,
-  EnvironmentZoneRecord,
-  PersonLoopMode,
-  PersonSpeedPreset,
-  WalkingPersonRecord,
+import {
+  MAX_MOVING_OBJECT_SPEED_MPS,
+  MOVING_OBJECT_KINDS,
+  resolveMovingObject,
+  type DayLengthPreset,
+  type EnvironmentZoneRecord,
+  type MovingObjectKind,
+  type MovingObjectWayBack,
+  type PersonLoopMode,
+  type PersonSpeedPreset,
+  type WalkingPersonRecord,
 } from '@cirku/project-format'
+import { usePlatform } from '@cirku/ui'
 import SparklineChart from '@/components/world/SparklineChart.vue'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import {
-  createDefaultPersonPayload,
   createDefaultZonePayload,
   DAY_LENGTH_PRESET_SECONDS,
   DEFAULT_SOIL_MOISTURE_PCT,
   formatHourOfDay,
   getDayNightSettings,
   isDaylightHour,
-  PERSON_SPEED_PRESET_MPS,
 } from '@/services/worldService'
+import { pickModelFileFromDialog } from '@/services/modelImportService'
+import { focusMovingObject } from '@/services/movingObjectView'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 
+const platform = usePlatform()
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
 const simStore = useSimulationStore()
@@ -189,25 +207,96 @@ function updateActiveField(
   }
 }
 
-function addPerson() {
-  const payload = createDefaultPersonPayload(people.value)
-  projectStore.run('add_person', payload)
-  editorStore.selectPerson(payload.id)
+const KIND_ICONS = { person: User, car: Car, ball: CircleDot, model: Box } as const
+const PRESET_KINDS = ['person', 'car', 'ball'] as const
+
+const selectedKind = computed<MovingObjectKind>(() => selectedPerson.value?.kind ?? 'person')
+const selectedInfo = computed(() => MOVING_OBJECT_KINDS[selectedKind.value])
+const selectedLook = computed(() =>
+  selectedPerson.value
+    ? resolveMovingObject(selectedPerson.value, projectStore.project.scene.models ?? [])
+    : null,
+)
+const speedOptions = computed(() =>
+  (['slow', 'walk', 'run'] as const).map((value) => ({
+    value,
+    ...selectedInfo.value.speeds[value],
+  })),
+)
+
+function addMovingObject(kind: MovingObjectKind) {
+  const id = crypto.randomUUID()
+  projectStore.run('add_moving_object', { id, kind })
+  editorStore.selectPerson(id)
+  focusMovingObject(id)
+}
+
+/** Pick a 3D file for a new moving object, or as the new look of an existing one. */
+async function pickOwnFile(id: string | null) {
+  const picked = await pickModelFileFromDialog(platform)
+  if (picked) editorStore.openModelImport(picked, { id })
+}
+
+function setKind(person: WalkingPersonRecord, select: HTMLSelectElement) {
+  const kind = select.value as MovingObjectKind
+  if (kind === 'model' && !person.modelId) {
+    // The look only changes once a file is imported.
+    select.value = selectedKind.value
+    void pickOwnFile(person.id)
+    return
+  }
+  projectStore.run('update_moving_object', { id: person.id, kind })
+}
+
+// The size slider is logarithmic, so a 20 cm toy car is as easy to set as a 5 m van.
+const sizeSlider = computed(() => {
+  const { minSizeM, maxSizeM } = selectedInfo.value
+  const size = Math.min(maxSizeM, Math.max(minSizeM, selectedLook.value?.sizeM ?? minSizeM))
+  return Math.round((Math.log(size / minSizeM) / Math.log(maxSizeM / minSizeM)) * 100)
+})
+const sizeText = computed(() => {
+  const m = selectedLook.value?.sizeM ?? 0
+  const value = m < 1 ? `${Math.round(m * 1000) / 10} cm` : `${Math.round(m * 100) / 100} m`
+  return `${value} ${selectedInfo.value.sizeWord}`
+})
+
+function setSize(person: WalkingPersonRecord, percent: number) {
+  if (!Number.isFinite(percent)) return
+  const { minSizeM, maxSizeM } = selectedInfo.value
+  const raw = minSizeM * (maxSizeM / minSizeM) ** (percent / 100)
+  const step = raw < 1 ? 100 : 20
+  const sizeM = Math.min(maxSizeM, Math.max(minSizeM, Math.round(raw * step) / step))
+  projectStore.run('update_moving_object', { id: person.id, sizeM })
+}
+
+function setSpeedValue(person: WalkingPersonRecord, input: HTMLInputElement) {
+  const value = Number(input.value)
+  if (input.value.trim() === '' || !Number.isFinite(value) || value < 0) {
+    input.value = String(person.speedMps)
+    return
+  }
+  const speedMps = Math.min(MAX_MOVING_OBJECT_SPEED_MPS, value)
+  input.value = String(speedMps)
+  projectStore.run('update_moving_object', { id: person.id, speedMps })
+}
+
+function setWayBack(person: WalkingPersonRecord, wayBack: MovingObjectWayBack) {
+  projectStore.run('update_moving_object', { id: person.id, wayBack })
 }
 
 function togglePersonPaused(person: WalkingPersonRecord) {
-  projectStore.run('update_person', { id: person.id, paused: !person.paused })
+  projectStore.run('update_moving_object', { id: person.id, paused: !person.paused })
 }
 
 function togglePersonVisible(person: WalkingPersonRecord) {
-  projectStore.run('update_person', { id: person.id, visible: !person.visible })
+  projectStore.run('update_moving_object', { id: person.id, visible: !person.visible })
 }
 
 function removePerson(id: string) {
   if (editorStore.drawingPathPersonId === id) {
     editorStore.stopDrawingPersonPath()
   }
-  projectStore.run('remove_person', { id })
+  projectStore.run('remove_moving_object', { id })
   if (editorStore.selectedPersonId === id) {
     editorStore.selectPerson(null)
   }
@@ -216,7 +305,7 @@ function removePerson(id: string) {
 function commitPersonName(person: WalkingPersonRecord, value: string) {
   const trimmed = value.trim()
   if (!trimmed || trimmed === person.name) return
-  projectStore.run('update_person', { id: person.id, name: trimmed })
+  projectStore.run('update_moving_object', { id: person.id, name: trimmed })
 }
 
 function toggleDrawPath(person: WalkingPersonRecord) {
@@ -228,15 +317,15 @@ function toggleDrawPath(person: WalkingPersonRecord) {
 }
 
 function setPersonSpeed(person: WalkingPersonRecord, preset: PersonSpeedPreset) {
-  projectStore.run('update_person', {
+  projectStore.run('update_moving_object', {
     id: person.id,
     speedPreset: preset,
-    speedMps: PERSON_SPEED_PRESET_MPS[preset],
+    speedMps: selectedInfo.value.speeds[preset].mps,
   })
 }
 
 function setPersonLoopMode(person: WalkingPersonRecord, loopMode: PersonLoopMode) {
-  projectStore.run('update_person', { id: person.id, loopMode })
+  projectStore.run('update_moving_object', { id: person.id, loopMode })
 }
 
 const dayLengthOptions: { value: DayLengthPreset; label: string }[] = [
@@ -244,12 +333,6 @@ const dayLengthOptions: { value: DayLengthPreset; label: string }[] = [
   { value: '10m', label: '10 min' },
   { value: '1m', label: '1 min' },
   { value: 'custom', label: 'Custom' },
-]
-
-const speedOptions: { value: PersonSpeedPreset; label: string }[] = [
-  { value: 'slow', label: 'Slow walk' },
-  { value: 'walk', label: 'Walk' },
-  { value: 'run', label: 'Run' },
 ]
 
 const fieldControls = [
@@ -294,7 +377,7 @@ const fieldControls = [
 
 <template>
   <aside
-    aria-label="World environment and people"
+    aria-label="World environment and moving objects"
     class="flex h-full min-h-0 flex-col bg-cirku-panel select-none"
   >
     <!-- Header -->
@@ -543,30 +626,51 @@ const fieldControls = [
 
       <Separator class="bg-cirku-border" />
 
-      <!-- 4. Walking People (Section B) -->
-      <section class="space-y-2.5" aria-label="Walking people">
+      <!-- 4. Moving objects (Moving Objects v1) -->
+      <section class="space-y-2.5" aria-label="Moving objects">
         <div class="flex items-center justify-between">
           <h3 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">
-            People
+            Moving objects
           </h3>
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2 py-0.5 text-[11px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle"
-            @click="addPerson"
-          >
-            <Plus class="size-3" />
-            <span>Add person</span>
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 rounded-md border border-cirku-border bg-cirku-panel px-2 py-0.5 text-[11px] font-medium text-cirku-text transition-colors hover:bg-cirku-subtle"
+              >
+                <Plus class="size-3" />
+                <span>Add object</span>
+                <ChevronDown class="size-3 text-cirku-muted" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-44">
+              <DropdownMenuItem
+                v-for="kind in PRESET_KINDS"
+                :key="kind"
+                @select="addMovingObject(kind)"
+              >
+                <component :is="KIND_ICONS[kind]" class="size-3.5" />
+                <span>{{ MOVING_OBJECT_KINDS[kind].label }}</span>
+              </DropdownMenuItem>
+              <template v-if="!projectStore.readOnly">
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @select="void pickOwnFile(null)">
+                  <Upload class="size-3.5" />
+                  <span>Your own 3D file…</span>
+                </DropdownMenuItem>
+              </template>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div
           v-if="people.length === 0"
           class="rounded-md border border-dashed border-cirku-border bg-cirku-subtle/40 px-2.5 py-3 text-center text-[11px] text-cirku-muted"
         >
-          No walking people yet. Add one to trigger PIR and ultrasonic sensors.
+          Nothing moves here yet. Add a person, car or ball to test motion and distance sensors.
         </div>
 
-        <ul v-else class="space-y-0.5" role="listbox" aria-label="People list">
+        <ul v-else class="space-y-0.5" role="listbox" aria-label="Moving objects list">
           <li v-for="person in people" :key="person.id">
             <div
               role="option"
@@ -579,8 +683,12 @@ const fieldControls = [
                 !person.visible && 'opacity-50',
               ]"
               @click="editorStore.selectPerson(person.id)"
+              @dblclick="focusMovingObject(person.id)"
             >
-              <User class="size-3.5 shrink-0 opacity-80" />
+              <component
+                :is="KIND_ICONS[person.kind ?? 'person']"
+                class="size-3.5 shrink-0 opacity-80"
+              />
               <span class="min-w-0 flex-1 truncate">{{ person.name }}</span>
               <button
                 type="button"
@@ -620,11 +728,27 @@ const fieldControls = [
           <input
             type="text"
             :value="selectedPerson.name"
-            aria-label="Person name"
+            aria-label="Object name"
             class="h-6.5 w-full rounded border border-cirku-border bg-cirku-panel px-2 text-xs font-medium text-cirku-text focus:border-brand focus:outline-none"
             @blur="commitPersonName(selectedPerson, ($event.target as HTMLInputElement).value)"
             @keydown.enter="($event.target as HTMLInputElement).blur()"
           />
+
+          <label class="flex items-center justify-between gap-2 text-[11px] text-cirku-muted">
+            <span>Looks like</span>
+            <select
+              :value="selectedKind"
+              class="h-7 w-36 rounded-md border border-cirku-border bg-cirku-panel px-2 text-xs text-cirku-text"
+              @change="setKind(selectedPerson, $event.target as HTMLSelectElement)"
+            >
+              <option v-for="kind in PRESET_KINDS" :key="kind" :value="kind">
+                {{ MOVING_OBJECT_KINDS[kind].label }}
+              </option>
+              <option v-if="!projectStore.readOnly || selectedPerson.modelId" value="model">
+                {{ selectedPerson.modelId ? 'Own 3D file' : 'Own 3D file…' }}
+              </option>
+            </select>
+          </label>
 
           <div class="flex items-center justify-between gap-2">
             <button
@@ -665,16 +789,31 @@ const fieldControls = [
           </p>
 
           <div class="space-y-1">
-            <span class="text-[11px] text-cirku-muted">Speed</span>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-cirku-muted">Speed</span>
+              <label class="flex items-center gap-1 font-mono text-[10.5px] text-cirku-muted">
+                <input
+                  type="number"
+                  min="0"
+                  :max="MAX_MOVING_OBJECT_SPEED_MPS"
+                  step="0.1"
+                  :value="selectedPerson.speedMps"
+                  aria-label="Speed in metres per second"
+                  class="h-6 w-14 rounded border border-cirku-border bg-cirku-panel px-1.5 text-right text-[11px] text-cirku-text focus:border-brand focus:outline-none"
+                  @change="setSpeedValue(selectedPerson, $event.target as HTMLInputElement)"
+                />
+                <span>m/s</span>
+              </label>
+            </div>
             <div class="grid grid-cols-3 gap-1">
               <button
                 v-for="opt in speedOptions"
                 :key="opt.value"
                 type="button"
-                :aria-pressed="selectedPerson.speedPreset === opt.value"
+                :aria-pressed="selectedPerson.speedMps === opt.mps"
                 :class="[
                   'rounded-md border px-1.5 py-1 text-[11px] font-medium transition-colors',
-                  selectedPerson.speedPreset === opt.value
+                  selectedPerson.speedMps === opt.mps
                     ? 'border-brand bg-brand-subtle text-brand'
                     : 'border-cirku-border bg-cirku-panel text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
                 ]"
@@ -715,6 +854,65 @@ const fieldControls = [
                 Back-and-forth
               </button>
             </div>
+          </div>
+
+          <div
+            v-if="selectedInfo.canReverse && selectedPerson.loopMode === 'ping-pong'"
+            class="space-y-1"
+          >
+            <span class="text-[11px] text-cirku-muted">On the way back</span>
+            <div class="grid grid-cols-2 gap-1">
+              <button
+                v-for="opt in [
+                  { value: 'reverse' as const, label: 'Reverse' },
+                  { value: 'turn' as const, label: 'Turn around' },
+                ]"
+                :key="opt.value"
+                type="button"
+                :aria-pressed="selectedLook?.wayBack === opt.value"
+                :class="[
+                  'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                  selectedLook?.wayBack === opt.value
+                    ? 'border-brand bg-brand-subtle text-brand'
+                    : 'border-cirku-border bg-cirku-panel text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
+                ]"
+                @click="setWayBack(selectedPerson, opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-cirku-muted">
+              <span>Size</span>
+              <span class="font-mono text-[10.5px] text-cirku-text">{{ sizeText }}</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              :value="sizeSlider"
+              aria-label="Object size"
+              :aria-valuetext="sizeText"
+              class="h-1.5 w-full cursor-pointer accent-brand"
+              @change="setSize(selectedPerson, Number(($event.target as HTMLInputElement).value))"
+            />
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-cirku-muted">Gives off heat (PIR sees it)</span>
+            <Switch
+              :model-value="selectedLook?.warm ?? false"
+              aria-label="Gives off heat"
+              @update:model-value="
+                projectStore.run('update_moving_object', {
+                  id: selectedPerson.id,
+                  warm: Boolean($event),
+                })
+              "
+            />
           </div>
         </div>
       </section>

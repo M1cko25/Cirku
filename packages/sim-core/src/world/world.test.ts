@@ -252,3 +252,90 @@ describe('DayNightCycle & determinism (step 3.5)', () => {
     expect(wA.sampleEnvironment([5, 1, 0], 0n).temperatureC).toBeCloseTo(32, 0)
   })
 })
+
+describe('moving objects (ADR-103)', () => {
+  const S = 1_000_000_000n
+  const path: [number, number, number][] = [
+    [0, 0, 5],
+    [0, 0, 3],
+  ]
+  const box = { kind: 'box', widthM: 1.8, heightM: 1.5, lengthM: 4.2 } as const
+  const car = (extra = {}) =>
+    new WalkingPersonAgent({
+      id: 'car',
+      kind: 'car',
+      shape: box,
+      wayBack: 'reverse',
+      waypoints: path,
+      speedMps: 0.5,
+      ...extra,
+    })
+
+  it('measures to the bumper of a car, and to its side when it is turned', () => {
+    const world = new WorldSimulation({ people: [car()] })
+    const hit = world.raycast([0, 0.02, 0], [0, 0, 1], 4, 0n)
+    expect(hit?.distanceM).toBeCloseTo(2.9, 6)
+    expect(hit?.targetKind).toBe('car')
+    expect(world.raycast([0, 0.02, 0], [0, 0, 1], 4, 4n * S)?.distanceM).toBeCloseTo(0.9, 6)
+    expect(world.raycast([1, 0.02, 0], [0, 0, 1], 4, 0n)).toBeNull()
+
+    const sideways = car({
+      waypoints: [
+        [0, 0, 3],
+        [1, 0, 3],
+      ],
+    })
+    const side = new WorldSimulation({ people: [sideways] })
+    expect(side.raycast([0, 0.02, 0], [0, 0, 1], 4, 0n)?.distanceM).toBeCloseTo(2.1, 6)
+  })
+
+  it('reverses out of the parking spot, or turns around', () => {
+    const back = 5n * S
+    expect(Math.abs(car().evaluate(back).yawRad)).toBeCloseTo(Math.PI, 6)
+    expect(car({ wayBack: 'turn' }).evaluate(back).yawRad).toBeCloseTo(0, 6)
+    expect(car().evaluate(back).velocity[2]).toBeGreaterThan(0)
+  })
+
+  it('sees a ball only when the beam crosses it', () => {
+    const ball = new WalkingPersonAgent({
+      id: 'ball',
+      kind: 'ball',
+      shape: { kind: 'sphere', radiusM: 0.11 },
+      waypoints: [[0, 0, 1]],
+    })
+    const world = new WorldSimulation({ people: [ball] })
+    expect(world.raycast([0, 0.11, 0], [0, 0, 1], 4, 0n)?.distanceM).toBeCloseTo(0.89, 6)
+    expect(world.raycast([0.12, 0.11, 0], [0, 0, 1], 4, 0n)).toBeNull()
+    expect(world.raycast([0, 0.11, 2], [0, 0, 1], 4, 0n)).toBeNull()
+  })
+
+  it('PIR reacts to warm objects only', () => {
+    const sense = (warm: boolean) =>
+      new WorldSimulation({ people: [car({ warm })] }).senseMotion(
+        [0, 0.5, 0],
+        [0, 0, 1],
+        100,
+        7,
+        S,
+      ).detected
+    expect(sense(true)).toBe(true)
+    expect(sense(false)).toBe(false)
+  })
+
+  it('carries on from the same place after a pause or a speed change', () => {
+    const agent = car()
+    const z = (t: bigint) => agent.evaluate(t).position[2]
+    expect(z(2n * S)).toBeCloseTo(4, 6)
+    agent.setPaused(true, 2n * S)
+    expect(z(9n * S)).toBeCloseTo(4, 6)
+    agent.setPaused(false, 9n * S)
+    expect(z(9n * S)).toBeCloseTo(4, 6)
+    agent.setSpeedMps(0.1, 10n * S)
+    expect(z(10n * S)).toBeCloseTo(3.5, 6)
+    expect(z(11n * S)).toBeCloseTo(3.4, 6)
+  })
+
+  it('stays at the start when it begins paused', () => {
+    expect(car({ paused: true }).evaluate(3n * S).position[2]).toBe(5)
+  })
+})

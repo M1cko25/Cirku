@@ -815,7 +815,9 @@ export class SimSessionCore {
 
   /** Live environment / zone / day-night / person / room edits while running. */
   syncWorld(input: SimWorldInput): void {
-    syncWorldSimulationFromProject(this.world, input, this.nowNs)
+    // The change happens at the time the user saw, so both copies of the world stay in step.
+    const atNs = input.atNs === undefined ? this.nowNs : BigInt(input.atNs)
+    syncWorldSimulationFromProject(this.world, input, atNs)
     // Walls and objects of the room weaken the Wi-Fi signal (5.7).
     this.network?.net.setObstacles(this.world.listObstacles())
   }

@@ -2,7 +2,7 @@
 tags: [design, ui, plan]
 updated: 2026-12-23
 author: Claude
-status: waiting for Mico's approval
+status: approved by Mico 2026-12-23 without moving by hand; built on `feat/moving-objects` (ADR-103)
 ---
 # Moving Objects v1 (people, cars, balls and your own 3D files)
 
@@ -32,7 +32,6 @@ MOVING OBJECTS                 [+ Add object v]
 ```
 [ Car 1                    ]
 Looks like   [ Car        v]
-Movement     [ Follow path ] [ Move by hand ]
 [ Draw path              ]   2 pts
 Speed        [Parking] [Slow] [Fast]  [ 0.5 ] m/s
 Path mode    [ Loop ] [ Back-and-forth ]
@@ -57,8 +56,8 @@ The car is a simple low-poly car in the same grey style as the person, with no b
 
 ## C. In the 3D view
 - **Follow path:** as today. Draw points on the floor, drag the dots, right-click a dot to delete it. One point only means the object stands still.
-- **Move by hand:** drag the object along the floor, also **while the simulation runs**. Sensors follow it live, so you can push a car towards the HC-SR04 and watch the distance fall. It stays where you let go. Pressing Stop puts it back where it started. Dragging while stopped changes the start position.
-- Hovering an object you can drag shows a hand cursor. While dragging, a small label shows how far it is from its start position.
+- Adding an object turns the camera so the object, its path and the circuit are in view. Double-click it in the list to do that again.
+- **Moving by hand during a run is not in v1.0.4** (Mico, 2026-12-23); it can come in a later version.
 
 ## D. Your own 3D file
 - **Your own 3D file…** opens the import window the app already has (.glb, .gltf, .obj, .stl) with its size, units and rotation choices. The "Collider role" choice is hidden there, and the button reads **Add as moving object**.
@@ -93,21 +92,19 @@ Today, resuming a paused person or changing the speed mid-run makes them jump al
 New tools `add_moving_object`, `update_moving_object`, `remove_moving_object`. The `*_person` tools keep working. The AI building guide gets a parking example.
 
 ## J. Manual (Cirku-web)
-- **The room and people** becomes **The room and moving objects** (same address, so links keep working): presets, moving by hand, own 3D file, the sensor table above, limits.
+- **The room and people** becomes **The room and moving objects** (same address, so links keep working): presets, own 3D file, the sensor table above, limits.
 - Smaller updates: **Tour of the screen**, **Use your own 3D room** (Make it move), **Shortcuts**, **Why Cirku**, and the Parking sensor template page (through `sync-from-app.mjs`). New World panel screenshot.
 - The pull request is prepared with the app work but merged only once v1.0.4 is published, because merging puts it live.
 
 ## Build steps
 Same project format version; the new fields are optional and stay under `environment.people`. Own files stay in `scene.models` and the moving object points to one, so old versions can still read the file.
 
-- [ ] MO.1 Format and commands: kind, size, heat, movement, way back, model link; AI tools.
-- [ ] MO.2 Simulation: box and sphere shapes, heat, positions that carry on after pause or speed change, live positions by hand sent to the simulation.
-- [ ] MO.3 3D: car and ball figures, own files, dragging during a run.
-- [ ] MO.4 World panel, import window and **Make it move**.
-- [ ] MO.5 Parking sensor template, first-run tour text, AI building guide.
-- [ ] MO.6 Tests: old projects unchanged; HC-SR04 reads the car's bumper distance; PIR ignores the ball; resume does not jump; the template marks the spot taken and free again.
+- [x] MO.1 Format and commands: kind, size, heat, way back, model link; AI tools.
+- [x] MO.2 Simulation: box and sphere shapes, heat, positions that carry on after pause or speed change.
+- [x] MO.3 3D: car and ball figures, own files.
+- [x] MO.4 World panel, import window and **Make it move**.
+- [x] MO.5 Parking sensor template, first-run tour text, AI building guide.
+- [x] MO.6 Tests: old projects unchanged; HC-SR04 reads the car's bumper distance; PIR ignores the ball; resume does not jump; the template marks the spot taken and free again.
 - [ ] MO.7 Manual pull request in Cirku-web; version 1.0.4 and release notes.
 
-**Done when:** Mico runs the Parking sensor template, sees a car drive in and reverse out, switches it to Move by hand, drags it, and watches the distance change; then does the same with an own 3D file.
-
-**One limit:** moves by hand are not recorded, so an automatic test should use a path.
+**Done when:** Mico runs the Parking sensor template, sees a car drive in and reverse out while the distance changes, then does the same with an own 3D file.

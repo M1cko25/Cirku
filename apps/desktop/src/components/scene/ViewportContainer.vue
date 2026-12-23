@@ -33,7 +33,7 @@ import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
 import { RFID_CARD_PART_IDS } from '@cirku/parts'
 import { controlSourcePartId } from '@cirku/parts/sdk'
 import { irObstacleBeam, irObstacleRange } from '@cirku/parts/behaviours'
-import type { PartInstance } from '@cirku/project-format'
+import { movingModelIds, resolveMovingObject, type PartInstance } from '@cirku/project-format'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
@@ -284,8 +284,13 @@ const viewportWires = computed<ViewportWireItem[]>(() =>
   })),
 )
 
+/** Imported models that stand still; the file of a moving object is drawn with that object. */
+const sceneryModelList = computed(() => {
+  const moving = movingModelIds(projectStore.environment.people)
+  return (projectStore.sceneModels ?? []).filter((m) => !moving.has(m.id))
+})
 const viewportModels = computed<ViewportSceneModelItem[]>(() =>
-  (projectStore.sceneModels ?? []).map((model) => ({
+  sceneryModelList.value.map((model) => ({
     id: model.id,
     name: model.name,
     glbBase64: model.glbBase64,
@@ -352,6 +357,19 @@ const viewportZones = computed<ViewportZoneItem[]>(() => {
   return result
 })
 
+/** Look of each moving object: only changes with the project, not with every simulated frame. */
+const movingLooks = computed(() => {
+  const models = projectStore.sceneModels ?? []
+  return new Map(
+    (projectStore.environment.people ?? []).map((p) => {
+      const { kind, shape } = resolveMovingObject(p, models)
+      const glbBase64 =
+        kind === 'model' ? models.find((m) => m.id === p.modelId)?.glbBase64 : undefined
+      return [p.id, { kind, shape, modelId: p.modelId, glbBase64 }] as const
+    }),
+  )
+})
+
 const viewportPeople = computed<ViewportPersonItem[]>(() => {
   const evaluatedById = new Map(simStore.evaluatedPeople.map((p) => [p.id, p]))
   return (projectStore.environment.people ?? []).map((p) => {
@@ -360,6 +378,8 @@ const viewportPeople = computed<ViewportPersonItem[]>(() => {
     return {
       id: p.id,
       name: p.name,
+      ...movingLooks.value.get(p.id),
+      rolledM: state?.rolledM ?? 0,
       position: state ? [...state.position] : [...fallbackPos],
       yawRad: state ? state.yawRad : 0,
       waypoints: p.waypoints,
@@ -388,7 +408,7 @@ function onPersonSelect(personId: string) {
 function onPersonWaypointAdd(personId: string, point: Vec3) {
   const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
   if (!person) return
-  projectStore.run('update_person', {
+  projectStore.run('update_moving_object', {
     id: personId,
     waypoints: [...person.waypoints, point],
   })
@@ -398,7 +418,7 @@ function onPersonWaypointMove(personId: string, index: number, point: Vec3) {
   const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
   if (!person || index < 0 || index >= person.waypoints.length) return
   const next = person.waypoints.map((w, idx) => (idx === index ? point : w))
-  projectStore.run('update_person', {
+  projectStore.run('update_moving_object', {
     id: personId,
     waypoints: next,
   })
@@ -410,7 +430,7 @@ function onPersonWaypointDelete(personId: string, index: number) {
     return
   }
   const next = person.waypoints.filter((_, idx) => idx !== index)
-  projectStore.run('update_person', {
+  projectStore.run('update_moving_object', {
     id: personId,
     waypoints: next,
   })
@@ -906,7 +926,7 @@ watch(
         {{ snapPreview.text }}
       </div>
 
-      <!-- Walking-person path drawing hint badge -->
+      <!-- Moving-object path drawing hint badge -->
       <div
         v-if="editorStore.drawingPathPersonId"
         class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"

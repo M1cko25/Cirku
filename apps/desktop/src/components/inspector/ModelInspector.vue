@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Box, Lock, SlidersHorizontal, Trash2, Unlock } from '@lucide/vue'
+import { Box, Lock, Route, SlidersHorizontal, Trash2, Unlock } from '@lucide/vue'
 import type { ModelRole, SceneModel } from '@cirku/project-format'
 import { formatDimensionsMetres } from '@cirku/scene'
 import { Separator } from '@/components/ui/separator'
+import { focusMovingObject } from '@/services/movingObjectView'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
@@ -43,6 +44,29 @@ function toggleLock() {
 function setRole(role: ModelRole) {
   if (simStore.isEditingLocked) return
   projectStore.run('update_model', { id: props.model.id, role })
+}
+
+/** Turn this model into a moving object that starts where it stands and drives 2 m forward. */
+function makeItMove() {
+  if (simStore.isEditingLocked) return
+  const { position, rotation } = props.model.transform
+  const [qx, qy, qz, qw] = rotation
+  const yaw = Math.atan2(2 * (qw * qy + qx * qz), 1 - 2 * (qy * qy + qz * qz))
+  const cm = (v: number) => Math.round(v * 100) / 100
+  const id = crypto.randomUUID()
+  projectStore.run('add_moving_object', {
+    id,
+    kind: 'model',
+    modelId: props.model.id,
+    name: props.model.name,
+    waypoints: [
+      [...position],
+      [cm(position[0] + Math.sin(yaw) * 2), position[1], cm(position[2] + Math.cos(yaw) * 2)],
+    ],
+  })
+  editorStore.selectModel(null)
+  editorStore.openMovingObject(id)
+  focusMovingObject(id)
 }
 
 function removeCurrentModel() {
@@ -126,6 +150,17 @@ function removeCurrentModel() {
       >
         <SlidersHorizontal class="size-3.5" />
         <span>Set up model…</span>
+      </button>
+
+      <button
+        type="button"
+        :disabled="simStore.isEditingLocked"
+        title="Let it follow a path while the simulation runs"
+        class="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-cirku-border bg-cirku-panel px-3 text-xs font-medium text-cirku-text hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-50"
+        @click="makeItMove"
+      >
+        <Route class="size-3.5" />
+        <span>Make it move</span>
       </button>
 
       <button

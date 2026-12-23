@@ -51,9 +51,23 @@ export interface ZoneHandleDescriptor {
   sign: -1 | 1
 }
 
+/** Body of a moving object: a cylinder (person), sphere (ball) or box (car, own 3D file). */
+export type ViewportBodyShape =
+  | { kind: 'cylinder'; radiusM: number; heightM: number }
+  | { kind: 'sphere'; radiusM: number }
+  | { kind: 'box'; widthM: number; heightM: number; lengthM: number }
+
+/** A moving object: a walking person unless `kind` says otherwise. */
 export interface ViewportPersonItem {
   id: string
   name: string
+  kind?: 'person' | 'car' | 'ball' | 'model'
+  shape?: ViewportBodyShape
+  /** Distance rolled so far (balls turn as they move). */
+  rolledM?: number
+  /** Imported file of a `model`. */
+  modelId?: string
+  glbBase64?: string
   position: Vec3
   yawRad: number
   waypoints: readonly Vec3[]
@@ -319,6 +333,151 @@ export function createPersonFigureGroup(personId: string, selected: boolean): Gr
   group.add(ring)
 
   return group
+}
+
+function figureMesh(
+  geometry: BufferGeometry,
+  material: MeshStandardMaterial,
+  objectId: string,
+  position: Vec3 = [0, 0, 0],
+): Mesh {
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(position[0], position[1], position[2])
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  mesh.userData.personId = objectId
+  return mesh
+}
+
+/** Simple unbranded car, `lengthM` long, in the greys of the walking person. Front is +Z. */
+export function createCarFigureGroup(objectId: string, selected: boolean, lengthM: number): Group {
+  const group = new Group()
+  group.name = `moving-object-${objectId}`
+  group.userData.personId = objectId
+
+  const paint = new MeshStandardMaterial({
+    color: selected ? '#6b7280' : '#8c929c',
+    roughness: 0.45,
+    metalness: 0.2,
+  })
+  const glass = new MeshStandardMaterial({ color: '#2f3542', roughness: 0.2, metalness: 0.3 })
+  const tyre = new MeshStandardMaterial({ color: '#23262d', roughness: 0.9 })
+  const hub = new MeshStandardMaterial({ color: '#b8bdc7', roughness: 0.5, metalness: 0.4 })
+  const headlight = new MeshStandardMaterial({
+    color: '#fff7dc',
+    emissive: '#fff1c2',
+    emissiveIntensity: 0.6,
+  })
+  const tailLight = new MeshStandardMaterial({
+    color: '#c62828',
+    emissive: '#7f1d1d',
+    emissiveIntensity: 0.6,
+  })
+  const accent = new MeshStandardMaterial({
+    color: selected ? '#e0501f' : '#525866',
+    roughness: 0.6,
+  })
+
+  // Wheels stick out a little, to the full 1.8 m width. Drawn 4.2 m long, 1.8 m wide and 1.5 m tall, then scaled.
+  const body = new Group()
+  const add = (geometry: BufferGeometry, material: MeshStandardMaterial, position: Vec3) =>
+    body.add(figureMesh(geometry, material, objectId, position))
+  add(new BoxGeometry(1.72, 0.5, 4.1), paint, [0, 0.58, 0])
+  add(new BoxGeometry(1.68, 0.16, 4.2), accent, [0, 0.38, 0])
+
+  // Cabin: a box with its top edges pulled in, so the windscreens slope.
+  const cabin = new BoxGeometry(1.62, 0.6, 2.3)
+  const pos = cabin.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) <= 0) continue
+    pos.setX(i, pos.getX(i) * 0.84)
+    pos.setZ(i, pos.getZ(i) * 0.66)
+  }
+  cabin.computeVertexNormals()
+  add(cabin, glass, [0, 1.13, -0.25])
+  add(new BoxGeometry(1.4, 0.07, 1.54), paint, [0, 1.465, -0.25])
+
+  for (const x of [-0.62, 0.62]) {
+    add(new BoxGeometry(0.36, 0.14, 0.04), headlight, [x, 0.66, 2.055])
+    add(new BoxGeometry(0.36, 0.12, 0.04), tailLight, [x, 0.68, -2.055])
+  }
+  for (const x of [-0.8, 0.8]) {
+    for (const z of [-1.3, 1.3]) {
+      const wheel = figureMesh(new CylinderGeometry(0.33, 0.33, 0.2, 24), tyre, objectId)
+      wheel.position.set(x, 0.33, z)
+      wheel.rotation.z = Math.PI / 2
+      body.add(wheel)
+      const cap = figureMesh(new CylinderGeometry(0.17, 0.17, 0.205, 16), hub, objectId)
+      cap.position.copy(wheel.position)
+      cap.rotation.z = Math.PI / 2
+      body.add(cap)
+    }
+  }
+  body.scale.setScalar(lengthM / 4.2)
+  group.add(body)
+  return group
+}
+
+/** Ball with two stripes, so it is visible that it rolls. `userData.roller` turns with the distance. */
+export function createBallFigureGroup(objectId: string, selected: boolean, radiusM: number): Group {
+  const group = new Group()
+  group.name = `moving-object-${objectId}`
+  group.userData.personId = objectId
+  const skin = new MeshStandardMaterial({ color: selected ? '#6b7280' : '#8c929c', roughness: 0.6 })
+  const stripe = new MeshStandardMaterial({ color: '#e0501f', roughness: 0.6 })
+
+  const roller = new Group()
+  roller.position.y = radiusM
+  roller.add(figureMesh(new SphereGeometry(radiusM, 32, 20), skin, objectId))
+  for (const turn of [0, Math.PI / 2]) {
+    const band = new CylinderGeometry(radiusM * 1.006, radiusM * 1.006, radiusM * 0.12, 32, 1, true)
+    const mesh = figureMesh(band, stripe, objectId)
+    mesh.rotation.set(0, turn, Math.PI / 2)
+    roller.add(mesh)
+  }
+  group.add(roller)
+  group.userData.roller = roller
+  return group
+}
+
+/** Turn a ball figure to match the distance it rolled. */
+export function rollBallFigure(group: Group, rolledM: number, radiusM: number): void {
+  const roller = group.userData.roller as Group | undefined
+  if (roller && radiusM > 0) roller.rotation.x = (rolledM / radiusM) % (Math.PI * 2)
+}
+
+/** Everything that decides what the figure of a moving object looks like (not where it is). */
+export function movingFigureKey(item: ViewportPersonItem): string {
+  const s = item.shape
+  const size = !s
+    ? ''
+    : s.kind === 'box'
+      ? `${s.widthM}x${s.heightM}x${s.lengthM}`
+      : s.kind === 'sphere'
+        ? `${s.radiusM}`
+        : `${s.heightM}`
+  const model = item.kind === 'model' ? `${item.modelId}:${item.glbBase64?.length ?? 0}` : ''
+  return `${item.kind ?? 'person'}|${item.selected}|${size}|${model}`
+}
+
+/** Figure of a moving object. For an own 3D file this is only the holder: the model loads later. */
+export function createMovingFigureGroup(item: ViewportPersonItem): Group {
+  const shape = item.shape
+  if (item.kind === 'car' && shape?.kind === 'box') {
+    return createCarFigureGroup(item.id, item.selected, shape.lengthM)
+  }
+  if (item.kind === 'ball' && shape?.kind === 'sphere') {
+    return createBallFigureGroup(item.id, item.selected, shape.radiusM)
+  }
+  if (item.kind === 'model') {
+    const group = new Group()
+    group.name = `moving-object-${item.id}`
+    group.userData.personId = item.id
+    return group
+  }
+  const person = createPersonFigureGroup(item.id, item.selected)
+  if (shape?.kind === 'cylinder') person.scale.setScalar(shape.heightM / 1.7)
+  return person
 }
 
 /**

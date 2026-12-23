@@ -869,3 +869,15 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** `apps/site` is a static Vite site on GitHub Pages. The first Phase 10 draft kept it there with VitePress.
 - **Decision:** the Phase 10 website and manual are built with Next.js in their own repo ([Cirku-web](https://github.com/M1cko25/Cirku-web), made by Mico 2026-12-23) and hosted on Vercel's Hobby plan. Design unchanged ([[Website and Manual v1]]). The desktop app and the web viewer stay Vue; the viewer stays at `m1cko25.github.io/Cirku/p/` because released apps link there.
 - **Consequences:** part data and pictures are copied from this repo by a script there (`scripts/sync-from-app.mjs`). The old `apps/site` stays until the new site is live, then forwards. The Vercel project belongs to Mico, who connects the repo. The Hobby plan is non-commercial only, so the marketplace (Phase 11) needs a paid plan or other hosting.
+
+## ADR-103 — Moving objects: people, cars, balls and own 3D files share one path system
+- **Date:** 2026-12-23 · **Status:** accepted (Mico approved [[Moving Objects v1]] without moving by hand)
+- **Context:** only a walking person could move during a run, so the Parking sensor template used a person named "Car".
+- **Decision:**
+  - A moving object is still an entry of `environment.people` (`walkingPersonSchema`) with new optional fields `kind`, `sizeM`, `warm`, `wayBack`, `modelId`. No new schema version: old projects are people, and older apps ignore the fields and show a person.
+  - Defaults and bodies live in one place, `packages/project-format/src/movingObjects.ts` (`MOVING_OBJECT_KINDS`, `resolveMovingObject`).
+  - An own 3D file stays in `scene.models`; the object points to it. `movingModelIds` / `sceneryModels` keep it out of the standing scenery, its colliders, the Scene list and the Wi-Fi walls.
+  - `WalkingPersonAgent` has a body: cylinder, sphere, or a box that turns with it and reaches the floor. PIR ignores objects that are not warm; for a box it checks corners and sides, so a car nose entering the view counts.
+  - Pausing and speed changes move an anchor (travelled distance, time), so the object carries on from where it is. The app sends the time of the edit (`atNs`) so the shown and simulated positions agree.
+  - `remove_moving_object` takes the imported file along; `remove_person` does not, because it is what undoes adding.
+- **Consequences:** objects pass through walls and each other, do not weaken Wi-Fi, and are not shown as moving in the web viewer (which never showed people).

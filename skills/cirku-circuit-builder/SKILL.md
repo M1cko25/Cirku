@@ -346,6 +346,19 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
   is powered from 5 V: use a divider into a 3.3 V board. Drive it with a `gasPpm` sensor curve.
 - **IR obstacle (`ir_obstacle`)**: `OUT` is LOW when a person or room object is 2 to 30 cm in front. It looks along its own +X.
 
+## 3h. Moving objects: something for the sensors to see
+
+- `add_moving_object` puts a `person`, `car`, `ball` or `model` (an imported file, `modelId` from `add_model`) on a path. It
+  moves while the simulation runs. Only `kind` is required. `waypoints` are points of its **middle** on the floor (`y` = 0).
+- **HC-SR04** and **IR obstacle** measure to the surface: a person or ball is round, a car or model is a box that reaches the
+  floor. A default car is 4.2 m long, so its bumper is 2.1 m in front of its middle. The HC-SR04 looks along its own +Z in one
+  straight line, up to 4 m; a small ball must pass exactly in front.
+- **PIR** needs something warm that moves: person and car by default, ball and model only with `warm: true`.
+- Parking test, sensor at `[0.3, 0, 0.3]` looking along +Z:
+  `{ "kind": "car", "waypoints": [[0.3, 0, 4.9], [0.3, 0, 2.6]] }` drives in until the bumper is 20 cm away, then reverses
+  out (0.5 m/s). For a desk-size model use `"sizeM": 0.3` and a path of a few tens of centimetres.
+- Objects pass through walls and each other. `speedMps` is 0 to 20. One waypoint = stands still.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega

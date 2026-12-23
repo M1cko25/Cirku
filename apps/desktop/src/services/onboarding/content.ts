@@ -85,7 +85,7 @@ export const LESSON_STEPS: readonly LessonStep[] = [
     id: 'person',
     title: 'Send someone in',
     detail:
-      'World → People: add a walking person past the sensor. The relay clicks and the lamp turns on.',
+      'World → Moving objects: add a person who walks past the sensor. The relay clicks and the lamp turns on.',
   },
   {
     id: 'dashboard',

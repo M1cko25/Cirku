@@ -91,6 +91,7 @@ export {
   WalkingPersonAgent,
   type PathLoopMode,
   type PersonCollider,
+  type MovingBodyShape,
   type WalkingPersonOptions,
   type WalkingPersonState,
 } from './world/walkingPerson'

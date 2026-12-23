@@ -182,8 +182,10 @@ import {
 import {
   applyZoneHandleDrag,
   computeDayNightLighting,
-  createPersonFigureGroup,
+  createMovingFigureGroup,
   createPersonPathGroup,
+  movingFigureKey,
+  rollBallFigure,
   createZoneVisualGroup,
   type ViewportDayNightState,
   type ViewportPersonItem,
@@ -1350,12 +1352,46 @@ function syncZones() {
   }
 }
 
+/** Frees a figure. An imported model inside shares its geometry with the cache, so it is kept. */
+function removePersonFigure(id: string, fig: Group) {
+  const shared = fig.userData.modelContent as Group | undefined
+  if (shared) fig.remove(shared)
+  peopleRoot.remove(fig)
+  disposeOwnedVisual(fig)
+  personFigureGroups.delete(id)
+}
+
 function clearPeopleVisuals() {
-  for (const grp of personFigureGroups.values()) {
-    peopleRoot.remove(grp)
-    disposeOwnedVisual(grp)
-  }
-  personFigureGroups.clear()
+  for (const [id, fig] of [...personFigureGroups]) removePersonFigure(id, fig)
+}
+
+/** Load the user's own 3D file into the holder group of a moving object, scaled to its size. */
+function loadMovingModel(item: ViewportPersonItem, holder: Group) {
+  if (item.kind !== 'model' || !item.modelId || !item.glbBase64 || item.shape?.kind !== 'box')
+    return
+  const { widthM, heightM, lengthM } = item.shape
+  void loadGlbFromBase64(item.modelId, item.glbBase64)
+    .then((cached) => {
+      if (personFigureGroups.get(item.id) !== holder) return
+      const content = instantiateSceneModel(cached, item.id)
+      content.traverse((obj) => {
+        delete obj.userData.sceneModelId
+        delete obj.userData.isSceneModelMesh
+        obj.userData.personId = item.id
+      })
+      const { size, center, min } = cached.bounds
+      const longest = Math.max(...size)
+      const scale = longest > 0 ? Math.max(widthM, heightM, lengthM) / longest : 1
+      const wrapper = new Group()
+      wrapper.scale.setScalar(scale)
+      wrapper.position.set(-center[0] * scale, -min[1] * scale, -center[2] * scale)
+      wrapper.add(content)
+      holder.userData.modelContent = wrapper
+      holder.add(wrapper)
+    })
+    .catch(() => {
+      // Ignore invalid model decode errors.
+    })
 }
 
 function syncPeople() {
@@ -1364,26 +1400,28 @@ function syncPeople() {
     if (!person.visible) continue
     seen.add(person.id)
     let fig = personFigureGroups.get(person.id)
-    const prevSelected = fig?.userData.selected === true
-    if (!fig || prevSelected !== person.selected) {
-      if (fig) {
-        peopleRoot.remove(fig)
-        disposeOwnedVisual(fig)
-      }
-      fig = createPersonFigureGroup(person.id, person.selected)
-      fig.userData.selected = person.selected
+    const key = movingFigureKey(person)
+    if (!fig || fig.userData.figureKey !== key) {
+      if (fig) removePersonFigure(person.id, fig)
+      fig = createMovingFigureGroup(person)
+      fig.userData.figureKey = key
       peopleRoot.add(fig)
       personFigureGroups.set(person.id, fig)
+      loadMovingModel(person, fig)
+      if (person.selected && person.shape?.kind === 'box') {
+        const { widthM, heightM, lengthM } = person.shape
+        const bounds = boundsFromStandInSize([widthM, heightM, lengthM])
+        fig.add(createOutlineBox(bounds, '#e0501f', 0.9, 0.004))
+      }
     }
     fig.position.set(person.position[0], person.position[1], person.position[2])
     fig.rotation.set(0, person.yawRad, 0)
-  }
-  for (const [id, fig] of personFigureGroups.entries()) {
-    if (!seen.has(id)) {
-      peopleRoot.remove(fig)
-      disposeOwnedVisual(fig)
-      personFigureGroups.delete(id)
+    if (person.shape?.kind === 'sphere') {
+      rollBallFigure(fig, person.rolledM ?? 0, person.shape.radiusM)
     }
+  }
+  for (const [id, fig] of [...personFigureGroups]) {
+    if (!seen.has(id)) removePersonFigure(id, fig)
   }
 }
 
@@ -4161,7 +4199,7 @@ watch(
     if (req.kind === 'preset') {
       startTween(getPresetPose(req.preset, currentTarget))
     } else if (req.kind === 'focus') {
-      startTween(getFocusPose(req.target, currentPos, currentTarget))
+      startTween(getFocusPose(req.target, currentPos, currentTarget, req.distanceM))
     } else if (req.kind === 'home') {
       startTween(getHomePose())
     }

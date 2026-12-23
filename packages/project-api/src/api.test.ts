@@ -227,6 +227,15 @@ const cases: [string, Invocation][] = [
       input: { id: 'person-1', paused: true, speedPreset: 'slow', speedMps: 0.7 },
     },
   ],
+  ['add_moving_object', { name: 'add_moving_object', input: { kind: 'car', sizeM: 0.3 } }],
+  [
+    'update_moving_object',
+    {
+      name: 'update_moving_object',
+      input: { id: 'person-1', kind: 'ball', warm: true, sizeM: 0.5 },
+    },
+  ],
+  ['remove_moving_object', { name: 'remove_moving_object', input: { id: 'person-1' } }],
   ['remove_person', { name: 'remove_person', input: { id: 'person-1' } }],
   [
     'add_model',
