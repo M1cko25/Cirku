@@ -171,6 +171,7 @@ import {
   WIRE_OUTLINE_COLOR,
   type WireBatchItem,
   type WireEndType,
+  type WireJoint,
   resolveWireHit,
 } from './wireGeometry'
 import { bendInsertIndex, type LaidOutWire } from './wireLayout'
@@ -197,6 +198,7 @@ import {
 import { createNetworkOverlayGroup, type ViewportNetworkOverlay } from './networkVisuals'
 import { RFID_CARD_PART_IDS } from '@cirku/parts'
 import type { PartControl } from '@cirku/parts/sdk'
+import { getWireJointKind } from '@cirku/parts/wire-joints'
 import {
   applyKnobs,
   applyPressedControls,
@@ -1165,6 +1167,19 @@ function wireEndTypeAt(
   return entry ? defaultWireEndType(entry.partId, pin.pinId) : 'male'
 }
 
+/** How a wire joins a loose lead or a screw terminal; `undefined` for a Dupont end. */
+function wireJointAt(pin: { partInstanceId: string; pinId: string }): WireJoint | undefined {
+  const entry = partEntries.get(pin.partInstanceId)
+  const kind = entry ? getWireJointKind(entry.partId, pin.pinId) : null
+  if (!kind || !entry?.content || entry.contentOwned) return undefined
+  const pinNode = entry.content.getObjectByName(`pin_${pin.pinId}`)
+  if (!pinNode) return undefined
+  entry.group.updateMatrixWorld(true)
+  // The model's pin nodes point the way a wire leaves.
+  const dir = new Vector3(0, 1, 0).transformDirection(pinNode.matrixWorld)
+  return { kind, dir: [dir.x, dir.y, dir.z] }
+}
+
 function syncWires() {
   clearWireMeshes()
   const outlined = new Set(props.highlightedWireIds)
@@ -1183,6 +1198,8 @@ function syncWires() {
       style: wire.style,
       endA: wireEndTypeAt(wire.endA, wire.from),
       endB: wireEndTypeAt(wire.endB, wire.to),
+      jointA: wireJointAt(wire.from),
+      jointB: wireJointAt(wire.to),
       bendCorner: wire.bendCorner,
     })
   }

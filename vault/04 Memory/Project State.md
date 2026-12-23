@@ -18,6 +18,7 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
+2026-12-23 — Claude (Opus 5.6): **sleeves on loose leads, bare tips in screw terminals** for v1.0.7 (branch `claude/project-thread-00zgzt`, ADR-105, [[Wire Joints v1]]). **Next:** Mico checks the look; merge only after the `v1.0.6` tag is out.
 2026-12-23 — Claude (Opus 5.6): **water simulation is built** for v1.0.6 (branch `feat/water-simulation`, ADR-104, [[Water Simulation v1]]). Version 1.0.6 is bumped on it. **Next:** Mico tests and merges PR 114, tag `v1.0.6`, publish, then the manual page in Cirku-web.
 2026-12-23 — Claude (Opus 5.6): **starter templates follow the circuit-building skill** for v1.0.6 (branch `feat/template-circuits`). **Next:** Mico looks at them and merges; v1.0.6 also waits for the logo and water simulation work, then the version bump.
 2026-12-23 — Claude (Opus 5.6): **buzzer sound rings sit on the buzzer again** (PR 110, merged) and **v1.0.5 is prepared** (branch `release/v1.0.5`). **Next:** merge it, tag `v1.0.5` on main from Mico's PC, Mico publishes the draft.

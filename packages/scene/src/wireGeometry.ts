@@ -14,6 +14,7 @@ import {
   LineBasicMaterial,
   LineCurve3,
   LineDashedMaterial,
+  LatheGeometry,
   LineSegments,
   Matrix4,
   Mesh,
@@ -21,9 +22,11 @@ import {
   MeshStandardMaterial,
   Quaternion,
   TubeGeometry,
+  Vector2,
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { WireJointKind } from '@cirku/parts/wire-joints'
 import { isBreadboardPartId, isSocketPin } from './breadboardSnap'
 import type { Intersection } from 'three'
 import type { Vec3, WireVisualStyle } from './camera'
@@ -38,6 +41,13 @@ export const WIRE_OUTLINE_COLOR = '#e0501f'
 /** Which kind of Dupont end a wire has: a metal pin (`male`) or a socket housing (`female`). */
 export type WireEndType = 'male' | 'female'
 
+/** A pin on a loose lead or in a screw terminal: no Dupont end, the wire goes on along `dir`. */
+export interface WireJoint {
+  readonly kind: WireJointKind
+  /** Unit vector the wire leaves the pin along (world space). */
+  readonly dir: Vec3
+}
+
 const HOUSING_W_M = 0.0025
 const HOUSING_LEN_M = 0.014
 const PIN_W_M = 0.00064
@@ -46,6 +56,21 @@ const PIN_LEN_M = 0.006
 const FEMALE_SEAT_M = 0.006
 /** Straight cable run behind each housing before the cable may bend. */
 const STRAIGHT_STUB_M = 0.004
+/** Heat-shrink sleeve: from the lead's insulation, over its 4 mm bare tip, onto the jumper cable. */
+const SLEEVE_BEHIND_M = 0.0055
+const SLEEVE_AHEAD_M = 0.0065
+const SLEEVE_LEN_M = SLEEVE_BEHIND_M + SLEEVE_AHEAD_M
+/** Leads sit as close as 1.6 mm apart, so two sleeves side by side must stay under 0.8 mm. */
+const SLEEVE_RADIUS_M = 0.00079
+const SLEEVE_RIM_RADIUS_M = 0.00069
+/** Stripped tip at a screw terminal: this much shows, the rest is inside the block. */
+const BARE_TIP_OUT_M = 0.002
+const BARE_TIP_IN_M = 0.003
+const BARE_TIP_RADIUS_M = 0.0004
+/** How steeply a cable climbs away from a joint (height per metre outwards). */
+const JOINT_RISE = 0.7
+/** How far a cable goes on, and rises, before it turns back over the part it leaves. */
+const TURN_BACK_M = 0.005
 
 /**
  * Pick the end a jumper needs automatically (Jumper Wires v1): a breadboard hole or a female
@@ -147,12 +172,15 @@ function toVec3List(points: readonly Vec3[]): Vector3[] {
   return result
 }
 
-/** Where one Dupont housing sits: `base` is its front face, `axis` points along it to the cable. */
+/**
+ * Where one wire end sits. Dupont housing: `base` is its front face, `axis` points along it to the
+ * cable. Sleeve or bare tip (Wire Joints v1): `base` is the pin, `axis` the way the wire leaves it.
+ */
 export interface JumperEnd {
-  readonly type: WireEndType
+  readonly type: WireEndType | WireJointKind
   readonly base: Vec3
   readonly axis: Vec3
-  /** Back of the housing, where the cable enters. */
+  /** Where the cable starts: the back of the housing, or the joint. */
   readonly back: Vec3
 }
 
@@ -185,8 +213,66 @@ export function computeJumperEnd(endpoint: Vec3, toward: Vec3, type: WireEndType
   return { type, base, axis: [ax, ay, az], back }
 }
 
+/** Place a sleeve or a bare tip on a pin (Wire Joints v1). */
+export function computeJointEnd(pin: Vec3, joint: WireJoint): JumperEnd {
+  const out = joint.kind === 'screw' ? BARE_TIP_OUT_M : 0
+  return { type: joint.kind, base: pin, axis: joint.dir, back: along(pin, joint.dir, out) }
+}
+
+/** Where the leg of a flat (Straight / Bent) jumper meets a joint: just clear of the part. */
+export function flatWireJointPoint(pin: Vec3, joint: WireJoint | undefined): Vec3 {
+  if (!joint) return pin
+  return along(pin, joint.dir, joint.kind === 'screw' ? BARE_TIP_OUT_M : SLEEVE_AHEAD_M)
+}
+
+function along(p: Vec3, dir: Vec3, m: number): Vec3 {
+  return [p[0] + dir[0] * m, p[1] + dir[1] * m, p[2] + dir[2] * m]
+}
+
+/** How far the cable runs straight on before it may bend. */
+function straightRunM(end: JumperEnd): number {
+  return end.type === 'lead' ? SLEEVE_AHEAD_M + 0.002 : STRAIGHT_STUB_M
+}
+
+/** The straight start of a cable at one end, plus a turn when the wire has to double back. */
+function cableStart(end: JumperEnd, next: Vec3): Vec3[] {
+  const isJoint = end.type === 'lead' || end.type === 'screw'
+  const stub = along(end.back, end.axis, straightRunM(end))
+  if (!isJoint) return [end.back, stub]
+  const dx = next[0] - stub[0]
+  const dz = next[2] - stub[2]
+  const len = Math.hypot(dx, dz)
+  if (len < 1e-6 || (dx * end.axis[0] + dz * end.axis[2]) / len > 0.2) return [end.back, stub]
+  const turn = along(stub, end.axis, TURN_BACK_M)
+  return [end.back, stub, [turn[0], turn[1] + TURN_BACK_M, turn[2]]]
+}
+
 /**
- * Cable control points plus the two housings. The cable starts at the back of each housing and
+ * The free run of a cable with a joint at one or both ends: one smooth cubic that leaves each end
+ * the way its cable points. A joint points sideways, so that side also rises a little, as a stiff
+ * wire does, instead of lying on the table.
+ */
+function jointCableRun(a: JumperEnd, stubA: Vec3, b: JumperEnd, stubB: Vec3): Vec3[] {
+  const dist = Math.hypot(stubB[0] - stubA[0], stubB[1] - stubA[1], stubB[2] - stubA[2])
+  const reach = Math.min(0.035, Math.max(0.012, dist * 0.4))
+  const pull = (end: JumperEnd, stub: Vec3): Vec3 => {
+    const p = along(stub, end.axis, reach)
+    const isJoint = end.type === 'lead' || end.type === 'screw'
+    return isJoint ? [p[0], p[1] + reach * JOINT_RISE, p[2]] : p
+  }
+  const c1 = pull(a, stubA)
+  const c2 = pull(b, stubB)
+  return [1, 2, 3, 4, 5].map((i): Vec3 => {
+    const t = i / 6
+    const u = 1 - t
+    const at = (k: 0 | 1 | 2) =>
+      u * u * u * stubA[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t * t * t * stubB[k]
+    return [at(0), at(1), at(2)]
+  })
+}
+
+/**
+ * Cable control points plus the two ends. The cable starts at the back of each housing and
  * runs straight for a few millimetres before it bends, as a real jumper does.
  */
 export function buildJumperPath(
@@ -196,22 +282,32 @@ export function buildJumperPath(
   style: WireVisualStyle,
   typeA: WireEndType,
   typeB: WireEndType,
-): { points: Vec3[]; endA: JumperEnd; endB: JumperEnd } {
+  joints: { readonly a?: WireJoint; readonly b?: WireJoint } = {},
+): {
+  points: Vec3[]
+  interior: Vec3[]
+  head: Vec3[]
+  tail: Vec3[]
+  endA: JumperEnd
+  endB: JumperEnd
+} {
   const base = buildWireControlPoints(start, end, bends, style)
-  const endA = computeJumperEnd(start, base[1] ?? end, typeA)
-  const endB = computeJumperEnd(end, base[base.length - 2] ?? start, typeB)
-  const stubA: Vec3 = [
-    endA.back[0] + endA.axis[0] * STRAIGHT_STUB_M,
-    endA.back[1] + endA.axis[1] * STRAIGHT_STUB_M,
-    endA.back[2] + endA.axis[2] * STRAIGHT_STUB_M,
-  ]
-  const stubB: Vec3 = [
-    endB.back[0] + endB.axis[0] * STRAIGHT_STUB_M,
-    endB.back[1] + endB.axis[1] * STRAIGHT_STUB_M,
-    endB.back[2] + endB.axis[2] * STRAIGHT_STUB_M,
-  ]
+  const endA = joints.a
+    ? computeJointEnd(start, joints.a)
+    : computeJumperEnd(start, base[1] ?? end, typeA)
+  const endB = joints.b
+    ? computeJointEnd(end, joints.b)
+    : computeJumperEnd(end, base[base.length - 2] ?? start, typeB)
+  if ((joints.a || joints.b) && style === 'curved' && bends.length === 0) {
+    const head = [endA.back, along(endA.back, endA.axis, straightRunM(endA))]
+    const tail = [along(endB.back, endB.axis, straightRunM(endB)), endB.back]
+    const interior = jointCableRun(endA, head[1]!, endB, tail[0]!)
+    return { points: [...head, ...interior, ...tail], interior, head, tail, endA, endB }
+  }
   // Drop the generated lift points (they sit inside the housings); keep arch / user bends.
   let interior: Vec3[] = base.length > 4 ? base.slice(2, -2) : []
+  const stubA = cableStart(endA, interior[0] ?? end).at(-1)!
+  const stubB = cableStart(endB, interior.at(-1) ?? start).at(-1)!
   if (style !== 'straight') {
     const minY = Math.max(stubA[1], stubB[1]) + 0.003
     interior = interior.map((p): Vec3 => [p[0], Math.max(p[1], minY), p[2]])
@@ -221,7 +317,9 @@ export function buildJumperPath(
       [(stubA[0] + stubB[0]) / 2, Math.max(stubA[1], stubB[1]) + 0.006, (stubA[2] + stubB[2]) / 2],
     ]
   }
-  return { points: [endA.back, stubA, ...interior, stubB, endB.back], endA, endB }
+  const head = cableStart(endA, interior[0] ?? end)
+  const tail = cableStart(endB, interior.at(-1) ?? start).reverse()
+  return { points: [...head, ...interior, ...tail], interior, head, tail, endA, endB }
 }
 
 const LEG_RADIUS_M = 0.0003
@@ -306,6 +404,9 @@ export interface WireBatchItem {
   readonly style: WireVisualStyle
   readonly endA: WireEndType
   readonly endB: WireEndType
+  /** Loose lead or screw terminal at that end; replaces the Dupont end (Wire Joints v1). */
+  readonly jointA?: WireJoint
+  readonly jointB?: WireJoint
   /** Bent wires only; absent = auto (Wire Hop-overs v1). */
   readonly bendCorner?: WireBendCorner
 }
@@ -391,6 +492,11 @@ export function createWireBatch(options: WireBatchOptions): Group {
   const holeWires: string[] = []
   const legMats: Matrix4[] = []
   const legWires: string[] = []
+  const sleeveMats: Matrix4[] = []
+  const sleeveWires: string[] = []
+  const sleeveColors: Color[] = []
+  const tipMats: Matrix4[] = []
+  const tipWires: string[] = []
   const outlineMats: Matrix4[] = []
   const outlineGroup = new Group()
   outlineGroup.name = 'cirku-wire-outlines'
@@ -421,6 +527,24 @@ export function createWireBatch(options: WireBatchOptions): Group {
     outlineGroup.add(mesh)
   }
 
+  const addJoint = (end: JumperEnd, wire: WireBatchItem) => {
+    if (end.type === 'screw') {
+      tipMats.push(endMatrix(end, (BARE_TIP_OUT_M - BARE_TIP_IN_M) / 2))
+      tipWires.push(wire.id)
+      return
+    }
+    sleeveMats.push(endMatrix(end, (SLEEVE_AHEAD_M - SLEEVE_BEHIND_M) / 2))
+    sleeveWires.push(wire.id)
+    // A shade darker than the cable, so the sleeve reads as a separate piece.
+    sleeveColors.push(new Color(wire.color).multiplyScalar(0.72))
+    if (options.outlinedIds.has(wire.id)) {
+      addHalo(
+        [along(end.base, end.axis, -SLEEVE_BEHIND_M), along(end.base, end.axis, SLEEVE_AHEAD_M)],
+        'straight',
+      )
+    }
+  }
+
   const layout = layoutWires(options.wires)
   for (const wire of options.wires) {
     const laid = layout.get(wire.id)
@@ -440,6 +564,7 @@ export function createWireBatch(options: WireBatchOptions): Group {
         )
         legWires.push(wire.id)
       }
+      for (const joint of laid.joints) addJoint(joint, wire)
       if (options.outlinedIds.has(wire.id)) addHalo(laid.points, 'straight')
       continue
     }
@@ -449,6 +574,10 @@ export function createWireBatch(options: WireBatchOptions): Group {
     addCable(tube, wire)
 
     for (const end of [endA, endB]) {
+      if (end.type === 'lead' || end.type === 'screw') {
+        addJoint(end, wire)
+        continue
+      }
       const housing = endMatrix(end, HOUSING_LEN_M / 2)
       housingMats.push(housing)
       housingWires.push(wire.id)
@@ -549,6 +678,39 @@ export function createWireBatch(options: WireBatchOptions): Group {
     )
     legs.userData.instanceWireIds = legWires
     group.add(legs)
+  }
+
+  if (sleeveMats.length > 0) {
+    const h = SLEEVE_LEN_M / 2
+    const profile = [
+      new Vector2(SLEEVE_RIM_RADIUS_M, -h),
+      new Vector2(SLEEVE_RADIUS_M, -h + 0.0012),
+      new Vector2(SLEEVE_RADIUS_M, h - 0.0012),
+      new Vector2(SLEEVE_RIM_RADIUS_M, h),
+    ]
+    const sleeves = instanced(
+      new LatheGeometry(profile, low ? 6 : 12),
+      new MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0 }),
+      sleeveMats,
+    )
+    sleeveColors.forEach((c, i) => sleeves.setColorAt(i, c))
+    sleeves.userData.instanceWireIds = sleeveWires
+    group.add(sleeves)
+  }
+
+  if (tipMats.length > 0) {
+    const tips = instanced(
+      new CylinderGeometry(
+        BARE_TIP_RADIUS_M,
+        BARE_TIP_RADIUS_M,
+        BARE_TIP_OUT_M + BARE_TIP_IN_M,
+        low ? 4 : 8,
+      ),
+      new MeshStandardMaterial({ color: '#d4d4d8', roughness: 0.3, metalness: 0.9 }),
+      tipMats,
+    )
+    tips.userData.instanceWireIds = tipWires
+    group.add(tips)
   }
 
   if (outlineGroup.children.length > 0) group.add(outlineGroup)

@@ -10,6 +10,7 @@
     "./types": "./src/types.ts",
     "./breadboard": "./src/breadboard.ts",
     "./mounting": "./src/mounting.ts",
+    "./wire-joints": "./src/wireJoints.ts",
     "./camera": "./src/camera.ts",
     "./sdk": "./src/sdk/index.ts",
     "./behaviours": "./src/behaviours/index.ts",
