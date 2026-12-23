@@ -42,6 +42,16 @@ import {
   updatePerson,
   updateZone,
 } from './commands/world'
+import {
+  addHose,
+  addWaterItem,
+  placeInWater,
+  removeHose,
+  removeWaterItem,
+  restoreWater,
+  setRain,
+  updateWaterItem,
+} from './commands/water'
 
 const WORLD_COMMANDS = new Set([
   'set_sensor_curve',
@@ -55,6 +65,14 @@ const WORLD_COMMANDS = new Set([
   'add_moving_object',
   'update_moving_object',
   'remove_moving_object',
+  'add_water_item',
+  'update_water_item',
+  'remove_water_item',
+  'add_hose',
+  'remove_hose',
+  'set_rain',
+  'place_in_water',
+  'restore_water',
 ])
 
 const baseDocumentCommands = [
@@ -93,6 +111,14 @@ const baseDocumentCommands = [
   addMovingObject,
   updateMovingObject,
   removeMovingObject,
+  addWaterItem,
+  updateWaterItem,
+  removeWaterItem,
+  addHose,
+  removeHose,
+  setRain,
+  placeInWater,
+  restoreWater,
   addModel,
   updateModel,
   removeModel,

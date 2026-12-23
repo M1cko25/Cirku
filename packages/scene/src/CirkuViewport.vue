@@ -43,6 +43,8 @@ import {
   type ViewportZoneItem,
 } from './worldVisuals'
 import type { ViewportNetworkOverlay } from './networkVisuals'
+import type { WaterEnd } from '@cirku/project-format'
+import type { ViewportWater } from './waterVisuals'
 
 const props = withDefaults(
   defineProps<{
@@ -55,6 +57,8 @@ const props = withDefaults(
     /** Wi-Fi range rings and signal lines (Phase 5). */
     network?: ViewportNetworkOverlay | null
     people?: readonly ViewportPersonItem[]
+    /** Tanks, pots, taps, hoses, puddles and rain (Water Simulation v1). */
+    water?: ViewportWater | null
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId?: string | null
@@ -91,6 +95,7 @@ const props = withDefaults(
     zones: () => [],
     network: null,
     people: () => [],
+    water: null,
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedPartId: null,
@@ -152,7 +157,9 @@ const emit = defineEmits<{
   partTransformCommit: [id: string, transform: PartTransform]
   partTransformEnd: []
   moveRefused: [message: string]
-  placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
+  placingPoseChange: [
+    pose: { position: Vec3; yawRad: number; rotation?: PartTransform['rotation'] } | null,
+  ]
   placingMountChange: [hit: ViewportMountHit | null]
   modelError: [
     payload: { partInstanceId: string; partId: string; partName: string; message: string },
@@ -160,6 +167,10 @@ const emit = defineEmits<{
   hoverChange: [id: string | null]
   zoneResizeCommit: [zoneId: string, min: Vec3, max: Vec3]
   personSelect: [personId: string]
+  waterItemSelect: [itemId: string]
+  waterHoseSelect: [hoseId: string]
+  waterItemMove: [itemId: string, position: Vec3]
+  waterHosePick: [end: WaterEnd]
   personWaypointAdd: [personId: string, point: Vec3]
   personWaypointMove: [personId: string, index: number, point: Vec3]
   personWaypointDelete: [personId: string, index: number]
@@ -227,6 +238,7 @@ defineExpose({
         :zones="zones"
         :network="network"
         :people="people"
+        :water="water"
         :day-night="dayNight"
         :drawing-path-person-id="drawingPathPersonId"
         :selected-part-id="selectedPartId"
@@ -288,6 +300,10 @@ defineExpose({
         @hover-change="emit('hoverChange', $event)"
         @zone-resize-commit="(zoneId, min, max) => emit('zoneResizeCommit', zoneId, min, max)"
         @person-select="emit('personSelect', $event)"
+        @water-item-select="emit('waterItemSelect', $event)"
+        @water-hose-select="emit('waterHoseSelect', $event)"
+        @water-item-move="(id, position) => emit('waterItemMove', id, position)"
+        @water-hose-pick="emit('waterHosePick', $event)"
         @person-waypoint-add="(personId, point) => emit('personWaypointAdd', personId, point)"
         @person-waypoint-move="
           (personId, index, point) => emit('personWaypointMove', personId, index, point)

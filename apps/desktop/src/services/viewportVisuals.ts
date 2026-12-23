@@ -11,6 +11,7 @@ export type ViewportLiveState = Pick<
   | 'lcdState'
   | 'motorState'
   | 'solenoidState'
+  | 'floatUp'
   | 'neoPixelState'
   | 'rgbState'
   | 'buzzerState'
@@ -74,6 +75,10 @@ export function viewportLiveState(
       }
     case 'motor':
       return { motorState: { speed: visual.speed } }
+    case 'sensor':
+      return typeof visual.readings.floating === 'boolean'
+        ? { floatUp: visual.readings.floating }
+        : {}
     case 'solenoid':
       return { solenoidState: { position: visual.position } }
     case 'neopixel':

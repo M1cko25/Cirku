@@ -40,6 +40,38 @@ export function computeSoilProbeResistanceOhm(
   return d * Math.pow(w / d, m)
 }
 
+interface SoilWirePart {
+  readonly id: string
+  readonly partId: string
+  readonly transform: { readonly position: readonly [number, number, number] }
+}
+
+/**
+ * Where a soil sensor feels the soil: a comparator module with a fork probe wired to it reads at the
+ * probe (which stands in the pot), every other part at its own place.
+ */
+export function soilSensePosition(
+  part: SoilWirePart,
+  parts: readonly SoilWirePart[],
+  wires: readonly {
+    readonly from: { readonly partInstanceId: string; readonly pinId: string }
+    readonly to: { readonly partInstanceId: string; readonly pinId: string }
+  }[],
+): readonly [number, number, number] {
+  if (part.partId !== 'soil_module') return part.transform.position
+  for (const w of wires) {
+    for (const [here, there] of [
+      [w.from, w.to],
+      [w.to, w.from],
+    ] as const) {
+      if (here.partInstanceId !== part.id || !here.pinId.startsWith('probe_')) continue
+      const probe = parts.find((p) => p.id === there.partInstanceId && p.partId === 'soil_probe')
+      if (probe) return probe.transform.position
+    }
+  }
+  return part.transform.position
+}
+
 /**
  * Deterministic soil moisture sensor behaviour (`soil_module` & `soil_probe`, Part SDK v1).
  * Samples `inputs.environment.soilMoisture` at the sensor's 3D world position and outputs

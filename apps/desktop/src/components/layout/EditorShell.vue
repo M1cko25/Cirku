@@ -180,6 +180,16 @@ watch(
 )
 
 watch(
+  () => projectStore.project.environment.water,
+  (water) => {
+    const itemId = editorStore.selectedWaterItemId
+    if (itemId && !water?.items?.some((i) => i.id === itemId)) editorStore.selectWaterItem(null)
+    const hoseId = editorStore.selectedHoseId
+    if (hoseId && !water?.hoses?.some((h) => h.id === hoseId)) editorStore.selectHose(null)
+  },
+)
+
+watch(
   () => projectStore.project.scene.models,
   (models) => {
     const activeIds = new Set((models ?? []).map((m) => m.id))

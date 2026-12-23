@@ -23,6 +23,7 @@ import { solenoidBehaviour } from './solenoid'
 import { tm1637Behaviour } from './tm1637'
 import { bjtSwitchBehaviour, mosfetSwitchBehaviour } from './transistor'
 import { ultrasonicBehaviour } from './ultrasonic'
+import { WATER_SENSOR_BEHAVIOURS } from './water'
 
 export { buzzerBehaviour } from './buzzer'
 export {
@@ -101,7 +102,19 @@ export {
   SHIELD_BEHAVIOURS,
 } from './shields'
 export { pulseUsToServoAngleDeg, servoBehaviour } from './servo'
-export { computeSoilMoistureVoltage, computeSoilProbeResistanceOhm, soilBehaviour } from './soil'
+export {
+  computeSoilMoistureVoltage,
+  computeSoilProbeResistanceOhm,
+  soilBehaviour,
+  soilSensePosition,
+} from './soil'
+export {
+  salinityVoltage,
+  saltToEcMsCm,
+  turbidityVoltage,
+  WATER_SENSOR_BEHAVIOURS,
+  waterLevelVoltage,
+} from './water'
 export {
   distanceToEchoPulseNs,
   echoPulseUsToDistanceM,
@@ -120,6 +133,7 @@ export const BUILTIN_SENSOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   mq135Behaviour,
   irObstacleBehaviour,
   rfidReaderBehaviour,
+  ...WATER_SENSOR_BEHAVIOURS,
 ]
 
 export const BUILTIN_ACTUATOR_BEHAVIOURS: readonly PartBehaviourModule[] = [

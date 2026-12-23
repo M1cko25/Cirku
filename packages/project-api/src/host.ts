@@ -113,6 +113,15 @@ export interface CircuitProblem {
   partIds: string[]
 }
 
+/** What a user can do to a tank, pot or tap while running (Water Simulation v1). */
+export type WaterEventAction =
+  | { kind: 'add'; litres: number }
+  | { kind: 'empty' }
+  | { kind: 'dirt'; ntu: number }
+  | { kind: 'salt'; ppt: number }
+  | { kind: 'leak'; leak: 'off' | 'drip' | 'hole' }
+  | { kind: 'tap'; open: boolean }
+
 export type WorldEventInput =
   | { kind: 'press_button'; partId: string; pressed: boolean }
   | { kind: 'set_potentiometer'; partId: string; ratio: number; screw?: string }
@@ -124,6 +133,7 @@ export type WorldEventInput =
       holdMs?: number
     }
   | { kind: 'router_power'; routerId: string; enabled: boolean }
+  | { kind: 'water'; itemId: string; action: WaterEventAction }
   | { kind: 'cut_wifi_link'; boardId: string; cut: boolean }
   | { kind: 'send_serial'; boardId: string; text: string }
 
@@ -178,6 +188,9 @@ export interface ProjectHost {
   readPins(partId?: string): Record<string, Record<string, PinReadingInfo>>
   mqttMessages(options: { topic?: string; limit: number }): MqttMessageInfo[]
   sensorValues(): SensorValueInfo[]
+  /** Tanks, pots and hoses of the running simulation; nothing when there is no water. */
+  waterValues?():
+    { items: Record<string, Record<string, number>>; hoses: Record<string, number> } | undefined
   /**
    * Camera parts and where their pictures come from (9.2, 9.6). A webcam or a video / image file
    * is live, so a run that uses one is not repeatable and its test report says so. Hosts without

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import type { Server } from 'node:http'
 import { createNodeGuestLauncher } from '@cirku/emulators/node-guest-launcher'
 import type { RealNetTransport } from '@cirku/emulators'
+import type { WaterState } from '@cirku/sim-core'
 import { partCatalog } from '@cirku/parts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getTemplate } from '@/services/templates'
@@ -16,8 +17,8 @@ import type { SimSessionConfig } from './simTypes'
 /*
  * Phase 8 exit gate, headless (8.7): the Plant monitor template's real firmware posts readings to
  * the sample server (examples/plant-monitor/plant-server.mjs) on a local port through the
- * real-internet bridge; the server's "Water now" turns the simulated pump on and the drying-soil
- * curve jumps back. No real internet: the transport is Node's fetch against 127.0.0.1.
+ * real-internet bridge; the server's "Water now" turns the simulated pump on and the
+ * water goes from the tank to the plant pot. No real internet: the transport is Node's fetch against 127.0.0.1.
  */
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -88,7 +89,7 @@ describe('plant monitor through the real-internet bridge (Phase 8 exit gate)', (
       manifests,
       boards: [{ id: 'esp-1', partId: 'esp32_devkit_v1', mcu: 'esp32-hal', hex: '', wasm }],
       customBehaviours: [],
-      world: { environment: doc.environment, scene: doc.scene },
+      world: { environment: doc.environment, scene: doc.scene, parts: doc.parts },
       pressedButtons: [],
       potRatios: {},
       benchSupplies: {},
@@ -101,6 +102,7 @@ describe('plant monitor through the real-internet bridge (Phase 8 exit gate)', (
     })
     await core.bootGuests()
     let serial = ''
+    let water: WaterState | undefined
     let visuals: Record<string, { speed?: number; energized?: boolean }> = {}
     const run = async (ms: number) => {
       for (let i = 0; i < ms / 50; i++) {
@@ -109,6 +111,7 @@ describe('plant monitor through the real-internet bridge (Phase 8 exit gate)', (
         await new Promise((r) => setTimeout(r, 2))
         const snap = core.takeSnapshot()
         if (snap.visuals) visuals = snap.visuals as typeof visuals
+        if (snap.water) water = snap.water
         for (const u of snap.uart) serial += String.fromCharCode(...u.bytes)
       }
     }
@@ -122,7 +125,8 @@ describe('plant monitor through the real-internet bridge (Phase 8 exit gate)', (
       expect(calls.some((c) => c === 'POST http://localhost:3000/api/readings')).toBe(true)
       const first = await state()
       expect(first.latest).not.toBeNull()
-      expect(first.latest!.soil).toBeGreaterThan(50)
+      expect(first.latest!.soil).toBeGreaterThan(30)
+      expect(first.latest!.soil).toBeLessThan(45)
       // The DHT22 follows its day/night curve (22-33 °C).
       expect(first.latest!.temperature).toBeGreaterThanOrEqual(21.5)
       expect(first.latest!.temperature).toBeLessThanOrEqual(33.5)
@@ -142,7 +146,12 @@ describe('plant monitor through the real-internet bridge (Phase 8 exit gate)', (
       expect(serial).toContain('pump ON')
       expect(visuals['relay-1']?.energized).toBe(true)
       expect(visuals['pump-1']?.speed ?? 0).toBeGreaterThan(0.2)
-      expect((await state()).latest!.pump).toBe(true)
+      const after = (await state()).latest!
+      expect(after.pump).toBe(true)
+      // The tank goes down, the soil gets wet and the sensor sees it.
+      expect(water!.items['tank-1']!.litres).toBeLessThan(1.49)
+      expect(water!.items['pot-1']!.soilMoisturePct).toBeGreaterThan(41)
+      expect(after.soil).toBeGreaterThan(first.latest!.soil)
     } finally {
       core.dispose()
     }

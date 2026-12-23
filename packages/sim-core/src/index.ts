@@ -101,6 +101,20 @@ export {
   type WorldSimulationOptions,
 } from './world/worldSimulation'
 
+export {
+  orificeLpm,
+  puddleRadiusM,
+  pumpFlowLpm,
+  WATER_STEP_NS,
+  WaterSimulation,
+  type WaterAction,
+  type WaterItemState,
+  type WaterPartInputs,
+  type WaterPartRef,
+  type WaterPuddle,
+  type WaterState,
+} from './world/water'
+
 export * from './network'
 export {
   SENSOR_FIELDS,

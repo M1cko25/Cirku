@@ -92,6 +92,21 @@ export const PART_TRIMMERS: Readonly<Record<string, readonly PartTrimmer[]>> = {
       log: true,
     },
   ],
+  rain_sensor: [{ ...threshold, fallback: 0.3 }],
+  turbidity_sensor: [
+    {
+      id: 'sensitivity',
+      label: 'DO threshold',
+      property: 'threshold_ntu',
+      min: 10,
+      max: 3000,
+      step: 10,
+      fallback: 1000,
+      unit: 'NTU',
+      log: true,
+      node: 'ctrl_sensitivity',
+    },
+  ],
   buck_lm2596: [
     {
       id: 'vout',

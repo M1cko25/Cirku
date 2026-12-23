@@ -4,6 +4,7 @@ import {
   parseI2cAddress,
   RFID_READER_PART_ID,
   RfidField,
+  soilSensePosition,
   TRANSISTOR_PINS,
   transistorConducts,
 } from '@cirku/parts/behaviours'
@@ -139,6 +140,8 @@ export class AvrPartRuntimeBridge {
   readonly #world: WorldContext
   readonly #seed: number
 
+  /** Soil modules feel the soil at their probe. */
+  readonly #sensePositions = new Map<string, readonly [number, number, number]>()
   readonly #managed: ManagedPart[] = []
   readonly #managedById = new Map<string, ManagedPart>()
   readonly #unsubscribers: Array<() => void> = []
@@ -183,7 +186,10 @@ export class AvrPartRuntimeBridge {
   #envOverride: AvrPartRuntimeBridgeOptions['environmentOverride'] | null = null
 
   #sampleEnv(part: PartInstance, timeNs: bigint): EnvironmentSample {
-    const raw = this.#world.sampleEnvironment(part.transform.position, timeNs)
+    const raw = this.#world.sampleEnvironment(
+      this.#sensePositions.get(part.id) ?? part.transform.position,
+      timeNs,
+    )
     return this.#envOverride ? this.#envOverride(part.id, raw, timeNs) : raw
   }
 
@@ -262,6 +268,9 @@ export class AvrPartRuntimeBridge {
         lastVisual: undefined,
         lastBridges: [],
         lastPinDrives: [],
+      }
+      if (part.partId === 'soil_module') {
+        this.#sensePositions.set(part.id, soilSensePosition(part, options.parts, options.wires))
       }
       this.#managed.push(entry)
       this.#managedById.set(part.id, entry)

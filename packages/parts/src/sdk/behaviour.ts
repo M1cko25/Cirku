@@ -66,6 +66,22 @@ export interface WorldMotionSample {
   readonly targetSpeedMps: number
 }
 
+/** Water around a part (Water Simulation v1): the tank it is in, rain, or the hose through it. */
+export interface WaterSample {
+  /** Water above the part's lowest point, metres (0 = dry). */
+  readonly depthM: number
+  /** Cloudiness of the water around it, NTU. */
+  readonly ntu: number
+  /** Salt in the water around it, grams per litre. */
+  readonly saltPpt: number
+  /** Rain falling on it: 0 none to 1 heavy. */
+  readonly rain: number
+  /** Water running through it, litres per minute (valves and flow sensors). */
+  readonly flowLpm: number
+}
+
+export const NO_WATER: WaterSample = { depthM: 0, ntu: 0, saltPpt: 0, rain: 0, flowLpm: 0 }
+
 /** Read-only world context passed to deterministic part behaviours. */
 export interface WorldContext {
   /** Sample environmental fields at a 3D world position and virtual time. */
@@ -85,6 +101,8 @@ export interface WorldContext {
     rangeM: number,
     timeNs: bigint,
   ): WorldMotionSample
+  /** Water around a placed part; absent when the world has no water. */
+  sampleWater?(partInstanceId: string, position: SimVec3): WaterSample
 }
 
 /** No-op world context returning default ambient environment and no obstacles/motion. */

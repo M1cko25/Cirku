@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@cirku/parts": "*",
+    "@cirku/project-format": "*",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

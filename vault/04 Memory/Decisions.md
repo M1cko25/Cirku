@@ -881,3 +881,16 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - Pausing and speed changes move an anchor (travelled distance, time), so the object carries on from where it is. The app sends the time of the edit (`atNs`) so the shown and simulated positions agree.
   - `remove_moving_object` takes the imported file along; `remove_person` does not, because it is what undoes adding.
 - **Consequences:** objects pass through walls and each other, do not weaken Wi-Fi, and are not shown as moving in the web viewer (which never showed people).
+
+## ADR-104 — Water is calculated per tank, not simulated as a fluid
+- **Date:** 2026-12-23 · **Status:** accepted (Mico chose this approach and approved [[Water Simulation v1]]; turbidity and salinity were Mico's addition)
+- **Context:** a pump only spun, and soil moisture was a slider or a "Drying soil" curve. Particle or grid fluids are too heavy for the laptops Cirku targets and would not be deterministic across machines.
+- **Decision:**
+  - `environment.water` (optional, no new schema version) holds `items` (tank, pot, tap), `hoses`, `rain` and `rainHourSec`. Projects without it run exactly as before. Older apps drop the field.
+  - `WaterSimulation` (`packages/sim-core/src/world/water.ts`) keeps litres, NTU and salt per tank and moisture per pot, and steps every 10 ms of simulated time: pumps (rated flow x speed x lift), tank outlets (gravity), taps, valves, rain, leaks, overflow, drying. Water mixes at once.
+  - Parts read it through `world.sampleWater` (depth, NTU, salt, rain, flow). The HC-SR04 measures the surface through `raycast`; soil sensors read the pot they stand in. A sensor slider or curve still wins.
+  - A part is "in" a tank by position; `waterDropPose` puts it in the right place (bottom, rim, sensor holder, soil). `update_water_item` moves the parts inside along.
+  - A pump with a hose moves water and no longer resets a "Drying soil" curve; a pump without one still does (ADR-083).
+  - Undo of every water command is one snapshot command, `restore_water`.
+  - The worker owns the state. The 3D view (`waterVisuals.ts`) only draws snapshots; Stop goes back to the start values.
+- **Limits:** no waves, pressure or damage to parts; dirt does not settle; water has room temperature; the turbidity (SEN0189) and salinity (DFR0300-H) curves are typical ones; the mini pump (1.7 L/min) is just above the flow sensor's 1 L/min minimum.

@@ -21,7 +21,7 @@ import bpy  # noqa: E402
 from cirku_parts import axial_lead, breadboard, capacitor, pot, radial_led, tact_switch, to_package, wire_end  # noqa: E402,E501
 from cirku_parts import actuators, displays, sensors  # noqa: E402
 from cirku_parts import char_displays, inputs, motors, power, sensors_more  # noqa: E402
-from cirku_parts import bases, dip, hats, network, shields  # noqa: E402
+from cirku_parts import bases, dip, hats, network, shields, water  # noqa: E402
 from cirku_parts.boards import cameras, devboards, mega, pi, uno  # noqa: E402
 from cirku_parts.common import reset_scene  # noqa: E402
 from cirku_parts.export import export_glb, render_thumbnail  # noqa: E402
@@ -153,6 +153,14 @@ REGISTRY = {
     "esp32_cam": (cameras.build_esp32_cam, dict(tex_dir=TEX)),
     "picam_v2": (cameras.build_picam_v2, dict(tex_dir=TEX)),
     "picam_v3": (cameras.build_picam_v3, dict(tex_dir=TEX)),
+    # v1.0.6: water (ADR-104)
+    "water_level_sensor": (water.build_level, dict(tex_dir=TEX)),
+    "float_switch": (water.build_float, dict(tex_dir=TEX)),
+    "rain_sensor": (water.build_rain, dict(tex_dir=TEX)),
+    "water_valve_12v": (water.build_valve, dict(tex_dir=TEX)),
+    "water_flow_sensor": (water.build_flow, dict(tex_dir=TEX)),
+    "turbidity_sensor": (water.build_turbidity, dict(tex_dir=TEX)),
+    "salinity_sensor": (water.build_salinity, dict(tex_dir=TEX)),
 }
 
 

@@ -145,7 +145,9 @@ import {
   applyMotorAngle,
   applyOledScreen,
   applySeg7Display,
+  applyFloatLevel,
   applySolenoidLatch,
+  FLOAT_SWITCH_PART_ID,
   MOTOR_FULL_SPEED_RAD_PER_S,
   applyRelayVisual,
   applyServoAngle,
@@ -210,6 +212,17 @@ import {
   type CameraPumpEntry,
   type RenderedCameraFrame,
 } from './cameraRenderer'
+import {
+  FACING_DOWN,
+  isHoseInlinePart,
+  isHoseSourcePart,
+  waterContainerAt,
+  waterDropPose,
+  type WaterEnd,
+  type WaterItem,
+  type WaterPose,
+} from '@cirku/project-format'
+import { WaterView, type ViewportWater } from './waterVisuals'
 
 const props = withDefaults(
   defineProps<{
@@ -221,6 +234,8 @@ const props = withDefaults(
     zones?: readonly ViewportZoneItem[]
     network?: ViewportNetworkOverlay | null
     people?: readonly ViewportPersonItem[]
+    /** Tanks, pots, taps, hoses, puddles and rain (Water Simulation v1). */
+    water?: ViewportWater | null
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId: string | null
@@ -255,6 +270,7 @@ const props = withDefaults(
     zones: () => [],
     network: null,
     people: () => [],
+    water: null,
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedPartIds: () => [],
@@ -331,7 +347,10 @@ const emit = defineEmits<{
   partTransformEnd: []
   /** A move was undone because a leg would share a hole with a wire end or another leg. */
   moveRefused: [message: string]
-  placingPoseChange: [pose: { position: Vec3; yawRad: number } | null]
+  /** `rotation` only when the place turns the part (the sensor holder of a tank). */
+  placingPoseChange: [
+    pose: { position: Vec3; yawRad: number; rotation?: PartTransform['rotation'] } | null,
+  ]
   /** The ghost is over a header it fits, or a host it does not fit (9.17); `null` = over nothing. */
   placingMountChange: [hit: ViewportMountHit | null]
   modelError: [
@@ -340,6 +359,11 @@ const emit = defineEmits<{
   hoverChange: [id: string | null]
   zoneResizeCommit: [zoneId: string, min: Vec3, max: Vec3]
   personSelect: [personId: string]
+  waterItemSelect: [itemId: string]
+  waterHoseSelect: [hoseId: string]
+  waterItemMove: [itemId: string, position: Vec3]
+  /** A click while "Draw hose" is on: what the hose starts or ends at. */
+  waterHosePick: [end: WaterEnd]
   personWaypointAdd: [personId: string, point: Vec3]
   personWaypointMove: [personId: string, index: number, point: Vec3]
   personWaypointDelete: [personId: string, index: number]
@@ -388,6 +412,13 @@ networkRoot.name = 'cirku-network-root'
 const peopleRoot = new Group()
 peopleRoot.name = 'cirku-people-root'
 
+const waterView = new WaterView((id) => {
+  const entry = partEntries.get(id)
+  if (!entry) return null
+  entry.group.updateMatrixWorld()
+  return { partId: entry.partId, matrix: entry.group.matrixWorld }
+}, props.graphics.level === 'low')
+
 const personPathsRoot = new Group()
 personPathsRoot.name = 'cirku-person-paths-root'
 
@@ -426,6 +457,7 @@ interface PlacedPartEntry {
   /** Accumulated rotor angle in radians (visual only; advanced every frame while spinning). */
   motorAngle: number
   solenoidState?: ViewportSolenoidVisualState
+  floatUp?: boolean
   neoPixelState?: ViewportNeoPixelVisualState
   pressed: boolean
   potRatio: number
@@ -533,6 +565,22 @@ interface SurfaceSlideState {
 }
 let surfaceSlide: SurfaceSlideState | null = null
 
+type WaterHit = { kind: 'item' | 'hose'; id: string }
+
+/** A tank, pot or tap being dragged over the floor, with the parts that stand in it. */
+interface WaterDragState {
+  item: WaterItem
+  startClientX: number
+  startClientY: number
+  /** From the item to the grabbed spot. */
+  offsetX: number
+  offsetZ: number
+  position: Vec3
+  moved: boolean
+  parts: { id: string; start: Vector3 }[]
+}
+let waterDrag: WaterDragState | null = null
+
 interface PointerClickState {
   clientX: number
   clientY: number
@@ -540,6 +588,7 @@ interface PointerClickState {
   hitWireId: string | null
   hitPersonId?: string | null
   hitModelId?: string | null
+  hitWater?: WaterHit | null
 }
 let pointerClick: PointerClickState | null = null
 
@@ -955,7 +1004,7 @@ function updateCursor() {
   const el = renderer.domElement
   if (props.placing) {
     el.style.cursor = 'grabbing'
-  } else if (props.drawingPathPersonId) {
+  } else if (props.drawingPathPersonId || props.water?.drawing) {
     el.style.cursor = 'crosshair'
   } else if (activeZoneDrag || activeWaypointDrag) {
     el.style.cursor = 'grabbing'
@@ -1651,6 +1700,143 @@ function raycastPersonFigure(ndcX: number, ndcY: number): string | null {
   return null
 }
 
+/** The hose or water item under the pointer. A thin hose wins over the tank around it. */
+function raycastWater(ndcX: number, ndcY: number): (WaterHit & { point: Vector3 }) | null {
+  const cam = activeCamera.value
+  if (!cam || !props.water) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  let item: (WaterHit & { point: Vector3 }) | null = null
+  for (const hit of raycaster.intersectObjects(waterView.targets(), true)) {
+    const { waterHoseId, waterItemId } = hit.object.userData
+    if (typeof waterHoseId === 'string') return { kind: 'hose', id: waterHoseId, point: hit.point }
+    if (!item && typeof waterItemId === 'string') {
+      item = { kind: 'item', id: waterItemId, point: hit.point }
+    }
+  }
+  return item
+}
+
+/** Where a pump, probe or HC-SR04 goes when the pointer is on a tank or pot. */
+function waterPoseAt(partId: string, ndcX: number, ndcY: number, floor: Vec3): WaterPose | null {
+  const items = props.water?.items ?? []
+  if (items.length === 0) return null
+  const hit = raycastWater(ndcX, ndcY)
+  const item = hit?.kind === 'item' ? items.find((i) => i.id === hit.id) : undefined
+  if (!item || item.kind === 'tap') return waterDropPose(partId, floor, items)
+  // The pointer is on the glass: aim at the bottom behind it, but stay inside the walls.
+  const [x, y, z] = item.position
+  const plane = new Plane(new Vector3(0, 1, 0), -y)
+  const bottom = raycaster.ray.intersectPlane(plane, new Vector3()) ?? hit!.point
+  const reachX = Math.max(0, item.widthM / 2 - 0.015)
+  const round = item.kind === 'pot' || item.shape === 'round'
+  const reachZ = round ? reachX : Math.max(0, item.depthM / 2 - 0.015)
+  let dx = bottom.x - x
+  let dz = bottom.z - z
+  if (round) {
+    const shrink = Math.min(1, reachX / Math.max(1e-6, Math.hypot(dx, dz)))
+    dx *= shrink
+    dz *= shrink
+  } else {
+    dx = Math.min(reachX, Math.max(-reachX, dx))
+    dz = Math.min(reachZ, Math.max(-reachZ, dz))
+  }
+  const grid = (v: number) => Math.round(v / props.gridSnapM) * props.gridSnapM
+  return waterDropPose(partId, [grid(x + dx), y, grid(z + dz)], [item])
+}
+
+function startWaterDrag(event: PointerEvent, item: WaterItem, ndcX: number, ndcY: number) {
+  const grab = raycastPlaneY(ndcX, ndcY, item.position[1])
+  const items = props.water?.items ?? []
+  waterDrag = {
+    item,
+    startClientX: event.clientX,
+    startClientY: event.clientY,
+    offsetX: grab ? grab.x - item.position[0] : 0,
+    offsetZ: grab ? grab.z - item.position[2] : 0,
+    position: [...item.position],
+    moved: false,
+    parts: [...partEntries.values()].flatMap((entry) => {
+      const p = entry.group.position
+      const inside = waterContainerAt(items, [p.x, p.y, p.z])?.id === item.id
+      return inside ? [{ id: entry.id, start: p.clone() }] : []
+    }),
+  }
+  if (controls) controls.enabled = false
+  if (transformControls) transformControls.enabled = false
+  window.addEventListener('pointermove', onWindowWaterDragMove)
+  window.addEventListener('pointerup', onWindowWaterDragUp)
+  window.addEventListener('pointercancel', onWindowWaterDragUp)
+}
+
+function raycastPlaneY(ndcX: number, ndcY: number, y: number): Vector3 | null {
+  const cam = activeCamera.value
+  if (!cam) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  return raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -y), new Vector3())
+}
+
+function onWindowWaterDragMove(event: PointerEvent) {
+  const drag = waterDrag
+  if (!drag) return
+  const dist = Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY)
+  if (!drag.moved && dist < CLICK_DRAG_THRESHOLD_PX) return
+  if (!drag.moved) {
+    drag.moved = true
+    emit('waterItemSelect', drag.item.id)
+    renderer.domElement.style.cursor = 'grabbing'
+  }
+  const ndc = clientToNdc(event.clientX, event.clientY)
+  const at = ndc && raycastPlaneY(ndc.x, ndc.y, drag.item.position[1])
+  if (!at || Math.hypot(at.x, at.z) > MAX_FLOOR_REACH_M * 2) return
+  const [x, y, z] = snapPlacementPosition(
+    [at.x - drag.offsetX, drag.item.position[1], at.z - drag.offsetZ],
+    props.gridSnapM,
+    event.shiftKey || shiftHeld,
+  )
+  drag.position = [x, y, z]
+  const delta = new Vector3(x, y, z).sub(new Vector3(...drag.item.position))
+  waterView.setDrag(drag.item.id, delta)
+  for (const { id, start } of drag.parts) {
+    partEntries.get(id)?.group.position.copy(start).add(delta)
+  }
+  if (drag.parts.length > 0) syncWires()
+}
+
+function onWindowWaterDragUp() {
+  window.removeEventListener('pointermove', onWindowWaterDragMove)
+  window.removeEventListener('pointerup', onWindowWaterDragUp)
+  window.removeEventListener('pointercancel', onWindowWaterDragUp)
+  const drag = waterDrag
+  waterDrag = null
+  if (controls && !isGizmoDragging) controls.enabled = true
+  if (transformControls) transformControls.enabled = true
+  updateCursor()
+  if (!drag) return
+  if (!drag.moved) {
+    emit('waterItemSelect', drag.item.id)
+    return
+  }
+  emit('waterItemMove', drag.item.id, drag.position)
+  waterView.setDrag(null)
+}
+
+/** What a hose would start or end at under the pointer. */
+function pickHoseEnd(ndcX: number, ndcY: number): WaterEnd | null {
+  const partId = raycastParts(ndcX, ndcY)
+  const part = partId ? partEntries.get(partId) : undefined
+  const starting = !props.water?.drawing?.from
+  const fits = part && (starting ? isHoseSourcePart(part.partId) : isHoseInlinePart(part.partId))
+  if (part && fits) return { kind: 'part', id: part.id }
+  const water = raycastWater(ndcX, ndcY)
+  if (water?.kind === 'item') return { kind: 'item', id: water.id }
+  // Another part: the app says why a hose cannot go there.
+  if (part) return { kind: 'part', id: part.id }
+  const floor = raycastFloorPoint(ndcX, ndcY)
+  return floor ? { kind: 'floor', position: floor } : null
+}
+
 function onWindowWorldDragMove(event: PointerEvent) {
   const ndc = clientToNdc(event.clientX, event.clientY)
   const cam = activeCamera.value
@@ -1869,6 +2055,7 @@ function applyLiveStates(entry: PlacedPartEntry, content: Group): void {
     applyLcdScreen(content, entry.lcdState, entry.overrideMaterials, entry.ownedTextures)
   }
   if (entry.solenoidState) applySolenoidLatch(content, entry.solenoidState.position)
+  if (entry.partId === FLOAT_SWITCH_PART_ID) applyFloatLevel(content, entry.floatUp)
   if (entry.motorState) applyMotorAngle(content, entry.motorAngle, entry.motorState.speed)
   if (entry.rgbState) applyRgbLed(content, entry.rgbState, entry.overrideMaterials)
 }
@@ -2047,6 +2234,7 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         buzzerState: part.buzzerState,
         motorAngle: 0,
         solenoidState: part.solenoidState,
+        floatUp: part.floatUp,
         neoPixelState: part.neoPixelState,
         pressed: part.pressed ?? false,
         potRatio: part.potRatio ?? 0.5,
@@ -2187,11 +2375,13 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         if (
           entry.seg7State !== part.seg7State ||
           entry.lcdState !== part.lcdState ||
-          entry.solenoidState !== part.solenoidState
+          entry.solenoidState !== part.solenoidState ||
+          entry.floatUp !== part.floatUp
         ) {
           entry.seg7State = part.seg7State
           entry.lcdState = part.lcdState
           entry.solenoidState = part.solenoidState
+          entry.floatUp = part.floatUp
           if (entry.content && !entry.contentOwned) applyLiveStates(entry, entry.content)
         }
         entry.motorState = part.motorState
@@ -2729,6 +2919,22 @@ function updateGhostPose() {
   }
 
   const freePlace = spec.freeSnap || altHeld
+  const waterPose = freePlace ? null : waterPoseAt(spec.partId, ndcX, ndcY, hit)
+  if (waterPose) {
+    publishSnapPreview(null)
+    showSnapHoleGlow(null)
+    pendingSeatSlide = null
+    ghostRoot.position.set(...waterPose.position)
+    if (waterPose.rotation) ghostRoot.quaternion.set(...waterPose.rotation)
+    else ghostRoot.rotation.set(0, spec.rotationY, 0)
+    ghostRoot.visible = true
+    emit('placingPoseChange', {
+      position: waterPose.position,
+      yawRad: spec.rotationY,
+      rotation: waterPose.rotation,
+    })
+    return
+  }
   let snapped = snapPlacementPosition(hit, props.gridSnapM, freePlace)
   if (!freePlace) {
     const snapOptions = {
@@ -3409,7 +3615,7 @@ function onCanvasPointerDown(event: PointerEvent) {
   }
 
   // 3. Draw path mode: wait for clean click on pointer up to append a floor waypoint
-  if (props.drawingPathPersonId) {
+  if (props.drawingPathPersonId || props.water?.drawing) {
     pointerClick = {
       clientX: event.clientX,
       clientY: event.clientY,
@@ -3433,8 +3639,11 @@ function onCanvasPointerDown(event: PointerEvent) {
 
   const hitWireId = raycastWires(ndc.x, ndc.y)
   const hitId = hitWireId ? null : raycastParts(ndc.x, ndc.y)
-  const hitPersonId = hitWireId || hitId ? null : raycastPersonFigure(ndc.x, ndc.y)
-  const hitModelId = hitWireId || hitId || hitPersonId ? null : raycastUnlockedModels(ndc.x, ndc.y)
+  const waterHit = hitWireId || hitId ? null : raycastWater(ndc.x, ndc.y)
+  const hitWater = waterHit && { kind: waterHit.kind, id: waterHit.id }
+  const hitPersonId = hitWireId || hitId || hitWater ? null : raycastPersonFigure(ndc.x, ndc.y)
+  const hitModelId =
+    hitWireId || hitId || hitWater || hitPersonId ? null : raycastUnlockedModels(ndc.x, ndc.y)
 
   // Live 3D part interaction while simulation is running/paused (2.5)
   if (props.locked && hitId) {
@@ -3595,9 +3804,18 @@ function onCanvasPointerDown(event: PointerEvent) {
     }
   }
 
+  if (!props.locked && props.activeTool === 'move' && hitWater?.kind === 'item') {
+    const item = props.water?.items.find((i) => i.id === hitWater.id)
+    if (item) {
+      startWaterDrag(event, item, ndc.x, ndc.y)
+      return
+    }
+  }
+
   pointerClick = {
     clientX: event.clientX,
     clientY: event.clientY,
+    hitWater,
     hitPartId: hitId,
     hitWireId,
     hitPersonId,
@@ -3610,6 +3828,7 @@ function onCanvasPointerDown(event: PointerEvent) {
     props.activeTool !== 'view' &&
     !hitId &&
     !hitWireId &&
+    !hitWater &&
     !hitPersonId &&
     !hitModelId &&
     !props.placing
@@ -3624,6 +3843,11 @@ function onCanvasPointerDown(event: PointerEvent) {
     window.addEventListener('pointerup', onWindowBoxUp)
     window.addEventListener('pointercancel', onWindowBoxCancel)
   }
+}
+
+const facingDown = new Quaternion(...FACING_DOWN)
+function isFacingDown(q: Quaternion): boolean {
+  return q.angleTo(facingDown) < 0.01
 }
 
 function onWindowSlideMove(event: PointerEvent) {
@@ -3656,7 +3880,21 @@ function onWindowSlideMove(event: PointerEvent) {
   ]
   const freeSnap = event.shiftKey || shiftHeld || event.altKey || altHeld
   let snapped = snapPlacementPosition(rawPos, props.gridSnapM, freeSnap)
-  if (!freeSnap) {
+  const waterPose =
+    freeSnap || surfaceSlide.group ? null : waterPoseAt(entry.partId, ndc.x, ndc.y, rawPos)
+  // The sensor holder turns an HC-SR04 down; away from it the sensor stands up again.
+  if (waterPose?.rotation) entry.group.quaternion.set(...waterPose.rotation)
+  else if (!surfaceSlide.group && isFacingDown(entry.group.quaternion)) {
+    const [x, y, z, w] = surfaceSlide.startTransform.rotation
+    entry.group.quaternion.set(x, y, z, w)
+    if (isFacingDown(entry.group.quaternion)) entry.group.quaternion.identity()
+  }
+  if (waterPose) {
+    snapped = waterPose.position
+    publishSnapPreview(null)
+    showSnapHoleGlow(null)
+    slideLiftM = 0
+  } else if (!freeSnap) {
     const explained = explainBreadboardSnap({
       partId: entry.partId,
       worldPosition: rawPos,
@@ -3791,6 +4029,7 @@ function onCanvasPointerMove(event: PointerEvent) {
     props.placing ||
     isGizmoDragging ||
     surfaceSlide ||
+    waterDrag ||
     activeZoneDrag ||
     activeWaypointDrag ||
     bendDrag
@@ -3807,6 +4046,14 @@ function onCanvasPointerMove(event: PointerEvent) {
   if (props.drawingPathPersonId) {
     pathPreviewCursor = raycastFloorPoint(ndc.x, ndc.y)
     syncPersonPaths()
+    return
+  }
+
+  if (props.water?.drawing) {
+    const end = pickHoseEnd(ndc.x, ndc.y)
+    setHoveredPart(end?.kind === 'part' ? end.id : null)
+    const surface = raycastWater(ndc.x, ndc.y)?.point.toArray() ?? raycastSurface(ndc.x, ndc.y)
+    waterView.setDraft(props.water.drawing.from, surface)
     return
   }
 
@@ -3849,6 +4096,13 @@ function onCanvasPointerUp(event: PointerEvent) {
     return
   }
 
+  if (props.water?.drawing) {
+    const ndc = clientToNdc(event.clientX, event.clientY)
+    const end = ndc && pickHoseEnd(ndc.x, ndc.y)
+    if (end) emit('waterHosePick', end)
+    return
+  }
+
   if (props.activeTool === 'wire' && !props.locked) {
     const pinPick = pickPinAtPointer(event.clientX, event.clientY)
     if (pinPick && isWirePinOccupied(pinPick.partInstanceId, pinPick.pinId)) {
@@ -3885,6 +4139,9 @@ function onCanvasPointerUp(event: PointerEvent) {
     } else emit('selectParts', [click.hitPartId], clickMode)
   } else if (clickMode !== 'replace') {
     // Shift/Ctrl on empty space keeps the selection.
+  } else if (click.hitWater) {
+    if (click.hitWater.kind === 'hose') emit('waterHoseSelect', click.hitWater.id)
+    else emit('waterItemSelect', click.hitWater.id)
   } else if (click.hitPersonId) {
     emit('personSelect', click.hitPersonId)
   } else if (click.hitModelId) {
@@ -3893,7 +4150,9 @@ function onCanvasPointerUp(event: PointerEvent) {
     props.selectedPartId !== null ||
     props.selectedPartIds.length > 0 ||
     props.selectedWireId !== null ||
-    props.selectedModelId !== null
+    props.selectedModelId !== null ||
+    props.water?.selectedItemId ||
+    props.water?.selectedHoseId
   ) {
     emit('selectPart', null)
     emit('selectWire', null)
@@ -3949,6 +4208,8 @@ onMounted(() => {
   syncNetwork()
   scene.value.add(peopleRoot)
   scene.value.add(personPathsRoot)
+  scene.value.add(waterView.root)
+  scene.value.add(waterView.draftRoot)
   scene.value.add(modelsRoot)
   scene.value.add(pinHighlightMarker)
   scene.value.add(cameraCone)
@@ -3962,6 +4223,7 @@ onMounted(() => {
   syncZones()
   syncPeople()
   syncPersonPaths()
+  waterView.update(props.water)
   syncSceneModels(props.models)
   syncGhostModel(props.placing)
   updateGhostPose()
@@ -4138,6 +4400,15 @@ watch(
 )
 
 watch(
+  () => props.water,
+  (water, before) => {
+    waterView.update(water)
+    if (water?.drawing?.from !== before?.drawing?.from) waterView.setDraft(null, null)
+    if (!water?.drawing !== !before?.drawing) updateCursor()
+  },
+)
+
+watch(
   () => props.drawingPathPersonId,
   (id) => {
     if (!id) pathPreviewCursor = null
@@ -4283,6 +4554,7 @@ watch(
     applyShadowMapSize()
     applyGridDetail()
     if (!props.graphics.farDetailCulling) restoreCulledDetail()
+    waterView.setLowGraphics(props.graphics.level === 'low')
     syncWires()
   },
 )
@@ -4401,6 +4673,7 @@ cameraRenderer.hide = () => {
     netPinsRoot,
     wireHandlesRoot,
     draftWireRoot,
+    waterView.draftRoot,
     zonesRoot,
     networkRoot,
     personPathsRoot,
@@ -4491,7 +4764,9 @@ let lastSpinMs = performance.now()
 
 const { off } = onBeforeRender(() => {
   const now = performance.now()
-  spinMotors(Math.min(0.1, (now - lastSpinMs) / 1000))
+  const dtS = Math.min(0.1, (now - lastSpinMs) / 1000)
+  spinMotors(dtS)
+  waterView.tick(dtS, controls?.target ?? null)
   lastSpinMs = now
   frameCount++
   updateFarDetailCulling(now)
@@ -4606,6 +4881,11 @@ onBeforeUnmount(() => {
 
   clearPersonPathVisuals()
   scene.value.remove(personPathsRoot)
+
+  onWindowWaterDragUp()
+  scene.value.remove(waterView.root)
+  scene.value.remove(waterView.draftRoot)
+  waterView.dispose()
 
   for (const entry of sceneModelEntries.values()) {
     clearSceneModelOutline(entry)

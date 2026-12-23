@@ -1,11 +1,38 @@
+import { waterDropPose, type WaterItem } from '@cirku/project-format'
 import type { ProjectTemplate } from '@/types/templates'
 import { QUARTER, TemplateBuilder, WIRE } from './builder'
 import { PLANT_MONITOR_ESP32 } from './firmware'
 
+const TANK: WaterItem = {
+  id: 'tank-1',
+  kind: 'tank',
+  name: 'Water tank',
+  position: [0.13, 0, 0.14],
+  shape: 'box',
+  widthM: 0.16,
+  depthM: 0.1,
+  heightM: 0.12,
+  litres: 1.5,
+  sensorHolder: false,
+}
+const POT: WaterItem = {
+  id: 'pot-1',
+  kind: 'pot',
+  name: 'Plant pot',
+  position: [-0.12, 0, 0.12],
+  widthM: 0.14,
+  heightM: 0.12,
+  soilMoisturePct: 40,
+  drying: 'fast',
+}
+/** Height of the soil sensor lying on the soil. */
+const SOIL_Y = waterDropPose('soil_module', POT.position, [POT])!.position[1]
+
 /**
  * Plant monitor (real API), Phase 8 step 8.7: ESP32 + soil moisture + DHT22 + relay and mini pump,
- * posting readings to the user's own server through the real-internet bridge. The soil sensor has
- * a Drying soil curve (a day in 10 minutes) that jumps back when the pump runs. Like every
+ * posting readings to the user's own server through the real-internet bridge. The pump
+ * stands in a tank with a hose to the plant pot; the soil dries out in minutes and gets wet when
+ * the pump runs (Water Simulation v1, ADR-104). Like every
  * template it opens with Real network off (ADR-077, 8.6).
  */
 export const plantMonitorTemplate: ProjectTemplate = {
@@ -13,7 +40,7 @@ export const plantMonitorTemplate: ProjectTemplate = {
     id: 'plant-monitor',
     name: 'Plant monitor (real API)',
     description:
-      'Sends soil moisture and temperature to your own server and waters when your app says so.',
+      'Sends soil moisture and temperature to your own server and waters the plant from a tank when your app says so.',
     boards: ['ESP32'],
     pictureParts: ['esp32_devkit_v1', 'pump_mini'],
   },
@@ -27,9 +54,9 @@ export const plantMonitorTemplate: ProjectTemplate = {
       .part('esp-1', 'esp32_devkit_v1', 'ESP32', 0, -0.065, {}, Math.PI)
       .part('bb-1', 'breadboard_400', 'Breadboard', 0, 0)
       .part('dht-1', 'dht22', 'DHT22', -0.075, -0.05)
-      .part('soil-1', 'soil_module', 'Soil moisture', -0.08, 0.03, {}, Math.PI)
+      .part('soil-1', 'soil_module', 'Soil moisture', POT.position[0], 0.09, {}, Math.PI, SOIL_Y)
       .part('relay-1', 'relay_1ch', 'Pump relay', 0.075, 0, {}, -QUARTER)
-      .part('pump-1', 'pump_mini', 'Water pump', 0.085, 0.075)
+      .part('pump-1', 'pump_mini', 'Water pump', 0.15, 0.14)
       .part('bat-1', 'battery_aa_2x', 'Pump battery', 0.215, 0.03)
       .seat('d-pump', 'diode_1n4007', 'Pump diode', 'bb-1', 'anode', 'd22')
       // A bare DHT22 needs a pull-up on its data line: column 8 is DATA, column 4 is 3.3 V.
@@ -59,20 +86,24 @@ export const plantMonitorTemplate: ProjectTemplate = {
       .wire('pump-1.negative', 'bb-1.b22', WIRE.ground)
       .wire('bat-1.negative', 'bb-1.a22', WIRE.ground)
       .firmware('esp-1', 'arduino', PLANT_MONITOR_ESP32)
-      .view([0.05, 0, 0], [0.06, 0.26, 0.27])
+      .view([0.02, 0.02, 0.02], [0.04, 0.5, 0.6])
     b.doc.environment = {
       ...b.doc.environment,
       temperatureC: 27,
       humidityPct: 65,
       soilMoisturePct: 70,
+      water: {
+        items: [TANK, POT],
+        hoses: [
+          {
+            id: 'hose-1',
+            from: { kind: 'part', id: 'pump-1' },
+            to: { kind: 'item', id: POT.id },
+          },
+        ],
+      },
     }
     b.doc.sensorCurves = [
-      {
-        partInstanceId: 'soil-1',
-        field: 'soilMoisturePct',
-        curve: { kind: 'dryingSoil', start: 75, ratePerHour: 3, min: 5 },
-        dayLengthSec: 600,
-      },
       {
         partInstanceId: 'dht-1',
         field: 'temperatureC',

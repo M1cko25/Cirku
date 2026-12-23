@@ -11,8 +11,10 @@ import {
   IDENTITY_TRANSFORM,
   deviceSchema,
   partInstanceSchema,
+  pruneHoses,
   partMountSchema,
   transformSchema,
+  waterHoseSchema,
   wireSchema,
   type PartInstance,
   type PartMount,
@@ -104,7 +106,7 @@ function planMount(
 }
 
 /** Sets a part's world transform and carries everything mounted on it along. */
-function applyTransform(
+export function applyTransform(
   project: ProjectDocument,
   id: string,
   transform: Transform,
@@ -201,8 +203,10 @@ export const restorePart = defineCommand({
     device: deviceSchema.nullable(),
     /** Boards that were mounted on the removed part and are mounted on it again. */
     childMounts: z.array(z.object({ id: z.string().min(1), mount: partMountSchema })).optional(),
+    /** All water hoses as they were, when the removed part had one. */
+    hoses: z.array(waterHoseSchema).optional(),
   }),
-  execute(project, { part, index, wires, device, childMounts }) {
+  execute(project, { part, index, wires, device, childMounts, hoses }) {
     if (project.parts.some((p) => p.id === part.id)) {
       throw new CommandError(`A part with id "${part.id}" already exists.`)
     }
@@ -218,6 +222,14 @@ export const restorePart = defineCommand({
         }),
         wires: [...project.wires, ...wires],
         devices: device ? [...project.devices, device] : project.devices,
+        ...(hoses
+          ? {
+              environment: {
+                ...project.environment,
+                water: { ...project.environment.water, hoses },
+              },
+            }
+          : {}),
       },
       output: { part },
       inverse: { name: 'remove_part', input: { id: part.id } },
@@ -243,6 +255,8 @@ export const removePart = defineCommand({
     const childMounts = project.parts
       .filter((p) => p.mount?.hostId === id)
       .map((p) => ({ id: p.id, mount: p.mount! }))
+    const { water } = project.environment
+    const left = pruneHoses(water, new Set(project.parts.map((p) => p.id).filter((p) => p !== id)))
     return {
       project: {
         ...project,
@@ -256,11 +270,19 @@ export const removePart = defineCommand({
           }),
         wires: project.wires.filter((w) => !touches(w)),
         devices: project.devices.filter((d) => d.partInstanceId !== id),
+        ...(left !== water ? { environment: { ...project.environment, water: left } } : {}),
       },
       output: { removedWires: wires.length },
       inverse: {
         name: 'restore_part',
-        input: { part, index, wires, device, ...(childMounts.length > 0 ? { childMounts } : {}) },
+        input: {
+          part,
+          index,
+          wires,
+          device,
+          ...(childMounts.length > 0 ? { childMounts } : {}),
+          ...(left !== water ? { hoses: water!.hoses } : {}),
+        },
       },
     }
   },

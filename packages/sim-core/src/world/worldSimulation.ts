@@ -1,12 +1,15 @@
 import type {
   EnvironmentSample,
   SimVec3,
+  WaterSample,
   WorldContext,
   WorldMotionSample,
   WorldObstacleHit,
 } from '@cirku/parts/sdk'
+import { NO_WATER } from '@cirku/parts/sdk'
 import { DayNightCycle } from './dayNight'
 import { EnvironmentModel } from './environment'
+import { WaterSimulation } from './water'
 import { intersectRayAabb, WalkingPersonAgent, type WalkingPersonState } from './walkingPerson'
 
 /** Static axis-aligned obstacle box (e.g. room wall, door, furniture) for raycasts & PIR occlusion. */
@@ -23,6 +26,7 @@ export interface WorldSimulationOptions {
   readonly dayNight?: DayNightCycle | null
   readonly people?: readonly WalkingPersonAgent[]
   readonly obstacles?: readonly WorldObstacleBox[]
+  readonly water?: WaterSimulation
 }
 
 function normalizeVec3(v: SimVec3): SimVec3 {
@@ -43,12 +47,15 @@ function compareAscii(a: string, b: string): number {
  */
 export class WorldSimulation implements WorldContext {
   readonly environment: EnvironmentModel
+  /** Tanks, pots, taps, hoses and rain (Water Simulation v1). */
+  readonly water: WaterSimulation
   #dayNight: DayNightCycle | null
   readonly #people = new Map<string, WalkingPersonAgent>()
   readonly #obstacles = new Map<string, WorldObstacleBox>()
 
   constructor(options: WorldSimulationOptions = {}) {
     this.environment = options.environment ?? new EnvironmentModel()
+    this.water = options.water ?? new WaterSimulation(undefined)
     this.#dayNight = options.dayNight ?? null
     if (this.#dayNight) {
       this.environment.setAmbientProvider(this.#dayNight.asAmbientProvider())
@@ -115,7 +122,14 @@ export class WorldSimulation implements WorldContext {
 
   /** Sample spatial environment fields (with active zones & day/night cycle) at `(position, timeNs)`. */
   sampleEnvironment(position: SimVec3, timeNs: bigint = 0n): EnvironmentSample {
-    return this.environment.sample(position, timeNs)
+    const sample = this.environment.sample(position, timeNs)
+    if (this.water.isEmpty) return sample
+    const soil = this.water.soilMoistureAt(position)
+    return soil === null ? sample : { ...sample, soilMoisture: soil, soilMoisturePct: soil * 100 }
+  }
+
+  sampleWater(partInstanceId: string, position: SimVec3): WaterSample {
+    return this.water.isEmpty ? NO_WATER : this.water.sample(partInstanceId, position)
   }
 
   /**
@@ -168,6 +182,11 @@ export class WorldSimulation implements WorldContext {
       if (hitDist !== null && hitDist > 0) {
         recordHit(hitDist, obs.id, obs.kind ?? 'obstacle')
       }
+    }
+
+    if (!this.water.isEmpty) {
+      const hit = this.water.raycast(origin, dir, maxRangeM)
+      if (hit) recordHit(hit.distanceM, hit.targetId, hit.targetKind)
     }
 
     return best

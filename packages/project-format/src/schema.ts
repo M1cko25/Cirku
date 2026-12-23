@@ -235,6 +235,81 @@ export const walkingPersonSchema = z.object({
   modelId: id.optional(),
 })
 
+/** What a hose ends at: a tank, pot or tap by id, a part by id, or a spot on the floor. */
+const waterEndSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('item'), id }),
+  z.object({ kind: z.literal('part'), id }),
+  z.object({ kind: z.literal('floor'), position: vec3 }),
+])
+
+const waterItemBase = {
+  id,
+  name: z.string().min(1).max(100),
+  /** Middle of the bottom, metres. `y` above 0 puts it on a stand. */
+  position: vec3,
+}
+
+export const waterLeakSchema = z.enum(['off', 'drip', 'hole'])
+export const waterRainSchema = z.enum(['off', 'light', 'medium', 'heavy'])
+export const potDryingSchema = z.enum(['off', 'slow', 'fast'])
+
+export const waterTankSchema = z.object({
+  kind: z.literal('tank'),
+  ...waterItemBase,
+  shape: z.enum(['box', 'round']),
+  /** Inside size, metres. A round tank uses the width as its diameter. */
+  widthM: z.number().min(0.03).max(5),
+  depthM: z.number().min(0.03).max(5),
+  heightM: z.number().min(0.03).max(5),
+  /** Water at the start of a run. */
+  litres: z.number().min(0).max(125_000),
+  /** Cloudiness at the start of a run, NTU. */
+  ntu: z.number().min(0).max(3000).optional(),
+  /** Salt at the start of a run, grams per litre (sea water = 35). */
+  saltPpt: z.number().min(0).max(40).optional(),
+  leak: waterLeakSchema.optional(),
+  leakHeightM: z.number().min(0).max(5).optional(),
+  /** Keeps rain out. */
+  lid: z.boolean().optional(),
+  /** Holder on the rim that points an HC-SR04 at the water. */
+  sensorHolder: z.boolean().optional(),
+})
+
+export const plantPotSchema = z.object({
+  kind: z.literal('pot'),
+  ...waterItemBase,
+  /** Top diameter, metres. */
+  widthM: z.number().min(0.03).max(3),
+  heightM: z.number().min(0.03).max(3),
+  soilMoisturePct: z.number().min(0).max(100),
+  drying: potDryingSchema.optional(),
+})
+
+export const waterTapSchema = z.object({
+  kind: z.literal('tap'),
+  ...waterItemBase,
+  flowLpm: z.number().min(0).max(100),
+  open: z.boolean().optional(),
+})
+
+export const waterItemSchema = z.discriminatedUnion('kind', [
+  waterTankSchema,
+  plantPotSchema,
+  waterTapSchema,
+])
+
+/** `from` is a pump, valve or flow sensor (part), or a tank outlet or tap (item). */
+export const waterHoseSchema = z.object({ id, from: waterEndSchema, to: waterEndSchema })
+
+/** Tanks, plant pots, taps, hoses and rain (Water Simulation v1, ADR-104). */
+export const waterSettingsSchema = z.object({
+  rain: waterRainSchema.optional(),
+  /** Simulated seconds one hour of rain takes (60 = "1 hour of rain lasts 1 min"). */
+  rainHourSec: z.number().min(1).max(3600).optional(),
+  items: z.array(waterItemSchema).optional(),
+  hoses: z.array(waterHoseSchema).optional(),
+})
+
 /** Room conditions, spatial zones, day/night cycle, and walking-person agents (Phase 3). */
 export const environmentSchema = z.object({
   temperatureC: z.number(),
@@ -244,6 +319,7 @@ export const environmentSchema = z.object({
   dayNight: dayNightSettingsSchema.optional(),
   zones: z.array(environmentZoneSchema).optional(),
   people: z.array(walkingPersonSchema).optional(),
+  water: waterSettingsSchema.optional(),
 })
 
 /** Source files (firmware, Pi scripts), keyed by path such as `uno-1/main.ino`. */
@@ -417,6 +493,16 @@ export type PersonLoopMode = z.infer<typeof personLoopModeSchema>
 export type MovingObjectKind = z.infer<typeof movingObjectKindSchema>
 export type MovingObjectWayBack = z.infer<typeof movingObjectWayBackSchema>
 export type WalkingPersonRecord = z.infer<typeof walkingPersonSchema>
+export type WaterEnd = z.infer<typeof waterEndSchema>
+export type WaterTank = z.infer<typeof waterTankSchema>
+export type PlantPot = z.infer<typeof plantPotSchema>
+export type WaterTap = z.infer<typeof waterTapSchema>
+export type WaterItem = z.infer<typeof waterItemSchema>
+export type WaterItemKind = WaterItem['kind']
+export type WaterHose = z.infer<typeof waterHoseSchema>
+export type WaterLeak = z.infer<typeof waterLeakSchema>
+export type WaterRain = z.infer<typeof waterRainSchema>
+export type WaterSettings = z.infer<typeof waterSettingsSchema>
 export type Environment = z.infer<typeof environmentSchema>
 export type ProjectFile = z.infer<typeof projectFileSchema>
 export type EmbeddedCustomPart = z.infer<typeof embeddedCustomPartSchema>

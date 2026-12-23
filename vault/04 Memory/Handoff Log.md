@@ -1,6 +1,18 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6): water simulation (v1.0.6)
+- **Changed:** branch `feat/water-simulation`, ADR-104, [[Water Simulation v1]]. World panel → Water (tanks, pots, taps, rain), **Draw hose** on pumps, taps, valves, flow sensors and tanks, live buttons during a run. New parts: water level sensor, float switch, rain sensor, 12 V water valve, flow sensor, turbidity sensor, salinity sensor. Plant monitor has a tank, a hose and a pot instead of a soil curve. New tools `add_/update_/remove_water_item`, `add_hose`, `remove_hose`, `set_rain`, `place_in_water`, and `trigger_event` kind `water`; skill section 3i. The web viewer shows water at rest.
+- **How:** engine in `packages/sim-core/src/world/water.ts`, sensors in `packages/parts/src/behaviours/water.ts`, drawing in `packages/scene/src/waterVisuals.ts`, models in `tools/blender/cirku_parts/water.py`.
+- **Verify:** `npx vitest run water plantMonitor WaterSection`. Seen in Chromium with a real pump, tap and rain run; not run in the Windows app.
+- **Release:** version 1.0.6 is on this branch (logo PR 112, templates PR 113, water PR 114).
+- **Left:** merge, push tag `v1.0.6` on that merge commit (Mico's typed OK), publish the draft, then merge the manual page and synced tutorials in Cirku-web.
+
+## 2026-12-23 — Claude (Opus 5.6) — Cirku logo in the top bar (v1.0.6)
+- **Changed:** branch `claude/project-thread-6h8291`: the orange "C" on the File menu button is now the app icon (`components/brand/CirkuLogo.vue`, used in `FileMenu.vue`). Asked for by Mico.
+- **Checked:** in Chromium. Not run in the Windows app.
+- **Left:** merge. The version bump and tag wait for the other v1.0.6 work (templates, water simulation). The share page and the website still use the orange "C".
+
 ## 2026-12-23 — Claude (Opus 5.6): starter templates follow the circuit-building skill (v1.0.6)
 - **Changed:** branch `feat/template-circuits`. Half adder, Parking sensor, Smart room, Greenhouse, Plant monitor and ESP32 base are rebuilt after `skills/cirku-circuit-builder/SKILL.md`: small parts seated in the breadboard, wire colours by voltage, modules on their rated supply. Smart room has a lamp (LED) on its relay, Greenhouse a pump with battery and diode, Plant monitor a DHT22 pull-up and pump diode, the ESP32 base pump runs on 5 V (it had 12 V on a 3-5 V pump). The Pi camera ribbon ends at the camera connector. Every template opens with the camera on the circuit. Sketches and their fixtures did not change.
 - **App fixes on the way:** `SceneRig` kept the old part's holes when the next project used the same part id for another part, so wires hung beside the breadboard; the PIR's OUT is 3.3 V in its manifest, so a PIR on 5 V no longer blocks Run on an ESP32.
@@ -8,10 +20,6 @@ tags: [memory, log]
 - **Verify:** `npx vitest run apps/desktop/src/sim/templates`; the rules are in `templates.skill.test.ts`.
 - **Left:** after the release, run `scripts/sync-from-app.mjs` in Cirku-web (the tutorials list parts and wires). Modules such as DHT22 and ESP32 still don't seat in a breadboard; the templates wire their pins, as the skill says.
 
-## 2026-12-23 — Claude (Opus 5.6) — Cirku logo in the top bar (v1.0.6)
-- **Changed:** branch `claude/project-thread-6h8291`: the orange "C" on the File menu button is now the app icon (`components/brand/CirkuLogo.vue`, used in `FileMenu.vue`). Asked for by Mico.
-- **Checked:** in Chromium. Not run in the Windows app.
-- **Left:** merge. The version bump and tag wait for the other v1.0.6 work (templates, water simulation). The share page and the website still use the orange "C".
 ## 2026-12-23 — Claude (Opus 5.6) — v1.0.5 prepared
 - **Changed:** version 1.0.5 on branch `release/v1.0.5`. Contents since v1.0.4: PR 110 (buzzer sound rings sit on the buzzer).
 - **Left:** merge, push tag `v1.0.5` on that merge commit (Mico's typed OK), publish the draft.

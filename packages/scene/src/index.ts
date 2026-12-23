@@ -234,6 +234,18 @@ export {
   type ZoneHandleDescriptor,
 } from './worldVisuals'
 export {
+  hosePath,
+  soilColor,
+  waterLook,
+  WaterView,
+  type HosePath,
+  type ViewportWater,
+  type ViewportWaterItemState,
+  type ViewportWaterPuddle,
+  type ViewportWaterState,
+  type WaterPartPlace,
+} from './waterVisuals'
+export {
   createNetworkOverlayGroup,
   rangeForRssi,
   roomFadeFactor,

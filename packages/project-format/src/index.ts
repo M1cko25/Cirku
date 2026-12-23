@@ -1,5 +1,6 @@
 export * from './schema'
 export * from './movingObjects'
+export * from './water'
 export { createEmptyProject, IDENTITY_TRANSFORM, type CreateProjectOptions } from './create'
 export { migrate, UnsupportedVersionError } from './migrations'
 export { parseProject, serializeProject, type ParseResult } from './io'

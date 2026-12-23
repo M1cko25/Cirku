@@ -17,7 +17,7 @@
   {
     "name": "get_scene_graph",
     "title": "get scene graph",
-    "description": "The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files). Room model files are listed without their data.",
+    "description": "The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files) and water (`environment.water`: tanks, pots, taps, hoses, rain). Room model files are listed without their data.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2122,6 +2122,1079 @@
     }
   },
   {
+    "name": "add_water_item",
+    "title": "add water item",
+    "description": "Add a water tank, a plant pot or a water tap to the 3D world. Only `kind` is needed; the rest gets sensible defaults (a 20 x 12 x 15 cm tank with 2.5 L, a 14 cm pot, a 6 L/min tap). Water moves while the simulation runs: connect them with add_hose and put parts in them with place_in_water. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "position": {
+          "description": "Middle of the bottom, metres. y above 0 puts it on a stand.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "widthM": {
+          "description": "Tank: width, or diameter when round. Pot: top diameter.",
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 5
+        },
+        "heightM": {
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 5
+        },
+        "shape": {
+          "description": "Tank only.",
+          "type": "string",
+          "enum": [
+            "box",
+            "round"
+          ]
+        },
+        "depthM": {
+          "description": "Tank only: front to back, for a box.",
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 5
+        },
+        "litres": {
+          "description": "Tank only: water at the start.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 125000
+        },
+        "ntu": {
+          "description": "Tank only: cloudiness at the start, 0 to 3000 NTU.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3000
+        },
+        "saltPpt": {
+          "description": "Tank only: salt at the start in g/L (sea water = 35).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "leak": {
+          "description": "Tank only: a leak in the wall.",
+          "type": "string",
+          "enum": [
+            "off",
+            "drip",
+            "hole"
+          ]
+        },
+        "leakHeightM": {
+          "description": "Tank only: height of the leak.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "lid": {
+          "description": "Tank only: keeps rain out.",
+          "type": "boolean"
+        },
+        "sensorHolder": {
+          "description": "Tank only: holder on the rim that points an HC-SR04 at the water.",
+          "type": "boolean"
+        },
+        "soilMoisturePct": {
+          "description": "Pot only: soil moisture at the start.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "drying": {
+          "description": "Pot only: how fast the soil dries out.",
+          "type": "string",
+          "enum": [
+            "off",
+            "slow",
+            "fast"
+          ]
+        },
+        "flowLpm": {
+          "description": "Tap only: litres per minute.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "open": {
+          "description": "Tap only: open at the start.",
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tank",
+            "pot",
+            "tap"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "update_water_item",
+    "title": "update water item",
+    "description": "Change a tank, plant pot or tap: name, place, size, water, cloudiness, salt, leak, lid, soil moisture or flow. These are the start values of a run. Parts standing in a tank or pot move along with it. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "position": {
+          "description": "Middle of the bottom, metres. y above 0 puts it on a stand.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "widthM": {
+          "description": "Tank: width, or diameter when round. Pot: top diameter.",
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 5
+        },
+        "heightM": {
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 5
+        },
+        "shape": {
+          "description": "Tank only.",
+          "type": "string",
+          "enum": [
+            "box",
+            "round"
+          ]
+        },
+        "depthM": {
+          "description": "Tank only: front to back, for a box.",
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 5
+        },
+        "litres": {
+          "description": "Tank only: water at the start.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 125000
+        },
+        "ntu": {
+          "description": "Tank only: cloudiness at the start, 0 to 3000 NTU.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3000
+        },
+        "saltPpt": {
+          "description": "Tank only: salt at the start in g/L (sea water = 35).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "leak": {
+          "description": "Tank only: a leak in the wall.",
+          "type": "string",
+          "enum": [
+            "off",
+            "drip",
+            "hole"
+          ]
+        },
+        "leakHeightM": {
+          "description": "Tank only: height of the leak.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "lid": {
+          "description": "Tank only: keeps rain out.",
+          "type": "boolean"
+        },
+        "sensorHolder": {
+          "description": "Tank only: holder on the rim that points an HC-SR04 at the water.",
+          "type": "boolean"
+        },
+        "soilMoisturePct": {
+          "description": "Pot only: soil moisture at the start.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "drying": {
+          "description": "Pot only: how fast the soil dries out.",
+          "type": "string",
+          "enum": [
+            "off",
+            "slow",
+            "fast"
+          ]
+        },
+        "flowLpm": {
+          "description": "Tap only: litres per minute.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "open": {
+          "description": "Tap only: open at the start.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_water_item",
+    "title": "remove water item",
+    "description": "Remove a tank, plant pot or tap with its hoses. Parts that stood in it stay. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "add_hose",
+    "title": "add hose",
+    "description": "Lay a water hose. `from`: a pump, valve or flow sensor ({\"kind\":\"part\",\"id\"}), or a tank (its outlet at the bottom, water flows down by itself) or tap ({\"kind\":\"item\",\"id\"}). `to`: a tank or pot (item), a valve or flow sensor (part, in line: give it a second hose for its outlet), or {\"kind\":\"floor\",\"position\"}. The mini pump has no inlet hose: it stands in the tank it empties (place_in_water). (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "from": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "item"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "part"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "floor"
+                },
+                "position": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "kind",
+                "position"
+              ]
+            }
+          ]
+        },
+        "to": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "item"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "part"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "floor"
+                },
+                "position": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "kind",
+                "position"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_hose",
+    "title": "remove hose",
+    "description": "Remove a water hose. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "set_rain",
+    "title": "set rain",
+    "description": "Rain in the 3D world: off, light (2 mm per hour), medium (10) or heavy (50). It fills open tanks and pots and wets rain sensors, also while the simulation runs. `rainHourSec` is how many simulated seconds one hour of rain takes (default 60). (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "rain": {
+          "type": "string",
+          "enum": [
+            "off",
+            "light",
+            "medium",
+            "heavy"
+          ]
+        },
+        "rainHourSec": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "place_in_water",
+    "title": "place in water",
+    "description": "Put a part where it belongs in a tank or pot: a pump, water level, turbidity or salinity sensor on the bottom, a float switch near the rim, an HC-SR04 in the holder on the rim looking down at the water, a soil sensor in the soil of a pot. `offset` [x, z] in metres from the middle keeps several parts apart. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "partId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the placed part."
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Id of the tank or pot."
+        },
+        "offset": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "partId",
+        "itemId"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "restore_water",
+    "title": "restore water",
+    "description": "Put back all tanks, pots, taps, hoses and rain as they were (used by undo). (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "water": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "rain": {
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "light",
+                    "medium",
+                    "heavy"
+                  ]
+                },
+                "rainHourSec": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 3600
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "tank"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "position": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "shape": {
+                            "type": "string",
+                            "enum": [
+                              "box",
+                              "round"
+                            ]
+                          },
+                          "widthM": {
+                            "type": "number",
+                            "minimum": 0.03,
+                            "maximum": 5
+                          },
+                          "depthM": {
+                            "type": "number",
+                            "minimum": 0.03,
+                            "maximum": 5
+                          },
+                          "heightM": {
+                            "type": "number",
+                            "minimum": 0.03,
+                            "maximum": 5
+                          },
+                          "litres": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 125000
+                          },
+                          "ntu": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 3000
+                          },
+                          "saltPpt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 40
+                          },
+                          "leak": {
+                            "type": "string",
+                            "enum": [
+                              "off",
+                              "drip",
+                              "hole"
+                            ]
+                          },
+                          "leakHeightM": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 5
+                          },
+                          "lid": {
+                            "type": "boolean"
+                          },
+                          "sensorHolder": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "name",
+                          "position",
+                          "shape",
+                          "widthM",
+                          "depthM",
+                          "heightM",
+                          "litres"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "pot"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "position": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "widthM": {
+                            "type": "number",
+                            "minimum": 0.03,
+                            "maximum": 3
+                          },
+                          "heightM": {
+                            "type": "number",
+                            "minimum": 0.03,
+                            "maximum": 3
+                          },
+                          "soilMoisturePct": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "drying": {
+                            "type": "string",
+                            "enum": [
+                              "off",
+                              "slow",
+                              "fast"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "name",
+                          "position",
+                          "widthM",
+                          "heightM",
+                          "soilMoisturePct"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "tap"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "position": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "flowLpm": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "open": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "name",
+                          "position",
+                          "flowLpm"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "hoses": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "from": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "item"
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "part"
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "floor"
+                              },
+                              "position": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ],
+                                "items": false,
+                                "minItems": 3,
+                                "maxItems": 3
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "position"
+                            ]
+                          }
+                        ]
+                      },
+                      "to": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "item"
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "part"
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "floor"
+                              },
+                              "position": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ],
+                                "items": false,
+                                "minItems": 3,
+                                "maxItems": 3
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "position"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "from",
+                      "to"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transforms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "transform": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "rotation": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 4,
+                    "maxItems": 4
+                  },
+                  "scale": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "position",
+                  "rotation",
+                  "scale"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "transform"
+            ]
+          }
+        }
+      },
+      "required": [
+        "water"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "add_model",
     "title": "add model",
     "description": "Add an imported 3D room or object model to the scene. (Changes the project.)",
@@ -3722,7 +4795,7 @@
   {
     "name": "get_sensor_values",
     "title": "get sensor values",
-    "description": "What each sensor in the scene currently reads (temperature, light, distance...).",
+    "description": "What each sensor in the scene currently reads (temperature, light, distance...), and while running the litres, cloudiness, salt or soil moisture of every tank and pot (`water`) and the flow in each hose in L/min.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3752,7 +4825,7 @@
   {
     "name": "trigger_event",
     "title": "trigger event",
-    "description": "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused. (Changes the project.)",
+    "description": "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, do something to a tank, pot or tap (water), cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "oneOf": [
@@ -3862,6 +4935,132 @@
             "kind",
             "routerId",
             "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "water"
+            },
+            "itemId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a tank, pot or tap."
+            },
+            "action": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "add"
+                    },
+                    "litres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "litres"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "empty"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "dirt"
+                    },
+                    "ntu": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 3000
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ntu"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "salt"
+                    },
+                    "ppt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 40
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ppt"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "leak"
+                    },
+                    "leak": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "drip",
+                        "hole"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "leak"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "tap"
+                    },
+                    "open": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "open"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "itemId",
+            "action"
           ]
         },
         {

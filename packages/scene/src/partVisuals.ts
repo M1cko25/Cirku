@@ -683,6 +683,17 @@ export function applySolenoidLatch(root: Group, position: number | undefined): b
   return true
 }
 
+export const FLOAT_SWITCH_PART_ID = 'float_switch'
+
+/** Slides the float of a float switch: up while the water carries it, 6 mm lower when it hangs. */
+export function applyFloatLevel(root: Group, up: boolean | undefined): boolean {
+  const float = root.getObjectByName('anim_float')
+  if (!float) return false
+  if (typeof float.userData.cirkuRestY !== 'number') float.userData.cirkuRestY = float.position.y
+  float.position.y = (float.userData.cirkuRestY as number) - (up === false ? 0.006 : 0)
+  return true
+}
+
 /** Seen speed of a motor at its rated speed (rad/s): slow enough to read as spinning, not as a blur. */
 export const MOTOR_FULL_SPEED_RAD_PER_S = Math.PI * 6
 

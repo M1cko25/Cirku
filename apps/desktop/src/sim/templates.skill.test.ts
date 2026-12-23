@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { partCatalog } from '@cirku/parts'
 import { isBreadboardPartId, KNOWN_THROUGH_HOLE_PINS } from '@cirku/parts/breadboard'
-import type { ProjectDocument } from '@cirku/project-format'
+import { waterContainerAt, waterItems, type ProjectDocument } from '@cirku/project-format'
 import { describe, expect, it } from 'vitest'
 import { evaluateCircuitErc } from '@/services/ercService'
 import { projectTemplates } from '@/services/templates'
@@ -49,7 +49,16 @@ const isThroughHole = (partId: string) =>
   partId in KNOWN_THROUGH_HOLE_PINS && !isBreadboardPartId(partId)
 
 function boxes(doc: ProjectDocument) {
-  return doc.parts
+  const items = waterItems(doc.environment.water)
+  const containers = items.map((i) => {
+    const halfX = i.kind === 'tap' ? 0.04 : i.widthM / 2
+    const halfZ = i.kind === 'tank' && i.shape === 'box' ? i.depthM / 2 : halfX
+    const [x, , z] = i.position
+    return { id: i.id, minX: x - halfX, maxX: x + halfX, minZ: z - halfZ, maxZ: z + halfZ }
+  })
+  const onTable = doc.parts
+    // What stands in a tank or a pot is meant to be there.
+    .filter((p) => !waterContainerAt(items, p.transform.position))
     .filter((p) => (!p.mount || p.mount.ribbon) && !isThroughHole(p.partId))
     .map((p) => {
       const fp = FOOTPRINT[p.partId]
@@ -74,6 +83,7 @@ function boxes(doc: ProjectDocument) {
         maxZ: Math.max(...zs),
       }
     })
+  return [...onTable, ...containers]
 }
 
 describe('starter templates follow the circuit-building skill', () => {

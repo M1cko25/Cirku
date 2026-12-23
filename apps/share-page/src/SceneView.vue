@@ -80,6 +80,7 @@ const boxNote = computed(() => {
       :parts="parts"
       :wires="wires"
       :models="sceneModels"
+      :water="project.water"
       :selected-part-id="selectedPartId"
       :highlighted-wire-ids="highlightedWireIds"
       :graphics="graphics"

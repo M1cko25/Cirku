@@ -362,6 +362,37 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
   out (0.5 m/s). For a desk-size model use `"sizeM": 0.3` and a path of a few tens of centimetres.
 - Objects pass through walls and each other. `speedMps` is 0 to 20. One waypoint = stands still.
 
+## 3i. Water: tanks, plant pots, taps, hoses and rain
+
+- `add_water_item` adds a `tank`, `pot` or `tap` (only `kind` is required). `place_in_water` puts a part where it belongs:
+  `pump_mini`, `water_level_sensor`, `turbidity_sensor` and `salinity_sensor` on the bottom of a tank, `float_switch` near the
+  rim, an `ultrasonic_hcsr04` in the holder on the rim looking down, `soil_module` or `soil_probe` in a pot. Use `offset` when a
+  tank holds more than one part, so they do not overlap.
+- `add_hose` lays a hose. It starts at a pump, a tap, a tank (its outlet, water flows down by itself), a valve or a flow
+  sensor, and ends at a tank, a pot, a valve, a flow sensor or the floor. `water_valve_12v` and `water_flow_sensor` sit in the
+  line: one hose in, one hose out. **The mini pump has no inlet hose**: it moves the water of the tank it stands in.
+- A `pump_mini` gives up to 100 L/h (1.7 L/min), less when the hose end is higher, and lifts 0.8 m at most. Drive it through
+  a relay or a transistor with a flyback diode, like any motor. The valve is a 12 V coil: closed without power, open with
+  12 V, also through a relay or MOSFET with a diode.
+
+  | Part | Pins to the board | What it reads |
+  | --- | --- | --- |
+  | `water_level_sensor` | `SIG` to analog | Rises as its strip gets covered (4 cm). On the floor it is a leak alarm |
+  | `float_switch` | two contacts, one to GND, one to `INPUT_PULLUP` | Closes when the water lifts it |
+  | `rain_sensor` | `AO` to analog, `DO` to digital | `AO` falls when wet, `DO` is LOW when wet |
+  | `water_flow_sensor` | `SIG` to an interrupt pin, 5 V | 450 pulses per litre, 1 to 30 L/min; below 1 L/min it gives none |
+  | `turbidity_sensor` | `AO` to analog, `DO` to digital, 5 V | 4.2 V in clear water, falls as it gets cloudier; `DO` is LOW above the threshold |
+  | `salinity_sensor` | `AO` to analog | 0 to 3.2 V for 10 to 100 mS/cm (sea water about 53) |
+
+- On an ESP32, `attachInterrupt` is not simulated: count the flow sensor's pulses with `pulseIn` there.
+- The `soil_module` differs: its `DO` is HIGH when the soil is wet. On a 3.3 V board, `AO` of a part fed from 5 V needs a divider.
+- A sensor curve (`set_sensor_curve`) wins over the water, so leave it out when the water should set the reading.
+- `set_rain` works while running: it fills open tanks and pots and wets rain sensors. One hour of rain takes `rainHourSec`
+  simulated seconds. `trigger_event` with `kind: "water"` adds water, dirt or salt, empties a tank, or starts a leak during a
+  run. `get_sensor_values` returns every level, flow and soil moisture under `water`.
+- The settings of a tank or pot are the **start** values: Stop brings them back. Water has the temperature of the room, dirt
+  does not settle, and nothing breaks when it gets wet.
+
 ## 4. Clean wiring rules
 
 1. **Wire ends.** Cirku picks the end type: breadboard holes and the Uno / Mega
@@ -543,6 +574,8 @@ use `set_part_property`. During it, use `trigger_event` with
 | `pir_hcsr501`  | `delay`       | `delay_s`       | 0.3 to 300 s                        |
 | `ir_obstacle`  | `sensitivity` | `range_m`       | 0.02 to 0.3 m                       |
 | `mq135`        | `sensitivity` | `threshold_ppm` | 10 to 10000 ppm, when `DO` switches |
+| `rain_sensor`  | `sensitivity` | `threshold`     | 0 to 1, when `DO` switches          |
+| `turbidity_sensor` | `sensitivity` | `threshold_ntu` | 10 to 3000 NTU, when `DO` goes LOW |
 | `buck_lm2596`  | `vout`        | `vout`          | 1.25 to 35 V                        |
 | `lcd_1602_i2c` | `contrast`    | `contrast`      | 0 to 100, 50 is easy to read        |
 
