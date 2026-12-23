@@ -16,6 +16,7 @@ export const senseHatWeatherTemplate: ProjectTemplate = {
     b.part('pi-1', 'pi4b', 'Pi 4', 0, 0.05)
       .mounted('sense-1', 'hat_sense', 'Sense HAT', 'pi-1', 'pi_40pin')
       .firmware('pi-1', 'python', SENSE_HAT_WEATHER_PI)
+      .view([0, 0, 0.05], [0.02, 0.15, 0.2])
     b.doc.environment = { ...b.doc.environment, temperatureC: 23 }
     return b.doc
   },

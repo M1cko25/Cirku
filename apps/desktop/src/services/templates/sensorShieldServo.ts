@@ -18,9 +18,10 @@ export const sensorShieldServoTemplate: ProjectTemplate = {
       .part('servo-1', 'servo_sg90', 'Servo', 0.15, 0.05)
       // The G-V-S header D9: S is the signal, V is 5 V, G is ground.
       .wire('servo-1.SIG', 'shield-1.D9', WIRE.signal)
-      .wire('servo-1.VCC', 'shield-1.D9_V', WIRE.power)
+      .wire('servo-1.VCC', 'shield-1.D9_V', WIRE.v5)
       .wire('servo-1.GND', 'shield-1.D9_G', WIRE.ground)
       .firmware('uno-1', 'arduino', SENSOR_SHIELD_SERVO_UNO)
+      .view([0.06, 0, 0.05], [0.08, 0.19, 0.24])
     return b.doc
   },
 }

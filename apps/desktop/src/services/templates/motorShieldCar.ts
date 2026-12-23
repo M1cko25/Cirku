@@ -22,9 +22,10 @@ export const motorShieldCarTemplate: ProjectTemplate = {
       .wire('motor-left.negative', 'motor-shield-1.M1B', WIRE.data)
       .wire('motor-right.positive', 'motor-shield-1.M2A', WIRE.signal)
       .wire('motor-right.negative', 'motor-shield-1.M2B', WIRE.data)
-      .wire('battery-1.positive', 'motor-shield-1.EXT_PWR_PLUS', WIRE.power)
+      .wire('battery-1.positive', 'motor-shield-1.EXT_PWR_PLUS', WIRE.v12)
       .wire('battery-1.negative', 'motor-shield-1.EXT_PWR_GND', WIRE.ground)
       .firmware('uno-1', 'arduino', MOTOR_CAR_UNO)
+      .view([0, 0, 0.06], [0.02, 0.27, 0.34])
     return b.doc
   },
 }
