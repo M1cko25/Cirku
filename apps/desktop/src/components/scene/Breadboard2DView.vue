@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Maximize2 } from '@lucide/vue'
-import type { PinRef } from '@cirku/project-format'
+import { getWireJointKind, type WireJointKind } from '@cirku/parts/wire-joints'
+import type { PinRef, Wire } from '@cirku/project-format'
 import {
   BREADBOARD_HOLE_TOP_Y,
   LED_LENS_APPEARANCE,
@@ -88,6 +89,18 @@ const highlightedNetPinSet = computed(
     new Set((activeHighlightedNet.value?.pins ?? []).map((p) => `${p.partInstanceId}:${p.pinId}`)),
 )
 
+/** Loose leads and screw terminals have no black housing (Wire Joints v1). */
+function wireJointKindOf(pin: PinRef) {
+  const part = projectStore.project.parts.find((p) => p.id === pin.partInstanceId)
+  return part ? getWireJointKind(part.partId, pin.pinId) : null
+}
+
+function wireEndFill(wire: Wire, joint: WireJointKind | null): string {
+  if (joint === 'lead') return wire.color
+  const flat = wire.style === 'straight' || wire.style === 'bent'
+  return flat || joint === 'screw' ? '#d4d4d8' : '#1c1c1f'
+}
+
 const renderedWires = computed(() => {
   const items = projectStore.wires
     .map((wire) => {
@@ -106,7 +119,10 @@ const renderedWires = computed(() => {
   return items.map((item, i) => ({
     wire: item.wire,
     path: paths[i]!,
-    ends: wireEndMarkers2D(item.start, item.end, item.bends),
+    ends: wireEndMarkers2D(item.start, item.end, item.bends).map((marker, end) => ({
+      ...marker,
+      joint: wireJointKindOf(end === 0 ? item.wire.from : item.wire.to),
+    })),
     selected: item.wire.id === editorStore.selectedWireId,
     highlighted: highlightedWireIdSet.value.has(item.wire.id),
   }))
@@ -949,9 +965,7 @@ function resistorLabel(layout: Part2DLayout): string {
             :width="item.wire.style === 'straight' || item.wire.style === 'bent' ? 1.6 : 3.6"
             height="1.8"
             rx="0.3"
-            :fill="
-              item.wire.style === 'straight' || item.wire.style === 'bent' ? '#d4d4d8' : '#1c1c1f'
-            "
+            :fill="wireEndFill(item.wire, m.joint)"
             :stroke="item.selected ? '#e0501f' : '#52525b'"
             stroke-width="0.25"
             :transform="`translate(${m.x} ${m.y}) rotate(${m.angleDeg})`"

@@ -895,6 +895,12 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - The worker owns the state. The 3D view (`waterVisuals.ts`) only draws snapshots; Stop goes back to the start values.
 - **Limits:** no waves, pressure or damage to parts; dirt does not settle; water has room temperature; the turbidity (SEN0189) and salinity (DFR0300-H) curves are typical ones; the mini pump (1.7 L/min) is just above the flow sensor's 1 L/min minimum.
 
+## ADR-105 — Wire ends follow the part: sleeves on loose leads, bare tips in screw terminals
+- **Date:** 2026-12-23 · **Status:** accepted · **Decided by:** Mico (options proposed by Claude)
+- **Context:** a black Dupont plug stood upright on every wire end, also on bare leads and in front of screw terminals.
+- **Decision:** `packages/parts/src/wireJoints.ts` lists the pins that are loose leads or screw terminals. The direction comes from the model's `pin_` node, whose +Z in Blender (+Y in the GLB) already points the way a wire leaves. Nothing is saved in the project. Details: [[Wire Joints v1]].
+- **Consequences:** a new part with loose leads or terminals must be added to that list; a test fails if a pin of type `terminal` is missing. `endA` / `endB` have no effect on those pins.
+
 ## ADR-106 — Fire and smoke are calculated per fire and per room, and drawn by the graphics card
 - **Date:** 2026-12-23 · **Status:** accepted (Mico approved [[Fire and Smoke Simulation v1]], with water putting fire out and fire spreading)
 - **Context:** Mico wants fire and smoke without lag. A fluid simulation is too heavy for the laptops Cirku targets, and it would not give the same result on every machine.

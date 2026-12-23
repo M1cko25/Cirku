@@ -19,6 +19,7 @@ Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards
 
 ## Last session
 2026-12-23 — Claude (Opus 5.6): **fire and smoke simulation is built** for v1.0.8 (branch `claude/project-thread-r30mmj`, ADR-106, [[Fire and Smoke Simulation v1]]). The version is not bumped: v1.0.6 and v1.0.7 go first. **Next:** the lag test on Mico's laptop (section F of the design), then Mico tests and merges, and the manual page in Cirku-web.
+2026-12-23 — Claude (Opus 5.6): **sleeves on loose leads, bare tips in screw terminals** for v1.0.7 (branch `claude/project-thread-00zgzt`, ADR-105, [[Wire Joints v1]]). **Next:** Mico checks the look; merge only after the `v1.0.6` tag is out.
 2026-12-23 — Claude (Opus 5.6): **water simulation is built** for v1.0.6 (branch `feat/water-simulation`, ADR-104, [[Water Simulation v1]]). Version 1.0.6 is bumped on it. **Next:** Mico tests and merges PR 114, tag `v1.0.6`, publish, then the manual page in Cirku-web.
 2026-12-23 — Claude (Opus 5.6): **starter templates follow the circuit-building skill** for v1.0.6 (branch `feat/template-circuits`). **Next:** Mico looks at them and merges; v1.0.6 also waits for the logo and water simulation work, then the version bump.
 2026-12-23 — Claude (Opus 5.6): **buzzer sound rings sit on the buzzer again** (PR 110, merged) and **v1.0.5 is prepared** (branch `release/v1.0.5`). **Next:** merge it, tag `v1.0.5` on main from Mico's PC, Mico publishes the draft.

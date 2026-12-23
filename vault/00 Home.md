@@ -61,6 +61,7 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Viewport Tools v1]] — Hand/Select tools, box select and multi-select, shorter AI rail label; approved and built 2026-12-18
 - [[Phase 9 UI v1]] — gate IC levels in the inspector, mounting shields/HATs/base boards, camera preview; approved 2026-12-21
 - [[Phase 7 UI v1]] — written description of the Phase 7 UI (splash, animated-logo loading, wiring snap, Part Builder scroll fields, behaviour scripts, templates, tour, feedback); waiting for Mico
+- [[Wire Joints v1]] — heat-shrink sleeves on loose leads, bare tips in screw terminals (ADR-105); built, look to be confirmed by Mico
 - [[Jumper Wires v1]] — wires as Dupont jumpers (black housings, male pin or female socket ends, thinner cable, colour cycling); approved and built (ADR-072)
 - [[3D Asset Plan]] — Blender plan for all part/board models: build order, modelling approach, GLB standard (pins, controls, budgets), 40-part list, CRUMB-style jumper wires, custom parts made by users' AI
 - [[3D Assets Wave 0]] — first 9 models (LED, resistor, buttons, breadboards, Uno-compatible) + Blender pipeline in `tools/blender/`, with preview images

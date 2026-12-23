@@ -205,6 +205,7 @@ export {
   type JumperEnd,
   type WireBatchItem,
   type WireEndType,
+  type WireJoint,
   WIRE_RADIUS_M,
   WIRE_OUTLINE_COLOR,
 } from './wireGeometry'

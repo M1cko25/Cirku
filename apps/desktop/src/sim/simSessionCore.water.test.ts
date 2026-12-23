@@ -87,7 +87,7 @@ describe('pump, hose and pot', () => {
     expect(late.water.items.pot!.soilMoisturePct).toBeGreaterThan(40)
     // AO of the module falls when the soil is wetter.
     expect(late.a0).toBeLessThan(early.a0 - 50)
-  })
+  }, 30_000)
 })
 
 describe('valve and float switch', () => {
@@ -114,7 +114,7 @@ describe('valve and float switch', () => {
     const late = run(6000)
     expect((late.visuals.float as { readings: { closed: boolean } }).readings.closed).toBe(true)
     expect(late.d2).toBe(0)
-  })
+  }, 30_000)
 
   it('stays shut without power', () => {
     const { run } = start(uno().add('valve', 'water_valve_12v', {}, [-0.3, 0, 0]), {

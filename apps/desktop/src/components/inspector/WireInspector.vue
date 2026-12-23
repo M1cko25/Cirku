@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import type { Wire, WireBendCorner, WireEndType, WireStyle } from '@cirku/project-format'
+import { getWireJointKind, type WireJointKind } from '@cirku/parts/wire-joints'
 import { defaultWireEndType } from '@cirku/scene'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -58,6 +59,13 @@ const autoEndB = computed<WireEndType>(() =>
 )
 const endA = computed<WireEndType>(() => props.wire.endA ?? autoEndA.value)
 const endB = computed<WireEndType>(() => props.wire.endB ?? autoEndB.value)
+/** Loose leads and screw terminals choose their own look, so there is nothing to switch there. */
+const JOINT_LABELS: Readonly<Record<WireJointKind, string>> = {
+  lead: 'Heat-shrink sleeve',
+  screw: 'Bare wire tip',
+}
+const jointA = computed(() => getWireJointKind(fromPart.value?.partId ?? '', props.wire.from.pinId))
+const jointB = computed(() => getWireJointKind(toPart.value?.partId ?? '', props.wire.to.pinId))
 const endOptions: readonly { value: WireEndType; label: string }[] = [
   { value: 'male', label: 'Male' },
   { value: 'female', label: 'Female' },
@@ -238,14 +246,16 @@ function deleteWire() {
       <h4 class="text-[10px] font-semibold uppercase tracking-wider text-cirku-muted">Ends</h4>
       <div
         v-for="end in [
-          { key: 'endA' as const, label: 'End A', current: endA },
-          { key: 'endB' as const, label: 'End B', current: endB },
+          { key: 'endA' as const, label: 'End A', current: endA, joint: jointA },
+          { key: 'endB' as const, label: 'End B', current: endB, joint: jointB },
         ]"
         :key="end.key"
         class="flex items-center justify-between gap-2"
       >
         <span class="text-xs text-cirku-text">{{ end.label }}</span>
+        <span v-if="end.joint" class="text-xs text-cirku-muted">{{ JOINT_LABELS[end.joint] }}</span>
         <div
+          v-else
           class="grid w-36 grid-cols-2 gap-1 rounded-lg bg-cirku-subtle p-0.5"
           role="radiogroup"
           :aria-label="`${end.label} type`"
