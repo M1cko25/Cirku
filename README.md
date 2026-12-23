@@ -4,6 +4,8 @@ Cirku is a 3D IoT simulator for computer engineers and IoT enthusiasts. Build a 
 (boards running real firmware, sensors in a simulated room, a network, an MQTT broker and a
 dashboard) in a 3D scene before you buy any hardware.
 
+**Website and manual:** <https://cirku-web.vercel.app>
+
 It is a desktop app for Windows, macOS and Linux, built with Tauri 2, Vue 3, TresJS (Three.js) and
 Supabase. Status: early development (Phase 0, groundwork).
 
