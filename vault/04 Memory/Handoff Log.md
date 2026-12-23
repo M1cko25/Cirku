@@ -1,10 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) — v1.0.5 prepared
+- **Changed:** version 1.0.5 on branch `release/v1.0.5`. Contents since v1.0.4: PR 110 (buzzer sound rings sit on the buzzer).
+- **Left:** merge, push tag `v1.0.5` on that merge commit (Mico's typed OK), publish the draft.
 ## 2026-12-23 — Claude (Opus 5.6) — buzzer sound rings drawn beside the buzzer
 - **Changed:** branch `fix/buzzer-ring-offset`, for v1.0.5 (Mico). `applySoundRings` in `packages/scene/src/partVisuals.ts` measured the buzzer in scene coordinates but used the result as a position inside the part, so the rings were off by as much as the buzzer was from the middle of the scene. It now measures in the part's own space.
 - **Verify:** `npx vitest run packages/scene/src/partVisuals.test.ts`. Compared before and after in Chromium with two buzzers (one turned) and buzzer states set by hand. Not run in the Windows app.
-- **Left:** Mico tests and merges. The version is not bumped to 1.0.5 yet.
+- **Left:** nothing; merged (PR 110).
 ## 2026-12-23 — Claude (Opus 5.6) — moving objects (v1.0.4)
 - **Changed:** branch `feat/moving-objects`, [[ADR-103]], [[Moving Objects v1]]: World → Moving objects (person, car, ball, own 3D file), **Make it move** for imported models, real car in the Parking sensor template, tools `add_/update_/remove_moving_object`, version 1.0.4.
 - **Fixed:** resuming or changing the speed of a person made them jump; a person who started paused still slid along the path.
