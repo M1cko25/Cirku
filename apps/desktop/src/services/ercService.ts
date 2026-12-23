@@ -261,6 +261,8 @@ export function evaluateCircuitErc(
       if (typeof pin.voltage === 'number' && maxCapableVoltage > pin.voltage + 0.35) {
         reportedOvervoltageKeys.add(key)
         if (pin.input_max_v !== undefined && maxCapableVoltage <= pin.input_max_v) {
+          // A 3.3 V output read by a 5 V board (PIR OUT on an Uno) is how the module is used.
+          if (pin.direction === 'output') continue
           // One note per part: all its signal pins are on the same board.
           if (overvoltageNotedParts.has(part.id)) continue
           overvoltageNotedParts.add(part.id)

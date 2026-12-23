@@ -2,9 +2,14 @@ import type { ProjectTemplate } from '@/types/templates'
 import { TemplateBuilder, WIRE } from './builder'
 import { PARKING_PI, PARKING_UNO } from './firmware'
 
+/** The sensor looks along +Z, at the car that drives in towards it. */
+const SONAR_X = 0.055
+const SONAR_Z = 0.07
+
 /**
  * Uno + HC-SR04 measure the distance; a Pi 4 gateway (Python) turns the serial lines into MQTT and
- * drives an "occupied" relay. The Uno's 5 V TX reaches the Pi's 3.3 V RX through a 1 kΩ / 2 kΩ divider.
+ * drives an "occupied" relay. The Uno's 5 V TX reaches the Pi's 3.3 V RX through a 1 kΩ / 2 kΩ divider on a
+ * mini breadboard.
  */
 export const parkingSensorTemplate: ProjectTemplate = {
   meta: {
@@ -16,33 +21,33 @@ export const parkingSensorTemplate: ProjectTemplate = {
   },
   build(options) {
     const b = new TemplateBuilder('Parking sensor', options)
-    b.part('router-1', 'wifi_router', 'Wi-Fi router', 0, -0.35, {
+    b.part('router-1', 'wifi_router', 'Wi-Fi router', 0, -0.24, {
       ssid: 'Home',
       password: 'secret',
     })
-      .part('uno-1', 'uno', 'Uno', 0.3, 0.05)
-      .part('sonar-1', 'ultrasonic_hcsr04', 'Distance sensor', 0.3, 0.3)
-      .part('pi-1', 'pi4b', 'Pi 4 gateway', -0.3, 0.05)
-      .part('relay-1', 'relay_1ch', '"Occupied" relay', -0.3, 0.3)
-      .part('r-top', 'resistor', 'R1 1k', 0.0, 0.15, { resistance: 1000 })
-      .part('r-bottom', 'resistor', 'R2 2k', 0.0, 0.25, { resistance: 2000 })
-      .wire('sonar-1.VCC', 'uno-1.5V', WIRE.power)
+      .part('pi-1', 'pi4b', 'Pi 4 gateway', -0.075, 0)
+      .part('uno-1', 'uno', 'Uno', 0.055, 0)
+      .part('bb-1', 'breadboard_170', 'Breadboard', 0, -0.065)
+      .part('relay-1', 'relay_1ch', '"Occupied" relay', -0.165, -0.02, {}, Math.PI)
+      .part('sonar-1', 'ultrasonic_hcsr04', 'Distance sensor', SONAR_X, SONAR_Z)
+      // The divider sits in the breadboard and shares strips: column 4 is ground (both boards and
+      // R2), column 8 the middle (R2, R1 and the Pi's RX), column 12 the Uno's TX.
+      .seat('r-bottom', 'resistor', 'R2 2k', 'bb-1', '1', 'e4', { resistance: 2000 })
+      .seat('r-top', 'resistor', 'R1 1k', 'bb-1', '1', 'd8', { resistance: 1000 })
+      .wire('uno-1.D1', 'bb-1.a12', WIRE.serial)
+      .wire('pi-1.GPIO15', 'bb-1.a8', WIRE.serial)
+      .wire('pi-1.GND_1', 'bb-1.a4', WIRE.ground)
+      .wire('uno-1.GND_3', 'bb-1.b4', WIRE.ground)
+      .wire('sonar-1.VCC', 'uno-1.5V', WIRE.v5)
       .wire('sonar-1.GND', 'uno-1.GND_1', WIRE.ground)
       .wire('sonar-1.TRIG', 'uno-1.D9', WIRE.signal)
       .wire('sonar-1.ECHO', 'uno-1.D10', WIRE.data)
-      .wire('uno-1.D1', 'r-top.1', WIRE.serial)
-      .part('bb-1', 'breadboard_170', 'Breadboard', 0.0, 0.35)
-      // The divider's middle node joins three wires, so it sits on one breadboard column.
-      .wire('r-top.2', 'bb-1.a5', WIRE.serial)
-      .wire('bb-1.b5', 'pi-1.GPIO15', WIRE.serial)
-      .wire('bb-1.c5', 'r-bottom.1', WIRE.serial)
-      .wire('r-bottom.2', 'pi-1.GND_2', WIRE.ground)
-      .wire('uno-1.GND_2', 'pi-1.GND_4', WIRE.ground)
-      .wire('relay-1.VCC', 'pi-1.5V_1', WIRE.power)
-      .wire('relay-1.GND', 'pi-1.GND_3', WIRE.ground)
+      .wire('relay-1.VCC', 'pi-1.5V_1', WIRE.v5)
+      .wire('relay-1.GND', 'pi-1.GND_2', WIRE.ground)
       .wire('relay-1.IN', 'pi-1.GPIO17', WIRE.signal)
       .firmware('uno-1', 'arduino', PARKING_UNO)
       .firmware('pi-1', 'python', PARKING_PI)
+      .view([-0.02, 0, -0.01], [0, 0.23, 0.24])
     b.doc.environment = {
       ...b.doc.environment,
       people: [
@@ -51,8 +56,8 @@ export const parkingSensorTemplate: ProjectTemplate = {
           name: 'Car',
           // The middle of a 4.2 m car: its front bumper stops 20 cm from the sensor, then it reverses.
           waypoints: [
-            [0.3, 0, 4.9],
-            [0.3, 0, 2.6],
+            [SONAR_X, 0, SONAR_Z + 4.6],
+            [SONAR_X, 0, SONAR_Z + 2.3],
           ],
           kind: 'car',
           speedPreset: 'slow',

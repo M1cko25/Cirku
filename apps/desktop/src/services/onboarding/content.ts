@@ -63,7 +63,7 @@ export const LESSON_STEPS: readonly LessonStep[] = [
     id: 'wires',
     title: 'Wire them up',
     detail:
-      'PIR OUT → D27, light module AO → D34, relay IN → D26. Power all three from 3V3 and GND.',
+      'PIR OUT → D27, light module AO → D34, relay IN → D26. The motion sensor and the relay run on 5 V (VIN), the light module on 3V3. All three share GND.',
   },
   {
     id: 'code',

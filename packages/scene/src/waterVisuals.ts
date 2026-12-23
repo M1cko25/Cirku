@@ -13,7 +13,6 @@ import {
   type WaterItem,
   type WaterRain,
   type WaterTank,
-  type WaterTap,
 } from '@cirku/project-format'
 import {
   BoxGeometry,

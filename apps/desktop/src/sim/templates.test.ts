@@ -8,7 +8,7 @@ import { serializeProject, parseProject, type ProjectDocument } from '@cirku/pro
 import { afterEach, describe, expect, it } from 'vitest'
 import { evaluateCircuitErc } from '@/services/ercService'
 import { getTemplate, projectTemplates } from '@/services/templates'
-import { buildOccupancyProblems } from '@/services/wireService'
+import { buildOccupancyProblems, getProjectBreadboardContacts } from '@/services/wireService'
 import type { TemplateId } from '@/types/templates'
 import { SimSessionCore } from './simSessionCore'
 import type { SimBoardConfig, SimSessionConfig } from './simTypes'
@@ -35,7 +35,7 @@ function config(doc: ProjectDocument, boards: SimBoardConfig[]): SimSessionConfi
     seed: 7,
     parts: doc.parts,
     wires: doc.wires,
-    contacts: [],
+    contacts: getProjectBreadboardContacts(doc.parts),
     manifests,
     boards,
     customBehaviours: [],
@@ -56,6 +56,7 @@ async function start(cfg: SimSessionConfig) {
   await core.bootGuests()
   cores.push(core)
   let visuals: Record<string, unknown> = {}
+  let leds: Readonly<Record<string, number>> = {}
   const serial: Record<string, string> = {}
   const seen = new Map<string, Set<string>>()
   const run = (ms: number) => {
@@ -63,6 +64,7 @@ async function start(cfg: SimSessionConfig) {
       core.stepSlices(100)
       const snap = core.takeSnapshot()
       if (snap.visuals) visuals = snap.visuals as Record<string, unknown>
+      if (snap.leds) leds = snap.leds
       for (const u of snap.uart) {
         serial[u.boardId] = (serial[u.boardId] ?? '') + String.fromCharCode(...u.bytes)
       }
@@ -73,7 +75,7 @@ async function start(cfg: SimSessionConfig) {
       }
     }
   }
-  return { core, serial, seen, run, visuals: () => visuals }
+  return { core, serial, seen, run, visuals: () => visuals, leds: () => leds }
 }
 
 describe('project templates (step 7.1)', () => {
@@ -123,7 +125,7 @@ describe('project templates (step 7.1)', () => {
 
   it('smart room: reports light and motion, the lamp follows dark + motion, the switch overrides', async () => {
     const doc = build('smart-room')
-    const { core, seen, run, visuals } = await start(
+    const { core, seen, run, visuals, leds } = await start(
       config(doc, [
         {
           id: 'esp-1',
@@ -138,9 +140,14 @@ describe('project templates (step 7.1)', () => {
     expect(JSON.parse([...seen.get('room/light')!][0]!)).toMatchObject({ dark: 1 })
     expect(seen.get('room/lamp')).toContain('ON') // someone walked in while it was dark
     const relay = () => (visuals()['relay-1'] as { energized?: boolean }).energized
+    expect(core.mqttPublish('room/lamp/set', 'ON')).toBe(true)
+    run(500)
+    expect(relay()).toBe(true)
+    expect(leds()['lamp-1']).toBeGreaterThan(0.2) // the relay contact feeds the lamp
     expect(core.mqttPublish('room/lamp/set', 'OFF')).toBe(true)
     run(500)
     expect(relay()).toBe(false)
+    expect(leds()['lamp-1'] ?? 0).toBe(0)
     expect(core.network!.net.stations().map((s) => [s.id, s.status])).toEqual([
       ['esp-1', 'connected'],
     ])
@@ -182,9 +189,12 @@ describe('project templates (step 7.1)', () => {
     expect(a.seen.has('greenhouse/light')).toBe(true)
     expect(a.seen.get('greenhouse/pump')).toContain('ON')
     expect((a.visuals()['relay-1'] as { energized?: boolean }).energized).toBe(true)
+    expect((a.visuals()['pump-1'] as { speed?: number }).speed).toBeGreaterThan(0.4)
     expect(a.core.mqttPublish('greenhouse/pump/set', 'OFF')).toBe(true)
     a.run(500)
     expect((a.visuals()['relay-1'] as { energized?: boolean }).energized).toBe(false)
+    a.run(2000)
+    expect((a.visuals()['pump-1'] as { speed?: number }).speed).toBeLessThan(0.05)
 
     const wet = build('greenhouse')
     wet.environment = { ...wet.environment, soilMoisturePct: 80 }

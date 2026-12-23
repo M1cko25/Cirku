@@ -76,7 +76,7 @@ export function templateConfig(
     manifests,
     boards: templateBoards(doc, firmware),
     customBehaviours: [],
-    world: { environment: doc.environment, scene: doc.scene },
+    world: { environment: doc.environment, scene: doc.scene, parts: doc.parts },
     pressedButtons: [],
     potRatios: {},
     benchSupplies: {},

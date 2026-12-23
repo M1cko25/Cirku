@@ -1,17 +1,24 @@
-import {
-  BREADBOARD_HOLE_TOP_Y,
-  computeBreadboardContacts,
-  snapPartToBreadboards,
-} from '@cirku/parts/breadboard'
 import type { ProjectTemplate } from '@/types/templates'
-import { TemplateBuilder, WIRE } from './builder'
+import { QUARTER, TemplateBuilder, WIRE } from './builder'
+
+/** First column (pin 1) of the two chips. A DIP-14 covers seven columns. */
+const XOR = 21
+const AND = 33
+
+/** Number of the rail hole beside a column of `breadboard_830` (skill section 2). */
+function rail(column: number): number {
+  const slot = column - 3
+  if (slot % 6 === 5) throw new Error(`template: no rail hole beside column ${column}`)
+  return slot - Math.floor(slot / 6) + 1
+}
 
 /**
- * Half adder from two logic chips on a breadboard: a 74HC86 (XOR) gives the sum, a 74HC08 (AND) the
- * carry. Two buttons are the inputs A and B (pull-down resistors), two LEDs show sum and carry. The
- * Uno is only the 5 V supply, it runs no sketch. The chips are seated across the centre gap; every
- * other part is wired to a hole of the strip it needs, so nothing shares a hole. The unused gate
- * inputs are tied to ground.
+ * Half adder from two logic chips on one breadboard: a 74HC86 (XOR) gives the sum, a 74HC08 (AND)
+ * the carry. It reads left to right: buttons A and B with their pull-down resistors, the two chips,
+ * the carry and sum LEDs. The Uno is only the 5 V supply, it runs no sketch.
+ *
+ * Buttons and chips straddle the centre gap. The rails behind the gap carry 5 V and ground, the
+ * front one ground. The unused gate inputs are tied to ground.
  */
 export const halfAdderTemplate: ProjectTemplate = {
   meta: {
@@ -23,108 +30,69 @@ export const halfAdderTemplate: ProjectTemplate = {
   },
   build(options) {
     const b = new TemplateBuilder('Half adder', options)
-    b.part('uno-1', 'uno', 'Uno (5 V supply)', 0, -0.1)
-      .part('bb-1', 'breadboard_400', 'Breadboard', 0, 0)
-      .part('btn-a', 'button_6x6', 'Button A', -0.06, 0.075)
-      .part('btn-b', 'button_6x6', 'Button B', -0.02, 0.075)
-      .part('r-a', 'resistor', 'A pull-down 10k', -0.06, 0.1, { resistance: 10000 })
-      .part('r-b', 'resistor', 'B pull-down 10k', -0.02, 0.1, { resistance: 10000 })
-      .part('r-sum', 'resistor', 'Sum 330', 0.03, 0.1, { resistance: 330 })
-      .part('r-carry', 'resistor', 'Carry 330', 0.07, 0.1, { resistance: 330 })
-      .part('led-sum', 'led_5mm', 'Sum LED', 0.03, 0.13, { color: 'green' })
-      .part('led-carry', 'led_5mm', 'Carry LED', 0.07, 0.13, { color: 'red' })
-
-    // Seat the chips across the centre gap: U1 (XOR) around column 6, U2 (AND) around column 17.
-    const bb = {
-      id: 'bb-1',
-      partId: 'breadboard_400',
-      position: [0, 0, 0] as [number, number, number],
-      rotation: [0, 0, 0, 1] as [number, number, number, number],
-    }
-    const colX = (c: number) => (c - 1 - 14.5) * 0.00254
-    for (const [id, partId, name, centreCol] of [
-      ['u1', 'ic_74hc86', '74HC86 XOR', 6],
-      ['u2', 'ic_74hc08', '74HC08 AND', 17],
-    ] as const) {
-      const match = snapPartToBreadboards({
-        partId,
-        worldPosition: [colX(centreCol), BREADBOARD_HOLE_TOP_Y, 0],
-        yawRad: 0,
-        breadboards: [bb],
-      })
-      if (!match) throw new Error(`template: ${partId} did not snap onto the breadboard`)
-      b.part(
-        id,
-        partId,
-        name,
-        match.snappedPosition[0],
-        match.snappedPosition[2],
-        {},
-        0,
-        match.snappedPosition[1],
+    b.part('uno-1', 'uno', 'Uno (5 V supply)', -0.0775, -0.075)
+      .part('bb-1', 'breadboard_830', 'Breadboard', 0, 0)
+      // Pressing a button joins its back legs (5 V) with its front legs (the input).
+      .seat('btn-a', 'button_6x6', 'Button A', 'bb-1', '3', 'e5')
+      .seat('btn-b', 'button_6x6', 'Button B', 'bb-1', '3', 'e13')
+      // A quarter turn puts a resistor across four rows: from row a into the ground rail.
+      .seat(
+        'r-a',
+        'resistor',
+        'A pull-down 10k',
+        'bb-1',
+        '1',
+        'a5',
+        { resistance: 10000 },
+        -QUARTER,
       )
-    }
-    const contacts = computeBreadboardContacts(
-      b.doc.parts.map((p) => ({
-        id: p.id,
-        partId: p.partId,
-        position: p.transform.position,
-        rotation: p.transform.rotation,
-      })),
-    )
-    const holeOf = (partId: string, pinId: string): string => {
-      const c = contacts.find((x) => x.from.partInstanceId === partId && x.from.pinId === pinId)
-      if (!c) throw new Error(`template: ${partId}.${pinId} is not in a breadboard hole`)
-      return c.to.pinId
-    }
-    // A free hole in the same strip as a chip pin (rows a-e or f-j of its column), k-th from the chip.
-    const mate = (hole: string, k: number): string => {
-      const col = hole.slice(1)
-      return hole[0]! <= 'e' ? `${'abcd'[k]}${col}` : `${'jihg'[k]}${col}`
-    }
+      .seat(
+        'r-b',
+        'resistor',
+        'B pull-down 10k',
+        'bb-1',
+        '1',
+        'a13',
+        { resistance: 10000 },
+        -QUARTER,
+      )
+      .seat('u1', 'ic_74hc86', '74HC86 XOR', 'bb-1', '1A', `e${XOR}`)
+      .seat('u2', 'ic_74hc08', '74HC08 AND', 'bb-1', '1A', `e${AND}`)
+      // The LED resistors cross the centre gap, so each LED has the strip behind it to itself.
+      .seat('r-carry', 'resistor', 'Carry 330', 'bb-1', '1', 'd46', { resistance: 330 }, QUARTER)
+      .seat('led-carry', 'led_5mm', 'Carry LED', 'bb-1', 'anode', 'h46', { color: 'red' })
+      .seat('r-sum', 'resistor', 'Sum 330', 'bb-1', '1', 'd52', { resistance: 330 }, QUARTER)
+      .seat('led-sum', 'led_5mm', 'Sum LED', 'bb-1', 'anode', 'h52', { color: 'green' })
+      .wire('uno-1.5V', 'bb-1.top_pos_1', WIRE.v5)
+      .wire('uno-1.GND_1', 'bb-1.top_neg_2', WIRE.ground)
+      .jumper('bb-1', 'top_neg_50', 'bottom_neg_50', WIRE.ground)
 
-    // Power: the Uno's 5 V and GND on the first rail holes, each chip and each input network on its own.
-    b.wire('uno-1.5V', 'bb-1.bottom_pos_1', WIRE.power).wire(
-      'uno-1.GND_1',
-      'bb-1.bottom_neg_1',
-      WIRE.ground,
-    )
-    let rail = 2
-    for (const u of ['u1', 'u2']) {
-      b.wire(`bb-1.bottom_pos_${rail}`, `bb-1.${mate(holeOf(u, 'VCC'), 0)}`, WIRE.power)
-      b.wire(`bb-1.bottom_neg_${rail}`, `bb-1.${mate(holeOf(u, 'GND'), 0)}`, WIRE.ground)
-      rail++
+    const toRail = (hole: string, name: string, color: string) =>
+      b.jumper('bb-1', hole, `${name}_${rail(Number(hole.slice(1)))}`, color)
+
+    toRail('j5', 'top_pos', WIRE.v5)
+    toRail('j13', 'top_pos', WIRE.v5)
+    for (const pin1 of [XOR, AND]) {
+      toRail(`j${pin1}`, 'top_pos', WIRE.v5) // VCC
+      toRail(`a${pin1 + 6}`, 'bottom_neg', WIRE.ground) // GND
+      // The three unused gates. 3A has no rail hole beside it, so it goes through 3B next to it.
+      toRail(`a${pin1 + 3}`, 'bottom_neg', WIRE.ground) // 2A
+      toRail(`a${pin1 + 4}`, 'bottom_neg', WIRE.ground) // 2B
+      toRail(`j${pin1 + 1}`, 'top_neg', WIRE.ground) // 4B
+      toRail(`j${pin1 + 2}`, 'top_neg', WIRE.ground) // 4A
+      toRail(`j${pin1 + 4}`, 'top_neg', WIRE.ground) // 3B
+      b.jumper('bb-1', `h${pin1 + 5}`, `h${pin1 + 4}`, WIRE.ground) // 3A
     }
-    // The three unused gates of each chip: their inputs go to ground (a floating CMOS input is a Problem).
-    for (const u of ['u1', 'u2']) {
-      for (const pin of ['2A', '2B', '3A', '3B', '4A', '4B']) {
-        b.wire(`bb-1.${mate(holeOf(u, pin), 0)}`, `bb-1.bottom_neg_${rail++}`, WIRE.ground)
-      }
-    }
-    // Inputs: A and B each feed gate 1 of both chips (same strip), a button to 5 V and a pull-down to ground.
-    for (const [btn, res, pin] of [
-      ['btn-a', 'r-a', '1A'],
-      ['btn-b', 'r-b', '1B'],
-    ] as const) {
-      const s1 = holeOf('u1', pin)
-      const s2 = holeOf('u2', pin)
-      b.wire(`bb-1.${mate(s1, 0)}`, `bb-1.${mate(s2, 0)}`, WIRE.signal)
-      b.wire(`${btn}.1`, `bb-1.bottom_pos_${rail}`, WIRE.power)
-      b.wire(`${btn}.3`, `bb-1.${mate(s1, 1)}`, WIRE.data)
-      b.wire(`${res}.1`, `bb-1.${mate(s1, 2)}`, WIRE.data)
-      b.wire(`${res}.2`, `bb-1.bottom_neg_${rail}`, WIRE.ground)
-      rail++
-    }
-    // Outputs: sum from the XOR, carry from the AND, each through a resistor to an LED.
-    for (const [u, res, led] of [
-      ['u1', 'r-sum', 'led-sum'],
-      ['u2', 'r-carry', 'led-carry'],
-    ] as const) {
-      b.wire(`bb-1.${mate(holeOf(u, '1Y'), 0)}`, `${res}.1`, WIRE.signal)
-      b.wire(`${res}.2`, `${led}.anode`, WIRE.signal)
-      b.wire(`${led}.cathode`, `bb-1.bottom_neg_${rail}`, WIRE.ground)
-      rail++
-    }
-    return b.doc
+    // Each input goes to gate 1 of the XOR and on to gate 1 of the AND, each in its own row.
+    b.jumper('bb-1', 'c8', `c${XOR}`, WIRE.signal)
+      .jumper('bb-1', `d${XOR}`, `d${AND}`, WIRE.signal)
+      .jumper('bb-1', 'b16', `b${XOR + 1}`, WIRE.analog)
+      .jumper('bb-1', `c${XOR + 1}`, `c${AND + 1}`, WIRE.analog)
+      // Outputs (1Y) to the LED resistors, LED cathodes to ground.
+      .jumper('bb-1', `c${AND + 2}`, 'c46', WIRE.serial)
+      .jumper('bb-1', `b${XOR + 2}`, 'b52', WIRE.data)
+    toRail('j45', 'top_neg', WIRE.ground)
+    toRail('j51', 'top_neg', WIRE.ground)
+    return b.view([0, 0, -0.01], [0.02, 0.17, 0.15]).doc
   },
 }
