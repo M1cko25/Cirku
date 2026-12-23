@@ -62,7 +62,7 @@ A sensor slider or curve still wins over the fire, as it does today.
 ## E. Decided by Mico (2026-12-23)
 - Water from hoses and rain puts out fire.
 - Fire spreads to objects marked as burnable. The screens are in section I.
-- It ships in v1.1.0 together with [[Wire Joints v1]] (Mico, 2026-12-24; before that, v1.0.8 and v1.0.7).
+- It ships in v1.1.0 together with [[Wire Joints v1]] and the water simulation (Mico, 2026-12-24).
 
 ## F. Keeping it fast
 - At most 8 fires, and one fixed limit on puffs for the whole scene: 600 on High, 400 on Medium, 120 on Low, however many fires there are.

@@ -4,7 +4,7 @@ updated: 2026-12-23
 author: Claude
 status: approved by Mico 2026-12-23; built on `feat/water-simulation` (ADR-104)
 ---
-# Water Simulation v1 (v1.0.6)
+# Water Simulation v1 (v1.1.0)
 
 **Goal:** test projects that move, measure or check water (plant watering, tank refill, leak and rain alarms, water quality) and see the water change in 3D.
 
@@ -88,7 +88,7 @@ A sensor slider or curve still wins over the water, as it does today.
 ## G. Also included
 - Tools for the AI assistant and outside AIs, plus the building guide.
 - 3D models for the 7 new parts, built with the Blender pipeline (`tools/blender/cirku_parts/water.py`).
-- Tests, and a manual page on the website that goes live after v1.0.6 is published.
+- Tests, and a manual page on the website that goes live after v1.1.0 is published.
 
 ## Build order
 1. Water engine: tanks, pots, taps, hoses, mixing, rain, leaks, with tests.
