@@ -5,7 +5,8 @@ tags: [memory, log]
 - **Changed:** branch `feat/water-simulation`, ADR-104, [[Water Simulation v1]]. World panel → Water (tanks, pots, taps, rain), **Draw hose** on pumps, taps, valves, flow sensors and tanks, live buttons during a run. New parts: water level sensor, float switch, rain sensor, 12 V water valve, flow sensor, turbidity sensor, salinity sensor. Plant monitor has a tank, a hose and a pot instead of a soil curve. New tools `add_/update_/remove_water_item`, `add_hose`, `remove_hose`, `set_rain`, `place_in_water`, and `trigger_event` kind `water`; skill section 3i. The web viewer shows water at rest.
 - **How:** engine in `packages/sim-core/src/world/water.ts`, sensors in `packages/parts/src/behaviours/water.ts`, drawing in `packages/scene/src/waterVisuals.ts`, models in `tools/blender/cirku_parts/water.py`.
 - **Verify:** `npx vitest run water plantMonitor WaterSection`. Seen in Chromium with a real pump, tap and rain run; not run in the Windows app.
-- **Left:** merge after PR 113; version bump and tag with the rest of v1.0.6; manual page in Cirku-web after the release.
+- **Release:** version 1.0.6 is on this branch (logo PR 112, templates PR 113, water PR 114).
+- **Left:** merge, push tag `v1.0.6` on that merge commit (Mico's typed OK), publish the draft, then merge the manual page and synced tutorials in Cirku-web.
 
 ## 2026-12-23 — Claude (Opus 5.6) — Cirku logo in the top bar (v1.0.6)
 - **Changed:** branch `claude/project-thread-6h8291`: the orange "C" on the File menu button is now the app icon (`components/brand/CirkuLogo.vue`, used in `FileMenu.vue`). Asked for by Mico.
