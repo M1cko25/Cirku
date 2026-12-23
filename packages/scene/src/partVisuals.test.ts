@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Texture,
+  Vector3,
 } from 'three'
 import {
   applyDipSwitchState,
@@ -19,6 +20,7 @@ import {
   applyMotorAngle,
   applySeg7Display,
   applySolenoidLatch,
+  applySoundRings,
   applySwitchLeverState,
   applyTouchSensorState,
   findDipSwitchIndex,
@@ -39,9 +41,28 @@ import {
   PIN_HIGHLIGHT_OCCUPIED_CORE,
   SERVO_HORN_NODE_NAME,
   setPinHighlightOccupied,
+  SOUND_RINGS_NAME,
 } from './partVisuals'
 
 describe('partVisuals', () => {
+  it('draws the sound rings over the buzzer wherever it stands and however it is turned', () => {
+    const partRoot = new Group()
+    partRoot.position.set(-0.12, 0.03, 0.05)
+    partRoot.rotation.y = 0.7
+    const content = new Group()
+    partRoot.add(content)
+    const body = new Mesh(new BoxGeometry(0.012, 0.01, 0.012), new MeshStandardMaterial())
+    body.position.set(0.002, 0.005, 0)
+    content.add(body)
+    partRoot.updateMatrixWorld(true) // the scene has been drawn before the buzzer sounds
+
+    applySoundRings(content, { active: true, volume: 1, frequencyHz: 440 }, 0)
+
+    const rings = content.getObjectByName(SOUND_RINGS_NAME)!
+    const above = body.localToWorld(new Vector3(0, 0.007, 0)) // 2 mm over the top face
+    expect(rings.getWorldPosition(new Vector3()).distanceTo(above)).toBeLessThan(1e-9)
+  })
+
   it('tints M_LED_Lens via a cloned material without mutating the shared template material', () => {
     const sharedLensMat = new MeshStandardMaterial({
       name: LED_LENS_MATERIAL_NAME,
