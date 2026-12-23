@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 # Project State
 
@@ -18,7 +18,7 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
-2026-12-22 — Claude (Opus 5.6): **Phase 10 is now the website and manual, the marketplace joins it in Phase 11** (ADR-101, branch `plan/phase-10-docs`, plan only); "Use my own Supabase" is dropped. **Next:** screens approved 2026-12-23; Joshua builds stage 1 in Cirku-web, branch `feat/website` (ADR-102). Then 10.1, 10.2 and 10.10.
+2026-12-22 — Claude (Opus 5.6): **Phase 10 is now the website and manual, the marketplace joins it in Phase 11** (ADR-101, branch `plan/phase-10-docs`, plan only); "Use my own Supabase" is dropped. The first version of the site is merged in Cirku-web (PR 1, 2026-12-23, ADR-102). **Next:** Mico puts it on Vercel, then the feature guides (10.3 onward) and 10.10.
 2026-12-22 — Claude (Opus 5.6): **v1.0.2 prepared** (branch `release/v1.0.2`): buzzer fixes and the custom controls first planned as v1.1.0 (Mico's choice). **Next:** merge it, tag `v1.0.2` on main from Mico's PC, Mico publishes the draft.
 2026-12-22 — Claude (Opus 5.6): **buzzers sound on every board** (PR 104 merged; Raspberry Pi on branch `feat/pi-buzzer-tones`, ADR-100). Merged (PR 105).
 2026-12-22 — Claude (Opus 5.6): **custom controls and onboard potentiometers are built** (v1.1.0, CC.1–CC.8, [[Custom Controls v1]], ADR-099) on branch `feat/custom-controls`. **Next:** v1.0.1 is released from main first; then Mico tests and merges this one for v1.1.0.

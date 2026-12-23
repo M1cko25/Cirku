@@ -319,6 +319,8 @@ Readers, in this order: people building their first circuit, people who know Ard
 - [ ] 10.11 **Links from the app:** Help → Documentation, and "Learn more" on part pages and error messages. UI: describe for Mico's approval first (ADR-015).
 - [ ] 10.12 **Checks:** CI fails on broken links and on tutorial sketches that do not compile; screenshots retaken from the current release; the "Use my own Supabase" stub and its links removed from the site.
 
+Status 2026-12-23: the first version of the site is merged in Cirku-web (PR 1): home, Why Cirku, Install, Blink an LED, Limitations, one page per part and per template, search. Not ticked yet: 10.1 needs the site online and the old Pages links forwarded, 10.2 needs the first launch guide, 10.5 lacks known limits, 10.6 lacks wiring and code, and 10.9 lacks troubleshooting and FAQ.
+
 Order: 10.1, 10.2 and 10.10 first (they help the SignPath reapplication and new visitors), then 10.3–10.9, then 10.11 and 10.12. English only for now.
 
 **Exit gate:** the website is live with the whole manual; someone who has never used Cirku installs it, finishes the blink tutorial and builds one template using only the manual; every feature on the list has a guide; every built-in part has a page; a new contributor gets the app running from `CONTRIBUTING.md`; CI link and sketch checks pass.

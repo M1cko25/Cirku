@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) and Orca worker "Joshua" — first version of the website
+- **Changed:** repo Cirku-web, PR 1 (merged): Next.js site from the approved screens, four manual pages, 105 part pages, 13 template pages, search over all of them. Part data and pictures come from this repo through `scripts/sync-from-app.mjs`; run it again after parts change.
+- **Checked:** lint, types, 25 tests, build; nine pages at five widths. Facts checked against this repo.
+- **Left:** Vercel (set `NEXT_PUBLIC_SITE_URL`), forwarding the old Pages links, the rest of 10.2–10.12. The macOS "Open Anyway" steps are not tested on a Mac. 81 parts have no description in their manifest, so their pages have none either.
 ## 2026-12-22 — Claude (Opus 5.6) — Phase 10 changed to the website and manual
 - **Changed:** [[Implementation Phases]] Phase 10 (steps 10.1–10.12 and exit gate), [[ADR-101]], a note on ADR-048, [[Open Questions]], [[00 Home]], 11.1 (marketplace joins the same website). New screens description [[Website and Manual v1]], drawn in Figma (page "Website (Phase 10)"); Next.js on Vercel ([[ADR-102]]). Branch `plan/phase-10-docs`. Plan only, no docs pages or code.
 - **Left:** Mico's approval of [[Website and Manual v1]]. Phone screens not drawn (Figma monthly call limit). Cloud features stay as they are ([[Open Questions]]). The site still shows the "Use my own Supabase" stub (removed in 10.12).
