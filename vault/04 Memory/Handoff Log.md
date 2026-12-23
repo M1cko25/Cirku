@@ -8,6 +8,10 @@ tags: [memory, log]
 - **Verify:** `npx vitest run apps/desktop/src/sim/templates`; the rules are in `templates.skill.test.ts`.
 - **Left:** after the release, run `scripts/sync-from-app.mjs` in Cirku-web (the tutorials list parts and wires). Modules such as DHT22 and ESP32 still don't seat in a breadboard; the templates wire their pins, as the skill says.
 
+## 2026-12-23 — Claude (Opus 5.6) — Cirku logo in the top bar (v1.0.6)
+- **Changed:** branch `claude/project-thread-6h8291`: the orange "C" on the File menu button is now the app icon (`components/brand/CirkuLogo.vue`, used in `FileMenu.vue`). Asked for by Mico.
+- **Checked:** in Chromium. Not run in the Windows app.
+- **Left:** merge. The version bump and tag wait for the other v1.0.6 work (templates, water simulation). The share page and the website still use the orange "C".
 ## 2026-12-23 — Claude (Opus 5.6) — v1.0.5 prepared
 - **Changed:** version 1.0.5 on branch `release/v1.0.5`. Contents since v1.0.4: PR 110 (buzzer sound rings sit on the buzzer).
 - **Left:** merge, push tag `v1.0.5` on that merge commit (Mico's typed OK), publish the draft.
