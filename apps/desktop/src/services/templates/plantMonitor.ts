@@ -86,7 +86,7 @@ export const plantMonitorTemplate: ProjectTemplate = {
       .wire('pump-1.negative', 'bb-1.b22', WIRE.ground)
       .wire('bat-1.negative', 'bb-1.a22', WIRE.ground)
       .firmware('esp-1', 'arduino', PLANT_MONITOR_ESP32)
-      .view([0.03, 0.03, 0.03], [0.05, 0.34, 0.42])
+      .view([0.02, 0.02, 0.02], [0.04, 0.5, 0.6])
     b.doc.environment = {
       ...b.doc.environment,
       temperatureC: 27,

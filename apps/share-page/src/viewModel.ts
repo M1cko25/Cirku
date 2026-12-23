@@ -6,6 +6,7 @@
 import { parseProject, type ProjectDocument } from '@cirku/project-format'
 import type { PartManifest } from '@cirku/parts'
 import type { SceneModel } from '@cirku/project-format'
+import type { ViewportWater } from '@cirku/scene'
 
 /** What the viewer needs to know about a part type (built from `@cirku/parts` by the page). */
 export interface CatalogEntry {
@@ -105,6 +106,8 @@ export interface ViewerProject {
   boards: ViewerBoard[]
   /** Uploaded scene models (rooms, props); `glbBase64` may still be a `cirku-asset:` ref. */
   models: ViewerModel[]
+  /** Tanks, plant pots, taps and hoses as they are at the start of a run. */
+  water: ViewportWater | null
   /** Names of parts drawn as a labelled box because they have no built-in 3D model. */
   boxParts: string[]
 }
@@ -225,6 +228,22 @@ function movingModelAtStart(doc: ProjectDocument, m: SceneModel): ViewerModel | 
     rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
     scale: mover.sizeM && longest > 0 ? mover.sizeM / longest : m.transform.scale,
     visible: mover.visible && mover.kind === 'model',
+  }
+}
+
+function viewerWater(doc: ProjectDocument): ViewportWater | null {
+  const water = doc.environment.water
+  if (!water?.items?.length) return null
+  return {
+    items: water.items,
+    hoses: water.hoses ?? [],
+    // Nothing runs here, so rain would hang still in the air.
+    rain: 'off',
+    state: null,
+    paused: true,
+    selectedItemId: null,
+    selectedHoseId: null,
+    drawing: null,
   }
 }
 
@@ -354,6 +373,7 @@ export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup)
     wires,
     boards,
     models: (doc.scene.models ?? []).map((m) => movingModelAtStart(doc, m) ?? sceneModel(m)),
+    water: viewerWater(doc),
     boxParts,
   }
 }

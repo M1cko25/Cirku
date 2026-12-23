@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createEmptyProject, type ProjectDocument } from '@cirku/project-format'
+import { createEmptyProject, createWaterItem, type ProjectDocument } from '@cirku/project-format'
 import {
   assetRefs,
   boardFiles,
@@ -100,6 +100,20 @@ function sample(): ProjectDocument {
   ]
   return doc
 }
+
+describe('water in a shared project', () => {
+  it('shows tanks and hoses at rest, and nothing for a project without water', () => {
+    const doc = sample()
+    expect(buildViewerProject(doc, catalog).water).toBeNull()
+    doc.environment.water = {
+      rain: 'heavy',
+      items: [createWaterItem({ id: 'tank', kind: 'tank', existing: [] })],
+    }
+    const { water } = buildViewerProject(doc, catalog)
+    expect(water!.items).toHaveLength(1)
+    expect(water!.rain).toBe('off')
+  })
+})
 
 describe('buildViewerProject', () => {
   const vp = buildViewerProject(sample(), catalog)
