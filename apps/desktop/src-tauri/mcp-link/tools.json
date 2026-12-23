@@ -17,7 +17,7 @@
   {
     "name": "get_scene_graph",
     "title": "get scene graph",
-    "description": "The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files) and water (`environment.water`: tanks, pots, taps, hoses, rain). Room model files are listed without their data.",
+    "description": "The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files) and water (`environment.water`: tanks, pots, taps, hoses, rain) and fire (`environment.fire`: candles, fires, smoke sources, burnable boxes). Room model files are listed without their data.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3195,6 +3195,536 @@
     }
   },
   {
+    "name": "add_fire_item",
+    "title": "add fire item",
+    "description": "Add a candle, a fire, a smoke source or a burnable box to the 3D world. Only `kind` is needed. While the simulation runs, fires give heat, light and smoke to the sensors around them, spread to burnable boxes and models (update_model `burn`), and go out when a hose (add_hose to the floor under them) or rain wets them. At most 8 fires and smoke sources. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "position": {
+          "description": "Middle of the bottom, metres. y above 0 puts it on a table.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "sizeM": {
+          "description": "Fire only: width, 0.05 to 1 m.",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "smoke": {
+          "description": "Fire and smoke source: 0 (low) to 1 (heavy).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "start": {
+          "description": "Not for boxes: lit when the run starts (run), after delaySec (delay), or by hand (hand).",
+          "type": "string",
+          "enum": [
+            "run",
+            "delay",
+            "hand"
+          ]
+        },
+        "delaySec": {
+          "description": "Seconds before it starts, with start \"delay\".",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "growSec": {
+          "description": "Fire only: seconds until it has its full size; 0 = at once.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "boxM": {
+          "description": "Box only: width, height and depth, metres.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 5
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 5
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 5
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "canBurn": {
+          "description": "Box only: false makes it a plain box.",
+          "type": "boolean"
+        },
+        "burn": {
+          "description": "Box only: material (paper lights fastest, then fabric, then wood) and burn time.",
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "enum": [
+                "paper",
+                "wood",
+                "fabric"
+              ]
+            },
+            "burnSec": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "material",
+            "burnSec"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "candle",
+            "fire",
+            "smoke",
+            "box"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "update_fire_item",
+    "title": "update fire item",
+    "description": "Change a candle, fire, smoke source or burnable box: name, place, size, smoke, start, growth, material or burn time. These are the start values of a run. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "position": {
+          "description": "Middle of the bottom, metres. y above 0 puts it on a table.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "sizeM": {
+          "description": "Fire only: width, 0.05 to 1 m.",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "smoke": {
+          "description": "Fire and smoke source: 0 (low) to 1 (heavy).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "start": {
+          "description": "Not for boxes: lit when the run starts (run), after delaySec (delay), or by hand (hand).",
+          "type": "string",
+          "enum": [
+            "run",
+            "delay",
+            "hand"
+          ]
+        },
+        "delaySec": {
+          "description": "Seconds before it starts, with start \"delay\".",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "growSec": {
+          "description": "Fire only: seconds until it has its full size; 0 = at once.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "boxM": {
+          "description": "Box only: width, height and depth, metres.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 5
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 5
+            },
+            {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 5
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "canBurn": {
+          "description": "Box only: false makes it a plain box.",
+          "type": "boolean"
+        },
+        "burn": {
+          "description": "Box only: material (paper lights fastest, then fabric, then wood) and burn time.",
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "enum": [
+                "paper",
+                "wood",
+                "fabric"
+              ]
+            },
+            "burnSec": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "material",
+            "burnSec"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_fire_item",
+    "title": "remove fire item",
+    "description": "Remove a candle, fire, smoke source or burnable box. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "set_smoke_room",
+    "title": "set smoke room",
+    "description": "The room the smoke collects in: `roomM` [width, depth, height] in metres around the middle of the scene (default 4 x 4 x 2.5), and how fast the smoke clears (slow, normal, fast). (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "roomM": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 50
+            },
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 50
+            },
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 20
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "clearing": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ]
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "restore_fire",
+    "title": "restore fire",
+    "description": "Put back all fires, smoke sources and burnable boxes as they were (used by undo). (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fire": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "candle",
+                          "fire",
+                          "smoke",
+                          "box"
+                        ]
+                      },
+                      "position": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "sizeM": {
+                        "type": "number",
+                        "minimum": 0.05,
+                        "maximum": 1
+                      },
+                      "smoke": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "start": {
+                        "type": "string",
+                        "enum": [
+                          "run",
+                          "delay",
+                          "hand"
+                        ]
+                      },
+                      "delaySec": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 3600
+                      },
+                      "growSec": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 3600
+                      },
+                      "boxM": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number",
+                            "minimum": 0.02,
+                            "maximum": 5
+                          },
+                          {
+                            "type": "number",
+                            "minimum": 0.02,
+                            "maximum": 5
+                          },
+                          {
+                            "type": "number",
+                            "minimum": 0.02,
+                            "maximum": 5
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "canBurn": {
+                        "type": "boolean"
+                      },
+                      "burn": {
+                        "type": "object",
+                        "properties": {
+                          "material": {
+                            "type": "string",
+                            "enum": [
+                              "paper",
+                              "wood",
+                              "fabric"
+                            ]
+                          },
+                          "burnSec": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 3600
+                          }
+                        },
+                        "required": [
+                          "material",
+                          "burnSec"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "kind",
+                      "position"
+                    ]
+                  }
+                },
+                "roomM": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 50
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 50
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 20
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "clearing": {
+                  "type": "string",
+                  "enum": [
+                    "slow",
+                    "normal",
+                    "fast"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "fire"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "add_model",
     "title": "add model",
     "description": "Add an imported 3D room or object model to the scene. (Changes the project.)",
@@ -3551,6 +4081,28 @@
             "movingParts",
             "colliders"
           ]
+        },
+        "burn": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "enum": [
+                "paper",
+                "wood",
+                "fabric"
+              ]
+            },
+            "burnSec": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "material",
+            "burnSec"
+          ]
         }
       },
       "required": [
@@ -3578,7 +4130,7 @@
   {
     "name": "update_model",
     "title": "update model",
-    "description": "Update an imported 3D model transform, lock/visibility, role, or Model Setup data. (Changes the project.)",
+    "description": "Update an imported 3D model transform, lock/visibility, role, whether it can burn, or Model Setup data. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3912,6 +4464,36 @@
                 "mountPoints",
                 "movingParts",
                 "colliders"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "burn": {
+          "description": "Lets fire spread to an obstacle or prop; null = it cannot burn.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "type": "string",
+                  "enum": [
+                    "paper",
+                    "wood",
+                    "fabric"
+                  ]
+                },
+                "burnSec": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              },
+              "required": [
+                "material",
+                "burnSec"
               ]
             },
             {
@@ -4795,7 +5377,7 @@
   {
     "name": "get_sensor_values",
     "title": "get sensor values",
-    "description": "What each sensor in the scene currently reads (temperature, light, distance...), and while running the litres, cloudiness, salt or soil moisture of every tank and pot (`water`) and the flow in each hose in L/min.",
+    "description": "What each sensor in the scene currently reads (temperature, light, distance...), and while running the litres, cloudiness, salt or soil moisture of every tank and pot (`water`) and the flow in each hose in L/min, and of every fire and burnable thing how strongly it burns (`fire`) with the smoke in ppm.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -4825,7 +5407,7 @@
   {
     "name": "trigger_event",
     "title": "trigger event",
-    "description": "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, do something to a tank, pot or tap (water), cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused. (Changes the project.)",
+    "description": "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, do something to a tank, pot or tap (water), light a fire, put it out or make more smoke (fire), cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "oneOf": [
@@ -5054,6 +5636,33 @@
                     "open"
                   ]
                 }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "itemId",
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "fire"
+            },
+            "itemId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Id of a candle, fire, smoke source, burnable box or burnable model."
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "light",
+                "put_out",
+                "more_smoke"
               ]
             }
           },

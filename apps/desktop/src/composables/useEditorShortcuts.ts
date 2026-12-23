@@ -138,6 +138,11 @@ export function useEditorShortcuts() {
           editorStore.selectWaterItem(null)
           return
         }
+        if (editorStore.selectedFireItemId !== null) {
+          event.preventDefault()
+          editorStore.selectFireItem(null)
+          return
+        }
         if (editorStore.selectedPartIds.length > 0) {
           event.preventDefault()
           editorStore.clearPartSelection()
@@ -294,6 +299,12 @@ export function useEditorShortcuts() {
         event.preventDefault()
         projectStore.run('remove_water_item', { id: editorStore.selectedWaterItemId })
         editorStore.selectWaterItem(null)
+        return
+      }
+      if (editorStore.selectedFireItemId) {
+        event.preventDefault()
+        projectStore.run('remove_fire_item', { id: editorStore.selectedFireItemId })
+        editorStore.selectFireItem(null)
         return
       }
       if (editorStore.selectedPartIds.length > 0) {

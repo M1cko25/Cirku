@@ -30,6 +30,8 @@ const FOOTPRINT: Readonly<Record<string, readonly [number, number, number, numbe
   relay_1ch: [-0.025, 0.025, -0.013, 0.013],
   dht22: [-0.0076, 0.0076, -0.0038, 0.0039],
   soil_module: [-0.016, 0.016, -0.007, 0.007],
+  flame_sensor: [-0.0215, 0.0265, -0.008, 0.008],
+  mq2: [-0.0215, 0.0215, -0.0105, 0.0105],
   ldr_module: [-0.016, 0.016, -0.007, 0.007],
   pir_hcsr501: [-0.016, 0.016, -0.012, 0.012],
   ultrasonic_hcsr04: [-0.0225, 0.0225, -0.0013, 0.0129],

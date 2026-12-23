@@ -58,6 +58,7 @@ writeFileSync(
 // Uno sketches; the vendored libraries (DHT, Ethernet, ...) come from resources/arduino-libraries.
 for (const [name, src] of [
   ['parking-uno', fw.PARKING_UNO],
+  ['fire-alarm-uno', fw.FIRE_ALARM_UNO],
   ['sensor-shield-servo-uno', fw.SENSOR_SHIELD_SERVO_UNO],
   ['lcd-menu-uno', fw.LCD_MENU_UNO],
   ['motor-car-uno', fw.MOTOR_CAR_UNO],

@@ -216,12 +216,14 @@ import {
   FACING_DOWN,
   isHoseInlinePart,
   isHoseSourcePart,
+  type FireItem,
   waterContainerAt,
   waterDropPose,
   type WaterEnd,
   type WaterItem,
   type WaterPose,
 } from '@cirku/project-format'
+import { FireView, setModelCharred, type ViewportFire } from './fireVisuals'
 import { WaterView, type ViewportWater } from './waterVisuals'
 
 const props = withDefaults(
@@ -236,6 +238,8 @@ const props = withDefaults(
     people?: readonly ViewportPersonItem[]
     /** Tanks, pots, taps, hoses, puddles and rain (Water Simulation v1). */
     water?: ViewportWater | null
+    /** Candles, fires, smoke and burnable boxes (Fire and Smoke Simulation v1). */
+    fire?: ViewportFire | null
     dayNight?: ViewportDayNightState
     drawingPathPersonId?: string | null
     selectedPartId: string | null
@@ -271,6 +275,7 @@ const props = withDefaults(
     network: null,
     people: () => [],
     water: null,
+    fire: null,
     dayNight: () => ({ hourOfDay: 12, active: false }),
     drawingPathPersonId: null,
     selectedPartIds: () => [],
@@ -362,6 +367,8 @@ const emit = defineEmits<{
   waterItemSelect: [itemId: string]
   waterHoseSelect: [hoseId: string]
   waterItemMove: [itemId: string, position: Vec3]
+  fireItemSelect: [itemId: string]
+  fireItemMove: [itemId: string, position: Vec3]
   /** A click while "Draw hose" is on: what the hose starts or ends at. */
   waterHosePick: [end: WaterEnd]
   personWaypointAdd: [personId: string, point: Vec3]
@@ -418,6 +425,8 @@ const waterView = new WaterView((id) => {
   entry.group.updateMatrixWorld()
   return { partId: entry.partId, matrix: entry.group.matrixWorld }
 }, props.graphics.level === 'low')
+
+const fireView = new FireView(props.graphics.level)
 
 const personPathsRoot = new Group()
 personPathsRoot.name = 'cirku-person-paths-root'
@@ -569,6 +578,7 @@ type WaterHit = { kind: 'item' | 'hose'; id: string }
 
 /** A tank, pot or tap being dragged over the floor, with the parts that stand in it. */
 interface WaterDragState {
+  kind: 'water'
   item: WaterItem
   startClientX: number
   startClientY: number
@@ -579,7 +589,12 @@ interface WaterDragState {
   moved: boolean
   parts: { id: string; start: Vector3 }[]
 }
-let waterDrag: WaterDragState | null = null
+/** A fire, smoke source or burnable box being dragged. */
+interface FireDragState extends Omit<WaterDragState, 'kind' | 'item'> {
+  kind: 'fire'
+  item: FireItem
+}
+let itemDrag: WaterDragState | FireDragState | null = null
 
 interface PointerClickState {
   clientX: number
@@ -589,6 +604,7 @@ interface PointerClickState {
   hitPersonId?: string | null
   hitModelId?: string | null
   hitWater?: WaterHit | null
+  hitFireId?: string | null
 }
 let pointerClick: PointerClickState | null = null
 
@@ -1512,6 +1528,14 @@ function syncSceneModelMounts(entry: PlacedSceneModelEntry, model: ViewportScene
   }
 }
 
+/** Fires and burnt boxes, and imported models that get darker while they heat and burn. */
+function syncFire() {
+  fireView.update(props.fire)
+  for (const entry of sceneModelEntries.values()) {
+    if (entry.content) setModelCharred(entry.content, fireView.modelChar(entry.id))
+  }
+}
+
 function syncSceneModels(models: readonly ViewportSceneModelItem[]) {
   const seen = new Set<string>()
   for (const model of models) {
@@ -1573,6 +1597,7 @@ function syncSceneModels(models: readonly ViewportSceneModelItem[]) {
           targetEntry.content = clone
           targetEntry.bounds = cached.bounds
           targetEntry.group.add(clone)
+          setModelCharred(clone, fireView.modelChar(targetEntry.id))
           refreshSceneModelOutline(targetEntry)
         })
         .catch(() => {
@@ -1717,6 +1742,15 @@ function raycastWater(ndcX: number, ndcY: number): (WaterHit & { point: Vector3 
   return item
 }
 
+function raycastFire(ndcX: number, ndcY: number): string | null {
+  const cam = activeCamera.value
+  if (!cam || !props.fire) return null
+  tempNdc.set(ndcX, ndcY)
+  raycaster.setFromCamera(tempNdc, cam)
+  const hit = raycaster.intersectObjects(fireView.targets(), true)[0]
+  return (hit?.object.userData.fireItemId as string | undefined) ?? null
+}
+
 /** Where a pump, probe or HC-SR04 goes when the pointer is on a tank or pot. */
 function waterPoseAt(partId: string, ndcX: number, ndcY: number, floor: Vec3): WaterPose | null {
   const items = props.water?.items ?? []
@@ -1745,11 +1779,17 @@ function waterPoseAt(partId: string, ndcX: number, ndcY: number, floor: Vec3): W
   return waterDropPose(partId, [grid(x + dx), y, grid(z + dz)], [item])
 }
 
-function startWaterDrag(event: PointerEvent, item: WaterItem, ndcX: number, ndcY: number) {
+function startItemDrag(
+  event: PointerEvent,
+  target: { kind: 'water'; item: WaterItem } | { kind: 'fire'; item: FireItem },
+  ndcX: number,
+  ndcY: number,
+) {
+  const { kind, item } = target
   const grab = raycastPlaneY(ndcX, ndcY, item.position[1])
-  const items = props.water?.items ?? []
-  waterDrag = {
-    item,
+  const items = kind === 'water' ? (props.water?.items ?? []) : []
+  itemDrag = {
+    ...target,
     startClientX: event.clientX,
     startClientY: event.clientY,
     offsetX: grab ? grab.x - item.position[0] : 0,
@@ -1764,9 +1804,9 @@ function startWaterDrag(event: PointerEvent, item: WaterItem, ndcX: number, ndcY
   }
   if (controls) controls.enabled = false
   if (transformControls) transformControls.enabled = false
-  window.addEventListener('pointermove', onWindowWaterDragMove)
-  window.addEventListener('pointerup', onWindowWaterDragUp)
-  window.addEventListener('pointercancel', onWindowWaterDragUp)
+  window.addEventListener('pointermove', onWindowItemDragMove)
+  window.addEventListener('pointerup', onWindowItemDragUp)
+  window.addEventListener('pointercancel', onWindowItemDragUp)
 }
 
 function raycastPlaneY(ndcX: number, ndcY: number, y: number): Vector3 | null {
@@ -1777,14 +1817,19 @@ function raycastPlaneY(ndcX: number, ndcY: number, y: number): Vector3 | null {
   return raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -y), new Vector3())
 }
 
-function onWindowWaterDragMove(event: PointerEvent) {
-  const drag = waterDrag
+function selectDragged({ kind, item }: WaterDragState | FireDragState) {
+  if (kind === 'water') emit('waterItemSelect', item.id)
+  else emit('fireItemSelect', item.id)
+}
+
+function onWindowItemDragMove(event: PointerEvent) {
+  const drag = itemDrag
   if (!drag) return
   const dist = Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY)
   if (!drag.moved && dist < CLICK_DRAG_THRESHOLD_PX) return
   if (!drag.moved) {
     drag.moved = true
-    emit('waterItemSelect', drag.item.id)
+    selectDragged(drag)
     renderer.domElement.style.cursor = 'grabbing'
   }
   const ndc = clientToNdc(event.clientX, event.clientY)
@@ -1797,29 +1842,34 @@ function onWindowWaterDragMove(event: PointerEvent) {
   )
   drag.position = [x, y, z]
   const delta = new Vector3(x, y, z).sub(new Vector3(...drag.item.position))
-  waterView.setDrag(drag.item.id, delta)
+  ;(drag.kind === 'water' ? waterView : fireView).setDrag(drag.item.id, delta)
   for (const { id, start } of drag.parts) {
     partEntries.get(id)?.group.position.copy(start).add(delta)
   }
   if (drag.parts.length > 0) syncWires()
 }
 
-function onWindowWaterDragUp() {
-  window.removeEventListener('pointermove', onWindowWaterDragMove)
-  window.removeEventListener('pointerup', onWindowWaterDragUp)
-  window.removeEventListener('pointercancel', onWindowWaterDragUp)
-  const drag = waterDrag
-  waterDrag = null
+function onWindowItemDragUp() {
+  window.removeEventListener('pointermove', onWindowItemDragMove)
+  window.removeEventListener('pointerup', onWindowItemDragUp)
+  window.removeEventListener('pointercancel', onWindowItemDragUp)
+  const drag = itemDrag
+  itemDrag = null
   if (controls && !isGizmoDragging) controls.enabled = true
   if (transformControls) transformControls.enabled = true
   updateCursor()
   if (!drag) return
   if (!drag.moved) {
-    emit('waterItemSelect', drag.item.id)
+    selectDragged(drag)
     return
   }
-  emit('waterItemMove', drag.item.id, drag.position)
-  waterView.setDrag(null)
+  if (drag.kind === 'water') {
+    emit('waterItemMove', drag.item.id, drag.position)
+    waterView.setDrag(null)
+  } else {
+    emit('fireItemMove', drag.item.id, drag.position)
+    fireView.setDrag(null)
+  }
 }
 
 /** What a hose would start or end at under the pointer. */
@@ -3641,9 +3691,13 @@ function onCanvasPointerDown(event: PointerEvent) {
   const hitId = hitWireId ? null : raycastParts(ndc.x, ndc.y)
   const waterHit = hitWireId || hitId ? null : raycastWater(ndc.x, ndc.y)
   const hitWater = waterHit && { kind: waterHit.kind, id: waterHit.id }
-  const hitPersonId = hitWireId || hitId || hitWater ? null : raycastPersonFigure(ndc.x, ndc.y)
+  const hitFireId = hitWireId || hitId || hitWater ? null : raycastFire(ndc.x, ndc.y)
+  const hitPersonId =
+    hitWireId || hitId || hitWater || hitFireId ? null : raycastPersonFigure(ndc.x, ndc.y)
   const hitModelId =
-    hitWireId || hitId || hitWater || hitPersonId ? null : raycastUnlockedModels(ndc.x, ndc.y)
+    hitWireId || hitId || hitWater || hitFireId || hitPersonId
+      ? null
+      : raycastUnlockedModels(ndc.x, ndc.y)
 
   // Live 3D part interaction while simulation is running/paused (2.5)
   if (props.locked && hitId) {
@@ -3807,7 +3861,14 @@ function onCanvasPointerDown(event: PointerEvent) {
   if (!props.locked && props.activeTool === 'move' && hitWater?.kind === 'item') {
     const item = props.water?.items.find((i) => i.id === hitWater.id)
     if (item) {
-      startWaterDrag(event, item, ndc.x, ndc.y)
+      startItemDrag(event, { kind: 'water', item }, ndc.x, ndc.y)
+      return
+    }
+  }
+  if (!props.locked && props.activeTool === 'move' && hitFireId) {
+    const item = props.fire?.items.find((i) => i.id === hitFireId)
+    if (item) {
+      startItemDrag(event, { kind: 'fire', item }, ndc.x, ndc.y)
       return
     }
   }
@@ -3816,6 +3877,7 @@ function onCanvasPointerDown(event: PointerEvent) {
     clientX: event.clientX,
     clientY: event.clientY,
     hitWater,
+    hitFireId,
     hitPartId: hitId,
     hitWireId,
     hitPersonId,
@@ -3829,6 +3891,7 @@ function onCanvasPointerDown(event: PointerEvent) {
     !hitId &&
     !hitWireId &&
     !hitWater &&
+    !hitFireId &&
     !hitPersonId &&
     !hitModelId &&
     !props.placing
@@ -4029,7 +4092,7 @@ function onCanvasPointerMove(event: PointerEvent) {
     props.placing ||
     isGizmoDragging ||
     surfaceSlide ||
-    waterDrag ||
+    itemDrag ||
     activeZoneDrag ||
     activeWaypointDrag ||
     bendDrag
@@ -4142,6 +4205,8 @@ function onCanvasPointerUp(event: PointerEvent) {
   } else if (click.hitWater) {
     if (click.hitWater.kind === 'hose') emit('waterHoseSelect', click.hitWater.id)
     else emit('waterItemSelect', click.hitWater.id)
+  } else if (click.hitFireId) {
+    emit('fireItemSelect', click.hitFireId)
   } else if (click.hitPersonId) {
     emit('personSelect', click.hitPersonId)
   } else if (click.hitModelId) {
@@ -4152,7 +4217,8 @@ function onCanvasPointerUp(event: PointerEvent) {
     props.selectedWireId !== null ||
     props.selectedModelId !== null ||
     props.water?.selectedItemId ||
-    props.water?.selectedHoseId
+    props.water?.selectedHoseId ||
+    props.fire?.selectedItemId
   ) {
     emit('selectPart', null)
     emit('selectWire', null)
@@ -4210,6 +4276,7 @@ onMounted(() => {
   scene.value.add(personPathsRoot)
   scene.value.add(waterView.root)
   scene.value.add(waterView.draftRoot)
+  scene.value.add(fireView.root)
   scene.value.add(modelsRoot)
   scene.value.add(pinHighlightMarker)
   scene.value.add(cameraCone)
@@ -4224,6 +4291,7 @@ onMounted(() => {
   syncPeople()
   syncPersonPaths()
   waterView.update(props.water)
+  syncFire()
   syncSceneModels(props.models)
   syncGhostModel(props.placing)
   updateGhostPose()
@@ -4408,6 +4476,15 @@ watch(
   },
 )
 
+watch(() => props.fire, syncFire)
+watch(
+  () => props.dayNight,
+  ({ hourOfDay, active }) => {
+    fireView.setDaylight(computeDayNightLighting(hourOfDay, active).ambientIntensity / 0.7)
+  },
+  { immediate: true },
+)
+
 watch(
   () => props.drawingPathPersonId,
   (id) => {
@@ -4555,6 +4632,7 @@ watch(
     applyGridDetail()
     if (!props.graphics.farDetailCulling) restoreCulledDetail()
     waterView.setLowGraphics(props.graphics.level === 'low')
+    fireView.setGraphics(props.graphics.level)
     syncWires()
   },
 )
@@ -4674,6 +4752,7 @@ cameraRenderer.hide = () => {
     wireHandlesRoot,
     draftWireRoot,
     waterView.draftRoot,
+    ...fireView.furniture(),
     zonesRoot,
     networkRoot,
     personPathsRoot,
@@ -4767,6 +4846,7 @@ const { off } = onBeforeRender(() => {
   const dtS = Math.min(0.1, (now - lastSpinMs) / 1000)
   spinMotors(dtS)
   waterView.tick(dtS, controls?.target ?? null)
+  fireView.tick(dtS)
   lastSpinMs = now
   frameCount++
   updateFarDetailCulling(now)
@@ -4882,10 +4962,12 @@ onBeforeUnmount(() => {
   clearPersonPathVisuals()
   scene.value.remove(personPathsRoot)
 
-  onWindowWaterDragUp()
+  onWindowItemDragUp()
   scene.value.remove(waterView.root)
   scene.value.remove(waterView.draftRoot)
   waterView.dispose()
+  scene.value.remove(fireView.root)
+  fireView.dispose()
 
   for (const entry of sceneModelEntries.values()) {
     clearSceneModelOutline(entry)

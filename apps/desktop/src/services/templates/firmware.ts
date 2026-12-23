@@ -334,3 +334,52 @@ void loop() {
   }
 }
 `
+
+export const FIRE_ALARM_UNO = `// Fire alarm (Uno): a flame sensor and an MQ-2 smoke sensor.
+// Smoke alone sounds the buzzer. A flame also starts the pump, which runs on for a few seconds
+// after the flame is gone.
+const int FLAME_PIN = 2;    // DO of the flame sensor, HIGH = flame
+const int SMOKE_PIN = A0;   // AO of the MQ-2
+const int BUZZER_PIN = 8;
+const int PUMP_PIN = 7;     // relay
+const int SMOKE_ABOVE = 200;             // analogRead value (0-1023) that counts as smoke
+const unsigned long PUMP_HOLD_MS = 5000;
+
+unsigned long lastFlame = 0;
+bool sawFlame = false;
+int lastState = -1;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(FLAME_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(PUMP_PIN, OUTPUT);
+}
+
+void loop() {
+  unsigned long now = millis();
+  bool flame = digitalRead(FLAME_PIN) == HIGH;
+  int level = analogRead(SMOKE_PIN);
+  bool smoke = level > SMOKE_ABOVE;
+  if (flame) {
+    lastFlame = now;
+    sawFlame = true;
+  }
+  bool pump = sawFlame && now - lastFlame < PUMP_HOLD_MS;
+  digitalWrite(PUMP_PIN, pump ? HIGH : LOW);
+
+  // Fast beeps for a flame, slow ones for smoke.
+  unsigned long beat = flame ? 200 : 600;
+  digitalWrite(BUZZER_PIN, (flame || smoke) && (now / beat) % 2 == 0 ? HIGH : LOW);
+
+  int state = (flame ? 1 : 0) + (smoke ? 2 : 0) + (pump ? 4 : 0);
+  if (state != lastState) {
+    lastState = state;
+    Serial.print(flame ? "FLAME " : "no flame ");
+    Serial.print(smoke ? "SMOKE " : "no smoke ");
+    Serial.print(level);
+    Serial.println(pump ? " pump ON" : " pump OFF");
+  }
+  delay(20);
+}
+`

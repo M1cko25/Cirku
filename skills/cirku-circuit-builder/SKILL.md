@@ -346,7 +346,7 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
   tapped from the start. The user taps one in the app (drag it, or **Tap card** in the inspector). The `uid` property is 4 or
   7 bytes in hex ("DE AD BE EF"); each card needs its own.
 - **MQ-135 (`mq135`)**: `AO` to an analog pin, `DO` (LOW above `threshold_ppm`) to a digital pin. `AO` can reach 5 V when it
-  is powered from 5 V: use a divider into a 3.3 V board. Drive it with a `gasPpm` sensor curve.
+  is powered from 5 V: use a divider into a 3.3 V board. It follows the smoke of a fire (section 3j) or a `gasPpm` sensor curve.
 - **IR obstacle (`ir_obstacle`)**: `OUT` is LOW when a person or room object is 2 to 30 cm in front. It looks along its own +X.
 
 ## 3h. Moving objects: something for the sensors to see
@@ -392,6 +392,28 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
   run. `get_sensor_values` returns every level, flow and soil moisture under `water`.
 - The settings of a tank or pot are the **start** values: Stop brings them back. Water has the temperature of the room, dirt
   does not settle, and nothing breaks when it gets wet.
+
+## 3j. Fire and smoke: flame sensors, smoke alarms, sprinklers
+
+- `add_fire_item` adds a `candle`, a `fire` (`sizeM` 0.05 to 1), a `smoke` source without flames, or a `box` that can burn.
+  Only `kind` is required. `start` says when it is lit: with the run (`run`), after `delaySec` (`delay`), or by hand (`hand`).
+  At most 8 things burn at once. Heat, light and smoke reach every sensor by distance.
+
+  | Part | Pins to the board | What it reads |
+  | --- | --- | --- |
+  | `flame_sensor` (KY-026) | `DO` to digital, `AO` to analog | `DO` is **HIGH** when it sees a flame, `AO` falls as the flame gets stronger. It looks along its own +X, 60 degrees wide: about 1 m for a small fire, a few tens of centimetres for a candle. Walls, boxes and people hide the flame |
+  | `mq2` | `AO` to analog, `DO` to digital, 5 V | `AO` rises with smoke, `DO` is **LOW** above `threshold_ppm` |
+  | `mq135`, `dht11`, `dht22`, light sensors | as always | Smoke, heat and light of the fire on top of the room values |
+
+- Smoke collects under the ceiling first and comes down later, so a smoke alarm high up reacts sooner. `set_smoke_room` sets
+  the size of that room and how fast the smoke clears. Outside the room there is only the smoke near the fire.
+- **Water puts fire out**: end a hose (`add_hose`) on the floor under the fire, or use `set_rain`. The mini pump puts out fires
+  up to about 40 cm wide.
+- **Fire spreads** to a `box` and to imported models with `burn` set (`update_model`): paper lights fastest, then fabric, then
+  wood. After `burnSec` they are burnt out and do not burn again in that run. Parts, wires and people never burn.
+- During a run, `trigger_event` with `kind: "fire"` and `action` `light`, `put_out` or `more_smoke` acts on one of them, and
+  `get_sensor_values` returns every fire and the smoke level under `fire`. Stop brings everything back unburnt.
+- A sensor curve (`set_sensor_curve`) wins over the fire. On a 3.3 V board, `AO` of a part fed from 5 V needs a divider.
 
 ## 4. Clean wiring rules
 
@@ -574,6 +596,8 @@ use `set_part_property`. During it, use `trigger_event` with
 | `pir_hcsr501`  | `delay`       | `delay_s`       | 0.3 to 300 s                        |
 | `ir_obstacle`  | `sensitivity` | `range_m`       | 0.02 to 0.3 m                       |
 | `mq135`        | `sensitivity` | `threshold_ppm` | 10 to 10000 ppm, when `DO` switches |
+| `mq2`          | `sensitivity` | `threshold_ppm` | 10 to 10000 ppm, when `DO` switches |
+| `flame_sensor` | `sensitivity` | `threshold`     | 0 to 1, when `DO` goes HIGH; higher = needs a stronger flame |
 | `rain_sensor`  | `sensitivity` | `threshold`     | 0 to 1, when `DO` switches          |
 | `turbidity_sensor` | `sensitivity` | `threshold_ntu` | 10 to 3000 NTU, when `DO` goes LOW |
 | `buck_lm2596`  | `vout`        | `vout`          | 1.25 to 35 V                        |

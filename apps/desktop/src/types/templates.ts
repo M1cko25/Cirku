@@ -5,6 +5,7 @@ export type TemplateId =
   | 'greenhouse'
   | 'parking-sensor'
   | 'plant-monitor'
+  | 'fire-alarm'
   // Phase 9 (9.16)
   | 'sensor-shield-servo'
   | 'lcd-keypad-menu'

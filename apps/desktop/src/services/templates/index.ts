@@ -2,6 +2,7 @@ import type { ProjectTemplate, TemplateId, TemplateMeta } from '@/types/template
 import { esp32BasePumpTemplate } from './esp32BasePump'
 import { esp32CamStreamTemplate } from './esp32CamStream'
 import { ethernetWebServerTemplate } from './ethernetWebServer'
+import { fireAlarmTemplate } from './fireAlarm'
 import { greenhouseTemplate } from './greenhouse'
 import { halfAdderTemplate } from './halfAdder'
 import { lcdKeypadMenuTemplate } from './lcdKeypadMenu'
@@ -18,6 +19,7 @@ export const projectTemplates: readonly ProjectTemplate[] = [
   greenhouseTemplate,
   parkingSensorTemplate,
   plantMonitorTemplate,
+  fireAlarmTemplate,
   // Phase 9: expansion boards, cameras and logic chips (9.16)
   sensorShieldServoTemplate,
   lcdKeypadMenuTemplate,

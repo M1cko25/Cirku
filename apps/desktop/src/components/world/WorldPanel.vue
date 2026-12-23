@@ -33,6 +33,7 @@ import {
   type WalkingPersonRecord,
 } from '@cirku/project-format'
 import { usePlatform } from '@cirku/ui'
+import FireSection from '@/components/world/FireSection.vue'
 import WaterSection from '@/components/world/WaterSection.vue'
 import SparklineChart from '@/components/world/SparklineChart.vue'
 import {
@@ -378,7 +379,7 @@ const fieldControls = [
 
 <template>
   <aside
-    aria-label="World environment, moving objects and water"
+    aria-label="World environment, moving objects, water and fire"
     class="flex h-full min-h-0 flex-col bg-cirku-panel select-none"
   >
     <!-- Header -->
@@ -922,6 +923,11 @@ const fieldControls = [
 
       <!-- 5. Water (Water Simulation v1) -->
       <WaterSection />
+
+      <Separator class="bg-cirku-border" />
+
+      <!-- 6. Fire and smoke (Fire and Smoke Simulation v1) -->
+      <FireSection />
     </div>
   </aside>
 </template>

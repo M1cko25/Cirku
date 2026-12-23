@@ -2,14 +2,20 @@
 // day/night cycle and 50 parts, including an Uno wired to a PIR (D2) and a DHT22 (D4) running a
 // real sketch. The same file serves the Phase 3 exit-gate check.
 // Usage: node tools/perf/make-world-perf-project.mjs [out=apps/desktop/perf/world-fifty-parts.cirku]
-//        [roomOut=apps/desktop/perf/perf-room.glb]
+//        [roomOut=apps/desktop/perf/perf-room.glb] [--fire normal|worst]
+// --fire normal adds one small fire with smoke; --fire worst adds 8 fires, heavy smoke and heavy
+// rain with the camera in the smoke (Fire and Smoke Simulation v1, section F).
 // Deterministic: same ids, order, positions and room geometry every run.
 import { readdirSync, readFileSync, existsSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { Document, NodeIO } from '@gltf-transform/core'
 
-const out = process.argv[2] ?? 'apps/desktop/perf/world-fifty-parts.cirku'
-const roomOut = process.argv[3] ?? 'apps/desktop/perf/perf-room.glb'
+const args = process.argv.slice(2)
+const fireAt = args.indexOf('--fire')
+const FIRE = fireAt >= 0 ? args.splice(fireAt, 2)[1] : null
+if (fireAt >= 0 && !['normal', 'worst'].includes(FIRE)) throw new Error('--fire normal|worst')
+const out = args[0] ?? 'apps/desktop/perf/world-fifty-parts.cirku'
+const roomOut = args[1] ?? 'apps/desktop/perf/perf-room.glb'
 const PART_COUNT = 50
 
 // ---------------------------------------------------------------- room model (metres, Y up)
@@ -382,6 +388,27 @@ const project = {
     ],
   },
   files: [{ path: sketchPath, content: sketch }],
+}
+
+if (FIRE) {
+  const worst = FIRE === 'worst'
+  project.environment.fire = {
+    roomM: [5, 5, 2.6],
+    clearing: worst ? 'slow' : 'normal',
+    items: Array.from({ length: worst ? 8 : 1 }, (_, i) => ({
+      id: `fire-${i + 1}`,
+      name: `Fire ${i + 1}`,
+      kind: 'fire',
+      // Around the parts, clear of them.
+      position: [Math.cos((i * Math.PI) / 4) * 1.1, 0, 0.6 + Math.sin((i * Math.PI) / 4) * 1.1],
+      sizeM: worst ? 0.4 : 0.2,
+      smoke: worst ? 1 : 0.2,
+    })),
+  }
+  if (worst) {
+    project.environment.water = { rain: 'heavy', rainHourSec: 3600 }
+    project.scene.camera = { preset: 'orbit', position: [1.2, 1.7, 1.9], target: [0, 0.8, 0.4] }
+  }
 }
 
 mkdirSync(dirname(out), { recursive: true })

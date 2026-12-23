@@ -3,10 +3,10 @@
  * viewModel.test.ts). No Vue, no DOM, no fetch: the page feeds it the shared project document and
  * a catalog lookup, and gets back the parts list, wires list and code per board.
  */
-import { parseProject, type ProjectDocument } from '@cirku/project-format'
+import { fireBoxes, parseProject, type ProjectDocument } from '@cirku/project-format'
 import type { PartManifest } from '@cirku/parts'
 import type { SceneModel } from '@cirku/project-format'
-import type { ViewportWater } from '@cirku/scene'
+import type { ViewportFire, ViewportWater } from '@cirku/scene'
 
 /** What the viewer needs to know about a part type (built from `@cirku/parts` by the page). */
 export interface CatalogEntry {
@@ -108,6 +108,8 @@ export interface ViewerProject {
   models: ViewerModel[]
   /** Tanks, plant pots, taps and hoses as they are at the start of a run. */
   water: ViewportWater | null
+  /** Candles, fires, smoke sources and burnable boxes, not lit. */
+  fire: ViewportFire | null
   /** Names of parts drawn as a labelled box because they have no built-in 3D model. */
   boxParts: string[]
 }
@@ -247,6 +249,12 @@ function viewerWater(doc: ProjectDocument): ViewportWater | null {
   }
 }
 
+function viewerFire(doc: ProjectDocument): ViewportFire | null {
+  const items = doc.environment.fire?.items
+  if (!items?.length) return null
+  return { items, boxes: fireBoxes(doc), state: null, paused: true, selectedItemId: null }
+}
+
 export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup): ViewerProject {
   const byId = new Map(doc.parts.map((p) => [p.id, p]))
 
@@ -374,6 +382,7 @@ export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup)
     boards,
     models: (doc.scene.models ?? []).map((m) => movingModelAtStart(doc, m) ?? sceneModel(m)),
     water: viewerWater(doc),
+    fire: viewerFire(doc),
     boxParts,
   }
 }

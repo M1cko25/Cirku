@@ -21,6 +21,7 @@ import {
   type ViewportSceneModelItem,
   type ViewportProjectedBadge,
   type SnapPreview,
+  type ViewportFire,
   type ViewportWater,
   type ViewportWireItem,
   type ViewportZoneItem,
@@ -38,6 +39,7 @@ import {
   hoseProblem,
   movingModelIds,
   resolveMovingObject,
+  fireBoxes,
   type PartInstance,
   type Transform,
   type WaterEnd,
@@ -429,6 +431,36 @@ const viewportWater = computed<ViewportWater | null>(() => {
     drawing: editorStore.drawingHose,
   }
 })
+
+/** Boxes and models fire can spread to. Moving a part or a wire does not make new ones. */
+const viewportFireBoxes = computed(() => {
+  const { environment, scene } = projectStore.project
+  return fireBoxes({ environment, scene })
+})
+
+/** Candles, fires, smoke and burnable things (Fire and Smoke Simulation v1). */
+const viewportFire = computed<ViewportFire | null>(() => {
+  const fire = projectStore.project.environment.fire
+  const boxes = viewportFireBoxes.value
+  if (!fire?.items?.length && boxes.length === 0) return null
+  return {
+    items: fire?.items ?? [],
+    boxes,
+    roomM: fire?.roomM,
+    state: simStore.isLive ? simStore.fireState : null,
+    paused: !simStore.isRunning,
+    selectedItemId: editorStore.selectedFireItemId,
+  }
+})
+
+function onFireItemSelect(itemId: string) {
+  editorStore.selectFireItem(itemId)
+  showWorldTab()
+}
+
+function onFireItemMove(itemId: string, position: Vec3) {
+  projectStore.run('update_fire_item', { id: itemId, position })
+}
 
 function showWorldTab() {
   if (editorStore.activeLeftTab !== 'world') editorStore.selectLeftTab('world')
@@ -890,6 +922,7 @@ watch(
         :day-night="viewportDayNight"
         :drawing-path-person-id="editorStore.drawingPathPersonId"
         :water="viewportWater"
+        :fire="viewportFire"
         :selected-part-id="editorStore.selectedPartId"
         :selected-part-ids="editorStore.selectedPartIds"
         :selected-wire-id="editorStore.selectedWireId"
@@ -952,6 +985,8 @@ watch(
         @water-hose-select="onWaterHoseSelect"
         @water-item-move="onWaterItemMove"
         @water-hose-pick="onWaterHosePick"
+        @fire-item-select="onFireItemSelect"
+        @fire-item-move="onFireItemMove"
         @person-waypoint-add="onPersonWaypointAdd"
         @person-waypoint-move="onPersonWaypointMove"
         @person-waypoint-delete="onPersonWaypointDelete"

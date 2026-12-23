@@ -180,6 +180,14 @@ watch(
 )
 
 watch(
+  () => projectStore.project.environment.fire?.items,
+  (items) => {
+    const id = editorStore.selectedFireItemId
+    if (id && !items?.some((i) => i.id === id)) editorStore.selectFireItem(null)
+  },
+)
+
+watch(
   () => projectStore.project.environment.water,
   (water) => {
     const itemId = editorStore.selectedWaterItemId
