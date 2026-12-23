@@ -82,6 +82,8 @@ const FIELDS_BY_PART: Readonly<Record<string, readonly SensorFieldInfo[]>> = {
   ldr_module: [LIGHT],
   ldr_bare: [LIGHT],
   mq135: [GAS],
+  // 400 ppm is clean air; the MQ-2 reads what is above it.
+  mq2: [{ ...GAS, label: 'Gas level (400 = clean air)' }],
 }
 
 export function sensorFieldsOf(partId: string): readonly SensorFieldInfo[] {

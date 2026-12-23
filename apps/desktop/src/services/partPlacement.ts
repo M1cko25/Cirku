@@ -29,6 +29,8 @@ const BASE_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   ldr: 'LDR',
   ldr_module: 'LDR Module',
   mq135: 'MQ-135',
+  mq2: 'MQ-2',
+  flame_sensor: 'Flame Sensor',
   water_level_sensor: 'Water Level',
   float_switch: 'Float Switch',
   rain_sensor: 'Rain Sensor',

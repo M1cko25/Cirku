@@ -1,6 +1,7 @@
 import { soilSensePosition } from '@cirku/parts/behaviours'
 import { computeForwardVector, type EnvironmentSample } from '@cirku/parts/sdk'
 import {
+  fireBoxes,
   movingModelIds,
   resolveMovingObject,
   type DayLengthPreset,
@@ -13,8 +14,10 @@ import {
   type WalkingPersonRecord,
 } from '@cirku/project-format'
 import {
+  CLEAN_AIR_PPM,
   DayNightCycle,
   EnvironmentModel,
+  FireSimulation,
   WalkingPersonAgent,
   WaterSimulation,
   WorldSimulation,
@@ -51,6 +54,8 @@ export const SENSOR_PART_IDS = new Set([
   'soil_module',
   'soil_probe',
   'mq135',
+  'mq2',
+  'flame_sensor',
   'ir_obstacle',
   'water_level_sensor',
   'float_switch',
@@ -183,6 +188,7 @@ export function buildWorldSimulationFromProject(
     people,
     obstacles,
     water: new WaterSimulation(env.water, waterPartRefs(project)),
+    fire: new FireSimulation(env.fire, fireBoxes(project)),
   })
 }
 
@@ -266,6 +272,8 @@ export function syncWorldSimulationFromProject(
   }
 
   world.water.update(env.water, project.parts ? waterPartRefs(project) : undefined)
+
+  world.fire.update(env.fire, fireBoxes(project))
 
   // Reconcile imported room/obstacle colliders
   const desiredObstacles = computeWorldObstaclesForModels(sceneryModels(project))
@@ -526,11 +534,16 @@ export function evaluateSensorInspectorTelemetry(
       })
       break
     }
-    case 'mq135': {
+    case 'mq135':
+    case 'mq2': {
       const powered = readings?.powered === true
       tiles.push({
-        label: 'Gas level',
-        value: String(Math.round(sample.gasPpm)),
+        label: part.partId === 'mq2' ? 'Smoke' : 'Gas level',
+        value: String(
+          Math.round(
+            part.partId === 'mq2' ? Math.max(0, sample.gasPpm - CLEAN_AIR_PPM) : sample.gasPpm,
+          ),
+        ),
         unit: 'ppm',
         accent: readings?.alarm === true ? 'active' : 'normal',
       })
@@ -538,6 +551,19 @@ export function evaluateSensorInspectorTelemetry(
         powered
           ? { label: 'AO', value: Number(readings?.voltageV ?? 0).toFixed(2), unit: 'V' }
           : { label: 'AO', value: 'No power' },
+      )
+      break
+    }
+    case 'flame_sensor': {
+      const seen = Number(readings?.flamePct ?? 0)
+      tiles.push(
+        {
+          label: 'Flame',
+          value: seen > 0 ? String(seen) : 'None',
+          unit: seen > 0 ? '%' : undefined,
+          accent: readings?.alarm === true ? 'active' : 'normal',
+        },
+        voltTile('AO', readings),
       )
       break
     }

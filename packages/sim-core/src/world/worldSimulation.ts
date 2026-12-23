@@ -8,7 +8,8 @@ import type {
 } from '@cirku/parts/sdk'
 import { NO_WATER } from '@cirku/parts/sdk'
 import { DayNightCycle } from './dayNight'
-import { EnvironmentModel } from './environment'
+import { EnvironmentModel, luxToNormalized } from './environment'
+import { FireSimulation, type FireWater } from './fire'
 import { WaterSimulation } from './water'
 import { intersectRayAabb, WalkingPersonAgent, type WalkingPersonState } from './walkingPerson'
 
@@ -27,12 +28,17 @@ export interface WorldSimulationOptions {
   readonly people?: readonly WalkingPersonAgent[]
   readonly obstacles?: readonly WorldObstacleBox[]
   readonly water?: WaterSimulation
+  readonly fire?: FireSimulation
 }
 
 function normalizeVec3(v: SimVec3): SimVec3 {
   const len = Math.hypot(v[0], v[1], v[2])
   if (len < 1e-12) return [0, 0, 1]
   return [v[0] / len, v[1] / len, v[2] / len]
+}
+
+function clampCos(v: number): number {
+  return Math.min(1, Math.max(-1, v))
 }
 
 function compareAscii(a: string, b: string): number {
@@ -49,6 +55,8 @@ export class WorldSimulation implements WorldContext {
   readonly environment: EnvironmentModel
   /** Tanks, pots, taps, hoses and rain (Water Simulation v1). */
   readonly water: WaterSimulation
+  /** Fires, smoke and things that can burn (Fire and Smoke Simulation v1). */
+  readonly fire: FireSimulation
   #dayNight: DayNightCycle | null
   readonly #people = new Map<string, WalkingPersonAgent>()
   readonly #obstacles = new Map<string, WorldObstacleBox>()
@@ -56,6 +64,7 @@ export class WorldSimulation implements WorldContext {
   constructor(options: WorldSimulationOptions = {}) {
     this.environment = options.environment ?? new EnvironmentModel()
     this.water = options.water ?? new WaterSimulation(undefined)
+    this.fire = options.fire ?? new FireSimulation()
     this.#dayNight = options.dayNight ?? null
     if (this.#dayNight) {
       this.environment.setAmbientProvider(this.#dayNight.asAmbientProvider())
@@ -122,10 +131,82 @@ export class WorldSimulation implements WorldContext {
 
   /** Sample spatial environment fields (with active zones & day/night cycle) at `(position, timeNs)`. */
   sampleEnvironment(position: SimVec3, timeNs: bigint = 0n): EnvironmentSample {
-    const sample = this.environment.sample(position, timeNs)
+    const sample = this.#withFire(this.environment.sample(position, timeNs), position)
     if (this.water.isEmpty) return sample
     const soil = this.water.soilMoistureAt(position)
     return soil === null ? sample : { ...sample, soilMoisture: soil, soilMoisturePct: soil * 100 }
+  }
+
+  #withFire(sample: EnvironmentSample, position: SimVec3): EnvironmentSample {
+    if (this.fire.isEmpty) return sample
+    const add = this.fire.effectAt(position)
+    const lightLux = sample.lightLux + add.lightLux
+    return {
+      ...sample,
+      temperatureC: sample.temperatureC + add.temperatureC,
+      lightLux,
+      lightNormalized: luxToNormalized(lightLux, this.environment.lightReferenceLux),
+      gasPpm: sample.gasPpm + add.gasPpm,
+    }
+  }
+
+  /** Advance the fires; hoses that pour on them and rain put them out. */
+  stepFire(dtS: number): void {
+    const water: FireWater = this.water.isEmpty
+      ? { jets: [], rainMmPerS: 0 }
+      : { jets: this.water.floorJets(), rainMmPerS: this.water.rainMmPerS }
+    this.fire.step(dtS, water)
+  }
+
+  /** Infrared of the flames a sensor sees; walls, people and boxes block it, glass tanks do not. */
+  senseFlame(origin: SimVec3, direction: SimVec3, fovDeg: number, timeNs: bigint = 0n): number {
+    if (this.fire.isEmpty) return 0
+    const dir = normalizeVec3(direction)
+    const half = (fovDeg * Math.PI) / 360
+    let sum = 0
+    for (const flame of this.fire.flames()) {
+      const to: SimVec3 = [
+        flame.point[0] - origin[0],
+        flame.point[1] - origin[1],
+        flame.point[2] - origin[2],
+      ]
+      const dist = Math.hypot(...to)
+      const ray = normalizeVec3(to)
+      const cos = ray[0] * dir[0] + ray[1] * dir[1] + ray[2] * dir[2]
+      const wide = Math.asin(Math.min(1, flame.radiusM / Math.max(dist, 1e-6)))
+      const angle = Math.max(0, Math.acos(clampCos(cos)) - wide)
+      if (angle > half || this.#isBlocked(origin, ray, dist - flame.radiusM, flame.id, timeNs)) {
+        continue
+      }
+      // Half as sensitive at the edge of its view.
+      const aim = 1 - 0.5 * (angle / half)
+      sum += (aim * flame.kw) / Math.max(0.0025, dist * dist)
+    }
+    return sum
+  }
+
+  #isBlocked(
+    origin: SimVec3,
+    dir: SimVec3,
+    rangeM: number,
+    ignoreId: string,
+    timeNs: bigint,
+  ): boolean {
+    if (rangeM <= 0) return false
+    for (const obs of this.#obstacles.values()) {
+      // A burning model must not hide its own flames.
+      if (obs.enabled === false || obs.id.startsWith(`model:${ignoreId}:`)) continue
+      const hit = intersectRayAabb(origin, dir, obs.min, obs.max, rangeM)
+      if (hit !== null && hit > 0) return true
+    }
+    for (const box of this.fire.boxes) {
+      if (!box.solid || box.id === ignoreId) continue
+      const hit = intersectRayAabb(origin, dir, box.min, box.max, rangeM)
+      if (hit !== null && hit > 0) return true
+    }
+    return this.listPeople().some(
+      (p) => p.enabled && p.intersectRay(p.evaluate(timeNs), origin, dir, rangeM) !== null,
+    )
   }
 
   sampleWater(partInstanceId: string, position: SimVec3): WaterSample {
@@ -187,6 +268,11 @@ export class WorldSimulation implements WorldContext {
     if (!this.water.isEmpty) {
       const hit = this.water.raycast(origin, dir, maxRangeM)
       if (hit) recordHit(hit.distanceM, hit.targetId, hit.targetKind)
+    }
+    for (const box of this.fire.boxes) {
+      if (!box.solid) continue
+      const hitDist = intersectRayAabb(origin, dir, box.min, box.max, maxRangeM)
+      if (hitDist !== null && hitDist > 0) recordHit(hitDist, box.id, 'box')
     }
 
     return best

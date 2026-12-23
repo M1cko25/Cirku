@@ -43,6 +43,10 @@ export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   'update_water_item',
   'remove_water_item',
   'set_rain',
+  'add_fire_item',
+  'update_fire_item',
+  'remove_fire_item',
+  'set_smoke_room',
 ])
 
 /**

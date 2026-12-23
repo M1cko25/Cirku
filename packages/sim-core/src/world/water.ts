@@ -177,6 +177,23 @@ export class WaterSimulation {
     return this.#settings.rain ?? 'off'
   }
 
+  /** Millimetres of rain per simulated second. */
+  get rainMmPerS(): number {
+    return RAIN_MM_PER_HOUR[this.rain] / (this.#settings.rainHourSec ?? DEFAULT_RAIN_HOUR_SEC)
+  }
+
+  /** Where hoses pour on the floor right now, for putting out fires. */
+  floorJets(): { x: number; z: number; lpm: number }[] {
+    const jets: { x: number; z: number; lpm: number }[] = []
+    for (const { sink, hoseIds } of this.#paths) {
+      const lpm = this.#hoseLpm.get(hoseIds[0]!) ?? 0
+      if (sink.kind === 'floor' && lpm > 0) {
+        jets.push({ x: sink.position[0], z: sink.position[2], lpm })
+      }
+    }
+    return jets
+  }
+
   get isEmpty(): boolean {
     return this.#items.size === 0 && this.rain === 'off'
   }
@@ -386,8 +403,7 @@ export class WaterSimulation {
     }
 
     // 2. Rain, leaks and drying soil.
-    const rainMm =
-      (RAIN_MM_PER_HOUR[this.rain] * dtS) / (this.#settings.rainHourSec ?? DEFAULT_RAIN_HOUR_SEC)
+    const rainMm = this.rainMmPerS * dtS
     for (const item of this.#items.values()) {
       const state = this.#state.get(item.id)!
       if (item.kind === 'tank') {

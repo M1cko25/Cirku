@@ -54,8 +54,10 @@ import {
   type PinContact,
   type PinDriveInput,
   type PinDriverMode,
+  type FireAction,
   type WaterAction,
   type WaterPartInputs,
+  FIRE_STEP_NS,
   WATER_STEP_NS,
   type WorldSimulation,
 } from '@cirku/sim-core'
@@ -363,6 +365,7 @@ export class SimSessionCore {
     this.#sensorCurves = new SensorCurveRunner(config.sensorCurves ?? [], config.seed)
     this.#watchPumps(config)
     this.#runWater()
+    this.#runFire()
     for (const board of config.boards) {
       const emulator = createBoardEmulator(board, options, this.network, config, realNet, {
         sdCard: this.sdCard,
@@ -535,6 +538,24 @@ export class SimSessionCore {
         if (++slices % everySlices === 0) this.world.water.step(dtS, inputs)
       },
     })
+  }
+
+  /** Fire, smoke and what catches fire move on in steps of 50 ms of simulated time (ADR-106). */
+  #runFire(): void {
+    const dtS = Number(FIRE_STEP_NS) / 1e9
+    const everySlices = Number(FIRE_STEP_NS / DEFAULT_SLICE_NS)
+    let slices = 0
+    this.scheduler.registerAfterSliceHook({
+      id: 'z-fire', // after the water of the same moment
+      onAfterSlice: () => {
+        if (++slices % everySlices === 0) this.world.stepFire(dtS)
+      },
+    })
+  }
+
+  /** A button of a fire or a burnable thing in the World panel. */
+  fireAction(itemId: string, action: FireAction): boolean {
+    return this.world.fire.act(itemId, action)
   }
 
   /** A button of a tank, pot or tap in the World panel. */
@@ -998,6 +1019,7 @@ export class SimSessionCore {
       water: this.world.water.isEmpty
         ? undefined
         : this.#ifChanged('water', this.world.water.state()),
+      fire: this.world.fire.isEmpty ? undefined : this.#ifChanged('fire', this.world.fire.state()),
       packets: packets.length > 0 ? packets : undefined,
       error: extra.error,
     }

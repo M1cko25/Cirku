@@ -2,7 +2,8 @@ import { PartBehaviourRegistry, type PartBehaviourModule } from '../sdk'
 import { buzzerBehaviour } from './buzzer'
 import { dcMotorBehaviour } from './dcMotor'
 import { dhtBehaviour } from './dht'
-import { mq135Behaviour } from './gas'
+import { flameSensorBehaviour } from './fire'
+import { mq135Behaviour, mq2Behaviour } from './gas'
 import { HAT_BEHAVIOURS } from './hats'
 import { irObstacleBehaviour } from './irObstacle'
 import { irReceiverBehaviour } from './irReceiver'
@@ -44,7 +45,8 @@ export { dcMotorBehaviour, voltageAcross } from './dcMotor'
 export { isSupplied, pinDrive, type PinDrive } from './electrical'
 export { Hd44780, lcdGlyphRows, lcdRowsText } from './hd44780'
 export { buildNecIrPulses, irReceiverBehaviour } from './irReceiver'
-export { mq135Behaviour, mq135ResistanceOhm, mq135Voltage } from './gas'
+export { flameSensorBehaviour, flameSensorView, flameSignal } from './fire'
+export { mq135Behaviour, mq135ResistanceOhm, mq135Voltage, mq2Behaviour } from './gas'
 export { irObstacleBeam, irObstacleBehaviour, irObstacleRange } from './irObstacle'
 export {
   formatRfidUid,
@@ -131,6 +133,8 @@ export const BUILTIN_SENSOR_BEHAVIOURS: readonly PartBehaviourModule[] = [
   ultrasonicBehaviour,
   soilBehaviour,
   mq135Behaviour,
+  mq2Behaviour,
+  flameSensorBehaviour,
   irObstacleBehaviour,
   rfidReaderBehaviour,
   ...WATER_SENSOR_BEHAVIOURS,

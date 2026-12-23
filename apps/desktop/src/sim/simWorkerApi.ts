@@ -1,5 +1,5 @@
 import type { RealMqttEvents, RealNetTransport } from '@cirku/emulators'
-import type { BenchSupplySettings, SensorField, WaterAction } from '@cirku/sim-core'
+import type { BenchSupplySettings, FireAction, SensorField, WaterAction } from '@cirku/sim-core'
 import type { PartControlValue } from '@cirku/parts/sdk'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { transportFromHost, type RealNetHostApi } from './realNetBridge'
@@ -109,6 +109,7 @@ export interface SimWorkerApi {
   setRfidCard(cardId: string, action: SimRfidAction): number
   /** A button of a tank, pot or tap; -1 when it does not fit. */
   waterAction(itemId: string, action: WaterAction): number
+  fireAction(itemId: string, action: FireAction): number
   triggerIrKey(address: number, command: number): number
   /** Queue bytes for a board's UART RX. Returns the snapshot seq, or -1 if there is no such board. */
   sendUart(boardId: string, bytes: number[]): number
@@ -360,6 +361,10 @@ export function createSimWorkerTarget(
     },
     waterAction(itemId, action) {
       if (!requireCore().waterAction(itemId, action)) return -1
+      return emit()
+    },
+    fireAction(itemId, action) {
+      if (!requireCore().fireAction(itemId, action)) return -1
       return emit()
     },
     triggerIrKey(address, command) {

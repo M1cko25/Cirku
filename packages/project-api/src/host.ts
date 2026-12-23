@@ -122,6 +122,9 @@ export type WaterEventAction =
   | { kind: 'leak'; leak: 'off' | 'drip' | 'hole' }
   | { kind: 'tap'; open: boolean }
 
+/** What a user can do to a fire or a burnable thing while running (Fire and Smoke v1). */
+export type FireEventAction = 'light' | 'put_out' | 'more_smoke'
+
 export type WorldEventInput =
   | { kind: 'press_button'; partId: string; pressed: boolean }
   | { kind: 'set_potentiometer'; partId: string; ratio: number; screw?: string }
@@ -134,6 +137,7 @@ export type WorldEventInput =
     }
   | { kind: 'router_power'; routerId: string; enabled: boolean }
   | { kind: 'water'; itemId: string; action: WaterEventAction }
+  | { kind: 'fire'; itemId: string; action: FireEventAction }
   | { kind: 'cut_wifi_link'; boardId: string; cut: boolean }
   | { kind: 'send_serial'; boardId: string; text: string }
 
@@ -191,6 +195,9 @@ export interface ProjectHost {
   /** Tanks, pots and hoses of the running simulation; nothing when there is no water. */
   waterValues?():
     { items: Record<string, Record<string, number>>; hoses: Record<string, number> } | undefined
+  /** Fires, smoke and burnable things of the running simulation; nothing when there are none. */
+  fireValues?():
+    { items: Record<string, Record<string, number>>; smoke: Record<string, number> } | undefined
   /**
    * Camera parts and where their pictures come from (9.2, 9.6). A webcam or a video / image file
    * is live, so a run that uses one is not repeatable and its test report says so. Hosts without

@@ -9,7 +9,7 @@ import { isSupplied, pinDrive, readNumber } from './electrical'
 /** Where the lenses are on the module (metres): at its +X end, just above the board. */
 const LENS: SimVec3 = [0.0208, 0.0044, 0]
 
-function rotate([x, y, z, w]: SimQuat, v: SimVec3): SimVec3 {
+export function rotate([x, y, z, w]: SimQuat, v: SimVec3): SimVec3 {
   const tx = 2 * (y * v[2] - z * v[1])
   const ty = 2 * (z * v[0] - x * v[2])
   const tz = 2 * (x * v[1] - y * v[0])
