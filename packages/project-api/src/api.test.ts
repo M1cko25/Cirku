@@ -318,6 +318,15 @@ const COVERED_ELSEWHERE = new Set([
   'mount_part',
   'unmount_part',
   'restore_mount',
+  // water.test.ts
+  'add_water_item',
+  'update_water_item',
+  'remove_water_item',
+  'add_hose',
+  'remove_hose',
+  'set_rain',
+  'place_in_water',
+  'restore_water',
 ])
 
 describe('commands: execute, undo, redo', () => {

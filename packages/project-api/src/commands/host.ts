@@ -304,7 +304,8 @@ export const getMqttMessages = defineHostCommand({
 
 export const getSensorValues = defineHostCommand({
   name: 'get_sensor_values',
-  description: 'What each sensor in the scene currently reads (temperature, light, distance...).',
+  description:
+    'What each sensor in the scene currently reads (temperature, light, distance...), and while running the litres, cloudiness, salt or soil moisture of every tank and pot (`water`) and the flow in each hose in L/min.',
   group: 'observe',
   ...readOnlyBase,
   input: z.object({}),
@@ -312,8 +313,17 @@ export const getSensorValues = defineHostCommand({
     sensors: z.array(
       z.object({ partId: z.string(), name: z.string(), values: z.record(z.string(), z.number()) }),
     ),
+    water: z
+      .object({
+        items: z.record(z.string(), z.record(z.string(), z.number())),
+        hoses: z.record(z.string(), z.number()),
+      })
+      .optional(),
   }),
-  execute: (host) => ({ sensors: host.sensorValues() }),
+  execute(host) {
+    const water = host.waterValues?.()
+    return { sensors: host.sensorValues(), ...(water ? { water } : {}) }
+  },
 })
 
 export const screenshotView = defineHostCommand({
@@ -332,7 +342,7 @@ export const screenshotView = defineHostCommand({
 export const triggerEvent = defineHostCommand({
   name: 'trigger_event',
   description:
-    "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
+    "Poke the running simulation like a user would: press or release a button, turn a potentiometer or the little screw on a module (ratio 0..1), work a control of a user-built part (set_control), switch a router on or off, do something to a tank, pot or tap (water), cut a board's Wi-Fi link, or type into a board's Serial. Only while running or paused.",
   group: 'world',
   ...actionBase,
   costly: false,
@@ -370,6 +380,18 @@ export const triggerEvent = defineHostCommand({
       kind: z.literal('router_power'),
       routerId: z.string().min(1),
       enabled: z.boolean(),
+    }),
+    z.object({
+      kind: z.literal('water'),
+      itemId: z.string().min(1).describe('Id of a tank, pot or tap.'),
+      action: z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('add'), litres: z.number().positive().max(1000) }),
+        z.object({ kind: z.literal('empty') }),
+        z.object({ kind: z.literal('dirt'), ntu: z.number().min(0).max(3000) }),
+        z.object({ kind: z.literal('salt'), ppt: z.number().min(0).max(40) }),
+        z.object({ kind: z.literal('leak'), leak: z.enum(['off', 'drip', 'hole']) }),
+        z.object({ kind: z.literal('tap'), open: z.boolean() }),
+      ]),
     }),
     z.object({ kind: z.literal('cut_wifi_link'), boardId, cut: z.boolean() }),
     z.object({ kind: z.literal('send_serial'), boardId, text: z.string().max(1000) }),

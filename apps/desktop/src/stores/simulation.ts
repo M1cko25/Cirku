@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type { PartVisualState } from '@cirku/parts'
 import {
   CONTROL_TAP_MS,
@@ -25,6 +25,8 @@ import {
   SensorCurveRunner,
   type SensorField,
   type WalkingPersonState,
+  type WaterAction,
+  type WaterState,
   type WorldSimulation,
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
@@ -118,6 +120,17 @@ function worldInputFromProject(project: ProjectDocument): WorldProjectInput {
     scene: {
       models: (project.scene.models ?? []).map((m) => ({ ...m, glbBase64: '' })),
     },
+    // Only the water needs the parts, and most projects have none.
+    ...(project.environment.water
+      ? {
+          parts: project.parts.map(({ id, partId, transform, properties }) => ({
+            id,
+            partId,
+            transform,
+            properties,
+          })),
+        }
+      : {}),
   })
 }
 
@@ -148,6 +161,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   const benchSupplyLive = ref<Record<string, Partial<BenchSupplySettings>>>({})
   /** Solved CV / CC operating point of every bench supply while running. */
   const benchSupplyById = ref<Record<string, BenchSupplyEvaluation>>({})
+  /** Levels, flows and puddles of the running simulation; null when idle (Water Simulation v1). */
+  const waterState = shallowRef<WaterState | null>(null)
   const livePinReadingsByPartId = ref<Record<string, Record<string, LivePinReading>>>({})
   const floatingBadges = ref<ViewportFloatingBadge[]>([])
   const serialLinesByBoardId = ref<Record<string, SerialOutputLine[]>>({})
@@ -319,6 +334,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       const pumping = projectStore.project.parts.some(
         (p) =>
           p.partId === 'pump_mini' &&
+          !activeWorld?.water.hasHose(p.id) &&
           Number((partVisualByPartId.value[p.id] as { speed?: number } | undefined)?.speed ?? 0) >
             0.2,
       )
@@ -425,6 +441,10 @@ export const useSimulationStore = defineStore('simulation', () => {
   function applySnapshot(snap: SimSnapshot) {
     if (status.value === 'idle') return
     simTimeNs.value = snap.simTimeNs
+    if (snap.water) {
+      waterState.value = snap.water
+      activeWorld?.water.applyState(snap.water)
+    }
     if (controlTapEndNs.size > 0) endFinishedTaps(snap.simTimeNs)
     if (snap.realTimeRatio !== undefined && status.value === 'running') {
       realTimeRatio.value = snap.realTimeRatio
@@ -707,6 +727,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     await engine.setRfidCard(cardId, action)
   }
 
+  /** Add water, Empty, Add dirt, Add salt, Leak or open a tap while running. */
+  async function waterAction(itemId: string, action: WaterAction): Promise<boolean> {
+    return (await engine?.waterAction(itemId, action)) ?? false
+  }
+
   function clearRfidCards() {
     rfidCardPositions.value = {}
     rfidHolds.value = {}
@@ -881,6 +906,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     realNet = null
     buzzerAudio.silence()
     activeWorld = null
+    waterState.value = null
     lastSparklineRecordSec = -1
     activeBadges = []
     floatingBadges.value = []
@@ -1034,6 +1060,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     useNetworkStore().reset()
 
     activeWorld = buildWorldSimulationFromProject(projectStore.project, 1)
+    waterState.value = projectStore.project.environment.water ? activeWorld.water.state() : null
     sparklineByZoneId.value = {}
     lastSparklineRecordSec = -1
     simTimeNs.value = 0n
@@ -1203,6 +1230,8 @@ export const useSimulationStore = defineStore('simulation', () => {
     rfidCardPositions,
     getRfidHold,
     setRfidCard,
+    waterState,
+    waterAction,
     pressedIrKeyByPartId,
     benchSupplyLive,
     benchSupplyById,

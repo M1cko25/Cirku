@@ -206,6 +206,8 @@ export interface ViewportPartItem {
   buzzerState?: ViewportBuzzerVisualState
   /** Runtime solenoid latch position. */
   solenoidState?: ViewportSolenoidVisualState
+  /** Float switch: whether the water carries the float. */
+  floatUp?: boolean
   /** Runtime NeoPixel per-pixel RGB buffer. */
   neoPixelState?: ViewportNeoPixelVisualState
   /** Runtime tactile push-button pressed state. */

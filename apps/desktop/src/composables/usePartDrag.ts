@@ -68,6 +68,7 @@ export function usePartDrag() {
         existingParts: projectStore.project.parts,
         position: landingPose.position,
         yawRad: landingPose.yawRad,
+        rotation: landingPose.rotation,
       })
       // Over a header the board fits it plugs in (one undo step); anywhere else it is placed as is.
       const mountOn =

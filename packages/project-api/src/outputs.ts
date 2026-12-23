@@ -10,6 +10,8 @@ import {
   realNetworkSchema,
   sensorCurveEntrySchema,
   walkingPersonSchema,
+  waterHoseSchema,
+  waterItemSchema,
   wireSchema,
 } from '@cirku/project-format'
 
@@ -46,6 +48,12 @@ export const documentOutputs: Record<string, z.ZodType> = {
   add_moving_object: id,
   update_moving_object: z.object({ movingObject: walkingPersonSchema }),
   remove_moving_object: id,
+  add_water_item: z.object({ item: waterItemSchema }),
+  update_water_item: z.object({ item: waterItemSchema }),
+  remove_water_item: id,
+  add_hose: z.object({ hose: waterHoseSchema }),
+  remove_hose: id,
+  set_rain: z.object({ rain: z.string(), rainHourSec: z.number() }),
   add_model: id,
   update_model: z.object({ model: sceneModelSchema }),
   remove_model: id,

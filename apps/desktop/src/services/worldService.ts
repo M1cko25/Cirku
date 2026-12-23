@@ -1,3 +1,4 @@
+import { soilSensePosition } from '@cirku/parts/behaviours'
 import { computeForwardVector, type EnvironmentSample } from '@cirku/parts/sdk'
 import {
   movingModelIds,
@@ -15,9 +16,11 @@ import {
   DayNightCycle,
   EnvironmentModel,
   WalkingPersonAgent,
+  WaterSimulation,
   WorldSimulation,
   type EnvironmentZone,
   type WalkingPersonState,
+  type WaterPartRef,
 } from '@cirku/sim-core'
 import { computeWorldObstaclesForModels } from './modelImportService'
 
@@ -45,8 +48,16 @@ export const SENSOR_PART_IDS = new Set([
   'pir_hcsr501',
   'ultrasonic_hcsr04',
   'soil_moisture',
+  'soil_module',
+  'soil_probe',
   'mq135',
   'ir_obstacle',
+  'water_level_sensor',
+  'float_switch',
+  'rain_sensor',
+  'water_flow_sensor',
+  'turbidity_sensor',
+  'salinity_sensor',
 ])
 
 export function isSensorPartId(partId: string): boolean {
@@ -113,6 +124,17 @@ function projectPersonToSimAgent(
 export interface WorldProjectInput {
   readonly environment: Environment
   readonly scene: { readonly models?: readonly SceneModel[] }
+  /** Where the parts are: the water needs to know what stands in it. */
+  readonly parts?: readonly Pick<PartInstance, 'id' | 'partId' | 'transform' | 'properties'>[]
+}
+
+function waterPartRefs(project: WorldProjectInput): WaterPartRef[] {
+  return (project.parts ?? []).map((p) => ({
+    id: p.id,
+    partId: p.partId,
+    position: p.transform.position,
+    properties: p.properties,
+  }))
 }
 
 /** Imported models that stand still: files of moving objects are not scenery. */
@@ -160,6 +182,7 @@ export function buildWorldSimulationFromProject(
     dayNight,
     people,
     obstacles,
+    water: new WaterSimulation(env.water, waterPartRefs(project)),
   })
 }
 
@@ -241,6 +264,8 @@ export function syncWorldSimulationFromProject(
       }
     }
   }
+
+  world.water.update(env.water, project.parts ? waterPartRefs(project) : undefined)
 
   // Reconcile imported room/obstacle colliders
   const desiredObstacles = computeWorldObstaclesForModels(sceneryModels(project))
@@ -413,6 +438,12 @@ export interface SensorInspectorTelemetry {
 /** Live readings a sensor's behaviour reports (`visual.readings`). */
 export type SensorReadings = Readonly<Record<string, unknown>>
 
+function voltTile(label: string, readings: SensorReadings | undefined): SensorReadingTile {
+  return readings?.powered === true
+    ? { label, value: Number(readings.voltageV ?? 0).toFixed(2), unit: 'V' }
+    : { label, value: 'No power' }
+}
+
 export function evaluateSensorInspectorTelemetry(
   part: PartInstance,
   world: WorldSimulation,
@@ -429,7 +460,7 @@ export function evaluateSensorInspectorTelemetry(
 ): SensorInspectorTelemetry | null {
   if (!isSensorPartId(part.partId)) return null
 
-  const pos = part.transform.position
+  const pos = soilSensePosition(part, project.parts, project.wires)
   const room = world.sampleEnvironment(pos, simTimeNs)
   const sample = override ? override(part.id, room, simTimeNs) : room
   const matchedZone =
@@ -485,7 +516,9 @@ export function evaluateSensorInspectorTelemetry(
       })
       break
     }
-    case 'soil_moisture': {
+    case 'soil_moisture':
+    case 'soil_module':
+    case 'soil_probe': {
       tiles.push({
         label: 'Soil moisture',
         value: String(Math.round(sample.soilMoisturePct)),
@@ -505,6 +538,73 @@ export function evaluateSensorInspectorTelemetry(
         powered
           ? { label: 'AO', value: Number(readings?.voltageV ?? 0).toFixed(2), unit: 'V' }
           : { label: 'AO', value: 'No power' },
+      )
+      break
+    }
+    case 'water_level_sensor': {
+      tiles.push(
+        { label: 'Covered', value: String(readings?.coveredPct ?? 0), unit: '%' },
+        voltTile('Signal', readings),
+      )
+      break
+    }
+    case 'float_switch': {
+      const floating = readings?.floating === true
+      tiles.push(
+        {
+          label: 'Float',
+          value: floating ? 'Up' : 'Down',
+          accent: floating ? 'active' : 'normal',
+        },
+        { label: 'Contact', value: readings?.closed === true ? 'Closed' : 'Open' },
+      )
+      break
+    }
+    case 'rain_sensor': {
+      tiles.push(
+        {
+          label: 'Wet',
+          value: String(readings?.wetPct ?? 0),
+          unit: '%',
+          accent: readings?.alarm === true ? 'active' : 'normal',
+        },
+        voltTile('AO', readings),
+      )
+      break
+    }
+    case 'water_flow_sensor': {
+      tiles.push(
+        {
+          label: readings?.tooSlow === true ? 'Flow (too slow)' : 'Flow',
+          value: Number(readings?.flowLpm ?? 0).toFixed(2),
+          unit: 'L/min',
+        },
+        readings?.powered === true
+          ? { label: 'Pulses', value: String(readings.pulseHz ?? 0), unit: 'Hz' }
+          : { label: 'Pulses', value: 'No power' },
+      )
+      break
+    }
+    case 'turbidity_sensor': {
+      tiles.push(
+        readings?.inWater === true
+          ? {
+              label: 'Cloudiness',
+              value: String(readings.ntu ?? 0),
+              unit: 'NTU',
+              accent: readings.alarm === true ? 'active' : 'normal',
+            }
+          : { label: 'Cloudiness', value: 'Not in water' },
+        voltTile('AO', readings),
+      )
+      break
+    }
+    case 'salinity_sensor': {
+      tiles.push(
+        readings?.inWater === true
+          ? { label: 'Salt', value: String(readings.saltPpt ?? 0), unit: 'g/L' }
+          : { label: 'Salt', value: 'Not in water' },
+        voltTile('AO', readings),
       )
       break
     }

@@ -65,7 +65,7 @@ export const getProject = defineCommand({
 export const getSceneGraph = defineCommand({
   name: 'get_scene_graph',
   description:
-    'The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files). Room model files are listed without their data.',
+    'The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files) and water (`environment.water`: tanks, pots, taps, hoses, rain). Room model files are listed without their data.',
   group: 'inspect',
   mutates: false,
   costly: false,

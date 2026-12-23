@@ -1,0 +1,27 @@
+{
+  "id": "water_valve_12v",
+  "name": "Water valve 12 V",
+  "category": "actuators",
+  "fidelity": "behavioural",
+  "properties": {
+    "v_nominal": 12,
+    "current_a": 0.4
+  },
+  "pins": [
+    {
+      "id": "positive",
+      "label": "+ (red)",
+      "type": "power",
+      "voltage": 12
+    },
+    {
+      "id": "negative",
+      "label": "- (black)",
+      "type": "passive"
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

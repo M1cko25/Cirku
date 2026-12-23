@@ -449,6 +449,21 @@ export const PROPERTY_META: Readonly<Record<string, PropertyMeta>> = {
     min: 0,
     max: 10000,
   },
+  // --- Water parts (Water Simulation v1) ---
+  threshold_ntu: { kind: 'number', label: 'DO threshold', unit: 'NTU', min: 0, max: 3000 },
+  contact: {
+    kind: 'choice',
+    label: 'Contact',
+    options: [
+      { value: 'normally_open', label: 'Closes when the water reaches it' },
+      { value: 'normally_closed', label: 'Opens when the water reaches it' },
+    ],
+  },
+  strip_m: { kind: 'read-only', label: 'Strip length', unit: 'm' },
+  pulses_per_l: { kind: 'number', label: 'Pulses per litre', unit: '', min: 1 },
+  min_flow_lpm: { kind: 'read-only', label: 'Lowest flow', unit: 'L/min' },
+  max_flow_lpm: { kind: 'read-only', label: 'Highest flow', unit: 'L/min' },
+  ec_max_ms_cm: { kind: 'read-only', label: 'Highest conductivity', unit: 'mS/cm' },
   range_m: {
     kind: 'number',
     label: 'Detection range',

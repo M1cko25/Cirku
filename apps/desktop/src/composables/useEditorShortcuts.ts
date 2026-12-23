@@ -107,6 +107,11 @@ export function useEditorShortcuts() {
         editorStore.stopDrawingPersonPath()
         return
       }
+      if (editorStore.drawingHose) {
+        event.preventDefault()
+        editorStore.stopDrawingHose()
+        return
+      }
       if (editorStore.placing) {
         event.preventDefault()
         editorStore.cancelPlacing()
@@ -126,6 +131,11 @@ export function useEditorShortcuts() {
         if (editorStore.selectedWireId !== null) {
           event.preventDefault()
           editorStore.selectWire(null)
+          return
+        }
+        if (editorStore.selectedWaterItemId !== null || editorStore.selectedHoseId !== null) {
+          event.preventDefault()
+          editorStore.selectWaterItem(null)
           return
         }
         if (editorStore.selectedPartIds.length > 0) {
@@ -272,6 +282,18 @@ export function useEditorShortcuts() {
         const id = editorStore.selectedWireId
         projectStore.run('remove_wire', { id })
         editorStore.selectWire(null)
+        return
+      }
+      if (editorStore.selectedHoseId) {
+        event.preventDefault()
+        projectStore.run('remove_hose', { id: editorStore.selectedHoseId })
+        editorStore.selectHose(null)
+        return
+      }
+      if (editorStore.selectedWaterItemId) {
+        event.preventDefault()
+        projectStore.run('remove_water_item', { id: editorStore.selectedWaterItemId })
+        editorStore.selectWaterItem(null)
         return
       }
       if (editorStore.selectedPartIds.length > 0) {

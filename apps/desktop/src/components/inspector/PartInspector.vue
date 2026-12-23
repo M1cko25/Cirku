@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { AlertTriangle, Copy, Trash2 } from '@lucide/vue'
-import type { PartInstance } from '@cirku/project-format'
+import { isHoseSourcePart, type PartInstance } from '@cirku/project-format'
 import { RFID_CARD_PART_IDS, RFID_READER_PART_ID } from '@cirku/parts'
 import { CONTROL_VALUES_PROPERTY, controlSourcePartId, trimmersOf } from '@cirku/parts/sdk'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
@@ -78,6 +78,24 @@ const carriesMounted = computed(() =>
 const positionLocked = computed(
   () => simStore.isEditingLocked || (isMounted.value && props.part.mount?.ribbon !== true),
 )
+
+/** Pumps, valves and flow sensors have a hose outlet (Water Simulation v1). */
+const canDrawHose = computed(() => isHoseSourcePart(props.part.partId))
+const drawingHoseHere = computed(() => {
+  const from = editorStore.drawingHose?.from
+  return from?.kind === 'part' && from.id === props.part.id
+})
+
+function toggleDrawHose() {
+  if (drawingHoseHere.value) editorStore.stopDrawingHose()
+  else editorStore.startDrawingHose({ kind: 'part', id: props.part.id })
+}
+
+/** The sensor holder of a tank points the part down; turning it upright here would undo that. */
+const tilted = computed(() => {
+  const [x, , z] = props.part.transform.rotation
+  return Math.hypot(x, z) > 1e-3
+})
 
 const displayedTransform = computed(() =>
   editorStore.liveTransform?.partId === props.part.id
@@ -194,7 +212,7 @@ function onRotationInput(value: string) {
 }
 
 function commitRotation() {
-  if (positionLocked.value) {
+  if (positionLocked.value || tilted.value) {
     rotationDraft.value = formatRotationDeg(quaternionToYawDeg(props.part.transform.rotation))
     return
   }
@@ -682,6 +700,24 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
       <Separator class="bg-cirku-border" />
     </template>
 
+    <!-- Water hose of a pump, valve or flow sensor (Water Simulation v1, section B) -->
+    <template v-if="canDrawHose && !simStore.isEditingLocked">
+      <button
+        type="button"
+        :aria-pressed="drawingHoseHere"
+        :class="[
+          'inline-flex h-8 w-full items-center justify-center rounded-md border text-xs font-medium transition-colors',
+          drawingHoseHere
+            ? 'border-brand bg-brand text-white'
+            : 'border-cirku-border bg-cirku-panel text-cirku-text hover:bg-cirku-subtle',
+        ]"
+        @click="toggleDrawHose"
+      >
+        {{ drawingHoseHere ? 'Cancel hose' : 'Draw hose' }}
+      </button>
+      <Separator class="bg-cirku-border" />
+    </template>
+
     <!-- 2. Position (X / Y / Z in cm) & Rotation (vertical axis in degrees) -->
     <section class="space-y-2.5">
       <div class="space-y-2">
@@ -721,7 +757,7 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
           type="text"
           inputmode="decimal"
           :value="rotationDraft"
-          :disabled="positionLocked"
+          :disabled="positionLocked || tilted"
           :title="isMounted ? 'Mounted: turn the board it sits on, or Unmount it' : undefined"
           aria-label="Rotation (degrees)"
           :aria-invalid="rotationInvalid"

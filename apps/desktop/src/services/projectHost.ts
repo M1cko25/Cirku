@@ -19,6 +19,7 @@ import type {
   SimStatusInfo,
   WorldEventInput,
 } from '@cirku/project-api'
+import { waterItems } from '@cirku/project-format'
 import { evaluateCircuitErc } from '@/services/ercService'
 import { captureViewportThumbnail } from '@/services/viewportCapture'
 import { getEffectiveManifestCatalog, listCatalogParts } from '@/services/partsCatalog'
@@ -299,6 +300,24 @@ export function createProjectHost(platform: Platform): ProjectHost {
           }
         })
     },
+    waterValues() {
+      const water = sim.waterState
+      if (!water) return undefined
+      const kinds = new Map(
+        waterItems(projectStore.project.environment.water).map((i) => [i.id, i.kind]),
+      )
+      return {
+        items: Object.fromEntries(
+          Object.entries(water.items).map(([id, s]) => {
+            const kind = kinds.get(id)
+            if (kind === 'pot') return [id, { soilMoisturePct: s.soilMoisturePct }]
+            if (kind === 'tap') return [id, { open: s.open ? 1 : 0 }]
+            return [id, { litres: s.litres, ntu: s.ntu, saltPpt: s.saltPpt }]
+          }),
+        ),
+        hoses: { ...water.hoses },
+      }
+    },
     async screenshot() {
       const blob = await captureViewportThumbnail()
       if (!blob) throw new Error('The 3D view is not open, so there is nothing to capture.')
@@ -316,6 +335,13 @@ export function createProjectHost(platform: Platform): ProjectHost {
           if (!ok) throw new CommandError(controlErrorText(event.partId, event.control))
           return
         }
+        case 'water':
+          if (!(await sim.waterAction(event.itemId, event.action))) {
+            throw new CommandError(
+              `"${event.action.kind}" does not work on "${event.itemId}". Dirt and salt need a tank with water in it.`,
+            )
+          }
+          return
         case 'router_power':
           await sim.setRouterEnabled(event.routerId, event.enabled)
           return

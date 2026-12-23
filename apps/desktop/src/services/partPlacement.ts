@@ -29,6 +29,13 @@ const BASE_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   ldr: 'LDR',
   ldr_module: 'LDR Module',
   mq135: 'MQ-135',
+  water_level_sensor: 'Water Level',
+  float_switch: 'Float Switch',
+  rain_sensor: 'Rain Sensor',
+  water_valve_12v: 'Valve',
+  water_flow_sensor: 'Flow Sensor',
+  turbidity_sensor: 'Turbidity',
+  salinity_sensor: 'Salinity',
   rfid_rc522: 'RC522',
   breadboard_170: 'Breadboard',
   breadboard_400: 'Breadboard',
@@ -108,12 +115,15 @@ export function createAddPartPayload(options: {
   existingParts: readonly Pick<PartInstance, 'name'>[]
   position: Vec3
   yawRad: number
+  /** Wins over `yawRad`: a part the sensor holder of a tank turns downwards. */
+  rotation?: Transform['rotation']
   id?: string
   fallbackName?: string
 }): { id: string; partId: string; name: string; transform: Transform } {
   const id = options.id ?? crypto.randomUUID()
   const name = generateNextPartName(options.partId, options.existingParts, options.fallbackName)
   const transform = ghostPoseToTransform(options.position, options.yawRad, 1)
+  if (options.rotation) transform.rotation = [...options.rotation]
   return {
     id,
     partId: options.partId,

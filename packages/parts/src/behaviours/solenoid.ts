@@ -7,9 +7,11 @@ import { voltageAcross } from './dcMotor'
  * it reaches `pull_in_v` (default 75 % of `v_nominal`, i.e. 9 V) in either polarity, and releases
  * below `drop_out_v` (30 %). The latch slides over `response_s` (default 50 ms). `fail` is
  * `locked_when_off` (latch out without power, default) or `unlocked_when_off`.
+ * The 12 V water valve (`water_valve_12v`) works the same way: closed without power, `position` 1
+ * is open.
  */
 export const solenoidBehaviour: PartBehaviourModule = {
-  partIds: ['solenoid_lock_12v'],
+  partIds: ['solenoid_lock_12v', 'water_valve_12v'],
   fidelity: 'behavioural',
   create(ctx) {
     const ratedV = readNumber(ctx.properties, 'v_nominal', 12)

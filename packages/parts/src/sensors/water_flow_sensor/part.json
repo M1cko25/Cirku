@@ -1,0 +1,35 @@
+{
+  "id": "water_flow_sensor",
+  "name": "Water flow sensor (YF-S201 compatible)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "pulses_per_l": 450,
+    "min_flow_lpm": 1,
+    "max_flow_lpm": 30
+  },
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC (red)",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "GND (black)",
+      "type": "gnd",
+      "voltage": 0
+    },
+    {
+      "id": "SIG",
+      "label": "Signal (yellow)",
+      "type": "digital",
+      "voltage": 5
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

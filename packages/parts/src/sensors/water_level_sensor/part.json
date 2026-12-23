@@ -1,0 +1,33 @@
+{
+  "id": "water_level_sensor",
+  "name": "Water level sensor (strip)",
+  "category": "sensors",
+  "fidelity": "behavioural",
+  "properties": {
+    "strip_m": 0.04
+  },
+  "pins": [
+    {
+      "id": "SIG",
+      "label": "S",
+      "type": "analog",
+      "voltage": 5
+    },
+    {
+      "id": "VCC",
+      "label": "+",
+      "type": "power",
+      "voltage": 5
+    },
+    {
+      "id": "GND",
+      "label": "-",
+      "type": "gnd",
+      "voltage": 0
+    }
+  ],
+  "model": "model.glb",
+  "thumbnail": "thumbnail.png",
+  "symbol": "symbol.svg",
+  "datasheet": null
+}

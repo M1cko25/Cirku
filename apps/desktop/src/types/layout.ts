@@ -37,6 +37,8 @@ export type CameraRequest =
 export interface PlacingLandingPose {
   position: Vec3
   yawRad: number
+  /** Full rotation when the place decides it (the sensor holder of a water tank). */
+  rotation?: Transform['rotation']
 }
 
 export interface PlacingState {

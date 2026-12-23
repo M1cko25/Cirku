@@ -54,6 +54,9 @@ import {
   type PinContact,
   type PinDriveInput,
   type PinDriverMode,
+  type WaterAction,
+  type WaterPartInputs,
+  WATER_STEP_NS,
   type WorldSimulation,
 } from '@cirku/sim-core'
 import {
@@ -359,6 +362,7 @@ export class SimSessionCore {
         : null
     this.#sensorCurves = new SensorCurveRunner(config.sensorCurves ?? [], config.seed)
     this.#watchPumps(config)
+    this.#runWater()
     for (const board of config.boards) {
       const emulator = createBoardEmulator(board, options, this.network, config, realNet, {
         sdCard: this.sdCard,
@@ -491,7 +495,9 @@ export class SimSessionCore {
   #watchPumps(config: SimSessionConfig): void {
     const curves = config.sensorCurves ?? []
     if (!curves.some((c) => c.curve.kind === 'dryingSoil')) return
-    const pumps = config.parts.filter((p) => p.partId === 'pump_mini').map((p) => p.id)
+    const pumps = config.parts
+      .filter((p) => p.partId === 'pump_mini' && !this.world.water.hasHose(p.id))
+      .map((p) => p.id)
     if (pumps.length === 0) return
     let slices = 0
     this.scheduler.registerAfterSliceHook({
@@ -506,6 +512,34 @@ export class SimSessionCore {
         this.#sensorCurves.setWatering(running, ctx.endNs)
       },
     })
+  }
+
+  /** Tanks, hoses, rain and leaks move on in steps of 10 ms of simulated time (ADR-104). */
+  #runWater(): void {
+    const visualOf = (partId: string) => {
+      // The board that drives the part shows the largest value; the others see it idle.
+      return this.#bridges.map((b) => b.getVisualState(partId))
+    }
+    const inputs: WaterPartInputs = {
+      pumpSpeed: (id) =>
+        Math.max(0, ...visualOf(id).map((v) => (v?.kind === 'motor' ? v.speed : 0))),
+      valveOpening: (id) =>
+        Math.max(0, ...visualOf(id).map((v) => (v?.kind === 'solenoid' ? v.position : 0))),
+    }
+    const dtS = Number(WATER_STEP_NS) / 1e9
+    const everySlices = Number(WATER_STEP_NS / DEFAULT_SLICE_NS)
+    let slices = 0
+    this.scheduler.registerAfterSliceHook({
+      id: 'water',
+      onAfterSlice: () => {
+        if (++slices % everySlices === 0) this.world.water.step(dtS, inputs)
+      },
+    })
+  }
+
+  /** A button of a tank, pot or tap in the World panel. */
+  waterAction(itemId: string, action: WaterAction): boolean {
+    return this.world.water.act(itemId, action)
   }
 
   #addBridge(bridge: AvrPartRuntimeBridge, boardId: string | null): void {
@@ -961,6 +995,9 @@ export class SimSessionCore {
       badges,
       uart,
       network: this.#ifChanged('network', this.#networkState()),
+      water: this.world.water.isEmpty
+        ? undefined
+        : this.#ifChanged('water', this.world.water.state()),
       packets: packets.length > 0 ? packets : undefined,
       error: extra.error,
     }

@@ -5,7 +5,7 @@ import type { CustomPartPackage } from '@cirku/parts/custom'
 import type { PartControlValues, PartVisualState } from '@cirku/parts/sdk'
 import type { PartManifest } from '@cirku/parts/types'
 import type { PartInstance, Wire } from '@cirku/project-format'
-import type { BenchSupplyEvaluation, BenchSupplySettings } from '@cirku/sim-core'
+import type { BenchSupplyEvaluation, BenchSupplySettings, WaterState } from '@cirku/sim-core'
 import type { WorldProjectInput } from '@/services/worldService'
 
 /**
@@ -218,6 +218,8 @@ export interface SimSnapshot {
   readonly uart: SimUartChunk[]
   /** Network state while a network exists; `undefined` = unchanged or none. */
   readonly network?: SimNetworkState
+  /** Tanks, pots, hoses and puddles while the project has water; `undefined` = unchanged or none. */
+  readonly water?: WaterState
   /** Packet inspector rows logged since the previous snapshot. */
   readonly packets?: SimPacketRow[]
   /** Set when the simulation stopped because of an error (e.g. an emulator fault). */

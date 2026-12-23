@@ -21,6 +21,7 @@ import {
   type ViewportSceneModelItem,
   type ViewportProjectedBadge,
   type SnapPreview,
+  type ViewportWater,
   type ViewportWireItem,
   type ViewportZoneItem,
 } from '@cirku/scene'
@@ -33,7 +34,14 @@ import ViewportToolbar from '@/components/scene/ViewportToolbar.vue'
 import { RFID_CARD_PART_IDS } from '@cirku/parts'
 import { controlSourcePartId } from '@cirku/parts/sdk'
 import { irObstacleBeam, irObstacleRange } from '@cirku/parts/behaviours'
-import { movingModelIds, resolveMovingObject, type PartInstance } from '@cirku/project-format'
+import {
+  hoseProblem,
+  movingModelIds,
+  resolveMovingObject,
+  type PartInstance,
+  type Transform,
+  type WaterEnd,
+} from '@cirku/project-format'
 import { isBenchSupplyManifest } from '@cirku/sim-core'
 import { buildBenchSupplyViewState, turnBenchSupplyKnob } from '@/services/benchSupply'
 import { createAddPartPayload } from '@/services/partPlacement'
@@ -67,6 +75,7 @@ const editorStore = useEditorStore()
 const simStore = useSimulationStore()
 const graphicsStore = useGraphicsStore()
 const cameraStore = useCameraStore()
+const toastsStore = useToastsStore()
 
 function onFps(fps: number) {
   editorStore.setFps(fps)
@@ -405,6 +414,72 @@ function onPersonSelect(personId: string) {
   }
 }
 
+/** Tanks, plant pots, taps, hoses and rain (Water Simulation v1). */
+const viewportWater = computed<ViewportWater | null>(() => {
+  const water = projectStore.project.environment.water
+  if (!water && !editorStore.drawingHose) return null
+  return {
+    items: water?.items ?? [],
+    hoses: water?.hoses ?? [],
+    rain: water?.rain ?? 'off',
+    state: simStore.isLive ? simStore.waterState : null,
+    paused: !simStore.isRunning,
+    selectedItemId: editorStore.selectedWaterItemId,
+    selectedHoseId: editorStore.selectedHoseId,
+    drawing: editorStore.drawingHose,
+  }
+})
+
+function showWorldTab() {
+  if (editorStore.activeLeftTab !== 'world') editorStore.selectLeftTab('world')
+}
+
+function onWaterItemSelect(itemId: string) {
+  editorStore.selectWaterItem(itemId)
+  showWorldTab()
+}
+
+function onWaterHoseSelect(hoseId: string) {
+  editorStore.selectHose(hoseId)
+  showWorldTab()
+}
+
+function onWaterItemMove(itemId: string, position: Vec3) {
+  projectStore.run('update_water_item', { id: itemId, position })
+}
+
+/** First click picks where the hose starts, the second one where it ends. */
+function onWaterHosePick(end: WaterEnd) {
+  const from = editorStore.drawingHose?.from
+  const { items = [], hoses = [] } = projectStore.project.environment.water ?? {}
+  const parts = projectStore.project.parts
+  // A floor end is always allowed, so only the start is checked on the first click.
+  const problem = hoseProblem(
+    from ? { from, to: end } : { from: end, to: { kind: 'floor', position: [0, 0, 0] } },
+    items,
+    parts,
+    hoses,
+  )
+  if (problem) {
+    toastsStore.show(problem, 'info')
+    return
+  }
+  if (!from) {
+    editorStore.startDrawingHose(end)
+    return
+  }
+  projectStore.run('add_hose', { from, to: end })
+  editorStore.stopDrawingHose()
+}
+
+const hoseHint = computed(() => {
+  const drawing = editorStore.drawingHose
+  if (!drawing) return null
+  return drawing.from
+    ? 'Click a tank, a plant pot, a valve, a flow sensor or the floor · Esc to cancel'
+    : 'Click a pump, a tap, a valve or a tank to start the hose · Esc to cancel'
+})
+
 function onPersonWaypointAdd(personId: string, point: Vec3) {
   const person = (projectStore.project.environment.people ?? []).find((p) => p.id === personId)
   if (!person) return
@@ -566,7 +641,7 @@ function onPartTransformEnd() {
 
 /** A leg was dropped into a hole that already has a wire or a leg: the part went back. */
 function onMoveRefused(message: string) {
-  useToastsStore().show(message, 'error', 5000)
+  toastsStore.show(message, 'error', 5000)
 }
 
 /** Move or Rotate of several parts: ONE batch, so one Ctrl+Z undoes the whole group. */
@@ -587,7 +662,9 @@ function onSelectParts(ids: string[], mode: SelectMode) {
   editorStore.updatePartSelection(ids, mode)
 }
 
-function onPlacingPoseChange(pose: { position: Vec3; yawRad: number } | null) {
+function onPlacingPoseChange(
+  pose: { position: Vec3; yawRad: number; rotation?: Transform['rotation'] } | null,
+) {
   editorStore.setPlacingLandingPose(pose)
 }
 
@@ -812,6 +889,7 @@ watch(
         :people="viewportPeople"
         :day-night="viewportDayNight"
         :drawing-path-person-id="editorStore.drawingPathPersonId"
+        :water="viewportWater"
         :selected-part-id="editorStore.selectedPartId"
         :selected-part-ids="editorStore.selectedPartIds"
         :selected-wire-id="editorStore.selectedWireId"
@@ -870,6 +948,10 @@ watch(
         @model-error="onModelError"
         @zone-resize-commit="onZoneResizeCommit"
         @person-select="onPersonSelect"
+        @water-item-select="onWaterItemSelect"
+        @water-hose-select="onWaterHoseSelect"
+        @water-item-move="onWaterItemMove"
+        @water-hose-pick="onWaterHosePick"
         @person-waypoint-add="onPersonWaypointAdd"
         @person-waypoint-move="onPersonWaypointMove"
         @person-waypoint-delete="onPersonWaypointDelete"
@@ -932,6 +1014,14 @@ watch(
         class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
       >
         Click on the floor to add path points · Enter to finish · Right-click a dot to delete
+      </div>
+
+      <!-- Hose drawing hint badge -->
+      <div
+        v-if="hoseHint"
+        class="pointer-events-none absolute top-3 left-3 z-20 rounded-lg bg-cirku-inverse/90 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm select-none"
+      >
+        {{ hoseHint }}
       </div>
 
       <!-- Screw or potentiometer clicked in 3D: its slider, and the label while hovering -->

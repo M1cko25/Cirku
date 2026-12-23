@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import type { PinRef, Transform } from '@cirku/project-format'
+import type { PinRef, Transform, WaterEnd } from '@cirku/project-format'
 import {
   combineSelection,
   rotateYawStep,
@@ -61,6 +61,11 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedZoneId = ref<string | null>(null)
   const selectedPersonId = ref<string | null>(null)
   const drawingPathPersonId = ref<string | null>(null)
+  /** Tank, plant pot or tap picked in 3D or in the World panel (Water Simulation v1). */
+  const selectedWaterItemId = ref<string | null>(null)
+  const selectedHoseId = ref<string | null>(null)
+  /** "Draw hose" is on; `from` is the end already picked. */
+  const drawingHose = shallowRef<{ from: WaterEnd | null } | null>(null)
   const pendingModelImport = shallowRef<PickedModelFile | null>(null)
   /** Set when the file being imported becomes a moving object: a new one, or the look of `id`. */
   const movingImport = shallowRef<{ id: string | null } | null>(null)
@@ -200,6 +205,7 @@ export const useEditorStore = defineStore('editor', () => {
       selectedWireId.value = null
       selectedModelId.value = null
       highlightedNetId.value = null
+      clearWaterSelection()
     }
     if (liveTransform.value && !ids.includes(liveTransform.value.partId)) {
       liveTransform.value = null
@@ -279,6 +285,7 @@ export const useEditorStore = defineStore('editor', () => {
       clearPartSelection()
       selectedModelId.value = null
       highlightedNetId.value = null
+      clearWaterSelection()
     }
   }
 
@@ -292,6 +299,7 @@ export const useEditorStore = defineStore('editor', () => {
       clearPartSelection()
       selectedWireId.value = null
       highlightedNetId.value = null
+      clearWaterSelection()
     }
   }
 
@@ -325,6 +333,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function startDrawingPersonPath(personId: string) {
+    drawingHose.value = null
     selectedPersonId.value = personId
     drawingPathPersonId.value = personId
     draftWire.value = null
@@ -333,6 +342,44 @@ export const useEditorStore = defineStore('editor', () => {
 
   function stopDrawingPersonPath() {
     drawingPathPersonId.value = null
+  }
+
+  function clearWaterSelection() {
+    selectedWaterItemId.value = null
+    selectedHoseId.value = null
+  }
+
+  /** Delete acts on one thing, so picking water drops every other selection. */
+  function selectWater(itemId: string | null, hoseId: string | null) {
+    if (itemId !== null || hoseId !== null) {
+      clearPartSelection()
+      selectedWireId.value = null
+      selectedModelId.value = null
+      highlightedNetId.value = null
+    }
+    selectedWaterItemId.value = itemId
+    selectedHoseId.value = hoseId
+  }
+
+  function selectWaterItem(id: string | null) {
+    selectWater(id, null)
+  }
+
+  function selectHose(id: string | null) {
+    selectWater(null, id)
+  }
+
+  /** `from` is null when the user still has to click where the hose starts. */
+  function startDrawingHose(from: WaterEnd | null) {
+    stopDrawingPersonPath()
+    draftWire.value = null
+    placing.value = null
+    activeTool.value = 'select'
+    drawingHose.value = { from }
+  }
+
+  function stopDrawingHose() {
+    drawingHose.value = null
   }
 
   function toggleHighlightNet(netId: string | null) {
@@ -435,6 +482,7 @@ export const useEditorStore = defineStore('editor', () => {
       draftWire.value = null
       hoveredWirePin.value = null
     }
+    if (tool !== 'select') drawingHose.value = null
     activeTool.value = tool
   }
 
@@ -524,6 +572,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function startPlacing(partId: string, clientX: number, clientY: number, freeSnap = false) {
+    drawingHose.value = null
     placingLandingPose.value = null
     placingMount.value = null
     placing.value = {
@@ -568,6 +617,7 @@ export const useEditorStore = defineStore('editor', () => {
       cur &&
       pose &&
       cur.yawRad === pose.yawRad &&
+      cur.rotation?.join() === pose.rotation?.join() &&
       cur.position[0] === pose.position[0] &&
       cur.position[1] === pose.position[1] &&
       cur.position[2] === pose.position[2]
@@ -651,6 +701,9 @@ export const useEditorStore = defineStore('editor', () => {
     selectedZoneId,
     selectedPersonId,
     drawingPathPersonId,
+    selectedWaterItemId,
+    selectedHoseId,
+    drawingHose,
     pendingModelImport,
     movingImport,
     modelSetupId,
@@ -711,6 +764,10 @@ export const useEditorStore = defineStore('editor', () => {
     selectPerson,
     startDrawingPersonPath,
     stopDrawingPersonPath,
+    selectWaterItem,
+    selectHose,
+    startDrawingHose,
+    stopDrawingHose,
     toggleHighlightNet,
     startDraftWire,
     addDraftWireBend,
