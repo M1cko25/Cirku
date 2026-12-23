@@ -14,6 +14,7 @@ import {
   LineDashedMaterial,
   LineSegments,
   type Material,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -734,6 +735,21 @@ function ensureShaftMarker(shaft: Object3D): void {
   shaft.add(marker)
 }
 
+/** Bounds of the part's meshes in `root`'s own space, wherever the part stands in the scene. */
+function localMeshBox(root: Object3D): Box3 {
+  root.updateWorldMatrix(true, true)
+  const toLocal = new Matrix4().copy(root.matrixWorld).invert()
+  const box = new Box3()
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return
+    const geometry = obj.geometry as BufferGeometry
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    const meshToRoot = new Matrix4().multiplyMatrices(toLocal, obj.matrixWorld)
+    box.union(new Box3().copy(geometry.boundingBox!).applyMatrix4(meshToRoot))
+  })
+  return box
+}
+
 export const SOUND_RINGS_NAME = 'cirku-sound-rings'
 
 /**
@@ -753,7 +769,7 @@ export function applySoundRings(
   if (!rings) {
     rings = new Group()
     rings.name = SOUND_RINGS_NAME
-    const top = new Box3().setFromObject(root)
+    const top = localMeshBox(root)
     const cx = (top.min.x + top.max.x) / 2
     const cz = (top.min.z + top.max.z) / 2
     rings.position.set(cx, top.max.y + 0.002, cz)
