@@ -384,6 +384,7 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
   | `turbidity_sensor` | `AO` to analog, `DO` to digital, 5 V | 4.2 V in clear water, falls as it gets cloudier; `DO` is LOW above the threshold |
   | `salinity_sensor` | `AO` to analog | 0 to 3.2 V for 10 to 100 mS/cm (sea water about 53) |
 
+- On an ESP32, `attachInterrupt` is not simulated: count the flow sensor's pulses with `pulseIn` there.
 - The `soil_module` differs: its `DO` is HIGH when the soil is wet. On a 3.3 V board, `AO` of a part fed from 5 V needs a divider.
 - A sensor curve (`set_sensor_curve`) wins over the water, so leave it out when the water should set the reading.
 - `set_rain` works while running: it fills open tanks and pots and wets rain sensors. One hour of rain takes `rainHourSec`
