@@ -1,6 +1,6 @@
 {
   "name": "@cirku/desktop",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "Cirku desktop app (Tauri 2 + Vue 3).",
   "license": "GPL-3.0-only",
