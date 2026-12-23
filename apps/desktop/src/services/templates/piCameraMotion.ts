@@ -13,14 +13,17 @@ export const piCameraMotionTemplate: ProjectTemplate = {
   },
   build(options) {
     const b = new TemplateBuilder('Pi camera motion detector', options)
-    b.part('pi-1', 'pi4b', 'Pi 4', -0.1, 0.05)
-      // The ribbon is not rigid: the camera keeps its own place and aim (lens along +Z).
-      .tilted('cam-1', 'picam_v2', 'Pi Camera', [0.12, 0.013, 0.05], STAND_UP, undefined, {
+    // Half a turn, so the ribbon reaches the camera connector over the free side of the Pi and not
+    // through its USB ports. The model's ribbon is straight: the camera stands where its end meets
+    // the connector, with the lens along +Z.
+    b.part('pi-1', 'pi4b', 'Pi 4', -0.08, 0.05, {}, Math.PI)
+      .tilted('cam-1', 'picam_v2', 'Pi Camera', [0.0775, 0.0135, 0.0308], STAND_UP, undefined, {
         hostId: 'pi-1',
         header: 'pi_csi',
         ribbon: true,
       })
       .firmware('pi-1', 'python', PI_CAMERA_MOTION)
+      .view([0, 0, 0.05], [0.02, 0.17, 0.22])
     b.doc.environment = {
       ...b.doc.environment,
       people: [

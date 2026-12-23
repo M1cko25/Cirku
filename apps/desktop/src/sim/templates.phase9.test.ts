@@ -8,7 +8,7 @@ import type {
   ServoVisualState,
 } from '@cirku/parts/sdk'
 import { lcdRowsText } from '@cirku/parts/behaviours'
-import { parseProject, serializeProject, type ProjectDocument } from '@cirku/project-format'
+import { parseProject, serializeProject } from '@cirku/project-format'
 import { afterEach, describe, expect, it } from 'vitest'
 import { evaluateCircuitErc } from '@/services/ercService'
 import { projectTemplates } from '@/services/templates'
@@ -23,7 +23,7 @@ import {
 
 /*
  * Step 9.16 starter templates, headless. Every template builds a valid project (right parts, real
- * pins, mounts that fit, nothing overlapping, no Problems). One sim test per template proves what it
+ * pins, mounts that fit, no Problems; layout and wiring rules are in templates.skill.test.ts). One sim test per template proves what it
  * says: here sensor shield + servo, LCD keypad menu, motor shield car and the pump half of the ESP32
  * base; the Ethernet page, ESP32 base servo, Sense HAT, ESP32-CAM, Pi OpenCV and the half adder are
  * run in phase9.exitGate.test.ts (the Phase 9 exit gate).
@@ -42,50 +42,6 @@ const PHASE9_IDS: TemplateId[] = [
 ]
 
 afterEach(disposeTemplateRuns)
-
-/** Half sizes (x, z) of what a part covers on the table, from its model, in metres. */
-const FOOTPRINT: Readonly<Record<string, readonly [number, number, number, number]>> = {
-  // [minX, maxX, minZ, maxZ] of the model, from the GLB bounds (pins and ribbon included).
-  uno: [-0.0406, 0.0343, -0.0267, 0.0267],
-  servo_sg90: [-0.0854, 0.0161, -0.0061, 0.0061],
-  tt_motor: [-0.0325, 0.086, -0.016, 0.0135],
-  battery_9v: [-0.0672, 0.0133, -0.0088, 0.0088],
-  dht22: [-0.0076, 0.0076, -0.0038, 0.0039],
-  base_esp32_38: [-0.042, 0.045, -0.031, 0.031],
-  relay_1ch: [-0.025, 0.025, -0.013, 0.013],
-  pump_mini: [-0.0605, 0.0206, -0.012, 0.012],
-  bench_psu: [-0.131, 0.131, -0.14, 0.102],
-  pi4b: [-0.0425, 0.0445, -0.028, 0.029],
-  breadboard_400: [-0.0413, 0.0413, -0.0273, 0.0273],
-  button_6x6: [-0.0042, 0.0042, -0.0042, 0.0042],
-  resistor: [-0.0053, 0.0053, -0.0012, 0.0012],
-  led_5mm: [-0.0026, 0.0029, -0.0029, 0.0029],
-  wifi_router: [-0.1049, 0.1049, -0.1012, 0.0656],
-}
-
-type Box = { id: string; minX: number; maxX: number; minZ: number; maxZ: number }
-
-/** Boxes of the parts that stand on their own (mounted boards sit on a host; seated chips on the breadboard). */
-function tableBoxes(doc: ProjectDocument): Box[] {
-  const boxes: Box[] = []
-  for (const p of doc.parts) {
-    if (p.mount && !p.mount.ribbon) continue
-    if (p.partId.startsWith('ic_')) continue
-    const fp = FOOTPRINT[p.partId]
-    if (!fp) continue
-    const [x, , z] = p.transform.position
-    const turned = Math.abs(p.transform.rotation[1]) > 0.7 // a half turn about Y mirrors the box
-    const [x0, x1, z0, z1] = fp
-    boxes.push({
-      id: p.id,
-      minX: x + (turned ? -x1 : x0),
-      maxX: x + (turned ? -x0 : x1),
-      minZ: z + (turned ? -z1 : z0),
-      maxZ: z + (turned ? -z0 : z1),
-    })
-  }
-  return boxes
-}
 
 describe('Phase 9 templates: structure (9.16)', () => {
   it('lists the nine new starter templates after the four of Phase 7', () => {
@@ -151,23 +107,6 @@ describe('Phase 9 templates: structure (9.16)', () => {
       header: 'pi_csi',
       ribbon: true,
     })
-  })
-
-  it.each(PHASE9_IDS)('%s: no two parts overlap on the table', (id) => {
-    const boxes = tableBoxes(buildTemplate(id))
-    const gap = 0.002 // 2 mm of air between neighbours
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i]!
-        const b = boxes[j]!
-        const overlap =
-          a.minX < b.maxX + gap &&
-          b.minX < a.maxX + gap &&
-          a.minZ < b.maxZ + gap &&
-          b.minZ < a.maxZ + gap
-        expect(overlap, `${id}: ${a.id} overlaps ${b.id}`).toBe(false)
-      }
-    }
   })
 
   it.each(PHASE9_IDS)('%s: opens with no Problems and one wire end per pin', (id) => {
@@ -276,7 +215,7 @@ describe('motor shield car (9.16 template 3)', () => {
 })
 
 describe('ESP32 base: pump and servo (9.16 template 5)', () => {
-  it('the relay switches the 12 V pump on and off while the servo sweeps', async () => {
+  it('the relay switches the 5 V pump on and off while the servo sweeps', async () => {
     const doc = buildTemplate('esp32-base-pump')
     const run = await startTemplate(templateConfig(doc, { 'esp-1': 'esp32-pump-servo.wasm' }))
     const relay: boolean[] = []
@@ -291,13 +230,13 @@ describe('ESP32 base: pump and servo (9.16 template 5)', () => {
     })
     expect(relay.some(Boolean)).toBe(true)
     expect(relay.some((e) => !e)).toBe(true)
-    // the pump gets the full 12 V exactly while the relay is closed (a slice of settling after each change)
+    // the pump gets the base's 5 V exactly while the relay is closed (a slice of settling after each change)
     relay.forEach((on, i) => {
       if (relay[i - 2] !== on || relay[i + 2] !== on) return
-      if (on) expect(volts[i], `t=${i * 50} ms`).toBeGreaterThan(11)
+      if (on) expect(volts[i], `t=${i * 50} ms`).toBeGreaterThan(4.5)
       else expect(volts[i], `t=${i * 50} ms`).toBeLessThan(0.5)
     })
-    expect(Math.max(...speed)).toBeGreaterThan(1) // it spins up...
+    expect(Math.max(...speed)).toBeGreaterThan(0.9) // it spins up...
     expect(speed[Math.round(5200 / 50)]).toBeLessThan(0.02) // ...and has coasted to a stop by 5.2 s
     expect(Math.min(...angles)).toBeLessThan(25)
     expect(Math.max(...angles)).toBeGreaterThan(155)

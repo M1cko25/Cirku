@@ -2000,10 +2000,29 @@ function loadEntryModel(entry: PlacedPartEntry) {
 }
 
 function syncPlacedParts(parts: readonly ViewportPartItem[]) {
-  const seen = new Set<string>()
+  const wanted = new Map(parts.map((part) => [part.id, part.partId]))
+  // Another project can use the same id for another part (every template has a `bb-1`): that is a
+  // new part. Reusing the entry would keep the old part's holes and leave the wires beside it.
+  for (const [id, entry] of partEntries) {
+    if (wanted.get(id) === entry.partId) continue
+    entry.loadToken++
+    if (transformControls?.object === entry.group) {
+      transformControls.detach()
+    }
+    if (hoveredPartId === id) {
+      hoveredPartId = null
+      emit('hoverChange', null)
+    }
+    clearEntryOutline(entry)
+    clearEntryOverrideMaterials(entry)
+    if (entry.content && entry.contentOwned) {
+      disposeOwnedVisual(entry.content)
+    }
+    partsRoot.remove(entry.group)
+    partEntries.delete(id)
+  }
 
   for (const part of parts) {
-    seen.add(part.id)
     let entry = partEntries.get(part.id)
     if (!entry) {
       const group = new Group()
@@ -2279,25 +2298,6 @@ function syncPlacedParts(parts: readonly ViewportPartItem[]) {
         }
       }
     }
-  }
-
-  for (const [id, entry] of partEntries) {
-    if (seen.has(id)) continue
-    entry.loadToken++
-    if (transformControls?.object === entry.group) {
-      transformControls.detach()
-    }
-    if (hoveredPartId === id) {
-      hoveredPartId = null
-      emit('hoverChange', null)
-    }
-    clearEntryOutline(entry)
-    clearEntryOverrideMaterials(entry)
-    if (entry.content && entry.contentOwned) {
-      disposeOwnedVisual(entry.content)
-    }
-    partsRoot.remove(entry.group)
-    partEntries.delete(id)
   }
 
   syncTransformControls()

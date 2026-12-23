@@ -16,6 +16,7 @@ export const lcdKeypadMenuTemplate: ProjectTemplate = {
     b.part('uno-1', 'uno', 'Uno', 0, 0.05)
       .mounted('lcd-1', 'shield_lcd_keypad', 'LCD keypad shield', 'uno-1', 'arduino_r3')
       .firmware('uno-1', 'arduino', LCD_MENU_UNO)
+      .view([0, 0, 0.05], [0.02, 0.15, 0.2])
     return b.doc
   },
 }

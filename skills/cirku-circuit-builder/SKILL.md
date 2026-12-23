@@ -174,6 +174,9 @@ table and notes from `get_part_datasheet` (`info`), and use its pin ids
 - A `resistor` at identity rotation spans 4 columns (legs at ±2 columns,
   ±0.00508 m). Placed at `[x(c), bb_y + 0.0085, z(row)]` its legs land in
   `row(c - 2)` and `row(c + 2)`.
+- Two quarter turns that save jumpers (rotation about Y of ±90°, legs 4 rows apart): on
+  `breadboard_830`, from row `a` straight into `bottom_neg` beside the same column (a pull-down), and
+  from row `d` to row `f` across the centre gap (an LED resistor, with the LED on the strip behind).
 - Share strips instead of adding jumpers. Voltage divider example: `R_top`
   centred at column 10 in row `d` (legs `d8`, `d12`), `R_bot` centred at column
   14 in row `e` (legs `e12`, `e16`), ADC wire into `c12`. Both resistors and
@@ -368,6 +371,8 @@ Read this before you place any of them. The long sections above (3b-3e, "ICs on 
    automatic). `connect_pins` always uses the automatic ends.
 2. **Straight rail jumpers.** Run a rail jumper from the strip straight to the
    rail hole beside the same column (use the formula above), not diagonally.
+   Between two holes of the same breadboard use `style: "straight"`: a flat, pre-cut jumper that lies
+   on the board instead of a long loop with two housings.
 3. **One wire end per hole or pin.** Track used holes before you send a
    `batch`; one occupied hole fails the whole batch.
 4. **Colour coding** (`color`, hex):

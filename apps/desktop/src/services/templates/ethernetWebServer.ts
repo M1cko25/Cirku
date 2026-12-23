@@ -23,9 +23,10 @@ export const ethernetWebServerTemplate: ProjectTemplate = {
       .part('dht-1', 'dht22', 'DHT22', 0.1, 0.05)
       // G-V-S header D2 (the Ethernet shield keeps D10-D13 for its own SPI bus).
       .wire('dht-1.DATA', 'sensor-shield-1.D2', WIRE.data)
-      .wire('dht-1.VCC', 'sensor-shield-1.D2_V', WIRE.power)
+      .wire('dht-1.VCC', 'sensor-shield-1.D2_V', WIRE.v5)
       .wire('dht-1.GND', 'sensor-shield-1.D2_G', WIRE.ground)
       .firmware('uno-1', 'arduino', ETHERNET_DHT_UNO)
+      .view([0.03, 0, 0.04], [0.05, 0.19, 0.24])
     b.doc.environment = { ...b.doc.environment, temperatureC: 23, humidityPct: 45 }
     return b.doc
   },

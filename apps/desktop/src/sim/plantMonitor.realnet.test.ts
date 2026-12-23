@@ -9,6 +9,7 @@ import type { RealNetTransport } from '@cirku/emulators'
 import { partCatalog } from '@cirku/parts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getTemplate } from '@/services/templates'
+import { getProjectBreadboardContacts } from '@/services/wireService'
 import { SimSessionCore } from './simSessionCore'
 import type { SimSessionConfig } from './simTypes'
 
@@ -83,7 +84,7 @@ describe('plant monitor through the real-internet bridge (Phase 8 exit gate)', (
       seed: 7,
       parts: doc.parts,
       wires: doc.wires,
-      contacts: [],
+      contacts: getProjectBreadboardContacts(doc.parts),
       manifests,
       boards: [{ id: 'esp-1', partId: 'esp32_devkit_v1', mcu: 'esp32-hal', hex: '', wasm }],
       customBehaviours: [],

@@ -20,6 +20,7 @@ export const esp32CamStreamTemplate: ProjectTemplate = {
         picture_source: 'scene',
       })
       .firmware('cam-1', 'arduino', ESP32_CAM_STREAM)
+      .view([0, 0.02, 0], [0.06, 0.09, 0.17])
     b.doc.environment = {
       ...b.doc.environment,
       people: [
