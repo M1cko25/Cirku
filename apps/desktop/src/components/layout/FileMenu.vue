@@ -27,6 +27,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import CirkuLogo from '@/components/brand/CirkuLogo.vue'
 import { pickModelFileFromDialog } from '@/services/modelImportService'
 import { useAuthStore } from '@/stores/auth'
 import { useCloudSyncStore } from '@/stores/cloudSync'
@@ -63,19 +64,7 @@ function onOpenChange(open: boolean) {
         aria-label="File menu"
         class="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-cirku-text transition-colors hover:bg-cirku-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-cirku-subtle"
       >
-        <div
-          class="flex size-6.5 shrink-0 items-center justify-center rounded-md bg-brand text-white shadow-2xs"
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 24 24" class="size-4" fill="none">
-            <path
-              d="M15.8 7.6A5.6 5.6 0 1 0 15.8 16.4"
-              stroke="currentColor"
-              stroke-width="2.8"
-              stroke-linecap="round"
-            />
-          </svg>
-        </div>
+        <CirkuLogo />
         <span class="text-[15px] font-semibold tracking-tight text-cirku-text">Cirku</span>
         <ChevronDown class="size-3.5 text-cirku-muted" aria-hidden="true" />
       </button>

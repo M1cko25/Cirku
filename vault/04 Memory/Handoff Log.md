@@ -1,6 +1,10 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) — Cirku logo in the top bar (v1.0.6)
+- **Changed:** branch `claude/project-thread-6h8291`: the orange "C" on the File menu button is now the app icon (`components/brand/CirkuLogo.vue`, used in `FileMenu.vue`). Asked for by Mico.
+- **Checked:** in Chromium. Not run in the Windows app.
+- **Left:** merge. The version bump and tag wait for the other v1.0.6 work (templates, water simulation). The share page and the website still use the orange "C".
 ## 2026-12-23 — Claude (Opus 5.6) — v1.0.5 prepared
 - **Changed:** version 1.0.5 on branch `release/v1.0.5`. Contents since v1.0.4: PR 110 (buzzer sound rings sit on the buzzer).
 - **Left:** merge, push tag `v1.0.5` on that merge commit (Mico's typed OK), publish the draft.
