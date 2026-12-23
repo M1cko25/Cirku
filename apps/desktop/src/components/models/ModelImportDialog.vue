@@ -25,6 +25,7 @@ import {
   buildSceneModelFromImport,
   saveModelSidecarIfPossible,
 } from '@/services/modelImportService'
+import { focusMovingObject } from '@/services/movingObjectView'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 
@@ -33,6 +34,8 @@ const editorStore = useEditorStore()
 const projectStore = useProjectStore()
 
 const isOpen = computed(() => editorStore.pendingModelImport !== null)
+/** The file becomes a moving object instead of scenery (Moving Objects v1, section D). */
+const asMovingObject = computed(() => editorStore.movingImport !== null)
 const pendingFile = computed(() => editorStore.pendingModelImport)
 
 const isConverting = ref(false)
@@ -138,6 +141,35 @@ function onScaleChange(raw: string) {
   if (!Number.isFinite(n) || n <= 0) return
   extraScale.value = n
   void runConversion()
+}
+
+function finishMovingImport() {
+  const res = importResult.value
+  const file = pendingFile.value
+  if (!res || !file) return
+  const model = buildSceneModelFromImport({
+    result: res,
+    existingModels: projectStore.project.scene.models ?? [],
+    sourcePath: file.sourcePath,
+    role: 'obstacle',
+    orientationDeg: orientationDeg.value,
+  })
+  const existingId = editorStore.movingImport?.id ?? null
+  const id = existingId ?? crypto.randomUUID()
+  projectStore.run('batch', {
+    steps: [
+      { name: 'add_model', input: model },
+      existingId
+        ? { name: 'update_moving_object', input: { id, kind: 'model', modelId: model.id } }
+        : {
+            name: 'add_moving_object',
+            input: { id, kind: 'model', modelId: model.id, name: model.name },
+          },
+    ],
+  })
+  editorStore.closeModelImport()
+  editorStore.openMovingObject(id)
+  focusMovingObject(id)
 }
 
 async function finishImport(openSetup: boolean) {
@@ -299,7 +331,11 @@ const roleOptions: { value: ModelRole; label: string; hint: string }[] = [
 
           <!-- Role & orientation / scale -->
           <div class="space-y-2.5">
-            <div class="space-y-1">
+            <p v-if="asMovingObject" class="text-[11px] text-cirku-muted">
+              It moves towards its +Z side. Use Rotate 90° if the front of your model points another
+              way.
+            </p>
+            <div v-else class="space-y-1">
               <span class="text-xs font-medium text-cirku-text">Collider role</span>
               <div class="grid grid-cols-3 gap-1.5">
                 <button
@@ -374,22 +410,33 @@ const roleOptions: { value: ModelRole; label: string; hint: string }[] = [
           Cancel
         </button>
         <button
+          v-if="asMovingObject"
           type="button"
           :disabled="isConverting || !importResult"
-          class="inline-flex h-8 items-center justify-center rounded-md border border-cirku-border bg-cirku-panel px-3 text-xs font-medium text-cirku-text hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-50"
-          @click="void finishImport(false)"
+          class="inline-flex h-8 items-center justify-center rounded-md bg-brand px-3.5 text-xs font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+          @click="finishMovingImport"
         >
-          Place in scene
+          Add as moving object
         </button>
-        <button
-          type="button"
-          :disabled="isConverting || !importResult"
-          class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-brand px-3.5 text-xs font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
-          @click="void finishImport(true)"
-        >
-          <SlidersHorizontal class="size-3.5" />
-          <span>Import &amp; Set up…</span>
-        </button>
+        <template v-else>
+          <button
+            type="button"
+            :disabled="isConverting || !importResult"
+            class="inline-flex h-8 items-center justify-center rounded-md border border-cirku-border bg-cirku-panel px-3 text-xs font-medium text-cirku-text hover:bg-cirku-subtle disabled:cursor-not-allowed disabled:opacity-50"
+            @click="void finishImport(false)"
+          >
+            Place in scene
+          </button>
+          <button
+            type="button"
+            :disabled="isConverting || !importResult"
+            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-brand px-3.5 text-xs font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+            @click="void finishImport(true)"
+          >
+            <SlidersHorizontal class="size-3.5" />
+            <span>Import &amp; Set up…</span>
+          </button>
+        </template>
       </DialogFooter>
     </DialogContent>
   </Dialog>

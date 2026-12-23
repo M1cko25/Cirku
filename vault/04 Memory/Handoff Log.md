@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) — moving objects (v1.0.4)
+- **Changed:** branch `feat/moving-objects`, [[ADR-103]], [[Moving Objects v1]]: World → Moving objects (person, car, ball, own 3D file), **Make it move** for imported models, real car in the Parking sensor template, tools `add_/update_/remove_moving_object`, version 1.0.4.
+- **Fixed:** resuming or changing the speed of a person made them jump; a person who started paused still slid along the path.
+- **Checked:** unit tests, the Parking sensor template with its firmware, and the World panel in Chromium (add, run, pause, speed, import an STL, undo, delete). Not run in the Windows app.
+- **Left:** Mico tests and merges; tag `v1.0.4` (Mico's typed OK); then merge the manual pull request in Cirku-web (merging puts it live). Moving by hand during a run is left for later.
 ## 2026-12-23 — Claude (Opus 5.6) — v1.0.3 prepared
 - **Changed:** branch `fix/new-project-scroll`: the template list in `NewProjectDialog.vue` scrolls inside the window (it was about 1,420 px tall, so the top and bottom were off screen on laptops); website address in the README; version 1.0.3.
 - **Checked:** in Chromium at 1366×768 and 960×600 (the smallest window the app allows). Not run in the Windows app.

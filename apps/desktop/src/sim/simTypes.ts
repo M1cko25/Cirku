@@ -25,8 +25,11 @@ export interface SimBoardLedState {
   rx: boolean
 }
 
-/** The parts of a project the world simulation reads (environment, people, room colliders). */
-export type SimWorldInput = WorldProjectInput
+/** The parts of a project the world simulation reads (environment, moving objects, room colliders). */
+export type SimWorldInput = WorldProjectInput & {
+  /** Simulated time of a live change, in nanoseconds (a decimal string). */
+  readonly atNs?: string
+}
 
 /**
  * `rp2040` runs a .uf2 image on rp2040js; the AVR MCUs run Intel HEX on avr8js (ADR-044);

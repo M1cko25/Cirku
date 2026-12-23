@@ -17,7 +17,7 @@
   {
     "name": "get_scene_graph",
     "title": "get scene graph",
-    "description": "The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and walking people. Room model files are listed without their data.",
+    "description": "The 3D scene: every part with its position (metres), rotation (quaternion) and properties, plus environment, zones and moving objects (`people`: persons, cars, balls and own 3D files). Room model files are listed without their data.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1571,7 +1571,7 @@
   {
     "name": "add_person",
     "title": "add person",
-    "description": "Add a walking-person agent to the 3D world. (Changes the project.)",
+    "description": "Add a walking person to the 3D world. For cars, balls and own 3D files use add_moving_object. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1632,6 +1632,35 @@
         },
         "visible": {
           "type": "boolean"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "car",
+            "ball",
+            "model"
+          ]
+        },
+        "sizeM": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 20
+        },
+        "warm": {
+          "type": "boolean"
+        },
+        "wayBack": {
+          "type": "string",
+          "enum": [
+            "turn",
+            "reverse"
+          ]
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
         }
       },
       "required": [
@@ -1654,7 +1683,7 @@
   {
     "name": "update_person",
     "title": "update person",
-    "description": "Update a walking-person agent name, waypoints, speed, loop mode, or visibility. (Changes the project.)",
+    "description": "Update a walking person: name, waypoints, speed, loop mode, or visibility. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1715,6 +1744,75 @@
         },
         "visible": {
           "type": "boolean"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "description": "person, car, ball, or model (an imported 3D file, needs modelId).",
+              "type": "string",
+              "enum": [
+                "person",
+                "car",
+                "ball",
+                "model"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sizeM": {
+          "anyOf": [
+            {
+              "description": "Metres. Person: height. Car: length. Ball: diameter. Model: longest side.",
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warm": {
+          "anyOf": [
+            {
+              "description": "Gives off heat, so PIR sensors see it move. On for person and car.",
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wayBack": {
+          "anyOf": [
+            {
+              "description": "Back-and-forth paths of cars and models: turn around, or reverse back.",
+              "type": "string",
+              "enum": [
+                "turn",
+                "reverse"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modelId": {
+          "anyOf": [
+            {
+              "description": "Id from add_model, for kind \"model\".",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1730,7 +1828,279 @@
   {
     "name": "remove_person",
     "title": "remove person",
-    "description": "Remove a walking-person agent from the 3D world. (Changes the project.)",
+    "description": "Remove a walking person from the 3D world. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "add_moving_object",
+    "title": "add moving object",
+    "description": "Add something that moves along a path while the simulation runs: a person, car, ball, or an imported 3D file. HC-SR04, IR obstacle sensors and cameras see all of them; PIR sensors see only warm ones that move. Only `kind` is needed; the rest gets sensible defaults. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "car",
+            "ball",
+            "model"
+          ]
+        },
+        "sizeM": {
+          "description": "Metres. Person: height. Car: length. Ball: diameter. Model: longest side.",
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 20
+        },
+        "warm": {
+          "description": "Gives off heat, so PIR sensors see it move. On for person and car.",
+          "type": "boolean"
+        },
+        "wayBack": {
+          "description": "Back-and-forth paths of cars and models: turn around, or reverse back.",
+          "type": "string",
+          "enum": [
+            "turn",
+            "reverse"
+          ]
+        },
+        "modelId": {
+          "description": "Id from add_model, for kind \"model\".",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "waypoints": {
+          "description": "Path of the middle of the object on the floor, metres. One point = stands still.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "speedMps": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "loopMode": {
+          "type": "string",
+          "enum": [
+            "loop",
+            "ping-pong",
+            "once"
+          ]
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "update_moving_object",
+    "title": "update moving object",
+    "description": "Update a moving object: name, path (waypoints), speed, loop mode, size, heat, way back, pause or visibility. Changing `kind` keeps the name and path and takes the defaults of the new kind. Works for people too. (Changes the project.)",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "waypoints": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "speedPreset": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "walk",
+            "run"
+          ]
+        },
+        "speedMps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "loopMode": {
+          "type": "string",
+          "enum": [
+            "loop",
+            "ping-pong",
+            "once"
+          ]
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "description": "person, car, ball, or model (an imported 3D file, needs modelId).",
+              "type": "string",
+              "enum": [
+                "person",
+                "car",
+                "ball",
+                "model"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sizeM": {
+          "anyOf": [
+            {
+              "description": "Metres. Person: height. Car: length. Ball: diameter. Model: longest side.",
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warm": {
+          "anyOf": [
+            {
+              "description": "Gives off heat, so PIR sensors see it move. On for person and car.",
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wayBack": {
+          "anyOf": [
+            {
+              "description": "Back-and-forth paths of cars and models: turn around, or reverse back.",
+              "type": "string",
+              "enum": [
+                "turn",
+                "reverse"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modelId": {
+          "anyOf": [
+            {
+              "description": "Id from add_model, for kind \"model\".",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_moving_object",
+    "title": "remove moving object",
+    "description": "Remove a moving object (person, car, ball or own 3D file) from the 3D world, with its imported file. (Changes the project.)",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

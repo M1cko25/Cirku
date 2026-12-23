@@ -1,14 +1,15 @@
 import { computeForwardVector, type EnvironmentSample } from '@cirku/parts/sdk'
-import type {
-  DayLengthPreset,
-  DayNightSettings,
-  Environment,
-  EnvironmentZoneRecord,
-  PartInstance,
-  PersonSpeedPreset,
-  ProjectDocument,
-  SceneModel,
-  WalkingPersonRecord,
+import {
+  movingModelIds,
+  resolveMovingObject,
+  type DayLengthPreset,
+  type DayNightSettings,
+  type Environment,
+  type EnvironmentZoneRecord,
+  type PartInstance,
+  type ProjectDocument,
+  type SceneModel,
+  type WalkingPersonRecord,
 } from '@cirku/project-format'
 import {
   DayNightCycle,
@@ -24,12 +25,6 @@ export const DAY_LENGTH_PRESET_SECONDS: Record<Exclude<DayLengthPreset, 'custom'
   '24h': 86_400,
   '10m': 600,
   '1m': 60,
-}
-
-export const PERSON_SPEED_PRESET_MPS: Record<PersonSpeedPreset, number> = {
-  slow: 0.7,
-  walk: 1.2,
-  run: 2.6,
 }
 
 export const DEFAULT_DAY_NIGHT_SETTINGS: DayNightSettings = {
@@ -93,8 +88,17 @@ function projectZoneToSimZone(zone: EnvironmentZoneRecord): EnvironmentZone {
   }
 }
 
-function projectPersonToSimAgent(person: WalkingPersonRecord): WalkingPersonAgent {
+function simBody(person: WalkingPersonRecord, models: readonly SceneModel[]) {
+  const { kind, shape, warm, wayBack } = resolveMovingObject(person, models)
+  return { kind, shape, warm, wayBack }
+}
+
+function projectPersonToSimAgent(
+  person: WalkingPersonRecord,
+  models: readonly SceneModel[],
+): WalkingPersonAgent {
   return new WalkingPersonAgent({
+    ...simBody(person, models),
     id: person.id,
     name: person.name,
     waypoints: person.waypoints,
@@ -111,6 +115,13 @@ export interface WorldProjectInput {
   readonly scene: { readonly models?: readonly SceneModel[] }
 }
 
+/** Imported models that stand still: files of moving objects are not scenery. */
+export function sceneryModels(project: WorldProjectInput): readonly SceneModel[] {
+  const moving = movingModelIds(project.environment.people)
+  const models = project.scene.models ?? []
+  return moving.size > 0 ? models.filter((m) => !moving.has(m.id)) : models
+}
+
 /** Build a fresh deterministic `WorldSimulation` hydrated from a `ProjectDocument`. */
 export function buildWorldSimulationFromProject(
   project: WorldProjectInput,
@@ -119,7 +130,9 @@ export function buildWorldSimulationFromProject(
   const env = project.environment
   const dn = getDayNightSettings(env)
   const zones = (env.zones ?? []).map(projectZoneToSimZone)
-  const people = (env.people ?? []).map(projectPersonToSimAgent)
+  const people = (env.people ?? []).map((p) =>
+    projectPersonToSimAgent(p, project.scene.models ?? []),
+  )
 
   const envModel = new EnvironmentModel({
     seed,
@@ -140,7 +153,7 @@ export function buildWorldSimulationFromProject(
       })
     : null
 
-  const obstacles = computeWorldObstaclesForModels(project.scene.models ?? [])
+  const obstacles = computeWorldObstaclesForModels(sceneryModels(project))
 
   return new WorldSimulation({
     environment: envModel,
@@ -214,12 +227,13 @@ export function syncWorldSimulationFromProject(
   for (const p of desiredPeople) {
     const existing = world.getPerson(p.id)
     if (!existing) {
-      const created = projectPersonToSimAgent(p)
+      const created = projectPersonToSimAgent(p, project.scene.models ?? [])
       if (p.paused) created.setPaused(true, simTimeNs)
       world.addPerson(created)
     } else {
       existing.setWaypoints(p.waypoints)
-      existing.setSpeedMps(p.speedMps)
+      existing.setBody(simBody(p, project.scene.models ?? []))
+      if (existing.speedMps !== p.speedMps) existing.setSpeedMps(p.speedMps, simTimeNs)
       existing.setLoopMode(p.loopMode)
       existing.setEnabled(p.visible)
       if (existing.paused !== p.paused) {
@@ -229,7 +243,7 @@ export function syncWorldSimulationFromProject(
   }
 
   // Reconcile imported room/obstacle colliders
-  const desiredObstacles = computeWorldObstaclesForModels(project.scene.models ?? [])
+  const desiredObstacles = computeWorldObstaclesForModels(sceneryModels(project))
   const desiredObsIds = new Set(desiredObstacles.map((o) => o.id))
   for (const existing of world.listObstacles()) {
     if (!desiredObsIds.has(existing.id)) {
@@ -264,7 +278,9 @@ export function evaluatePeopleForProject(
     return activeWorld.evaluatePeople(simTimeNs)
   }
   const people = project.environment.people ?? []
-  return people.map((p) => projectPersonToSimAgent(p).evaluate(simTimeNs))
+  return people.map((p) =>
+    projectPersonToSimAgent(p, project.scene.models ?? []).evaluate(simTimeNs),
+  )
 }
 
 const DEFAULT_ZONE_TEMPLATES: readonly {
@@ -321,29 +337,6 @@ export function createDefaultZonePayload(
     },
     fields: { temperatureC: 24, humidityPct: 50, lightLux: 400, soilMoisturePct: 40 },
     enabled: true,
-  }
-}
-
-export function createDefaultPersonPayload(
-  existingPeople: readonly WalkingPersonRecord[],
-  id: string = crypto.randomUUID(),
-): WalkingPersonRecord {
-  const usedNames = new Set(existingPeople.map((p) => p.name.trim().toLowerCase()))
-  let idx = existingPeople.length + 1
-  while (usedNames.has(`person ${idx}`)) idx++
-  const zOff = 0.8 + (existingPeople.length % 3) * 0.45
-  return {
-    id,
-    name: `Person ${idx}`,
-    waypoints: [
-      [-1.2, 0, Math.round(zOff * 100) / 100],
-      [1.2, 0, Math.round(zOff * 100) / 100],
-    ],
-    speedPreset: 'walk',
-    speedMps: PERSON_SPEED_PRESET_MPS.walk,
-    loopMode: 'ping-pong',
-    paused: false,
-    visible: true,
   }
 }
 

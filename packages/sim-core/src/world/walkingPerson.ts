@@ -2,6 +2,17 @@ import type { SimVec3 } from '@cirku/parts/sdk'
 
 export type PathLoopMode = 'loop' | 'ping-pong' | 'once'
 
+/** Body of a moving object. Its origin is on the floor, under the middle; the front is +Z. */
+export type MovingBodyShape =
+  | { readonly kind: 'cylinder'; readonly radiusM: number; readonly heightM: number }
+  | { readonly kind: 'sphere'; readonly radiusM: number }
+  | {
+      readonly kind: 'box'
+      readonly widthM: number
+      readonly heightM: number
+      readonly lengthM: number
+    }
+
 /** Cylindrical + AABB bounding volume for a walking-person agent in world space. */
 export interface PersonCollider {
   /** Base/feet world position `[x, y, z]` in metres. */
@@ -34,6 +45,8 @@ export interface WalkingPersonState {
   readonly isMoving: boolean
   /** Facing yaw angle in radians (`0` = +Z, `+PI/2` = +X). */
   readonly yawRad: number
+  /** Distance rolled so far in metres, for the look of a ball. */
+  readonly rolledM: number
   /** Current collider volume in world space. */
   readonly collider: PersonCollider
 }
@@ -51,6 +64,14 @@ export interface WalkingPersonOptions {
   readonly radiusM?: number
   /** Standing height in metres (default: `1.70` m). */
   readonly heightM?: number
+  /** Category reported to sensors (default: `'person'`). */
+  readonly kind?: string
+  /** Body used by distance sensors (default: the cylinder of `radiusM` and `heightM`). */
+  readonly shape?: MovingBodyShape
+  /** Gives off heat, so PIR sensors see it move (default: `true`). */
+  readonly warm?: boolean
+  /** Back-and-forth paths: turn around, or keep facing the same way and reverse. */
+  readonly wayBack?: 'turn' | 'reverse'
   /** Start paused (default: `false`). */
   readonly paused?: boolean
   /** Whether the agent is present in the world (default: `true`). */
@@ -122,7 +143,7 @@ function makeCollider(position: SimVec3, radiusM: number, heightM: number): Pers
 }
 
 /**
- * Deterministic waypoint-following walking-person agent.
+ * Deterministic waypoint-following agent: a walking person, or any other moving object (ADR-103).
  * Pure & UI-free: given any virtual timestamp `timeNs`, computes exact position,
  * velocity, motion state, and world-space bounding cylinder/AABB.
  */
@@ -139,7 +160,13 @@ export class WalkingPersonAgent {
   #enabled: boolean
   #segments: PathSegment[] = []
   #totalLengthM = 0
-  #pausedAtNs: bigint | null = null
+  /** Path travelled up to `#anchorNs`; pausing and speed changes move the anchor, not the object. */
+  #travelledM = 0
+  #anchorNs = 0n
+  #kind = 'person'
+  #shape: MovingBodyShape
+  #warm = true
+  #wayBack: 'turn' | 'reverse' = 'turn'
 
   constructor(options: WalkingPersonOptions) {
     this.id = options.id
@@ -151,6 +178,8 @@ export class WalkingPersonAgent {
     this.#loopMode = options.loopMode ?? 'ping-pong'
     this.#paused = options.paused ?? false
     this.#enabled = options.enabled ?? true
+    this.#shape = { kind: 'cylinder', radiusM: this.radiusM, heightM: this.heightM }
+    this.setBody(options)
     this.#rebuildSegments()
   }
 
@@ -179,7 +208,39 @@ export class WalkingPersonAgent {
     this.#rebuildSegments()
   }
 
-  setSpeedMps(speedMps: number): void {
+  get kind(): string {
+    return this.#kind
+  }
+
+  get shape(): MovingBodyShape {
+    return this.#shape
+  }
+
+  get warm(): boolean {
+    return this.#warm
+  }
+
+  setBody(body: Pick<WalkingPersonOptions, 'kind' | 'shape' | 'warm' | 'wayBack'>): void {
+    this.#kind = body.kind ?? this.#kind
+    this.#shape = body.shape ?? this.#shape
+    this.#warm = body.warm ?? this.#warm
+    this.#wayBack = body.wayBack ?? this.#wayBack
+  }
+
+  #travelAt(timeNs: bigint): number {
+    if (this.#paused) return this.#travelledM
+    const elapsedSec = Number(timeNs - this.#anchorNs) / NANOS_PER_SECOND
+    return Math.max(0, this.#travelledM + elapsedSec * this.#speedMps)
+  }
+
+  #moveAnchor(timeNs: bigint): void {
+    this.#travelledM = this.#travelAt(timeNs)
+    this.#anchorNs = timeNs
+  }
+
+  /** Change the speed from `atTimeNs` on; the object carries on from where it is. */
+  setSpeedMps(speedMps: number, atTimeNs: bigint = 0n): void {
+    this.#moveAnchor(atTimeNs)
     this.#speedMps = Math.max(0, Number.isFinite(speedMps) ? speedMps : 0)
   }
 
@@ -189,8 +250,8 @@ export class WalkingPersonAgent {
   }
 
   setPaused(paused: boolean, atTimeNs: bigint = 0n): void {
+    this.#moveAnchor(atTimeNs)
     this.#paused = paused
-    this.#pausedAtNs = paused ? atTimeNs : null
   }
 
   setEnabled(enabled: boolean): void {
@@ -199,8 +260,7 @@ export class WalkingPersonAgent {
 
   /** Evaluate the person's exact deterministic state at virtual timestamp `timeNs`. */
   evaluate(timeNs: bigint): WalkingPersonState {
-    const sampleTimeNs = this.#paused && this.#pausedAtNs !== null ? this.#pausedAtNs : timeNs
-    const elapsedSec = Math.max(0, Number(sampleTimeNs) / NANOS_PER_SECOND)
+    const rawTravelM = this.#travelAt(timeNs)
 
     // Degenerate single-waypoint or zero-length path
     if (this.#segments.length === 0 || this.#totalLengthM <= 0) {
@@ -215,11 +275,11 @@ export class WalkingPersonAgent {
         speedMps: 0,
         isMoving: false,
         yawRad: 0,
-        collider: makeCollider(pos, this.radiusM, this.heightM),
+        rolledM: 0,
+        collider: makeCollider(pos, ...this.#extent()),
       }
     }
 
-    const rawTravelM = elapsedSec * this.#speedMps
     let distAlongPath = 0
     let movingReverse = false
     let finished = false
@@ -267,7 +327,9 @@ export class WalkingPersonAgent {
     const dirX = seg.dir[0] * dirSign
     const dirY = seg.dir[1] * dirSign
     const dirZ = seg.dir[2] * dirSign
-    const yawRad = Math.atan2(dirX, dirZ)
+    // Reversing: the front keeps pointing along the path while the object drives back.
+    const facing = movingReverse && this.#wayBack === 'reverse' ? -1 : 1
+    const yawRad = Math.atan2(dirX * facing, dirZ * facing)
 
     const effectiveSpeed = !this.#enabled || this.#paused || finished ? 0 : this.#speedMps
     const velocity: SimVec3 = [dirX * effectiveSpeed, dirY * effectiveSpeed, dirZ * effectiveSpeed]
@@ -282,8 +344,74 @@ export class WalkingPersonAgent {
       speedMps: effectiveSpeed,
       isMoving: effectiveSpeed >= MIN_MOVING_SPEED_MPS,
       yawRad,
-      collider: makeCollider(pos, this.radiusM, this.heightM),
+      rolledM: this.#loopMode === 'once' ? distAlongPath : rawTravelM,
+      collider: makeCollider(pos, ...this.#extent()),
     }
+  }
+
+  /** Radius and height of an upright cylinder around the body. */
+  #extent(): [radiusM: number, heightM: number] {
+    const s = this.#shape
+    if (s.kind === 'cylinder') return [s.radiusM, s.heightM]
+    if (s.kind === 'sphere') return [s.radiusM, s.radiusM * 2]
+    return [Math.hypot(s.widthM, s.lengthM) / 2, s.heightM]
+  }
+
+  /** Nearest hit of a ray (unit `direction`) on the body, or `null`. */
+  intersectRay(
+    state: WalkingPersonState,
+    origin: SimVec3,
+    direction: SimVec3,
+    maxRangeM: number,
+  ): number | null {
+    const s = this.#shape
+    if (s.kind === 'cylinder') {
+      return intersectRayCylinder(origin, direction, state.collider, maxRangeM)
+    }
+    const [x, y, z] = state.position
+    if (s.kind === 'sphere') {
+      return intersectRaySphere(origin, direction, [x, y + s.radiusM, z], s.radiusM, maxRangeM)
+    }
+    const cos = Math.cos(state.yawRad)
+    const sin = Math.sin(state.yawRad)
+    const toLocal = (vx: number, vy: number, vz: number): SimVec3 => [
+      vx * cos - vz * sin,
+      vy,
+      vx * sin + vz * cos,
+    ]
+    return intersectRayAabb(
+      toLocal(origin[0] - x, origin[1] - y, origin[2] - z),
+      toLocal(...direction),
+      [-s.widthM / 2, 0, -s.lengthM / 2],
+      [s.widthM / 2, s.heightM, s.lengthM / 2],
+      maxRangeM,
+    )
+  }
+
+  /**
+   * Points a PIR sensor looks for, each with the radius of warm surface around it. A box is wide,
+   * so its corners and sides count too: a car nose entering the view is enough.
+   */
+  warmPoints(state: WalkingPersonState): { point: SimVec3; radiusM: number }[] {
+    const s = this.#shape
+    const [x, y, z] = state.position
+    if (s.kind !== 'box') {
+      return [{ point: state.collider.torsoCenter, radiusM: state.collider.radiusM }]
+    }
+    const cos = Math.cos(state.yawRad)
+    const sin = Math.sin(state.yawRad)
+    const points: { point: SimVec3; radiusM: number }[] = []
+    for (const i of [-1, 0, 1]) {
+      for (const k of [-1, 0, 1]) {
+        const lx = (i * s.widthM) / 2
+        const lz = (k * s.lengthM) / 2
+        points.push({
+          point: [x + lx * cos + lz * sin, y + s.heightM / 2, z - lx * sin + lz * cos],
+          radiusM: 0,
+        })
+      }
+    }
+    return points
   }
 
   #rebuildSegments(): void {
@@ -377,6 +505,26 @@ export function intersectRayCylinder(
   }
 
   return bestT
+}
+
+/** Ray (unit `direction`) against a sphere: nearest hit in `[0, maxRangeM]` or `null`. */
+export function intersectRaySphere(
+  origin: SimVec3,
+  direction: SimVec3,
+  center: SimVec3,
+  radiusM: number,
+  maxRangeM: number,
+): number | null {
+  const ox = origin[0] - center[0]
+  const oy = origin[1] - center[1]
+  const oz = origin[2] - center[2]
+  const c = ox * ox + oy * oy + oz * oz - radiusM * radiusM
+  if (c <= 0) return 0
+  const b = ox * direction[0] + oy * direction[1] + oz * direction[2]
+  const disc = b * b - c
+  if (b > 0 || disc < 0) return null
+  const t = -b - Math.sqrt(disc)
+  return t <= maxRangeM ? t : null
 }
 
 /**

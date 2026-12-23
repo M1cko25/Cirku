@@ -15,7 +15,7 @@ export interface SceneCameraPose {
 
 export type ViewportCameraRequest =
   | { kind: 'preset'; preset: SceneCameraPreset; seq: number }
-  | { kind: 'focus'; target: Vec3; seq: number }
+  | { kind: 'focus'; target: Vec3; distanceM?: number; seq: number }
   | { kind: 'home'; seq: number }
 
 /**

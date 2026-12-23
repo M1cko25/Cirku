@@ -62,6 +62,8 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedPersonId = ref<string | null>(null)
   const drawingPathPersonId = ref<string | null>(null)
   const pendingModelImport = shallowRef<PickedModelFile | null>(null)
+  /** Set when the file being imported becomes a moving object: a new one, or the look of `id`. */
+  const movingImport = shallowRef<{ id: string | null } | null>(null)
   const modelSetupId = ref<string | null>(null)
   const highlightedNetId = ref<string | null>(null)
   const draftWire = shallowRef<DraftWireState | null>(null)
@@ -129,6 +131,14 @@ export const useEditorStore = defineStore('editor', () => {
       leftCollapsed.value = false
     }
     persistLayout()
+  }
+
+  /** Opens the World panel with a moving object selected. */
+  function openMovingObject(id: string) {
+    activeLeftTab.value = 'world'
+    leftCollapsed.value = false
+    persistLayout()
+    selectPerson(id)
   }
 
   /** Opens the Network panel (status bar chip, 8.1). */
@@ -285,12 +295,14 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
-  function openModelImport(file: PickedModelFile) {
+  function openModelImport(file: PickedModelFile, moving: { id: string | null } | null = null) {
+    movingImport.value = moving
     pendingModelImport.value = file
   }
 
   function closeModelImport() {
     pendingModelImport.value = null
+    movingImport.value = null
   }
 
   function openModelSetup(modelId: string) {
@@ -499,8 +511,8 @@ export const useEditorStore = defineStore('editor', () => {
     cameraRequest.value = { kind: 'preset', preset, seq: ++cameraRequestSeq }
   }
 
-  function requestCameraFocus(target: [number, number, number]) {
-    cameraRequest.value = { kind: 'focus', target, seq: ++cameraRequestSeq }
+  function requestCameraFocus(target: [number, number, number], distanceM?: number) {
+    cameraRequest.value = { kind: 'focus', target, distanceM, seq: ++cameraRequestSeq }
   }
 
   function requestCameraHome() {
@@ -640,6 +652,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedPersonId,
     drawingPathPersonId,
     pendingModelImport,
+    movingImport,
     modelSetupId,
     highlightedNetId,
     draftWire,
@@ -668,6 +681,7 @@ export const useEditorStore = defineStore('editor', () => {
     partsSearchFocusTick,
     cameraRequest,
     selectLeftTab,
+    openMovingObject,
     openNetworkPanel,
     setLeftCollapsed,
     setLeftWidth,

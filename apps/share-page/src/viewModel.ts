@@ -211,6 +211,23 @@ function sceneModel(m: SceneModel): ViewerModel {
   }
 }
 
+/** The viewer doesn't run anything, so an own 3D file that moves is shown where its path starts. */
+function movingModelAtStart(doc: ProjectDocument, m: SceneModel): ViewerModel | null {
+  const mover = doc.environment.people?.find((p) => p.modelId === m.id)
+  if (!mover) return null
+  const start = mover.waypoints[0]!
+  const next = mover.waypoints[1] ?? start
+  const yaw = Math.atan2(next[0] - start[0], next[2] - start[2])
+  const longest = Math.max(...m.sizeM)
+  return {
+    ...sceneModel(m),
+    position: start,
+    rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
+    scale: mover.sizeM && longest > 0 ? mover.sizeM / longest : m.transform.scale,
+    visible: mover.visible && mover.kind === 'model',
+  }
+}
+
 export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup): ViewerProject {
   const byId = new Map(doc.parts.map((p) => [p.id, p]))
 
@@ -336,7 +353,7 @@ export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup)
     parts,
     wires,
     boards,
-    models: (doc.scene.models ?? []).map(sceneModel),
+    models: (doc.scene.models ?? []).map((m) => movingModelAtStart(doc, m) ?? sceneModel(m)),
     boxParts,
   }
 }

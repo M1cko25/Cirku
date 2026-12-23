@@ -43,6 +43,9 @@ export const documentOutputs: Record<string, z.ZodType> = {
   add_person: id,
   update_person: z.object({ person: walkingPersonSchema }),
   remove_person: id,
+  add_moving_object: id,
+  update_moving_object: z.object({ movingObject: walkingPersonSchema }),
+  remove_moving_object: id,
   add_model: id,
   update_model: z.object({ model: sceneModelSchema }),
   remove_model: id,
@@ -61,5 +64,5 @@ export const commandAliases: Readonly<Record<string, string>> = {
   remove: 'remove_part',
   write_firmware: 'write_file',
   set_environment: 'update_environment',
-  add_agent: 'add_person',
+  add_agent: 'add_moving_object',
 }

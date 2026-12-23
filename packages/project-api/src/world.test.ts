@@ -164,4 +164,61 @@ describe('project-api world commands (3.5, 3.6)', () => {
     expect(api.undo()).toBe(true)
     expect(api.project.environment.people).toHaveLength(1)
   })
+
+  it('adds a car with defaults, changes its look and keeps name and path', () => {
+    const api = makeApi()
+    api.run('add_moving_object', { kind: 'car' })
+    const car = api.project.environment.people![0]!
+    expect(car).toMatchObject({ id: 'car-1', name: 'Car 1', kind: 'car', speedMps: 0.5 })
+
+    api.run('update_moving_object', { id: 'car-1', sizeM: 0.3, warm: false })
+    api.run('update_moving_object', { id: 'car-1', kind: 'ball' })
+    const ball = api.project.environment.people![0]!
+    expect(ball).toMatchObject({ name: 'Car 1', kind: 'ball', speedMps: 1.5 })
+    expect(ball.waypoints).toEqual(car.waypoints)
+    expect(ball).not.toHaveProperty('sizeM')
+    expect(ball).not.toHaveProperty('warm')
+
+    api.undo()
+    expect(api.project.environment.people![0]).toEqual({ ...car, sizeM: 0.3, warm: false })
+    api.undo()
+    expect(api.project.environment.people![0]).toEqual(car)
+  })
+
+  it('takes the imported file along when an own 3D file is removed, and undo brings back both', () => {
+    const api = makeApi()
+    const model = {
+      id: 'm1',
+      name: 'Forklift',
+      sourceFileName: 'forklift.stl',
+      sourceFormat: 'stl',
+      unitScale: 'mm',
+      glbBase64: 'Z2xURg==',
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+      orientationDeg: [0, 0, 0],
+      locked: false,
+      visible: true,
+      role: 'obstacle',
+      sizeM: [1, 2, 3],
+      triangleCount: 12,
+    }
+    expect(() => api.run('add_moving_object', { kind: 'model', modelId: 'm1' })).toThrow(/m1/)
+    api.run('batch', {
+      steps: [
+        { name: 'add_model', input: model },
+        { name: 'add_moving_object', input: { id: 'f1', kind: 'model', modelId: 'm1' } },
+      ],
+    })
+    const added = api.project
+    api.undo()
+    expect(api.project.environment.people).toEqual([])
+    expect(api.project.scene.models).toEqual([])
+    api.redo()
+
+    api.run('remove_moving_object', { id: 'f1' })
+    expect(api.project.scene.models).toEqual([])
+    api.undo()
+    expect(api.project.scene.models).toEqual(added.scene.models)
+    expect(api.project.environment.people).toEqual(added.environment.people)
+  })
 })

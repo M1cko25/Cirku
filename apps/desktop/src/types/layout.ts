@@ -31,7 +31,7 @@ export interface LayoutPreferences {
 
 export type CameraRequest =
   | { kind: 'preset'; preset: CameraPresetId; seq: number }
-  | { kind: 'focus'; target: [number, number, number]; seq: number }
+  | { kind: 'focus'; target: [number, number, number]; distanceM?: number; seq: number }
   | { kind: 'home'; seq: number }
 
 export interface PlacingLandingPose {

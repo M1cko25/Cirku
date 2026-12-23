@@ -7,12 +7,7 @@ import type {
 } from '@cirku/parts/sdk'
 import { DayNightCycle } from './dayNight'
 import { EnvironmentModel } from './environment'
-import {
-  intersectRayAabb,
-  intersectRayCylinder,
-  WalkingPersonAgent,
-  type WalkingPersonState,
-} from './walkingPerson'
+import { intersectRayAabb, WalkingPersonAgent, type WalkingPersonState } from './walkingPerson'
 
 /** Static axis-aligned obstacle box (e.g. room wall, door, furniture) for raycasts & PIR occlusion. */
 export interface WorldObstacleBox {
@@ -160,9 +155,9 @@ export class WorldSimulation implements WorldContext {
     for (const person of this.listPeople()) {
       if (!person.enabled) continue
       const state = person.evaluate(timeNs)
-      const hitDist = intersectRayCylinder(origin, dir, state.collider, maxRangeM)
+      const hitDist = person.intersectRay(state, origin, dir, maxRangeM)
       if (hitDist !== null) {
-        recordHit(hitDist, person.id, 'person')
+        recordHit(hitDist, person.id, person.kind)
       }
     }
 
@@ -180,7 +175,7 @@ export class WorldSimulation implements WorldContext {
 
   /**
    * Sense warm-body motion (PIR) within a directional cone (`origin`, `direction`, full `fovDeg`,
-   * `rangeM`). Checks that the agent is enabled, moving, inside the cone/range, and not occluded
+   * `rangeM`). Checks that the object is enabled, warm, moving, inside the cone/range, and not occluded
    * by a static obstacle box between the sensor and the person's torso.
    */
   senseMotion(
@@ -202,49 +197,50 @@ export class WorldSimulation implements WorldContext {
     let nearestSpeed = 0
 
     for (const person of this.listPeople()) {
-      if (!person.enabled) continue
+      if (!person.enabled || !person.warm) continue
       const state = person.evaluate(timeNs)
       if (!state.isMoving) continue
 
-      const target = state.collider.torsoCenter
-      const toX = target[0] - origin[0]
-      const toY = target[1] - origin[1]
-      const toZ = target[2] - origin[2]
-      const dist = Math.hypot(toX, toY, toZ)
-      if (dist > rangeM + state.collider.radiusM) continue
+      for (const { point: target, radiusM } of person.warmPoints(state)) {
+        const toX = target[0] - origin[0]
+        const toY = target[1] - origin[1]
+        const toZ = target[2] - origin[2]
+        const dist = Math.hypot(toX, toY, toZ)
+        if (dist > rangeM + radiusM) continue
 
-      let inCone = false
-      let rayDir: SimVec3 = dir
-      if (dist < 1e-6) {
-        inCone = true
-      } else {
-        rayDir = [toX / dist, toY / dist, toZ / dist]
-        const cosAngle = rayDir[0] * dir[0] + rayDir[1] * dir[1] + rayDir[2] * dir[2]
-        // Account for angular width of the person's cylinder radius at distance `dist`
-        const angularPadding = Math.asin(Math.min(1, state.collider.radiusM / dist))
-        const angle = Math.acos(Math.min(1, Math.max(-1, cosAngle)))
-        inCone = angle - angularPadding <= halfAngleRad + 1e-6 || cosAngle >= minCos
-      }
-      if (!inCone) continue
+        let inCone = false
+        let rayDir: SimVec3 = dir
+        if (dist < 1e-6) {
+          inCone = true
+        } else {
+          rayDir = [toX / dist, toY / dist, toZ / dist]
+          const cosAngle = rayDir[0] * dir[0] + rayDir[1] * dir[1] + rayDir[2] * dir[2]
+          // Account for angular width of the person's cylinder radius at distance `dist`
+          const angularPadding = Math.asin(Math.min(1, radiusM / dist))
+          const angle = Math.acos(Math.min(1, Math.max(-1, cosAngle)))
+          inCone = angle - angularPadding <= halfAngleRad + 1e-6 || cosAngle >= minCos
+        }
+        if (!inCone) continue
 
-      // Check occlusion against static obstacles between sensor and person
-      let occluded = false
-      const surfaceDist = Math.max(0, dist - state.collider.radiusM)
-      if (surfaceDist > 1e-4) {
-        for (const obs of this.listObstacles()) {
-          if (obs.enabled === false) continue
-          const hit = intersectRayAabb(origin, rayDir, obs.min, obs.max, surfaceDist)
-          if (hit !== null && hit < surfaceDist - 1e-4) {
-            occluded = true
-            break
+        // Check occlusion against static obstacles between sensor and person
+        let occluded = false
+        const surfaceDist = Math.max(0, dist - radiusM)
+        if (surfaceDist > 1e-4) {
+          for (const obs of this.listObstacles()) {
+            if (obs.enabled === false) continue
+            const hit = intersectRayAabb(origin, rayDir, obs.min, obs.max, surfaceDist)
+            if (hit !== null && hit < surfaceDist - 1e-4) {
+              occluded = true
+              break
+            }
           }
         }
-      }
-      if (occluded) continue
+        if (occluded) continue
 
-      if (nearestDist === null || dist < nearestDist) {
-        nearestDist = dist
-        nearestSpeed = state.speedMps
+        if (nearestDist === null || dist < nearestDist) {
+          nearestDist = dist
+          nearestSpeed = state.speedMps
+        }
       }
     }
 

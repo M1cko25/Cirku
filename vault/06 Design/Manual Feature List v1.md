@@ -50,7 +50,7 @@ Rule from [[Implementation Phases]] 10.3: a feature without a guide keeps Phase 
 ## 6. The room (World)
 - Time of day, day and night cycle, day length
 - Temperature, humidity, light and soil moisture for the whole room or per zone; box and sphere zones; live graphs
-- Walking people with a drawn path, speed, loop or back-and-forth
+- Moving objects (v1.0.4): person, car, ball or own 3D file on a drawn path; speed, size, heat, loop or back-and-forth, reverse or turn around; **Make it move** on an imported model
 - Sensor sliders and curves (day and night, drying soil, noise, steps)
 - RFID cards: tap, hold, or drag onto the reader
 

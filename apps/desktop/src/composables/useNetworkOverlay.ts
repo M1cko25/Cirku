@@ -1,3 +1,4 @@
+import { sceneryModels } from '@/services/worldService'
 import type { SceneModel } from '@cirku/project-format'
 import type { RoomBounds, ViewportNetworkOverlay } from '@cirku/scene'
 import { computed, type ComputedRef } from 'vue'
@@ -75,7 +76,7 @@ export function useNetworkOverlay(): ComputedRef<ViewportNetworkOverlay | null> 
         }
       }),
       links,
-      roomBounds: roomBoundsFromModels(project.project.scene.models),
+      roomBounds: roomBoundsFromModels(sceneryModels(project.project)),
     }
   })
 }
