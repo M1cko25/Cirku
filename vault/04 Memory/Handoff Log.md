@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-23 — Claude (Opus 5.6) — v1.0.3 prepared
+- **Changed:** branch `fix/new-project-scroll`: the template list in `NewProjectDialog.vue` scrolls inside the window (it was about 1,420 px tall, so the top and bottom were off screen on laptops); website address in the README; version 1.0.3.
+- **Checked:** in Chromium at 1366×768 and 960×600 (the smallest window the app allows). Not run in the Windows app.
+- **Website:** live at https://cirku-web.vercel.app; merges to `main` of Cirku-web deploy by themselves.
+- **Left:** merge, push tag `v1.0.3` on that merge commit (Mico's typed OK), publish the draft. The rest of the README is still from Phase 0 (10.10). The old Pages site stays as it is.
 ## 2026-12-23 — Claude (Opus 5.6) with Orca workers "Joshua" (code) and "Ken" (text) — the rest of the manual
 - **Changed:** repo Cirku-web, PR 2 (merged): 39 new manual pages (43 in total), 21 screenshots of v1.0.2 (`scripts/screenshots.mjs`), wiring and code on the 13 template pages, tests for broken links and pages missing from the sidebar. Outline and briefs are in that repo under `docs/manual/`.
 - **Checked:** text against the v1.0.2 code; lint, types, tests, build; every manual and template page at three widths. Uno and ESP32 examples compile.
