@@ -17,6 +17,7 @@ import {
   otherAppConfig,
   type McpTab,
 } from '@/services/mcpConfig'
+import { ACTIVITY_STATUS_TEXT } from '@/services/mcpActivity'
 import { useMcpStore } from '@/stores/mcp'
 
 /** "Connect an AI app" (AI Assistant and MCP v1, section D; step 6.5, ADR-060). */
@@ -69,13 +70,6 @@ const clientLabel = computed(() => {
   const named = mcp.connections.find((c) => c.client)
   return named?.client ?? 'AI app'
 })
-
-const STATUS_TEXT = {
-  ok: '',
-  error: 'failed',
-  refused: 'refused (read only)',
-  'rate-limited': 'rate limit hit',
-} as const
 
 // Shown under the buttons when "Open file location" fails, so the click never does nothing.
 const revealError = ref('')
@@ -280,7 +274,9 @@ function onOpenChange(open: boolean) {
             :class="a.status === 'ok' ? 'text-cirku-muted' : 'text-status-error'"
           >
             <span class="font-mono">{{ a.tool }}</span>
-            <span v-if="STATUS_TEXT[a.status]"> · {{ STATUS_TEXT[a.status] }}</span>
+            <span v-if="ACTIVITY_STATUS_TEXT[a.status]">
+              · {{ ACTIVITY_STATUS_TEXT[a.status] }}</span
+            >
             · {{ formatAgo(a.time, now) }}
           </li>
         </ul>

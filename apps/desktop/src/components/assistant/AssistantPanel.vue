@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { usePlatform } from '@cirku/ui'
 import { FileText, PanelRightClose, Send, Sparkles, Square, SquarePen, X } from '@lucide/vue'
 import ChatMessage from '@/components/assistant/ChatMessage.vue'
+import ConnectedAppCard from '@/components/assistant/ConnectedAppCard.vue'
 import { Button } from '@/components/ui/button'
 import { CHIP_LABELS } from '@/services/ai/contextBuilder'
 import { readDroppedDatasheet } from '@/services/ai/datasheet'
@@ -29,6 +30,15 @@ const EXAMPLES = [
   'Add a DHT22 to my ESP32 and print the temperature',
   'Explain this compile error',
 ]
+
+const MODE_HINTS = {
+  explain: 'Answers questions. Never changes your project.',
+  suggest: 'Proposes changes. You choose what to apply.',
+} as const
+
+/** The built-in chat needs a key; without one the panel is about connecting an AI app. */
+const chatReady = computed(() => ai.loaded && ai.hasKey)
+const appConnected = computed(() => mcp.connections.length > 0)
 
 void ai.refresh(platform)
 
@@ -92,9 +102,10 @@ function openAiSettings() {
       <Sparkles class="size-4 text-brand" />
       <div class="min-w-0 flex-1">
         <h2 class="text-sm font-semibold text-cirku-text">Assistant</h2>
-        <p class="truncate text-[10px] text-cirku-muted">{{ ai.modelName }}</p>
+        <p v-if="chatReady" class="truncate text-[10px] text-cirku-muted">{{ ai.modelName }}</p>
       </div>
       <button
+        v-if="chatReady"
         type="button"
         aria-label="New chat"
         class="inline-flex size-6 items-center justify-center rounded text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text"
@@ -113,50 +124,89 @@ function openAiSettings() {
       </button>
     </header>
 
-    <div
-      class="flex items-center gap-1 border-b border-cirku-border px-3 py-1.5"
-      role="group"
-      aria-label="Mode"
-    >
-      <button
-        v-for="m in ['explain', 'suggest'] as const"
-        :key="m"
-        type="button"
-        :aria-pressed="assistant.mode === m"
-        :data-testid="`mode-${m}`"
-        :class="[
-          'h-6 rounded-full px-3 text-xs font-medium capitalize transition-colors',
-          assistant.mode === m
-            ? 'bg-brand text-white'
-            : 'bg-cirku-subtle text-cirku-muted hover:text-cirku-text',
-        ]"
-        @click="assistant.setMode(m)"
-      >
-        {{ m }}
-      </button>
-    </div>
-
-    <!-- No key yet -->
+    <!-- No key: the connected AI app, or the two ways to set one up. -->
     <div
       v-if="ai.loaded && !ai.hasKey"
-      class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+      class="flex flex-1 flex-col overflow-y-auto"
       data-testid="assistant-no-key"
     >
-      <p class="text-xs text-cirku-muted">
-        Add your API key in Settings → AI, or connect your own Claude app.
-      </p>
-      <Button size="sm" @click="openAiSettings">Open Settings → AI</Button>
-      <Button
-        size="sm"
-        variant="outline"
-        data-testid="assistant-connect-app"
-        @click="mcp.openDialog()"
-      >
-        Connect your own Claude app
-      </Button>
+      <template v-if="appConnected">
+        <ConnectedAppCard />
+        <p class="mt-auto border-t border-cirku-border p-3 text-[11px] text-cirku-muted">
+          Want to chat in this panel instead?
+          <button
+            type="button"
+            class="font-medium text-brand hover:underline"
+            data-testid="assistant-add-key"
+            @click="openAiSettings"
+          >
+            Add an API key
+          </button>
+        </p>
+      </template>
+      <div v-else class="space-y-3 p-3">
+        <p class="text-xs text-cirku-muted">Choose how you want to use AI in Cirku.</p>
+        <div class="space-y-2 rounded-lg border border-cirku-border p-3">
+          <h3 class="text-[13px] font-semibold text-cirku-text">Use your own Claude app</h3>
+          <p class="text-xs text-cirku-muted">
+            Chat in Claude Desktop or Claude Code with the plan you already have. Changes appear
+            here.
+          </p>
+          <Button
+            size="sm"
+            class="w-full"
+            data-testid="assistant-connect-app"
+            @click="mcp.openDialog()"
+          >
+            Connect your Claude app
+          </Button>
+          <p class="text-[11px] text-cirku-muted">
+            Already set up? It shows here once you ask Claude to use Cirku.
+          </p>
+        </div>
+        <div class="space-y-2 rounded-lg border border-cirku-border p-3">
+          <h3 class="text-[13px] font-semibold text-cirku-text">Chat in this panel</h3>
+          <p class="text-xs text-cirku-muted">
+            Needs an Anthropic API key, which is paid separately from a Claude plan.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            class="w-full"
+            data-testid="assistant-add-key"
+            @click="openAiSettings"
+          >
+            Add an API key
+          </Button>
+        </div>
+      </div>
     </div>
 
-    <template v-else>
+    <template v-else-if="chatReady">
+      <ConnectedAppCard v-if="appConnected" compact />
+      <div class="border-b border-cirku-border px-3 py-1.5">
+        <div class="flex items-center gap-1" role="group" aria-label="Mode">
+          <button
+            v-for="m in ['explain', 'suggest'] as const"
+            :key="m"
+            type="button"
+            :aria-pressed="assistant.mode === m"
+            :data-testid="`mode-${m}`"
+            :class="[
+              'h-6 rounded-full px-3 text-xs font-medium capitalize transition-colors',
+              assistant.mode === m
+                ? 'bg-brand text-white'
+                : 'bg-cirku-subtle text-cirku-muted hover:text-cirku-text',
+            ]"
+            @click="assistant.setMode(m)"
+          >
+            {{ m }}
+          </button>
+        </div>
+        <p class="mt-1 text-[11px] text-cirku-muted" data-testid="mode-hint">
+          {{ MODE_HINTS[assistant.mode] }}
+        </p>
+      </div>
       <div ref="log" class="flex-1 space-y-2 overflow-y-auto p-3" data-testid="assistant-log">
         <div
           v-if="assistant.entries.length === 0"

@@ -97,6 +97,8 @@ describe('handshake', () => {
 
   it('names clients from their own title or a lower-case id', () => {
     expect(displayClientName({ name: 'claude-code' })).toBe('Claude Code')
+    expect(displayClientName({ name: 'claude-ai' })).toBe('Claude Desktop')
+    expect(displayClientName({ name: 'local-agent-mode-cirku' })).toBe('Claude Desktop')
     expect(displayClientName({ name: 'x', title: 'Cursor' })).toBe('Cursor')
     expect(displayClientName({ name: 'My App 1' })).toBe('My App 1')
     expect(displayClientName(undefined)).toBeNull()
