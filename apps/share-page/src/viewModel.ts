@@ -6,7 +6,7 @@
 import { fireBoxes, parseProject, type ProjectDocument } from '@cirku/project-format'
 import type { PartManifest } from '@cirku/parts'
 import type { SceneModel } from '@cirku/project-format'
-import type { ViewportFire, ViewportWater } from '@cirku/scene'
+import type { SceneCameraPose, ViewportFire, ViewportWater } from '@cirku/scene'
 
 /** What the viewer needs to know about a part type (built from `@cirku/parts` by the page). */
 export interface CatalogEntry {
@@ -385,6 +385,14 @@ export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup)
     fire: viewerFire(doc),
     boxParts,
   }
+}
+
+/**
+ * A copy of the shared camera that the 3D view may change. Not `structuredClone`: the page hands
+ * over a Vue proxy, which it refuses to copy, and then the 3D view never starts.
+ */
+export function copyCamera(camera: SceneCameraPose): SceneCameraPose {
+  return { ...camera, position: [...camera.position], target: [...camera.target] }
 }
 
 /** Wires touching a part, for "what is this wired to" and wire highlighting. */

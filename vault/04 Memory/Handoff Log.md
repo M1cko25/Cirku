@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): shared project page shows the 3D view again
+- **Bug:** the 3D area of every shared link (`/Cirku/p/?s=...`) was blank. `SceneView.vue` copied the saved camera with `structuredClone`, which refuses a Vue proxy (`DataCloneError`), so the 3D view never started. Same kind of bug as the model import in v1.0.0.
+- **Changed:** branch `claude/project-thread-akhphm`, `apps/share-page` only: `copyCamera` in `viewModel.ts` (with a test); if the 3D view fails to start, the page now says so and opens the code; the app logo replaces the orange "C".
+- **Checked:** production build in Chromium with a stand-in for the share function: the parking sensor, fire alarm, plant monitor and half adder templates. Not checked against the live share function.
+- **Left:** merge. GitHub Pages publishes the page by itself; no app release is needed.
 ## 2026-12-24 — Claude (Opus 5.6): "permission denied for table projects" in Open from cloud
 - **Changed:** branch `claude/project-thread-i3b7g0`, ADR-108: migration `20261224090000_table_grants.sql`; the dialog no longer says the cloud is empty when the list failed to load.
 - **Checked:** all migrations on a plain Postgres 16 without the old default grants: saving works and listing gives the same error; with the new migration the owner's reads and changes work, and another user and signed-out visitors still see nothing.
