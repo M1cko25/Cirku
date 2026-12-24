@@ -37,6 +37,17 @@ export class BuzzerAudioController {
   #ctx: AudioContext | null = null
   readonly #voices = new Map<string, Voice>()
 
+  /** Call from a click: phone browsers only let sound start from one (shared project page). */
+  unlock(): void {
+    if (typeof AudioContext === 'undefined') return
+    try {
+      this.#ctx ??= new AudioContext()
+      void this.#ctx.resume().catch(() => {})
+    } catch (err) {
+      console.warn('Buzzer sound is not available', err)
+    }
+  }
+
   update(tones: readonly BuzzerTone[]): void {
     if (typeof AudioContext === 'undefined') return
     if (tones.length === 0) {

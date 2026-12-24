@@ -1,6 +1,6 @@
 name: Pages
 
-# Builds the landing page and docs (apps/site) plus the read-only web viewer (apps/share-page,
+# Builds the landing page and docs (apps/site) plus the web viewer (apps/share-page,
 # served at /Cirku/p/?s=<slug>, ADR-088) and deploys them to GitHub Pages.
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # The viewer needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as repository variables or secrets:
@@ -16,6 +16,13 @@ on:
       - 'packages/scene/**'
       - 'packages/parts/**'
       - 'packages/project-format/**'
+      # The viewer runs projects with the app's own simulation (ADR-113).
+      - 'packages/sim-core/**'
+      - 'packages/emulators/**'
+      - 'packages/project-api/**'
+      - 'apps/desktop/pyodideAssets.ts'
+      - 'apps/desktop/src/sim/**'
+      - 'apps/desktop/src/services/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 

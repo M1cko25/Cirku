@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onErrorCaptured, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onErrorCaptured, onMounted, ref, shallowRef } from 'vue'
 import type { SceneCameraPose } from '@cirku/scene'
 import AppLogo from './AppLogo.vue'
 import InfoPanel, { type PanelTab } from './InfoPanel.vue'
+import RunBar from './RunBar.vue'
 import SceneView from './SceneView.vue'
 import TopBar from './TopBar.vue'
 import { builtInCatalog } from './catalog'
+import { ensureIsolated } from './isolation'
 import { loadAssets } from './load'
+import type { Run } from './run'
 import {
   deepLink,
   detectOs,
@@ -15,6 +18,7 @@ import {
   MESSAGES,
   slugFromLocation,
   thumbnailUrl,
+  type SharePayload,
 } from './share'
 import {
   buildViewerProject,
@@ -22,6 +26,7 @@ import {
   type ViewerModel,
   type ViewerProject,
 } from './viewModel'
+import type { ProjectDocument } from '@cirku/project-format'
 import { hasWebGl } from './webgl'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -52,6 +57,42 @@ const webgl = ref(true)
 const sceneFailed = ref(false)
 const show3d = computed(() => webgl.value && !sceneFailed.value)
 
+// --- running the project (ADR-113) ---
+const run = shallowRef<Run | null>(null)
+const runBlocked = ref('')
+const runNotes = ref<string[]>([])
+
+/** Gets the Run button ready. False when the page is about to reload. */
+async function prepareRun(doc: ProjectDocument, share: SharePayload): Promise<boolean> {
+  try {
+    const { createRun, planRun } = await import('./run')
+    const plan = planRun(doc, share.firmware)
+    if (!plan.ok) {
+      runBlocked.value = plan.reason
+      return true
+    }
+    if (plan.needsIsolation) {
+      const isolation = await ensureIsolated()
+      if (isolation === 'reloading') return false
+      if (isolation === 'unsupported') {
+        runBlocked.value = "This browser can't run ESP32, ESP8266 or Raspberry Pi boards."
+        return true
+      }
+    }
+    runNotes.value = plan.notes
+    run.value = createRun(doc, plan.boards)
+  } catch (err) {
+    console.error(err)
+    runBlocked.value = "Run didn't load. Reload the page to try again."
+  }
+  return true
+}
+
+function onPlay() {
+  if (run.value?.state.status === 'idle' && project.value?.boards.length) tab.value = 'serial'
+  void run.value?.play()
+}
+
 // --- selection and panel ---
 const tab = ref<PanelTab>('part')
 const selectedPartId = ref<string | null>(null)
@@ -68,7 +109,8 @@ const highlightedWireIds = computed(() => {
 
 function onSelectPart(id: string | null) {
   selectedPartId.value = id
-  if (id) {
+  // Working a button while the project runs must not cover the Serial tab.
+  if (id && !run.value?.isLive()) {
     tab.value = 'part'
     panelOpen.value = true
     if (phone.value && sheet.value === 'peek') sheet.value = 'half'
@@ -127,6 +169,7 @@ async function start() {
     initialCamera.value = doc.scene.camera
     webgl.value = hasWebGl()
     if (webgl.value) {
+      if (!(await prepareRun(doc, share))) return
       const out = await loadAssets(vp, url, share.signed_paths, (done, total) => {
         progress.value = { done, total }
       })
@@ -157,13 +200,16 @@ onMounted(() => {
   phoneQuery.addEventListener('change', onQuery)
   void start()
 })
-onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
+onBeforeUnmount(() => {
+  run.value?.stop()
+  phoneQuery.removeEventListener('change', onQuery)
+})
 </script>
 
 <template>
   <!-- Loading: blurred thumbnail + "Loading 3D parts… n / m" -->
   <main v-if="phase === 'loading'" class="loading" aria-live="polite">
-    <img v-if="thumb" :src="thumb" alt="" class="loading-thumb" />
+    <img v-if="thumb" :src="thumb" alt="" crossorigin="anonymous" class="loading-thumb" />
     <div class="loading-box">
       <AppLogo />
       <p v-if="progress.total === 0">Loading the shared project…</p>
@@ -212,16 +258,24 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
           :selected-part-id="selectedPartId"
           :highlighted-wire-ids="highlightedWireIds"
           :phone="phone"
+          :run="run"
           @select-part="onSelectPart"
           @vue:mounted="onSceneStarted"
         />
         <div v-else class="no3d">
-          <img v-if="thumb" :src="thumb" alt="Preview of the project" class="no3d-thumb" />
+          <img
+            v-if="thumb"
+            :src="thumb"
+            alt="Preview of the project"
+            crossorigin="anonymous"
+            class="no3d-thumb"
+          />
           <p class="note">
             {{ webgl ? "The 3D view didn't start." : "Your browser can't show 3D." }}
             You can still read the code and wiring.
           </p>
         </div>
+        <RunBar v-if="show3d" :run="run" :blocked="runBlocked" :notes="runNotes" @play="onPlay" />
         <button
           v-if="!phone"
           type="button"
@@ -249,7 +303,8 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
             <span />
           </button>
           <p class="phone-note">
-            Cirku runs on Windows, macOS and Linux. Open this link on a computer to run it.
+            {{ run ? 'Press Run to try it here. ' : '' }}To change it, open this link in Cirku on a
+            computer.
           </p>
         </template>
         <InfoPanel
@@ -258,6 +313,7 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
           :selected-part="selectedPart"
           :no3d="!show3d"
           :pinned-wire-id="pinnedWireId"
+          :run="run"
           @hover-wire="hoveredWireId = $event"
           @pin-wire="pinnedWireId = $event"
         />

@@ -1,6 +1,6 @@
 # Cirku Privacy Policy
 
-_Last updated: 21 December 2026 (Web viewer)_
+_Last updated: 24 December 2026 (Run on the web viewer)_
 
 Cirku is a free, open-source desktop IoT simulator (GPL-3.0). This page explains, in plain
 language, what data Cirku handles, where it goes and how you control it. Because Cirku is open
@@ -46,13 +46,19 @@ When you sign in (with an email link, GitHub or Google), we store:
 Your cloud data is private to your account by default (enforced by database row-level security).
 A project is visible to others only if you create a share link or make it public.
 
-**Web viewer for share links:** a share link opens a read-only page on GitHub Pages
+**Web viewer for share links:** a share link opens a page on GitHub Pages
 (`m1cko25.github.io/Cirku/p/`). Anyone with the link can see the project's title, your display
 name, the 3D scene, the wiring and each board's code, until you switch the link off in the app.
 Real network settings, saved secrets, port names and other local settings are never part of a
 shared project. The page sets no cookies and uses no analytics or trackers. It loads the project
 from Cirku's Supabase backend; GitHub serves the page and, like any web host, may log visitors'
 IP addresses (see GitHub's privacy statement).
+
+Visitors can also run the project on that page. For this, the app compiles the code when you press
+Share and stores the compiled code of each board with the project (newer versions of the app; it is
+updated when the project is saved to the cloud, and deleted with the project). The project runs
+inside the visitor's own browser: what they do there is not sent or saved anywhere, and the
+project's code cannot contact other websites from the page.
 
 **Marketplace (optional, from the version that has the Market button):** if you publish something,
 Supabase stores your public name, your listing with its file and pictures, and your answers about who

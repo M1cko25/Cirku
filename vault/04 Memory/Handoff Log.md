@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): shared projects run in the browser
+- **Changed:** branch `claude/project-thread-25rekg`, ADR-113 in [[Decisions]]. App: Share compiles and uploads compiled code (`stores/share.ts`, `services/cloud/shareFirmware.ts`), `services/simSession.ts` split out of the simulation store. Page: `run.ts`, `runPlan.ts`, `RunBar.vue`, `isolation.ts`, `public/sw.js`. Database: `20261224130000_share_firmware.sql`. Moving objects now also show on the page before Run.
+- **Verify:** `npx vitest run --project share-page`, `npx vitest run apps/desktop/src/stores/share.test.ts`, `npm run test:rls` (local Supabase). To try the page without Supabase: build it with `--base /Cirku/p/` and dummy `VITE_SUPABASE_*` values, serve it without extra headers and mock the share function in Playwright.
+- **Checked in Chromium only:** Uno, Nano, Mega, Pico, NodeMCU, ESP32, ESP32-CAM, Pi 4 and Pi 5, and the templates; mouse clicks on buttons; phone size; Python can't reach another site.
+- **Left:** merge after the `v1.1.1` tag. Live migration before the next app release (Mico's typed OK). iPhone/Safari and slow phones. The website manual's page about sharing when the release is out.
+
 ## 2026-12-24 — Claude (Opus 5.6): the version conflict question is reachable from Share
 - **Bug:** "This project changed on ..." opened behind the Share window. A click closed it, and Share then said to choose a version without a way to do so.
 - **Changed:** branch `claude/project-thread-isw0ah`, ADR-112. The question opens on top; Share has **Choose a version** if it was closed; false conflicts with this PC's own saves are gone; "Keep both" no longer overwrites an earlier "(copy)" file.

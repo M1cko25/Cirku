@@ -111,6 +111,7 @@ Full schema: [[ERD]] / `cirku.dbml` (ADR-033). Summary:
 | `projects` | id, owner_id, local_id, title, current_version_id, visibility, thumbnail_path, remixed_from_id, size_bytes | owner all; public read |
 | `project_versions` | id, project_id, document jsonb, created_by, device_name, size_bytes | read via project; written by `save_project_version()` |
 | `assets` | id, owner_id, project_id, kind (model/thumbnail/part), storage_path, meta, size_bytes | owner, own folder only |
+| `project_firmware` | project_id, part_instance_id, source_hash, data (gzip, base64), size_bytes | no direct access; written by the owner through `save_project_firmware`, read through `get_share_document` (ADR-113) |
 | `share_links` | slug, project_id, version_id, expires_at, created_by, created_at, revoked_at | owner read / revoke; created and read through definer functions |
 | `custom_parts` | id, owner_id, part_id, name, visibility, verified, storage_path, size_bytes | owner all; public listed; unlisted by id |
 | `part_upload_events` | owner_id, created_at | no client access (daily upload count) |

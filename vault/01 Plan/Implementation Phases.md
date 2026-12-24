@@ -250,6 +250,7 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 - [x] 8.15 Part, Code and Wiring panels; selection and wire highlight. *(done 2026-12-21)*
 - [x] 8.16 Phone layout, loading screen, no-WebGL fallback. *(done 2026-12-21)*
 - [x] 8.17 Host on GitHub Pages (`/Cirku/p/?s=<slug>`), LFS models in the Pages build, app Share link points there. *(done 2026-12-21: needs repo variables SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)*
+- [x] 8.19 Run button on the shared page for every board type (ADR-113, [[Web Viewer v1]] section H). *(built 2026-12-24; to do: live database migration, iPhone/Safari and slow phone check)*
 - [ ] 8.18 Tests: document → view model unit tests, Playwright check on a sample share, PRIVACY.md note. *(unit tests + PRIVACY note done 2026-12-21; check on a real share link still to do)*
 
 **Other Phase 8 items:**
