@@ -14,8 +14,7 @@ import {
   type PartControlValues,
   type PartTrimmer,
 } from '@cirku/parts/sdk'
-import type { PartManifest } from '@cirku/parts/types'
-import type { PartInstance, ProjectDocument } from '@cirku/project-format'
+import type { PartInstance } from '@cirku/project-format'
 import type { ViewportBoardLedState, ViewportFloatingBadge } from '@cirku/scene'
 import {
   isBenchSupplyManifest,
@@ -33,14 +32,7 @@ import {
 } from '@cirku/sim-core'
 import type { Platform } from '@cirku/ui'
 import { BuzzerAudioController, buzzerTones } from '@/services/buzzerAudio'
-import {
-  decodeUf2Firmware,
-  getArduinoBoardSpec,
-  isArduinoBoardPartId,
-  isUf2Firmware,
-  isWasmFirmware,
-  decodeWasmFirmware,
-} from '@/services/compilerService'
+import { isArduinoBoardPartId } from '@/services/compilerService'
 import {
   encodeSerialTx,
   formatSimTime,
@@ -48,7 +40,13 @@ import {
   type SerialLineEnding,
   type SerialOutputLine,
 } from '@/services/serialBuffer'
-import { getProjectBreadboardContacts } from '@/services/wireService'
+import {
+  firmwareBoardConfig,
+  piBoardConfig,
+  plain,
+  sessionProjectConfig,
+  worldInputFromProject,
+} from '@/services/simSession'
 import { getEffectiveManifestCatalog } from '@/services/partsCatalog'
 import {
   appendSparklineSample,
@@ -61,7 +59,6 @@ import {
   syncWorldSimulationFromProject,
   type SensorInspectorTelemetry,
   type SensorReadings,
-  type WorldProjectInput,
   type ZoneSparklineSample,
 } from '@/services/worldService'
 import { piPackagesFor } from '@cirku/emulators'
@@ -69,7 +66,7 @@ import { usePiPackagesStore } from '@/stores/piPackages'
 import { createSimEngine, type CameraFramePixels, type SimEngine } from '@/sim/simEngine'
 import type { CameraFrameRequest } from '@cirku/parts/camera'
 import { createRealNetSession, type RealNetSession } from '@/services/realNet/realNetSession'
-import { isPiPartId, piFilesOf, PI_HOME } from '@/services/piFiles'
+import { isPiPartId, piFilesOf } from '@/services/piFiles'
 import { useNetworkStore } from '@/stores/network'
 import {
   RFID_TAP_NS,
@@ -109,32 +106,6 @@ function toFloatingBadge({
 
 const BADGE_TTL_MS = 1600
 const MAX_FLOATING_BADGES = 4
-
-/** Plain JSON copy (drops Vue proxies) so data can be posted to the simulation worker. */
-function plain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
-/** What the world simulation needs from the project, without the (large) embedded room models. */
-function worldInputFromProject(project: ProjectDocument): WorldProjectInput {
-  return plain({
-    environment: project.environment,
-    scene: {
-      models: (project.scene.models ?? []).map((m) => ({ ...m, glbBase64: '' })),
-    },
-    // Only the water needs the parts, and most projects have none.
-    ...(project.environment.water
-      ? {
-          parts: project.parts.map(({ id, partId, transform, properties }) => ({
-            id,
-            partId,
-            transform,
-            properties,
-          })),
-        }
-      : {}),
-  })
-}
 
 export const useSimulationStore = defineStore('simulation', () => {
   const projectStore = useProjectStore()
@@ -929,18 +900,8 @@ export const useSimulationStore = defineStore('simulation', () => {
 
   function buildSessionConfig(boards: readonly SimBoardConfig[]): SimSessionConfig {
     const project = projectStore.project
-    const catalog = getEffectiveManifestCatalog()
-    const manifests: PartManifest[] = []
-    for (const partId of new Set(project.parts.map((p) => p.partId))) {
-      const manifest = catalog.get(partId)
-      if (manifest) manifests.push(manifest)
-    }
     return {
-      seed: 1,
-      parts: plain(project.parts),
-      wires: plain(project.wires),
-      contacts: plain(getProjectBreadboardContacts(project.parts)),
-      manifests: plain(manifests),
+      ...sessionProjectConfig(project, getEffectiveManifestCatalog()),
       boards,
       customBehaviours: plain(
         useCustomPartsStore().packages.map((pkg) => ({
@@ -949,7 +910,6 @@ export const useSimulationStore = defineStore('simulation', () => {
           behaviourScript: pkg.behaviourScript,
         })),
       ),
-      world: worldInputFromProject(project),
       pressedButtons: [],
       potRatios: plain(potRatios.value),
       benchSupplies: plain(benchSupplyLive.value),
@@ -958,7 +918,6 @@ export const useSimulationStore = defineStore('simulation', () => {
       pressedKeypadKeys: {},
       touchedParts: [],
       realNetwork: project.realNetwork?.enabled ? plain(project.realNetwork) : undefined,
-      sensorCurves: project.sensorCurves ? plain(project.sensorCurves) : undefined,
     }
   }
 
@@ -1031,45 +990,14 @@ export const useSimulationStore = defineStore('simulation', () => {
 
     const boardConfigs: SimBoardConfig[] = []
     for (const board of boards) {
-      const spec = getArduinoBoardSpec(board.partId)
       const hex = hexByBoardId.get(board.id)
-      if (!spec || !hex) continue
-      if (spec.mcu === 'esp32-hal' || spec.mcu === 'esp8266-hal') {
-        if (!isWasmFirmware(hex)) continue
-        boardConfigs.push({
-          id: board.id,
-          partId: board.partId,
-          mcu: spec.mcu,
-          hex: '',
-          wasm: decodeWasmFirmware(hex),
-        })
-        continue
-      }
-      if (spec.mcu === 'rp2040') {
-        if (!isUf2Firmware(hex)) continue
-        boardConfigs.push({
-          id: board.id,
-          partId: board.partId,
-          mcu: spec.mcu,
-          hex: '',
-          uf2: decodeUf2Firmware(hex),
-        })
-        continue
-      }
-      boardConfigs.push({ id: board.id, partId: board.partId, mcu: spec.mcu, hex })
+      const config = hex ? firmwareBoardConfig(board, hex) : null
+      if (config) boardConfigs.push(config)
     }
 
     // Raspberry Pis run main.py on Pyodide (no compile step; ADR-047).
     for (const pi of pis) {
-      const files = piFilesOf(projectStore.project, pi.id)
-      boardConfigs.push({
-        id: pi.id,
-        partId: pi.partId,
-        mcu: 'pi',
-        hex: '',
-        python: files[piEntryById.get(pi.id) ?? `${PI_HOME}/main.py`] ?? '',
-        files,
-      })
+      boardConfigs.push(piBoardConfig(projectStore.project, pi, piEntryById.get(pi.id)))
     }
     useNetworkStore().reset()
 

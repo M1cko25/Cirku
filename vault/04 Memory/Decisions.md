@@ -962,3 +962,24 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** Share showed "This project changed on <own PC> · AI" for a project nobody else had changed. Two ways to get there were reproduced in tests: a second save starting before the first had stored its new base version, and a save that reached the cloud while its answer did not reach the app.
 - **Decision:** `cloudSync` pushes through one queue. Before each push the app stores a hash of what it sends (`unconfirmed` in `cloud-sync.json`, at most 5). On a conflict it compares the cloud version with those hashes; a match becomes the new base and the save is repeated without a question.
 - **Consequences:** a real change from another PC still asks. The hash sorts the keys, because `jsonb` returns them in another order. The conflict and keep-in-cloud dialogs mount when they open, because dialogs at the same level stack in mount order.
+
+## ADR-113 — Paid marketplace items hide the wiring, the code and the project file until they are paid
+- **Date:** 2026-12-24 · **Status:** accepted, for stage 3 (paid sales) · **Decided by:** Mico
+- **Context:** Mico asked whether a circuit has to be hidden, because people could copy the wiring from the page and never buy it.
+- **Decision:**
+  - Shown before buying: what the item does with pictures or a short video, the boards, the number of parts, what is included, and ratings.
+  - Hidden until paid: the wiring, the code and the project file. The server does not send them, because anything a page loads can be copied.
+  - Sellers are warned that a clear breadboard photo gives the wiring away, and that a share link to a project they sell hands out the whole project.
+  - Free items hide nothing.
+- **Consequences:** no live 3D view, Run button or part-by-part list on paid pages. Copying after buying cannot be prevented; the no-reselling rule and reports help. Nothing changes for free sharing.
+
+## ADR-114 — The shared project page runs projects with the app's own simulation
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Mico (Run button for all boards, first-version limits, approved from pictures); Claude (technical details)
+- **Context:** the page behind a share link could only show a project (ADR-088). Running it needs the compiled code, and there is no cloud compile (ADR-008).
+- **Decision:**
+  - **App:** Share compiles the boards and uploads one compressed copy per board (`project_firmware`, `save_project_firmware`). Each new cloud save of that project replaces it. It counts toward the owner's storage. Share never starts a compiler download; the link is made without compiled code then.
+  - **Never stale:** each copy carries the hash of its code. The page runs only when every board's hash matches; otherwise it asks for a new share. Raspberry Pi and no-board projects need no compiled code, so old links of those run too.
+  - **Page:** `apps/share-page` imports `apps/desktop/src/sim` and the session services through the `@` alias. `services/simSession.ts` is the one place that turns a project into a session, for the app and the page.
+  - **ESP32, ESP8266 and Pi** need `SharedArrayBuffer`. GitHub Pages can't send the headers, so `public/sw.js` adds them and the page reloads once. It is only registered for projects that need it.
+  - **Safety:** the service worker gives workers a content security policy that allows only the page's own site, so shared Python can't contact others. Scripts of custom parts and the real network are never started for visitors.
+- **Consequences:** no new server and no cost beyond storage. Changes in `sim-core`, `emulators` and the app's `sim/` and `services/` now also publish the page (`pages.yml`). Not in this version: camera pictures of the scene, custom parts, numpy/OpenCV, typing into Serial. This is not a web version of the app: ADR-008 stands, nothing can be edited or saved there.

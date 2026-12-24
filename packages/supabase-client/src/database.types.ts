@@ -584,6 +584,41 @@ export type Database = {
         }
         Relationships: []
       }
+      project_firmware: {
+        Row: {
+          data: string
+          part_instance_id: string
+          project_id: string
+          size_bytes: number
+          source_hash: string
+          updated_at: string
+        }
+        Insert: {
+          data: string
+          part_instance_id: string
+          project_id: string
+          size_bytes: number
+          source_hash: string
+          updated_at?: string
+        }
+        Update: {
+          data?: string
+          part_instance_id?: string
+          project_id?: string
+          size_bytes?: number
+          source_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'project_firmware_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'projects'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       project_versions: {
         Row: {
           created_at: string
@@ -882,6 +917,10 @@ export type Database = {
       }
       part_object_is_shared: { Args: { p_name: string }; Returns: boolean }
       random_slug: { Args: { p_length?: number }; Returns: string }
+      save_project_firmware: {
+        Args: { p_boards: Json; p_project_id: string }
+        Returns: undefined
+      }
       save_project_version: {
         Args: {
           p_base_version_id?: string

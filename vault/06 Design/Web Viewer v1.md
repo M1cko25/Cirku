@@ -1,7 +1,7 @@
 ---
 tags: [design, ui, phase-8]
 status: approved by Mico 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 # Read-only Web Viewer v1 (Phase 8)
 
@@ -19,6 +19,8 @@ Written UI description per [[Decisions]] ADR-015, for the Phase 8 item "Read-onl
 | Wiring list (from → to, wire colour) | Comments, likes, view counts |
 | Project title, owner name, last updated | Custom-part 3D models made by the user's AI (shown as a labelled box in v1) |
 | Open in Cirku, Download Cirku, Copy link | Real network / USB settings (never shown; private to the owner's PC) |
+
+**Update 2026-12-24:** running is now built, see section H (ADR-114).
 
 Running in the browser would need the compiled firmware in the share (no cloud compile, ADR-008). Noted as a later idea, section G.
 
@@ -60,5 +62,14 @@ Running in the browser would need the compiled firmware in the share (no cloud c
 - 8.18 Tests: unit tests for the document → view model, a Playwright check on a sample shared project, PRIVACY.md note.
 
 ## G. Later ideas (not v1)
-- **Run in the browser:** the app adds the compiled firmware (.hex/.uf2) to the share when the owner shares, and the viewer runs Uno/Nano/Pico boards with the same sim-core. ESP32 and Pi boards would stay view-only.
 - Embeds (an `<iframe>` for blogs and school pages), comments, view counts.
+
+## H. Run (approved by Mico from pictures 2026-12-24, ADR-114)
+- **Run bar**, top left of the scene: **Run**; while running **Pause**, **Stop** and the simulated time; while paused **Continue**. On phones it sits in the same place.
+- **Serial** tab next to Wiring, with a board picker when there are several boards. Run opens it. It is there only for projects with a board that can run.
+- Buttons, knobs, switches, keypads, touch pads, remotes, RFID cards and the bench supply work with mouse and touch. Nothing can be edited or saved. Small trimmer screws on modules can't be turned here.
+- Lights, displays, motors, water, fire, moving objects, day and night, and buzzer sound show as in the app.
+- When it can't run, Run is grey with the reason: "Can't run here yet. The owner needs to share it again from the newest Cirku.", an electrical error, numpy/OpenCV, an own board, or a browser without support.
+- A small note under the bar says what does nothing here: cameras (test picture), custom parts, real internet.
+- The phone note is now "Press Run to try it here. To change it, open this link in Cirku on a computer."
+- **In the app:** Share shows "Compiling …" while it works, and one small line when visitors can look but not run it, with the reason.

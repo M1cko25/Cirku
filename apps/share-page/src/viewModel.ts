@@ -3,7 +3,13 @@
  * viewModel.test.ts). No Vue, no DOM, no fetch: the page feeds it the shared project document and
  * a catalog lookup, and gets back the parts list, wires list and code per board.
  */
-import { fireBoxes, parseProject, type ProjectDocument } from '@cirku/project-format'
+import {
+  fireBoxes,
+  parseProject,
+  resolveMovingObject,
+  type ProjectDocument,
+  type ResolvedMovingObject,
+} from '@cirku/project-format'
 import type { PartManifest } from '@cirku/parts'
 import type { SceneModel } from '@cirku/project-format'
 import type { SceneCameraPose, ViewportFire, ViewportWater } from '@cirku/scene'
@@ -100,12 +106,25 @@ export interface ViewerModel {
   role: 'room' | 'obstacle' | 'prop'
 }
 
+export interface ViewerMover {
+  id: string
+  name: string
+  kind: ResolvedMovingObject['kind']
+  shape: ResolvedMovingObject['shape']
+  modelId?: string
+  position: [number, number, number]
+  yawRad: number
+  visible: boolean
+}
+
 export interface ViewerProject {
   parts: ViewerPart[]
   wires: ViewerWire[]
   boards: ViewerBoard[]
   /** Uploaded scene models (rooms, props); `glbBase64` may still be a `cirku-asset:` ref. */
   models: ViewerModel[]
+  /** Moving objects. Their own 3D files are in `models` too (see `movingModelIds`). */
+  movers: ViewerMover[]
   /** Tanks, plant pots, taps and hoses as they are at the start of a run. */
   water: ViewportWater | null
   /** Candles, fires, smoke sources and burnable boxes, not lit. */
@@ -216,21 +235,24 @@ function sceneModel(m: SceneModel): ViewerModel {
   }
 }
 
-/** The viewer doesn't run anything, so an own 3D file that moves is shown where its path starts. */
-function movingModelAtStart(doc: ProjectDocument, m: SceneModel): ViewerModel | null {
-  const mover = doc.environment.people?.find((p) => p.modelId === m.id)
-  if (!mover) return null
-  const start = mover.waypoints[0]!
-  const next = mover.waypoints[1] ?? start
-  const yaw = Math.atan2(next[0] - start[0], next[2] - start[2])
-  const longest = Math.max(...m.sizeM)
-  return {
-    ...sceneModel(m),
-    position: start,
-    rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
-    scale: mover.sizeM && longest > 0 ? mover.sizeM / longest : m.transform.scale,
-    visible: mover.visible && mover.kind === 'model',
-  }
+/** People, cars, balls and own 3D files that move: how they look and where their path starts. */
+function viewerMovers(doc: ProjectDocument): ViewerMover[] {
+  const models = doc.scene.models ?? []
+  return (doc.environment.people ?? []).map((p) => {
+    const start = p.waypoints[0] ?? [0, 0, 1]
+    const next = p.waypoints[1] ?? start
+    const { kind, shape } = resolveMovingObject(p, models)
+    return {
+      id: p.id,
+      name: p.name,
+      kind,
+      shape,
+      modelId: p.modelId,
+      position: [...start],
+      yawRad: Math.atan2(next[0] - start[0], next[2] - start[2]),
+      visible: p.visible,
+    }
+  })
 }
 
 function viewerWater(doc: ProjectDocument): ViewportWater | null {
@@ -239,7 +261,7 @@ function viewerWater(doc: ProjectDocument): ViewportWater | null {
   return {
     items: water.items,
     hoses: water.hoses ?? [],
-    // Nothing runs here, so rain would hang still in the air.
+    // Rain would hang still in the air until Run is pressed (SceneView turns it on then).
     rain: 'off',
     state: null,
     paused: true,
@@ -380,7 +402,8 @@ export function buildViewerProject(doc: ProjectDocument, catalog: CatalogLookup)
     parts,
     wires,
     boards,
-    models: (doc.scene.models ?? []).map((m) => movingModelAtStart(doc, m) ?? sceneModel(m)),
+    models: (doc.scene.models ?? []).map(sceneModel),
+    movers: viewerMovers(doc),
     water: viewerWater(doc),
     fire: viewerFire(doc),
     boxParts,

@@ -30,12 +30,14 @@ function startGuestWorker(): Worker {
 
 /**
  * Guest boards (ESP32 HAL sketches, Raspberry Pi Python) each get a worker of their own, in
- * lockstep with this one (ADR-045). Pyodide's files ship with the app under `/pyodide/`.
+ * lockstep with this one (ADR-045). Pyodide's files are served next to the page, under
+ * `pyodide/` (the shared project page lives in a subfolder, so the base path counts).
  */
 const guestLauncher: GuestLauncher = (init) => {
   const worker = startGuestWorker()
   worker.onerror = (event) => console.error('Guest worker failed to load', event.message ?? event)
-  worker.postMessage({ ...init, pyodideIndexURL: new URL('/pyodide/', self.location.href).href })
+  const pyodideIndexURL = new URL(`${import.meta.env.BASE_URL}pyodide/`, self.location.href).href
+  worker.postMessage({ ...init, pyodideIndexURL })
   return { terminate: () => worker.terminate() }
 }
 
