@@ -948,3 +948,11 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - Downloads have a daily limit per account, because traffic runs out before storage does.
   - Until subscriptions can be paid for, 5 is a hard stop.
 - **Consequences:** a subscription buys marketplace space only; the app keeps every feature free (ADR-010, ADR-014). PayMongo subscriptions need a registered business; Paddle accepts individuals but bans marketplaces, so ask it first. If traffic nears the limit, listing files can move to Cloudflare R2.
+
+## ADR-111 — Marketplace pieces join a project through one user-only command, and the app part is a build switch
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Claude
+- **Context:** a circuit, world or code from the marketplace has to go into an open project without breaking undo. The app part is ready before the live database is.
+- **Decision:**
+  - `add_content` in `packages/project-api` adds everything at once, and `remove_content` undoes it. Both are user-only, so outside AIs do not see them.
+  - The marketplace shows only in builds made with `VITE_MARKETPLACE=1`. The release workflow reads it from the repository variable `MARKETPLACE`.
+- **Consequences:** releases can go out before the marketplace opens. Turning it on needs a new release, not only a changed variable.
