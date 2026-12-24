@@ -13,6 +13,10 @@ tags: [memory, log]
 - **Changed:** version 1.1.0 (PR 117), with everything since v1.0.5: logo (PR 112), templates (PR 113), water (PR 114), wire joints (PR 115), fire and smoke (PR 116). Mico decided on one release because the updates are large; v1.0.6, v1.0.7 and v1.0.8 are not released, whatever older entries say.
 - **Left:** the lag test on Mico's laptop (section F of [[Fire and Smoke Simulation v1]]) must pass first; then merge, push tag `v1.1.0` on that merge commit (Mico's typed OK), publish the draft, merge the manual page in Cirku-web.
 
+## 2026-12-24 — Claude (Opus 5.6): no Settings button in the top bar
+- **Changed:** branch `claude/project-thread-81fe11`: the Settings button left of Help is gone (`TopBar.vue`). Mico found it redundant: the Cirku menu has the same **Settings…**, and Ctrl+, still works.
+- **Left:** merge. It ships in v1.1.0 (Mico's choice), so the `v1.1.0` tag goes on a main that holds PR 118 and PR 119. After the release, merge the manual text (Cirku-web PR 10).
+
 ## 2026-12-23 — Claude (Opus 5.6): fire and smoke simulation (v1.0.8)
 - **Changed:** branch `claude/project-thread-r30mmj`, ADR-106, [[Fire and Smoke Simulation v1]]. World panel → Fire and smoke (candle, small fire, smoke, burnable box, room, clearing), **Light**, **Put out** and **More smoke** during a run, **Can burn** in the inspector of an imported model. New parts: KY-026 flame sensor and MQ-2. MQ-135, DHT11/22 and light sensors read the fire. New template Fire alarm. New tools `add_/update_/remove_fire_item`, `set_smoke_room`, `burn` on `update_model`, `trigger_event` kind `fire`; skill section 3j. The web viewer shows fires unlit.
 - **How:** engine in `packages/sim-core/src/world/fire.ts`, sizes and spreading in `packages/project-format/src/fire.ts`, sensors in `packages/parts/src/behaviours/fire.ts` and `gas.ts`, drawing in `packages/scene/src/fireVisuals.ts`, models in `tools/blender/cirku_parts/sensors_more.py`.
