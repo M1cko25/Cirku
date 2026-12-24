@@ -3,6 +3,11 @@
   "name": "DC motor 130 size (3-6 V)",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "A small DC motor that spins faster with more voltage and turns the other way when you swap its wires.",
+  "limits": [
+    "Load and stalling are not simulated: speed follows the voltage only.",
+    "It does not start below about 30 % of its rated voltage."
+  ],
   "properties": {
     "v_nominal": 3,
     "rpm_no_load": 12000,

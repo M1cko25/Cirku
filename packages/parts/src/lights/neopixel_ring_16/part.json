@@ -3,6 +3,11 @@
   "name": "NeoPixel ring 16 x WS2812B",
   "category": "lights",
   "fidelity": "behavioural",
+  "description": "Sixteen colour LEDs in a circle, controlled over a single wire.",
+  "limits": [
+    "Works with Arduino boards. The ESP32, ESP8266 and Pico cannot light it in the simulation.",
+    "Current draw is not checked. A real strip can need its own 5 V supply."
+  ],
   "properties": {
     "pixels": 16,
     "order": "GRB"

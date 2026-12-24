@@ -3,6 +3,11 @@
   "name": "Toggle switch SPDT",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "A lever switch that connects the middle pin to one side or the other.",
+  "limits": [
+    "Presses are clean: contact bounce is not simulated.",
+    "Its current rating is not checked."
+  ],
   "properties": {
     "positions": {
       "-20": [

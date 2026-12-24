@@ -3,6 +3,11 @@
   "name": "Diode 1N4007",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "Lets current through one way only. Used across motors, pumps and relays to catch voltage spikes.",
+  "limits": [
+    "No current passes through it in the simulation, so a load wired behind it gets no power.",
+    "Voltage spikes from motors and relays are not simulated, so a protection diode changes nothing. Add it anyway for the real build."
+  ],
   "properties": {
     "model": "1N4007",
     "forward_voltage": 0.7,

@@ -3,6 +3,10 @@
   "name": "DHT11 temperature & humidity",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Measures temperature and humidity in whole numbers. Cheaper and less exact than the DHT22.",
+  "limits": [
+    "Its readings match the room exactly, without the error of a real sensor. You can add noise with a sensor curve."
+  ],
   "properties": {
     "model": "DHT11",
     "temp_range": [

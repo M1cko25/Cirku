@@ -2,7 +2,12 @@
   "id": "esp8266_nodemcu",
   "name": "ESP8266 dev board (NodeMCU v2 style)",
   "category": "boards",
-  "fidelity": "cycle-accurate",
+  "fidelity": "behavioural",
+  "description": "A 3.3 V board with Wi-Fi and one analog input.",
+  "limits": [
+    "`attachInterrupt` and `SoftwareSerial` are not simulated.",
+    "NeoPixels do not light up from this board."
+  ],
   "properties": {
     "mcu": "esp8266",
     "family": "esp8266",
@@ -10,7 +15,9 @@
     "flash_mb": 4,
     "wifi": true,
     "builtin_led": "D4",
-    "usb_out_pins": ["VIN"]
+    "usb_out_pins": [
+      "VIN"
+    ]
   },
   "mount": {
     "header": "nodemcu_30",

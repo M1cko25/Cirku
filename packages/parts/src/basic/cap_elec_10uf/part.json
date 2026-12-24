@@ -3,6 +3,10 @@
   "name": "Electrolytic capacitor 10µF",
   "category": "basic",
   "fidelity": "behavioural",
+  "description": "A capacitor with a plus and a minus side that smooths a supply.",
+  "limits": [
+    "It has no effect on the simulation: charging, smoothing and timing circuits are not simulated."
+  ],
   "properties": {
     "capacitance": 1e-05,
     "voltage_max": 25,

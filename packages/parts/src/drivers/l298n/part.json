@@ -3,6 +3,11 @@
   "name": "L298N dual motor driver",
   "category": "drivers",
   "fidelity": "behavioural",
+  "description": "Drives two DC motors in both directions, with PWM for the speed.",
+  "limits": [
+    "It needs at least 5 V on `VS`, and the motors get about 2 V less than that.",
+    "Its 2 A limit and its heat are not simulated."
+  ],
   "properties": {
     "vs_range": [
       5,

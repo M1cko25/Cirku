@@ -3,6 +3,10 @@
   "name": "7-segment 4 digit module (TM1637)",
   "category": "displays",
   "fidelity": "behavioural",
+  "description": "Shows four digits and a colon over only two wires, with the `TM1637` library.",
+  "limits": [
+    "The keys that the chip can also read are not simulated."
+  ],
   "properties": {
     "digits": 4,
     "colon": true,

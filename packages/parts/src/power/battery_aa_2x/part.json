@@ -3,6 +3,10 @@
   "name": "2xAA battery holder (3 V)",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "Two AA batteries that give 3 V, enough for LEDs and small motors.",
+  "limits": [
+    "It never runs down, and its voltage stays the same under load."
+  ],
   "properties": {
     "cells": 2,
     "v_nominal": 3.0,

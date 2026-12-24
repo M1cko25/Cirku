@@ -3,6 +3,11 @@
   "name": "Photoresistor (LDR)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Its resistance falls as light gets brighter. Use it with a 10 kΩ resistor to read the light.",
+  "limits": [
+    "It works with pin 1 on the supply and pin 2 on the analog pin. Its reading is worked out as if the second resistor is 10 kΩ, whatever you wire to it.",
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "r_dark_ohm": 1000000.0,
     "r_10lux_ohm": 10000,

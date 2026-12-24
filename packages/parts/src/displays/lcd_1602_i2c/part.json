@@ -3,6 +3,10 @@
   "name": "LCD 16x2 with I2C backpack (PCF8574)",
   "category": "displays",
   "fidelity": "behavioural",
+  "description": "Shows two lines of 16 characters over only two wires, with the `LiquidCrystal_I2C` library.",
+  "limits": [
+    "Your sketch cannot read the screen back."
+  ],
   "properties": {
     "cols": 16,
     "rows": 2,

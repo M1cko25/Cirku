@@ -3,6 +3,10 @@
   "name": "Buzzer (active, beeps on DC)",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "Beeps at one fixed pitch as soon as it gets power. Good for alarms that only need on and off.",
+  "limits": [
+    "The pitch cannot be changed. Use the passive buzzer for melodies."
+  ],
   "properties": {
     "kind": "active",
     "tone_hz": 2300

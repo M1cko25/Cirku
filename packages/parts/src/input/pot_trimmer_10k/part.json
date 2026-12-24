@@ -3,6 +3,10 @@
   "name": "Trimmer 10 kΩ",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "A small adjusting screw that gives a voltage between its two ends.",
+  "limits": [
+    "It turns evenly from end to end, and its resistance does not load the circuit."
+  ],
   "properties": {
     "resistance": 10000,
     "taper": "linear",

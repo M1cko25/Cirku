@@ -3,6 +3,10 @@
   "name": "Touch sensor (TTP223)",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "A touch pad. Its output changes while you touch it.",
+  "limits": [
+    "Touch it by clicking. It does not notice people or objects in the room."
+  ],
   "properties": {
     "mode": "momentary",
     "active": "high",

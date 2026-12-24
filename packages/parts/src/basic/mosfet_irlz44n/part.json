@@ -3,6 +3,12 @@
   "name": "N-channel MOSFET (logic level)",
   "category": "basic",
   "fidelity": "behavioural",
+  "description": "An electronic switch for bigger loads that a 3.3 V or 5 V pin can turn on directly.",
+  "limits": [
+    "It works as a switch, fully on or off. It does not amplify.",
+    "Current and voltage ratings are not checked.",
+    "PWM on the gate runs a motor or fan at full speed."
+  ],
   "properties": {
     "type": "nmos",
     "vgs_th": 2.0,

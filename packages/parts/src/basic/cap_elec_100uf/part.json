@@ -3,6 +3,10 @@
   "name": "Electrolytic capacitor 100µF",
   "category": "basic",
   "fidelity": "behavioural",
+  "description": "A capacitor with a plus and a minus side that smooths a supply, for example next to a motor or a servo.",
+  "limits": [
+    "It has no effect on the simulation: charging, smoothing and timing circuits are not simulated."
+  ],
   "properties": {
     "capacitance": 0.0001,
     "voltage_max": 16,

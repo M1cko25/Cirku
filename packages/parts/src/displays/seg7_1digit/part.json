@@ -3,6 +3,10 @@
   "name": "7-segment display 1 digit (common cathode)",
   "category": "displays",
   "fidelity": "behavioural",
+  "description": "Shows one digit. Each of its segments is an LED with its own pin.",
+  "limits": [
+    "Each segment needs a resistor. Segments never burn out."
+  ],
   "properties": {
     "common": "cathode",
     "digits": 1,

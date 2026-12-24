@@ -3,6 +3,11 @@
   "name": "Smoke sensor MQ-2",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Reacts to smoke and gas. `AO` rises with the gas level, and `DO` goes LOW above the set level.",
+  "limits": [
+    "It is warm from the start. A real one needs minutes to days to settle.",
+    "For testing electronics, not for fire safety. The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "heater_v": 5,
     "rl_ohm": 5000,

@@ -3,6 +3,10 @@
   "name": "Ceramic capacitor 100 nF",
   "category": "basic",
   "fidelity": "behavioural",
+  "description": "A small capacitor that keeps the supply of a chip steady.",
+  "limits": [
+    "It has no effect on the simulation: charging, smoothing and timing circuits are not simulated."
+  ],
   "properties": {
     "capacitance": 1e-07,
     "voltage_max": 50,

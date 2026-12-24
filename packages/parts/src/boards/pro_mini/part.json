@@ -3,6 +3,10 @@
   "name": "Pro Mini compatible 5 V (ATmega328P)",
   "category": "boards",
   "fidelity": "cycle-accurate",
+  "description": "The Uno's chip on a very small 5 V board without a USB plug.",
+  "limits": [
+    "Several Arduino boards in one project can run slower than real time."
+  ],
   "properties": {
     "mcu": "atmega328p",
     "family": "avr",

@@ -3,6 +3,10 @@
   "name": "DHT22 temperature & humidity",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Measures temperature and humidity with one decimal, from -40 to 80 °C.",
+  "limits": [
+    "Its readings match the room exactly, without the error of a real sensor. You can add noise with a sensor curve."
+  ],
   "properties": {
     "model": "DHT22",
     "temp_range": [

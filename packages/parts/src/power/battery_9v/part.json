@@ -3,6 +3,10 @@
   "name": "9 V battery with snap",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "A 9 V block battery. Connect it to `VIN` or to a regulator, not to a 5 V pin.",
+  "limits": [
+    "It never runs down, and its voltage stays the same under load."
+  ],
   "properties": {
     "v_nominal": 9.0,
     "capacity_mah": 500,

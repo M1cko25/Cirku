@@ -3,6 +3,10 @@
   "name": "RFID key tag",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "A contactless key tag with a number and a small memory. Tap it on an RC522 reader.",
+  "limits": [
+    "Traffic is not encrypted, and the access bits of a sector are stored but not enforced."
+  ],
   "properties": {
     "uid": "12 34 56 78",
     "type": "mifare_1k"

@@ -3,6 +3,10 @@
   "name": "IR receiver 38 kHz (VS1838B style)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Receives the key presses of an IR remote.",
+  "limits": [
+    "It understands the NEC code only, sent by the **IR remote** in Cirku."
+  ],
   "properties": {
     "carrier_hz": 38000,
     "active": "low",

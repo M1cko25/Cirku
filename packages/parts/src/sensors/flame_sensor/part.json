@@ -3,6 +3,11 @@
   "name": "Flame sensor module KY-026",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Sees the light of a flame in front of it. `AO` falls as the flame gets stronger.",
+  "limits": [
+    "Sunlight and lamps do not disturb it.",
+    "For testing electronics, not for fire safety."
+  ],
   "properties": {
     "fov_deg": 60,
     "threshold": 0.3

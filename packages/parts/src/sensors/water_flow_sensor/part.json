@@ -3,6 +3,10 @@
   "name": "Water flow sensor (YF-S201 compatible)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Counts the water that runs through a hose: 450 pulses for each litre.",
+  "limits": [
+    "Below 1 litre per minute its wheel does not turn."
+  ],
   "properties": {
     "pulses_per_l": 450,
     "min_flow_lpm": 1,

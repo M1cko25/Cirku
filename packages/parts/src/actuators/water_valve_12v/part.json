@@ -3,6 +3,11 @@
   "name": "Water valve 12 V",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "Opens a water line while it gets 12 V and closes it without power.",
+  "limits": [
+    "It needs about 9 V to open.",
+    "It is fully open or closed. Water pressure is not simulated."
+  ],
   "properties": {
     "v_nominal": 12,
     "current_a": 0.4

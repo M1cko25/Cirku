@@ -3,6 +3,10 @@
   "name": "Electrolytic capacitor 1000µF",
   "category": "basic",
   "fidelity": "behavioural",
+  "description": "A large capacitor with a plus and a minus side that covers short, heavy loads, such as a strip of LEDs.",
+  "limits": [
+    "It has no effect on the simulation: charging, smoothing and timing circuits are not simulated."
+  ],
   "properties": {
     "capacitance": 0.001,
     "voltage_max": 16,

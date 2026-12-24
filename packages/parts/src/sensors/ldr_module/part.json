@@ -3,6 +3,10 @@
   "name": "Light sensor module (LDR)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Measures light. `AO` rises with more light, and `DO` switches at the level its screw sets.",
+  "limits": [
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "threshold": 0.5
   },

@@ -3,6 +3,10 @@
   "name": "RGB LED 5mm common cathode",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "Three LEDs in one, red, green and blue, that share the minus side. A pin set HIGH lights its colour.",
+  "limits": [
+    "Each colour needs its own resistor. It never burns out."
+  ],
   "properties": {
     "common": "cathode",
     "forward_voltage": {

@@ -3,6 +3,10 @@
   "name": "IR obstacle sensor module",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Notices a person or an object right in front of it, up to about 30 cm. Its output goes LOW.",
+  "limits": [
+    "Colour and sunlight make no difference."
+  ],
   "properties": {
     "active": "low",
     "range_min_m": 0.02,

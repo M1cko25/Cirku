@@ -92,7 +92,10 @@ export interface PartManifest {
   name: string
   category: string
   fidelity: string
+  /** What the part does, in a sentence or two (website part pages, the assistant). */
   description?: string
+  /** Where the simulated part differs from the real one, one sentence each (website part pages). */
+  limits?: string[]
   info?: PartInfo
   properties?: Record<string, unknown>
   connectivity?: PartConnectivity

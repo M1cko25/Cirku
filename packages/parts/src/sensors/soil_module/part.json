@@ -3,6 +3,11 @@
   "name": "Soil moisture comparator module",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Tells how wet the soil is. `AO` falls with more water, and `DO` switches at the level its screw sets.",
+  "limits": [
+    "The probe does not rust, as a real one does over time.",
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "threshold": 0.5
   },

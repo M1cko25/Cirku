@@ -3,6 +3,13 @@
   "name": "RP2040 Pico W compatible",
   "category": "boards",
   "fidelity": "cycle-accurate",
+  "description": "The Pico with a Wi-Fi chip. It runs the same sketches as the Pico.",
+  "limits": [
+    "Wi-Fi, Bluetooth and the LED on the Wi-Fi chip are not simulated.",
+    "Print with `Serial1` (GP0 and GP1). The USB `Serial` is not simulated.",
+    "The second core is not simulated.",
+    "NeoPixels do not light up from this board."
+  ],
   "properties": {
     "mcu": "rp2040",
     "family": "rp2040",

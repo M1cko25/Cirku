@@ -3,6 +3,10 @@
   "name": "RGB LED 5mm common anode",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "Three LEDs in one, red, green and blue, that share the plus side. A pin set LOW lights its colour.",
+  "limits": [
+    "Each colour needs its own resistor. It never burns out."
+  ],
   "properties": {
     "common": "anode",
     "forward_voltage": {

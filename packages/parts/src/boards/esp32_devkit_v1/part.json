@@ -3,6 +3,11 @@
   "name": "ESP32 DevKit V1 (30-pin)",
   "category": "boards",
   "fidelity": "behavioural",
+  "description": "A 3.3 V board with Wi-Fi and many pins, the usual choice for IoT projects.",
+  "limits": [
+    "Bluetooth, FreeRTOS tasks, the second core and `attachInterrupt` are not simulated.",
+    "NeoPixels do not light up from this board."
+  ],
   "properties": {
     "mcu": "esp32",
     "family": "esp32",
@@ -11,7 +16,9 @@
     "wifi": true,
     "bluetooth": true,
     "builtin_led": "D2",
-    "usb_out_pins": ["VIN"]
+    "usb_out_pins": [
+      "VIN"
+    ]
   },
   "mount": {
     "header": "esp32_devkit_30",

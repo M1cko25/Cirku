@@ -3,6 +3,10 @@
   "name": "Push button 6x6",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "A small push button that connects its two sides while you press it.",
+  "limits": [
+    "Presses are clean: contact bounce is not simulated."
+  ],
   "properties": {
     "internal_pairs": [
       [

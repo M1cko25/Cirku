@@ -3,6 +3,10 @@
   "name": "Resistor ¼ W",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "Limits the current, for example in front of an LED. Set its value in the Inspector.",
+  "limits": [
+    "It has exactly the value you set: tolerance, heat and power rating are not simulated."
+  ],
   "properties": {
     "resistance": 1000,
     "tolerance": 0.05

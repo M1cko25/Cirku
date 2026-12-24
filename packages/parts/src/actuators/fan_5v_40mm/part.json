@@ -3,6 +3,12 @@
   "name": "Fan 5 V 40 mm",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "A small 5 V cooling fan. Switch it with a transistor or a relay.",
+  "limits": [
+    "PWM through a transistor runs it at full speed.",
+    "It does not move air or cool the room.",
+    "It does not start below about 30 % of its rated voltage."
+  ],
   "properties": {
     "rpm": 6000,
     "current_a": 0.1

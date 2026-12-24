@@ -2,7 +2,12 @@
   "id": "esp01",
   "name": "ESP-01 (ESP8266)",
   "category": "boards",
-  "fidelity": "cycle-accurate",
+  "fidelity": "behavioural",
+  "description": "A tiny Wi-Fi board with two free pins. It runs on 3.3 V.",
+  "limits": [
+    "`attachInterrupt` and `SoftwareSerial` are not simulated.",
+    "NeoPixels do not light up from this board."
+  ],
   "properties": {
     "mcu": "esp8266",
     "family": "esp8266",

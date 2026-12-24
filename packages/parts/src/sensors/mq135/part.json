@@ -3,6 +3,11 @@
   "name": "Air quality sensor MQ-135",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Reacts to bad air. `AO` rises with the gas level, and `DO` goes LOW above the set level.",
+  "limits": [
+    "It is warm from the start. A real one needs minutes to days to settle.",
+    "It cannot tell gases apart. The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "heater_v": 5,
     "rl_ohm": 10000,

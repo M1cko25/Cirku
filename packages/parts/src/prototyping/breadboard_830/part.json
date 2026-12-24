@@ -3,18 +3,41 @@
   "name": "Breadboard 830",
   "category": "prototyping",
   "fidelity": "logic-level",
+  "description": "A full-size breadboard with 830 holes and power rails on both sides.",
+  "limits": [
+    "Contacts are perfect: loose or worn holes are not simulated."
+  ],
   "properties": {
     "holes": "from grid extras"
   },
   "connectivity": {
     "kind": "breadboard",
     "columns": 63,
-    "rowGroups": ["abcde", "fghij"],
+    "rowGroups": [
+      "abcde",
+      "fghij"
+    ],
     "rails": [
-      { "id": "bottom_neg", "polarity": "neg", "holes": 50 },
-      { "id": "bottom_pos", "polarity": "pos", "holes": 50 },
-      { "id": "top_pos", "polarity": "pos", "holes": 50 },
-      { "id": "top_neg", "polarity": "neg", "holes": 50 }
+      {
+        "id": "bottom_neg",
+        "polarity": "neg",
+        "holes": 50
+      },
+      {
+        "id": "bottom_pos",
+        "polarity": "pos",
+        "holes": 50
+      },
+      {
+        "id": "top_pos",
+        "polarity": "pos",
+        "holes": 50
+      },
+      {
+        "id": "top_neg",
+        "polarity": "neg",
+        "holes": 50
+      }
     ]
   },
   "pins": [

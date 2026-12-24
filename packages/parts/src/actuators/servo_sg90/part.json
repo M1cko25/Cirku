@@ -3,6 +3,10 @@
   "name": "Micro servo 9 g (SG90 compatible)",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "Turns its arm to the angle your sketch asks for, from 0 to 180 degrees.",
+  "limits": [
+    "It never strains: weight on the arm is not simulated."
+  ],
   "properties": {
     "min_pulse_us": 500,
     "max_pulse_us": 2400,

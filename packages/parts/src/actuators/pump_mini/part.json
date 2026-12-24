@@ -3,6 +3,11 @@
   "name": "Mini water pump 3-5 V",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "A small pump that stands in the water and pushes it through a hose, for watering plants or emptying a tank.",
+  "limits": [
+    "It moves water only when it stands in a tank and has a hose.",
+    "It lifts water up to about 0.8 m."
+  ],
   "properties": {
     "flow_l_per_h": 100,
     "current_a": 0.2,

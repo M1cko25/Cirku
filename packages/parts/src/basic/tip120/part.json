@@ -3,6 +3,12 @@
   "name": "Darlington transistor TIP120",
   "category": "basic",
   "fidelity": "behavioural",
+  "description": "An electronic switch for bigger loads such as motors and solenoids. It needs very little current from the pin.",
+  "limits": [
+    "It works as a switch, fully on or off. It does not amplify.",
+    "Current and voltage ratings are not checked.",
+    "PWM on the base runs a motor or fan at full speed."
+  ],
   "properties": {
     "type": "npn_darlington",
     "hfe": 1000,
