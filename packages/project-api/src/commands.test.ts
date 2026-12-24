@@ -44,7 +44,9 @@ describe('command definitions', () => {
     expect(list.map((c) => c.name)).not.toContain('restore_part')
     expect(list.map((c) => c.name)).not.toContain('restore_mount')
     expect(list.map((c) => c.name)).not.toContain('set_real_network')
-    expect(list.length).toBe(commands.length - 3)
+    expect(list.map((c) => c.name)).not.toContain('add_content')
+    expect(list.map((c) => c.name)).not.toContain('remove_content')
+    expect(list.length).toBe(commands.length - 5)
     const connect = list.find((c) => c.name === 'connect_pins')!
     expect(connect.inputSchema.type).toBe('object')
     expect(connect.inputSchema.required).toEqual(expect.arrayContaining(['from', 'to']))

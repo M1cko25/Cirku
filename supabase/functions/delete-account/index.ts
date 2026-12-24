@@ -3,7 +3,7 @@
 // under the caller's {uid}/ prefix are removed here first.
 import { adminClient, corsHeaders, errorJson, getCaller, json } from '../_shared/http.ts'
 
-const BUCKETS = ['models', 'thumbnails', 'parts']
+const BUCKETS = ['models', 'thumbnails', 'parts', 'market-files', 'market-pictures']
 
 async function removeFolder(bucket: string, prefix: string): Promise<void> {
   const admin = adminClient()

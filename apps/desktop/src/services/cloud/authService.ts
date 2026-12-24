@@ -8,10 +8,15 @@ export type OAuthProviderId = 'github' | 'google'
 export type DeepLink =
   | { kind: 'auth-callback'; code: string | null; error: string | null }
   | { kind: 'open'; slug: string }
+  | { kind: 'market'; id: string }
 
 const SLUG_RE = /^[A-Za-z0-9]{10,32}$/
+const LISTING_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
-/** Parses `cirku://auth-callback?code=...` and `cirku://open/<slug>`; anything else is null. */
+/**
+ * Parses `cirku://auth-callback?code=...`, `cirku://open/<slug>` and `cirku://market/<listing id>`;
+ * anything else is null.
+ */
 export function parseDeepLink(raw: string): DeepLink | null {
   const url = raw.trim()
   const lower = url.toLowerCase()
@@ -28,6 +33,10 @@ export function parseDeepLink(raw: string): DeepLink | null {
   if (lower.startsWith('cirku://open/')) {
     const slug = url.slice('cirku://open/'.length).split(/[/?#]/)[0]?.trim()
     if (slug && SLUG_RE.test(slug)) return { kind: 'open', slug }
+  }
+  if (lower.startsWith('cirku://market/')) {
+    const id = url.slice('cirku://market/'.length).split(/[/?#]/)[0]
+    if (id && LISTING_RE.test(id)) return { kind: 'market', id }
   }
   return null
 }

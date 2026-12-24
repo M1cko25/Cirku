@@ -54,6 +54,13 @@ shared project. The page sets no cookies and uses no analytics or trackers. It l
 from Cirku's Supabase backend; GitHub serves the page and, like any web host, may log visitors'
 IP addresses (see GitHub's privacy statement).
 
+**Marketplace (optional, from the version that has the Market button):** if you publish something,
+Supabase stores your public name, your listing with its file and pictures, and your answers about who
+made the parts. Everyone can see your public name and live listings. It also stores which items you
+got, your reviews and your reports. Cirku removes real-network settings and folder paths from the
+copy it uploads and warns about passwords in the code. Everyone who gets an item keeps the copy they
+downloaded.
+
 **Deleting:** Settings → Account → Delete account removes your account and all your cloud data,
 including stored files. You can also delete single projects and share links at any time.
 Projects on your computer are not touched.

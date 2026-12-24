@@ -439,3 +439,4 @@ before adding.
 | `mcp_grants` (user, project, scope read/write) | 8 | Only if a remote MCP for cloud projects is added; the MVP MCP is local (ADR-008). |
 | `classes`, `assignments`, `submissions` | 8 | Classroom features (assignments, auto-graded tests) for students and teachers. |
 | `plans` (limits per tier) | 7 | Keeps AI credits and other limits in data instead of code once pricing is decided. |
+| `market_*` tables (profiles, listings, versions, library, downloads, reviews, reports, reviewers) | 11 | Marketplace with free sharing (ADR-109, ADR-110). Clients read through RLS and write only through the `market_*` functions. **Built in Phase 11.** |

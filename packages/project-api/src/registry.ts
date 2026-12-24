@@ -6,6 +6,7 @@ import * as host from './commands/host'
 import { getBuildingGuide } from './commands/guide'
 import { getProject, getSceneGraph, getWiring } from './commands/inspect'
 import { documentOutputs } from './outputs'
+import { addContent, removeContent } from './commands/content'
 import { registerDevice, renameFile, unregisterDevice, writeFile } from './commands/files'
 import { renameProject } from './commands/project'
 import {
@@ -143,6 +144,8 @@ const baseDocumentCommands = [
   updateDashboardWidget,
   moveDashboardWidget,
   removeDashboardWidget,
+  addContent,
+  removeContent,
   setRealNetwork,
   setSensorCurve,
   batch,
@@ -152,7 +155,11 @@ const baseDocumentCommands = [
  * Commands only the user may run from the app's own screens: never the assistant or an MCP
  * client, and not listed as tools. Turning on the real-internet bridge is one (8.6).
  */
-export const USER_ONLY_COMMANDS: ReadonlySet<string> = new Set(['set_real_network'])
+export const USER_ONLY_COMMANDS: ReadonlySet<string> = new Set([
+  'set_real_network',
+  'add_content',
+  'remove_content',
+])
 
 /** Commands that change or read the document only. The Project API runs these with undo. */
 export const documentCommands: readonly CommandDef[] = baseDocumentCommands.map((def) => {

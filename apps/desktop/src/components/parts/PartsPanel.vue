@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { PanelLeftClose, Plus, Search, X } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
-import PartCard from '@/components/parts/PartCard.vue'
+import PartCard, { type CustomPartAction } from '@/components/parts/PartCard.vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,6 +18,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useCloudPartsStore } from '@/stores/cloudParts'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
+import { useMarketStore } from '@/stores/market'
 import { usePartBuilderStore } from '@/stores/partBuilder'
 import { useSimulationStore } from '@/stores/simulation'
 import type { PartFilterChip } from '@/types/parts'
@@ -27,6 +28,7 @@ const editorStore = useEditorStore()
 const customParts = useCustomPartsStore()
 const auth = useAuthStore()
 const cloudParts = useCloudPartsStore()
+const market = useMarketStore()
 
 // Cloud visibility of my custom parts follows the signed-in user (step 4.9).
 watch(
@@ -80,7 +82,7 @@ function onNewPart() {
   void builder.open({ kind: 'blank' })
 }
 
-async function onCustomAction(action: 'edit' | 'duplicate' | 'export' | 'delete', partId: string) {
+async function onCustomAction(action: CustomPartAction, partId: string) {
   actionError.value = null
   if (action === 'edit') {
     actionError.value = await builder.open({ kind: 'edit', partId })
@@ -89,6 +91,8 @@ async function onCustomAction(action: 'edit' | 'duplicate' | 'export' | 'delete'
   } else if (action === 'export') {
     await customParts.exportPart(platform, partId)
     actionError.value = customParts.lastError
+  } else if (action === 'publish') {
+    market.openPublish(platform, partId)
   } else {
     pendingDelete.value = { id: partId, name: customParts.get(partId)?.pkg.manifest.name ?? partId }
   }
@@ -221,6 +225,7 @@ watch(
               :visibility="partVisibility(part.id, Boolean(part.custom))"
               :upload-progress="cloudParts.progress[part.id] ?? null"
               :changed="cloudParts.isChanged(part.id)"
+              :can-publish="market.available"
               @drag-start="handleDragStart"
               @quick-place="handleQuickPlace"
               @custom-action="onCustomAction"

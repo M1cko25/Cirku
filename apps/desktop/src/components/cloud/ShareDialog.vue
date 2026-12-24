@@ -12,15 +12,22 @@ import {
 } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { shareUrl } from '@/services/cloud/shareService'
+import { useMarketStore } from '@/stores/market'
 import { useProjectStore } from '@/stores/project'
 import { useShareStore } from '@/stores/share'
 
 /** Share dialog (Accounts and Cloud v1, section C; step 4.5). */
 const platform = usePlatform()
 const share = useShareStore()
+const market = useMarketStore()
 const projectStore = useProjectStore()
 
 const link = computed(() => (share.slug ? shareUrl(share.slug) : ''))
+
+function publish() {
+  share.dialogOpen = false
+  market.openPublish(platform)
+}
 
 function selectAll(event: FocusEvent) {
   ;(event.target as HTMLInputElement).select()
@@ -95,6 +102,12 @@ function selectAll(event: FocusEvent) {
       </template>
 
       <p v-if="share.error" class="text-xs text-status-error" role="alert">{{ share.error }}</p>
+      <p v-if="market.available" class="border-t border-cirku-border pt-3 text-xs text-cirku-muted">
+        Want everyone to find it?
+        <button type="button" class="font-semibold text-brand hover:underline" @click="publish">
+          Publish to marketplace…
+        </button>
+      </p>
     </DialogContent>
   </Dialog>
 </template>

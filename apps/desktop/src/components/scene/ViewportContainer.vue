@@ -90,7 +90,9 @@ const viewportRef = ref<InstanceType<typeof CirkuViewport> | null>(null)
 
 // Cloud thumbnails (step 4.4) are grabbed from the 3D view after a sync.
 onMounted(() => {
-  setViewportCapture(() => viewportRef.value?.captureThumbnail() ?? Promise.resolve(null))
+  setViewportCapture(
+    (width, height) => viewportRef.value?.captureThumbnail(width, height) ?? Promise.resolve(null),
+  )
 })
 onBeforeUnmount(() => setViewportCapture(null))
 const isFileDragOver = ref(false)

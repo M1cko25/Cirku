@@ -3,13 +3,18 @@ import { usePlatform } from '@cirku/ui'
 import { parseDeepLink, type DeepLink } from '@/services/cloud/authService'
 import { useAuthStore } from '@/stores/auth'
 
-export type OpenLinkHandler = (slug: string) => void | Promise<void>
+export interface LinkHandlers {
+  /** `cirku://open/<slug>` */
+  open: (slug: string) => void | Promise<void>
+  /** `cirku://market/<listing id>` */
+  market: (id: string) => void | Promise<void>
+}
 
 /**
  * Receives `cirku://` links from the OS (step 4.2 / 4.5): sign-in callbacks go to the auth store,
- * `cirku://open/<slug>` goes to `onOpenShare`.
+ * the others go to `handlers`.
  */
-export function useDeepLinks(onOpenShare?: OpenLinkHandler) {
+export function useDeepLinks(handlers: LinkHandlers) {
   const platform = usePlatform()
   const auth = useAuthStore()
   let unlisten: (() => void) | null = null
@@ -19,8 +24,10 @@ export function useDeepLinks(onOpenShare?: OpenLinkHandler) {
     if (!link) return
     if (link.kind === 'auth-callback') {
       await auth.handleAuthCallback(platform, link.code, link.error)
-    } else if (onOpenShare) {
-      await onOpenShare(link.slug)
+    } else if (link.kind === 'market') {
+      await handlers.market(link.id)
+    } else {
+      await handlers.open(link.slug)
     }
   }
 
