@@ -57,19 +57,9 @@ h2 {
 }
 
 .logo {
-  display: inline-flex;
+  flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
-  background: var(--brand);
-  color: #fff;
-  align-items: center;
-  justify-content: center;
-}
-
-.logo svg {
-  width: 18px;
-  height: 18px;
 }
 
 .brand-name {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onErrorCaptured, onMounted, ref } from 'vue'
 import type { SceneCameraPose } from '@cirku/scene'
 import AppLogo from './AppLogo.vue'
 import InfoPanel, { type PanelTab } from './InfoPanel.vue'
@@ -49,6 +49,8 @@ const project = ref<ViewerProject | null>(null)
 const models = ref<ViewerModel[]>([])
 const initialCamera = ref<SceneCameraPose | null>(null)
 const webgl = ref(true)
+const sceneFailed = ref(false)
+const show3d = computed(() => webgl.value && !sceneFailed.value)
 
 // --- selection and panel ---
 const tab = ref<PanelTab>('part')
@@ -138,6 +140,19 @@ async function start() {
   }
 }
 
+// If the 3D view fails to start, say so instead of leaving an empty area; code and wiring still work.
+let sceneStarted = false
+function onSceneStarted() {
+  sceneStarted = true
+}
+onErrorCaptured((err) => {
+  if (phase.value !== 'ready' || !webgl.value || sceneStarted) return
+  console.error(err)
+  sceneFailed.value = true
+  tab.value = project.value?.boards.length ? 'code' : 'wiring'
+  return false
+})
+
 onMounted(() => {
   phoneQuery.addEventListener('change', onQuery)
   void start()
@@ -190,7 +205,7 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
     <div class="body">
       <div class="stage">
         <SceneView
-          v-if="webgl"
+          v-if="show3d"
           :project="project"
           :initial-camera="initialCamera"
           :models="models"
@@ -198,10 +213,14 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
           :highlighted-wire-ids="highlightedWireIds"
           :phone="phone"
           @select-part="onSelectPart"
+          @vue:mounted="onSceneStarted"
         />
         <div v-else class="no3d">
           <img v-if="thumb" :src="thumb" alt="Preview of the project" class="no3d-thumb" />
-          <p class="note">Your browser can't show 3D. You can still read the code and wiring.</p>
+          <p class="note">
+            {{ webgl ? "The 3D view didn't start." : "Your browser can't show 3D." }}
+            You can still read the code and wiring.
+          </p>
         </div>
         <button
           v-if="!phone"
@@ -215,7 +234,7 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
       </div>
 
       <aside
-        v-show="phone || panelOpen || !webgl"
+        v-show="phone || panelOpen || !show3d"
         class="side"
         :class="phone ? `sheet sheet-${sheet}` : ''"
       >
@@ -237,7 +256,7 @@ onBeforeUnmount(() => phoneQuery.removeEventListener('change', onQuery))
           v-model:tab="tab"
           :project="project"
           :selected-part="selectedPart"
-          :no3d="!webgl"
+          :no3d="!show3d"
           :pinned-wire-id="pinnedWireId"
           @hover-wire="hoveredWireId = $event"
           @pin-wire="pinnedWireId = $event"

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { reactive } from 'vue'
 import { createEmptyProject, createWaterItem, type ProjectDocument } from '@cirku/project-format'
 import {
   assetRefs,
   boardFiles,
   buildViewerProject,
   colorName,
+  copyCamera,
   parseSharedDocument,
   signedUrl,
   wiresOfPart,
@@ -203,6 +205,14 @@ describe('helpers', () => {
     expect(signedUrl('http://x/', '/storage/v1/object/sign/models/a?token=t')).toBe(
       'http://x/storage/v1/object/sign/models/a?token=t',
     )
+  })
+
+  it('copies the shared camera out of a Vue proxy', () => {
+    const shared = reactive(sample().scene.camera)
+    const copy = copyCamera(shared)
+    expect(copy).toEqual(sample().scene.camera)
+    copy.position[0] += 1
+    expect(shared.position).toEqual(sample().scene.camera.position)
   })
 
   it('validates the shared document', () => {

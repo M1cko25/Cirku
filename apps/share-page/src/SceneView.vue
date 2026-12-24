@@ -9,7 +9,7 @@ import {
   type ViewportSceneModelItem,
   type ViewportWireItem,
 } from '@cirku/scene'
-import type { ViewerModel, ViewerProject } from './viewModel'
+import { copyCamera, type ViewerModel, type ViewerProject } from './viewModel'
 
 const props = defineProps<{
   project: ViewerProject
@@ -27,9 +27,9 @@ const emit = defineEmits<{ 'select-part': [id: string | null] }>()
 const level = ref<GraphicsLevel>('low')
 const graphics = computed(() => GRAPHICS_PROFILES[level.value])
 
-const camera = ref<SceneCameraPose>(structuredClone(props.initialCamera))
+const camera = ref<SceneCameraPose>(copyCamera(props.initialCamera))
 function resetView() {
-  camera.value = structuredClone(props.initialCamera)
+  camera.value = copyCamera(props.initialCamera)
 }
 
 const parts = computed<ViewportPartItem[]>(() =>
