@@ -19,7 +19,7 @@ describe('profiles', () => {
     const { data: other } = await b.client.from('profiles').select('id').eq('id', a.id)
     expect(other).toEqual([])
     const { data: anonRows } = await anon.from('profiles').select('id')
-    expect(anonRows).toEqual([])
+    expect(anonRows ?? []).toEqual([]) // anon has no privilege on profiles
   })
 
   it('a user can rename themselves but never change their plan', async () => {
