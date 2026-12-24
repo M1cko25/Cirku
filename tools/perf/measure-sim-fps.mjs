@@ -4,10 +4,12 @@
 //
 //   set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333 --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling
 //   apps\desktop\src-tauri\target\release\cirku.exe <path>\world-fifty-parts.cirku
-//   node tools/perf/measure-sim-fps.mjs [--port 9333] [--settle 4] [--seconds 8] [--screenshot out.png]
+//   node tools/perf/measure-sim-fps.mjs [--port 9333] [--settle 4] [--seconds 8] [--screenshot out.png]  (one picture per view, on High)
 //
-// For each view (project camera, top view) and each graphics level it samples the status-bar fps
-// every 500 ms, first with the simulation stopped, then running. Prints a Markdown table.
+// Start the app fresh for each project: the first view is the camera saved in the project, and only
+// opening the project sets it. For each view (saved camera, close-up, top view) and each graphics
+// level it samples the status-bar fps every 500 ms, first with the simulation stopped, then running.
+// Prints a Markdown table, and how many fires still burned at the end of each view.
 
 import { writeFileSync } from 'node:fs'
 
@@ -22,7 +24,8 @@ const SECONDS = Number(opt('seconds', '8'))
 const SCREENSHOT = opt('screenshot', null)
 const LEVELS = ['high', 'medium', 'low']
 const VIEWS = [
-  { id: 'project', label: 'Project camera (close, parts + trio)', js: 'editor.requestCameraHome()' },
+  { id: 'saved', label: 'Camera saved in the project', js: '' },
+  { id: 'home', label: 'Default camera (close, parts + trio)', js: 'editor.requestCameraHome()' },
   { id: 'top', label: 'Top view (room, person, parts)', js: "editor.requestCameraPreset('top')" },
 ]
 
@@ -100,25 +103,25 @@ async function sample(cdp, withRatio) {
 
 async function main() {
   const cdp = await connect()
+  const before = await cdp.evaluate('return graphics.setting')
   const rows = []
   const info = await cdp.evaluate(
     'return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, parts: store("project").project.parts.length }',
   )
   console.error(`window ${info.w}x${info.h} @${info.dpr}, ${info.parts} parts`)
 
-  for (const running of [false, true]) {
-    if (running) {
-      await cdp.evaluate("click('Run simulation')")
-      for (let i = 0; i < 120; i++) {
-        if ((await cdp.evaluate('return sim.status')) === 'running') break
-        await sleep(500)
+  for (const view of VIEWS) {
+    await cdp.evaluate("if (sim.status !== 'idle') sim.stop()")
+    await cdp.evaluate(view.js)
+    for (const running of [false, true]) {
+      if (running) {
+        await cdp.evaluate("click('Run simulation')")
+        for (let i = 0; i < 120; i++) {
+          if ((await cdp.evaluate('return sim.status')) === 'running') break
+          await sleep(500)
+        }
+        await sleep(2000)
       }
-      await sleep(2000)
-    } else {
-      await cdp.evaluate("if (sim.status !== 'idle') sim.stop()")
-    }
-    for (const view of VIEWS) {
-      await cdp.evaluate(view.js)
       for (const level of LEVELS) {
         await cdp.evaluate(`graphics.setSetting('${level}')`)
         await sleep(SETTLE_S * 1000)
@@ -127,17 +130,24 @@ async function main() {
         console.error(
           `${view.id} ${running ? 'running' : 'idle'} ${level}: fps ${fmt(s.fps)} ratio ${fmt(s.ratio, 2)}`,
         )
+        if (SCREENSHOT && running && level === 'high') {
+          const shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
+          const file = SCREENSHOT.replace(/(\.png)?$/, `-${view.id}.png`)
+          writeFileSync(file, Buffer.from(shot.result.data, 'base64'))
+        }
       }
-      if (SCREENSHOT && running && view.id === 'project') {
-        const shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
-        writeFileSync(SCREENSHOT, Buffer.from(shot.result.data, 'base64'))
-      }
+    }
+    const fires = await cdp.evaluate('return Object.values(sim.fireState?.items ?? {})')
+    if (fires.length > 0) {
+      console.error(`${view.id}: ${fires.filter((f) => f.burning).length} of ${fires.length} burning`)
     }
   }
   const serial = await cdp.evaluate(
     'const l = Object.values(sim.serialLinesByBoardId)[0] ?? []; return l.slice(-4).map((x) => x.text)',
   )
-  await cdp.evaluate("click('Stop simulation'); graphics.setSetting('auto'); editor.requestCameraHome()")
+  await cdp.evaluate(
+    `click('Stop simulation'); graphics.setSetting('${before}'); editor.requestCameraHome()`,
+  )
   cdp.ws.close()
 
   console.log('| View | Simulation | High | Medium | Low | Sim speed (High) |')
