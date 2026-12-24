@@ -2,9 +2,10 @@
 tags: [memory, log]
 ---
 ## 2026-12-24 — Claude (Opus 5.6): marketplace plan (Phase 11)
-- **Changed:** Phase 11 rewritten in three stages, ADR-109 and ADR-110, new [[Marketplace v1]], all approved by Mico. Plan only, no code.
+- **Changed:** Phase 11 rewritten in three stages, ADR-109 and ADR-110, new [[Marketplace v1]], all approved by Mico. Marketplace tables, rules and file buckets in one migration, with tests; the storage cleanup and account deletion now cover marketplace files.
 - **Left:** build stage 1. For subscriptions, Paddle's written answer. For paid sales: a registered business and PayMongo's approval.
-- **Gotchas:** Lemon Squeezy and Paddle, named in ADR-049, do not allow marketplaces.
+- **Live project:** apply the migration and redeploy `delete-account`, then add each reviewer with `insert into public.market_reviewers values ('<user id>')`.
+- **Gotchas:** clients never write marketplace tables directly, only through the `market_*` functions. A maker edits a submission (`market_versions`); approval copies it to the listing. Lemon Squeezy and Paddle, named in ADR-049, do not allow marketplaces.
 
 ## 2026-12-24 — Claude (Opus 5.6): shared project page shows the 3D view again
 - **Bug:** the 3D area of every shared link (`/Cirku/p/?s=...`) was blank. `SceneView.vue` copied the saved camera with `structuredClone`, which refuses a Vue proxy (`DataCloneError`), so the 3D view never started. Same kind of bug as the model import in v1.0.0.

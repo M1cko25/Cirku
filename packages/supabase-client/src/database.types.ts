@@ -162,6 +162,376 @@ export type Database = {
           },
         ]
       }
+      market_downloads: {
+        Row: {
+          created_at: string
+          file_path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_path: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          file_path?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_downloads_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_library: {
+        Row: {
+          got_at: string
+          listing_id: string
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          got_at?: string
+          listing_id: string
+          user_id: string
+          version: number
+        }
+        Update: {
+          got_at?: string
+          listing_id?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_library_listing_id_fkey'
+            columns: ['listing_id']
+            isOneToOne: false
+            referencedRelation: 'market_listings'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'market_library_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_listings: {
+        Row: {
+          boards: string[]
+          created_at: string
+          description: string
+          file_bytes: number
+          file_path: string | null
+          got_count: number
+          id: string
+          kind: Database['public']['Enums']['market_kind']
+          licence: string | null
+          min_app_version: string | null
+          owner_id: string
+          pictures: string[]
+          published_at: string | null
+          rating_count: number
+          rating_sum: number
+          removed_reason: string | null
+          search: unknown
+          status: Database['public']['Enums']['market_status']
+          summary: NonNullable<Json>
+          title: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          boards?: string[]
+          created_at?: string
+          description?: string
+          file_bytes?: number
+          file_path?: string | null
+          got_count?: number
+          id?: string
+          kind: Database['public']['Enums']['market_kind']
+          licence?: string | null
+          min_app_version?: string | null
+          owner_id: string
+          pictures?: string[]
+          published_at?: string | null
+          rating_count?: number
+          rating_sum?: number
+          removed_reason?: string | null
+          search?: never
+          status?: Database['public']['Enums']['market_status']
+          summary?: NonNullable<Json>
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          boards?: string[]
+          created_at?: string
+          description?: string
+          file_bytes?: number
+          file_path?: string | null
+          got_count?: number
+          id?: string
+          kind?: Database['public']['Enums']['market_kind']
+          licence?: string | null
+          min_app_version?: string | null
+          owner_id?: string
+          pictures?: string[]
+          published_at?: string | null
+          rating_count?: number
+          rating_sum?: number
+          removed_reason?: string | null
+          search?: never
+          status?: Database['public']['Enums']['market_status']
+          summary?: NonNullable<Json>
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_listings_owner_id_fkey'
+            columns: ['owner_id']
+            isOneToOne: false
+            referencedRelation: 'market_profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_profiles: {
+        Row: {
+          bio: string
+          created_at: string
+          id: string
+          name: string
+          official: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string
+          created_at?: string
+          id: string
+          name: string
+          official?: boolean
+        }
+        Update: {
+          bio?: string
+          created_at?: string
+          id?: string
+          name?: string
+          official?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_profiles_id_fkey'
+            columns: ['id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_reports: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          listing_id: string
+          reason: string
+          reporter_id: string | null
+          resolved_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          listing_id: string
+          reason: string
+          reporter_id?: string | null
+          resolved_at?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          listing_id?: string
+          reason?: string
+          reporter_id?: string | null
+          resolved_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_reports_listing_id_fkey'
+            columns: ['listing_id']
+            isOneToOne: false
+            referencedRelation: 'market_listings'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'market_reports_reporter_id_fkey'
+            columns: ['reporter_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_reviewers: {
+        Row: {
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+        }
+        Update: {
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_reviewers_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_reviews: {
+        Row: {
+          body: string
+          created_at: string
+          listing_id: string
+          stars: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          listing_id: string
+          stars: number
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          listing_id?: string
+          stars?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_reviews_listing_id_fkey'
+            columns: ['listing_id']
+            isOneToOne: false
+            referencedRelation: 'market_listings'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'market_reviews_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'market_profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      market_versions: {
+        Row: {
+          boards: string[]
+          created_at: string
+          declarations: NonNullable<Json>
+          description: string
+          file_bytes: number
+          file_path: string
+          id: string
+          licence: string | null
+          listing_id: string
+          message: string
+          min_app_version: string | null
+          number: number
+          pictures: string[]
+          reviewed_at: string | null
+          reviewed_by: string | null
+          state: Database['public']['Enums']['market_review_state']
+          submitted_at: string | null
+          summary: NonNullable<Json>
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          boards?: string[]
+          created_at?: string
+          declarations?: NonNullable<Json>
+          description?: string
+          file_bytes: number
+          file_path: string
+          id?: string
+          licence?: string | null
+          listing_id: string
+          message?: string
+          min_app_version?: string | null
+          number: number
+          pictures?: string[]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          state?: Database['public']['Enums']['market_review_state']
+          submitted_at?: string | null
+          summary?: NonNullable<Json>
+          title?: string
+        }
+        Update: {
+          boards?: string[]
+          created_at?: string
+          declarations?: NonNullable<Json>
+          description?: string
+          file_bytes?: number
+          file_path?: string
+          id?: string
+          licence?: string | null
+          listing_id?: string
+          message?: string
+          min_app_version?: string | null
+          number?: number
+          pictures?: string[]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          state?: Database['public']['Enums']['market_review_state']
+          submitted_at?: string | null
+          summary?: NonNullable<Json>
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'market_versions_listing_id_fkey'
+            columns: ['listing_id']
+            isOneToOne: false
+            referencedRelation: 'market_listings'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'market_versions_reviewed_by_fkey'
+            columns: ['reviewed_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       part_upload_events: {
         Row: {
           created_at: string
@@ -439,6 +809,77 @@ export type Database = {
       get_share_document: { Args: { p_slug: string }; Returns: Json }
       get_share_info: { Args: { p_slug: string }; Returns: Json }
       get_shared_part: { Args: { p_id: string }; Returns: Json }
+      market_cancel_review: { Args: { p_listing: string }; Returns: undefined }
+      market_check_object: {
+        Args: { p_bucket: string; p_max: number; p_name: string; p_owner: string }
+        Returns: number
+      }
+      market_check_place: { Args: { p_listing: string; p_owner: string }; Returns: undefined }
+      market_check_reviewer: { Args: Record<PropertyKey, never>; Returns: undefined }
+      market_decide: {
+        Args: { p_decision: string; p_message?: string; p_version: string }
+        Returns: undefined
+      }
+      market_delete: { Args: { p_listing: string }; Returns: undefined }
+      market_delete_review: { Args: { p_listing: string }; Returns: undefined }
+      market_file_readable: { Args: { p_name: string }; Returns: boolean }
+      market_get: { Args: { p_listing: string }; Returns: Json }
+      market_has: { Args: { p_listing: string }; Returns: boolean }
+      market_has_room: { Args: Record<PropertyKey, never>; Returns: boolean }
+      market_is_reviewer: { Args: Record<PropertyKey, never>; Returns: boolean }
+      market_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_me: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_own_listing: {
+        Args: { p_listing: string }
+        Returns: {
+          boards: string[]
+          created_at: string
+          description: string
+          file_bytes: number
+          file_path: string | null
+          got_count: number
+          id: string
+          kind: Database['public']['Enums']['market_kind']
+          licence: string | null
+          min_app_version: string | null
+          owner_id: string
+          pictures: string[]
+          published_at: string | null
+          rating_count: number
+          rating_sum: number
+          removed_reason: string | null
+          search: unknown
+          status: Database['public']['Enums']['market_status']
+          summary: NonNullable<Json>
+          title: string
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: '*'
+          to: 'market_listings'
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      market_owns: { Args: { p_listing: string }; Returns: boolean }
+      market_places_used: { Args: { p_except?: string; p_owner: string }; Returns: number }
+      market_remove: { Args: { p_listing: string; p_reason: string }; Returns: undefined }
+      market_report: {
+        Args: { p_body?: string; p_listing: string; p_reason: string }
+        Returns: undefined
+      }
+      market_resolve_report: { Args: { p_report: string }; Returns: undefined }
+      market_restore: { Args: { p_listing: string }; Returns: undefined }
+      market_save_draft: { Args: { p_fields: Json; p_listing: string }; Returns: string }
+      market_save_profile: { Args: { p_bio?: string; p_name: string }; Returns: undefined }
+      market_submit: { Args: { p_listing: string }; Returns: undefined }
+      market_take_down: { Args: { p_listing: string }; Returns: undefined }
+      market_uid: { Args: Record<PropertyKey, never>; Returns: string }
+      market_write_review: {
+        Args: { p_body?: string; p_listing: string; p_stars: number }
+        Returns: undefined
+      }
       part_object_is_shared: { Args: { p_name: string }; Returns: boolean }
       random_slug: { Args: { p_length?: number }; Returns: string }
       save_project_version: {
@@ -475,6 +916,9 @@ export type Database = {
     }
     Enums: {
       asset_kind: 'model' | 'thumbnail' | 'part'
+      market_kind: 'part' | 'code' | 'circuit' | 'world' | 'setup'
+      market_review_state: 'draft' | 'review' | 'changes' | 'rejected' | 'approved'
+      market_status: 'new' | 'live' | 'down' | 'removed'
       plan_tier: 'free'
       project_visibility: 'private' | 'unlisted' | 'public'
     }
@@ -592,6 +1036,9 @@ export const Constants = {
   public: {
     Enums: {
       asset_kind: ['model', 'thumbnail', 'part'],
+      market_kind: ['part', 'code', 'circuit', 'world', 'setup'],
+      market_review_state: ['draft', 'review', 'changes', 'rejected', 'approved'],
+      market_status: ['new', 'live', 'down', 'removed'],
       plan_tier: ['free'],
       project_visibility: ['private', 'unlisted', 'public'],
     },
