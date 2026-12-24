@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 2,
+  "id": "example-tank-refill",
+  "name": "Tank that refills itself",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "parts": [
+    {
+      "id": "uno-1",
+      "partId": "uno",
+      "name": "Uno",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "bb-1",
+      "partId": "breadboard_170",
+      "name": "Breadboard",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -0.06
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "relay-1",
+      "partId": "relay_1ch",
+      "name": "Pump relay",
+      "transform": {
+        "position": [
+          0.09,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "bat-1",
+      "partId": "battery_aa_2x",
+      "name": "Pump battery",
+      "transform": {
+        "position": [
+          0.12,
+          0,
+          0.05
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "level-1",
+      "partId": "water_level_sensor",
+      "name": "Level sensor",
+      "transform": {
+        "position": [
+          -0.13,
+          0,
+          -0.17
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "pump-1",
+      "partId": "pump_mini",
+      "name": "Pump",
+      "transform": {
+        "position": [
+          0.15,
+          0,
+          -0.17
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev-uno-1",
+      "partInstanceId": "uno-1",
+      "language": "arduino",
+      "mainFile": "uno-1/sketch.ino"
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-1",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "5V"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "a4"
+      },
+      "color": "#f97316",
+      "bends": []
+    },
+    {
+      "id": "wire-2",
+      "from": {
+        "partInstanceId": "level-1",
+        "pinId": "VCC"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "b4"
+      },
+      "color": "#f97316",
+      "bends": []
+    },
+    {
+      "id": "wire-3",
+      "from": {
+        "partInstanceId": "relay-1",
+        "pinId": "VCC"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "c4"
+      },
+      "color": "#f97316",
+      "bends": []
+    },
+    {
+      "id": "wire-4",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "GND_1"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "a14"
+      },
+      "color": "#1e293b",
+      "bends": []
+    },
+    {
+      "id": "wire-5",
+      "from": {
+        "partInstanceId": "level-1",
+        "pinId": "GND"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "b14"
+      },
+      "color": "#1e293b",
+      "bends": []
+    },
+    {
+      "id": "wire-6",
+      "from": {
+        "partInstanceId": "relay-1",
+        "pinId": "GND"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "c14"
+      },
+      "color": "#1e293b",
+      "bends": []
+    },
+    {
+      "id": "wire-7",
+      "from": {
+        "partInstanceId": "level-1",
+        "pinId": "SIG"
+      },
+      "to": {
+        "partInstanceId": "uno-1",
+        "pinId": "A0"
+      },
+      "color": "#3b82f6",
+      "bends": []
+    },
+    {
+      "id": "wire-8",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D7"
+      },
+      "to": {
+        "partInstanceId": "relay-1",
+        "pinId": "IN"
+      },
+      "color": "#22c55e",
+      "bends": []
+    },
+    {
+      "id": "wire-9",
+      "from": {
+        "partInstanceId": "bat-1",
+        "pinId": "positive"
+      },
+      "to": {
+        "partInstanceId": "relay-1",
+        "pinId": "COM"
+      },
+      "color": "#eab308",
+      "bends": []
+    },
+    {
+      "id": "wire-10",
+      "from": {
+        "partInstanceId": "relay-1",
+        "pinId": "NO"
+      },
+      "to": {
+        "partInstanceId": "pump-1",
+        "pinId": "positive"
+      },
+      "color": "#eab308",
+      "bends": []
+    },
+    {
+      "id": "wire-11",
+      "from": {
+        "partInstanceId": "bat-1",
+        "pinId": "negative"
+      },
+      "to": {
+        "partInstanceId": "pump-1",
+        "pinId": "negative"
+      },
+      "color": "#1e293b",
+      "bends": []
+    }
+  ],
+  "scene": {
+    "camera": {
+      "preset": "orbit",
+      "position": [
+        0.02,
+        0.4,
+        0.36
+      ],
+      "target": [
+        0.02,
+        0.02,
+        -0.08
+      ]
+    },
+    "gridSnapM": 0.005
+  },
+  "environment": {
+    "temperatureC": 25,
+    "humidityPct": 50,
+    "lightLux": 300,
+    "water": {
+      "items": [
+        {
+          "kind": "tank",
+          "id": "tank-1",
+          "name": "Leaking tank",
+          "position": [
+            -0.13,
+            0,
+            -0.17
+          ],
+          "shape": "box",
+          "widthM": 0.16,
+          "depthM": 0.12,
+          "heightM": 0.08,
+          "litres": 0.45,
+          "leak": "hole",
+          "sensorHolder": false
+        },
+        {
+          "kind": "tank",
+          "id": "store-1",
+          "name": "Store tank",
+          "position": [
+            0.13,
+            0,
+            -0.17
+          ],
+          "shape": "box",
+          "widthM": 0.2,
+          "depthM": 0.16,
+          "heightM": 0.14,
+          "litres": 4,
+          "sensorHolder": false
+        }
+      ],
+      "hoses": [
+        {
+          "id": "hose-1",
+          "from": {
+            "kind": "part",
+            "id": "pump-1"
+          },
+          "to": {
+            "kind": "item",
+            "id": "tank-1"
+          }
+        }
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "uno-1/sketch.ino",
+      "content": "// Keeps a leaking water tank full.\nconst int LEVEL_PIN = A0;  // water level strip: deeper water, higher number\nconst int PUMP_PIN = 7;    // relay that switches the pump\n\n// Two levels, so the pump does not switch on and off all the time.\nconst int LOW_WATER = 250;\nconst int FULL = 380;\n\nbool pumping = false;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(PUMP_PIN, OUTPUT);\n}\n\nvoid loop() {\n  int level = analogRead(LEVEL_PIN);\n  if (level < LOW_WATER) pumping = true;\n  if (level > FULL) pumping = false;\n  digitalWrite(PUMP_PIN, pumping ? HIGH : LOW);\n\n  Serial.print(\"level \");\n  Serial.print(level);\n  Serial.println(pumping ? \"  pump on\" : \"  pump off\");\n  delay(500);\n}\n"
+    }
+  ]
+}

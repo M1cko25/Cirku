@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 2,
+  "id": "example-night-light",
+  "name": "Night light",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "parts": [
+    {
+      "id": "uno-1",
+      "partId": "uno",
+      "name": "Uno",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -0.065
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "bb-1",
+      "partId": "breadboard_400",
+      "name": "Breadboard",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "light-1",
+      "partId": "ldr_module",
+      "name": "Light sensor",
+      "transform": {
+        "position": [
+          -0.075,
+          0,
+          -0.01
+        ],
+        "rotation": [
+          0,
+          1,
+          0,
+          6.123233995736766e-17
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "r-1",
+      "partId": "resistor",
+      "name": "Resistor 220",
+      "transform": {
+        "position": [
+          0.00127,
+          0.0085,
+          -0.00889
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "resistance": 220
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "led-1",
+      "partId": "led_5mm",
+      "name": "Lamp",
+      "transform": {
+        "position": [
+          0.00508,
+          0.0085,
+          -0.00635
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "color": "yellow"
+      },
+      "pinLabels": {}
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev-uno-1",
+      "partInstanceId": "uno-1",
+      "language": "arduino",
+      "mainFile": "uno-1/sketch.ino"
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-1",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "5V"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_pos_12"
+      },
+      "color": "#f97316",
+      "bends": []
+    },
+    {
+      "id": "wire-2",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "GND_2"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_13"
+      },
+      "color": "#1e293b",
+      "bends": []
+    },
+    {
+      "id": "wire-3",
+      "from": {
+        "partInstanceId": "light-1",
+        "pinId": "VCC"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_pos_1"
+      },
+      "color": "#f97316",
+      "bends": []
+    },
+    {
+      "id": "wire-4",
+      "from": {
+        "partInstanceId": "light-1",
+        "pinId": "GND"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_1"
+      },
+      "color": "#1e293b",
+      "bends": []
+    },
+    {
+      "id": "wire-5",
+      "from": {
+        "partInstanceId": "light-1",
+        "pinId": "AO"
+      },
+      "to": {
+        "partInstanceId": "uno-1",
+        "pinId": "A0"
+      },
+      "color": "#3b82f6",
+      "bends": []
+    },
+    {
+      "id": "wire-6",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D9"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "j14"
+      },
+      "color": "#22c55e",
+      "bends": []
+    },
+    {
+      "id": "wire-7",
+      "from": {
+        "partInstanceId": "bb-1",
+        "pinId": "j17"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_16"
+      },
+      "color": "#1e293b",
+      "bends": [],
+      "style": "straight"
+    }
+  ],
+  "scene": {
+    "camera": {
+      "preset": "orbit",
+      "position": [
+        -0.01,
+        0.17,
+        0.12
+      ],
+      "target": [
+        -0.015,
+        0,
+        -0.03
+      ]
+    },
+    "gridSnapM": 0.005
+  },
+  "environment": {
+    "temperatureC": 25,
+    "humidityPct": 50,
+    "lightLux": 300,
+    "dayNight": {
+      "enabled": true,
+      "startHour": 15,
+      "dayLengthPreset": "1m",
+      "dayLengthSimSeconds": 60
+    }
+  },
+  "files": [
+    {
+      "path": "uno-1/sketch.ino",
+      "content": "// A lamp that turns on when the room gets dark.\nconst int LIGHT_PIN = A0;  // light sensor: more light, higher number\nconst int LAMP_PIN = 9;    // LED through a resistor\n\n// Two levels, so the lamp does not flicker at dusk.\nconst int DARK = 500;\nconst int BRIGHT = 700;\n\nbool lampOn = false;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(LAMP_PIN, OUTPUT);\n}\n\nvoid loop() {\n  int light = analogRead(LIGHT_PIN);\n  if (light < DARK) lampOn = true;\n  if (light > BRIGHT) lampOn = false;\n  digitalWrite(LAMP_PIN, lampOn ? HIGH : LOW);\n\n  Serial.print(\"light \");\n  Serial.print(light);\n  Serial.println(lampOn ? \"  lamp on\" : \"  lamp off\");\n  delay(500);\n}\n"
+    }
+  ]
+}
