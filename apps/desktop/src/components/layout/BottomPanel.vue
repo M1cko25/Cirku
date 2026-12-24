@@ -13,6 +13,8 @@ import {
   Wrench,
 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
+import ManualLink from '@/components/common/ManualLink.vue'
+import { problemManualPath } from '@/services/manual'
 import MonacoCodeEditor from '@/components/code/MonacoCodeEditor.vue'
 import SerialMonitorPanel from '@/components/code/SerialMonitorPanel.vue'
 import CameraPanel from '@/components/camera/CameraPanel.vue'
@@ -452,7 +454,7 @@ function onProblemClick(problem: EditorProblem) {
         <ul v-else class="divide-y divide-cirku-border p-2" role="list" aria-label="Problems list">
           <li v-for="problem in editorStore.problems" :key="problem.id">
             <div
-              class="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-cirku-text transition-colors hover:bg-cirku-subtle/70"
+              class="group flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-cirku-text transition-colors hover:bg-cirku-subtle/70"
             >
               <AlertTriangle
                 v-if="problem.severity === 'warning'"
@@ -466,6 +468,12 @@ function onProblemClick(problem: EditorProblem) {
               >
                 Ln {{ problem.line }}
               </span>
+              <ManualLink
+                v-if="problemManualPath(problem)"
+                :path="problemManualPath(problem)!"
+                about="this problem"
+                class="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+              />
               <button
                 v-if="problem.partInstanceId || problem.wireId || problem.line"
                 type="button"

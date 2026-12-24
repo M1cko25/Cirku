@@ -1,12 +1,12 @@
 ---
 tags: [design, ui, phase-10]
-status: waiting for Mico's approval
+status: approved by Mico 2026-12-24
 author: Claude (Opus 5.6)
 updated: 2026-12-24
 ---
 # Links to the Manual v1 (step 10.11)
 
-Written UI description per [[Decisions]] ADR-015. **Nothing here is built yet.** It adds links from the app to the manual at https://cirku-web.vercel.app. No new windows and no new screens.
+Written UI description per [[Decisions]] ADR-015. **Approved by Mico on 2026-12-24 and built** (`services/manual.ts`, `components/common/ManualLink.vue`). It adds links from the app to the manual at https://cirku-web.vercel.app. No new windows and no new screens.
 
 Every link opens the user's own browser. Cirku itself loads nothing from the website, so the app still works offline. The links send no information about the user or the project.
 
@@ -49,7 +49,7 @@ The same **Learn more** ↗, at the end of the message, in three places where pe
 | The Network panel says "No router found" for a board | Troubleshooting, "No Wi-Fi connection" |
 
 ## E. Safety net
-A test lists every manual page and heading the app links to. The website's checks fail if one of them is renamed or removed, so an installed app never has a dead link.
+The app lists every manual page and heading it links to (`MANUAL_PAGES`). Cirku-web copies that list with `scripts/sync-from-app.mjs`. The website's checks fail if one of them is renamed or removed, so an installed app never has a dead link.
 
 ## Not included
 Links in Settings, in the AI chat and in the tour. They can follow later if people miss them.

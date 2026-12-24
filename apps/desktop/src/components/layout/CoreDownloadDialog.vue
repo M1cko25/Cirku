@@ -2,6 +2,8 @@
 import CirkuLoader from '@/components/brand/CirkuLoader.vue'
 import { computed } from 'vue'
 import { Download, Loader2 } from '@lucide/vue'
+import ManualLink from '@/components/common/ManualLink.vue'
+import { MANUAL_PAGES } from '@/services/manual'
 import { usePlatform } from '@cirku/ui'
 import { formatMissingCorePrompt } from '@/services/toolchainService'
 import { useCompilerStore } from '@/stores/compiler'
@@ -86,6 +88,7 @@ function onLater() {
           class="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-status-error"
         >
           {{ compilerStore.coreActionError }}
+          <ManualLink :path="MANUAL_PAGES.downloadFails" about="failed downloads" class="ml-1" />
         </div>
 
         <div class="mt-5 flex items-center justify-end gap-2">

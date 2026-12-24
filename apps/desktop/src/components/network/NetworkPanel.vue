@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ChevronDown, ChevronRight, PanelLeftClose, Router, Server } from '@lucide/vue'
+import ManualLink from '@/components/common/ManualLink.vue'
 import MqttPublishForm from '@/components/network/MqttPublishForm.vue'
 import MqttTopicTree from '@/components/network/MqttTopicTree.vue'
 import RealNetworkSection from '@/components/network/RealNetworkSection.vue'
@@ -8,6 +9,7 @@ import RouterOutageControl from '@/components/network/RouterOutageControl.vue'
 import SignalBars from '@/components/network/SignalBars.vue'
 import { Separator } from '@/components/ui/separator'
 import { useNetworkView } from '@/composables/useNetworkView'
+import { MANUAL_PAGES } from '@/services/manual'
 import { CIRKU_BROKER_URL, type StationDot } from '@/services/networkFormat'
 import { useEditorStore } from '@/stores/editor'
 import { useNetworkStore } from '@/stores/network'
@@ -126,6 +128,14 @@ const dotClass: Record<StationDot, string> = {
               </span>
               <SignalBars v-else :rssi-dbm="device.rssiDbm" show-dbm />
             </button>
+            <p
+              v-if="device.station?.status === 'no_ap'"
+              role="status"
+              class="flex items-center gap-2 pr-2 pb-1 pl-6 text-[11px] text-status-warn"
+            >
+              {{ device.statusLabel }}
+              <ManualLink :path="MANUAL_PAGES.noWifi" about="Wi-Fi connections" class="ml-auto" />
+            </p>
           </li>
         </ul>
       </section>

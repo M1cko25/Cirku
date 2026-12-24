@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, ChevronDown, RefreshCw, TriangleAlert, Usb } from '@lucide/vue'
-import { isTauri } from '@cirku/ui'
+import { ArrowUpRight, Check, ChevronDown, RefreshCw, TriangleAlert, Usb } from '@lucide/vue'
+import { isTauri, usePlatform } from '@cirku/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,12 +11,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { portDisplay, portMismatch } from '@/services/hardware/hardwareFormat'
+import { MANUAL_PAGES, manualUrl } from '@/services/manual'
 import { useEditorStore } from '@/stores/editor'
 import { useHardwareStore } from '@/stores/hardware'
 import { useSimulationStore } from '@/stores/simulation'
 
 /** "Upload to board" next to Run (Real Boards USB v1, section A). User-only: no MCP tool. */
 const hw = useHardwareStore()
+const platform = usePlatform()
 const editorStore = useEditorStore()
 const simStore = useSimulationStore()
 
@@ -161,6 +163,15 @@ function openHelp() {
         <div v-if="ports.length === 0" class="px-2.5 py-1.5 text-xs text-cirku-muted">
           No ports found. Plug in a board with a USB cable.
         </div>
+        <DropdownMenuItem
+          v-if="ports.length === 0"
+          data-testid="upload-learn-more"
+          title="Opens the manual in your browser"
+          @select="void platform.openExternalUrl(manualUrl(MANUAL_PAGES.boardNotListed))"
+        >
+          <ArrowUpRight class="size-3.5 text-cirku-muted" />
+          <span>Learn more</span>
+        </DropdownMenuItem>
         <DropdownMenuItem
           v-for="p in ports"
           :key="p.address"

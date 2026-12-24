@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { config, mount } from '@vue/test-utils'
+import { createMockPlatform, PlatformKey } from '@cirku/ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { useNetworkStore } from '@/stores/network'
 import { useProjectStore } from '@/stores/project'
 import { useSimulationStore } from '@/stores/simulation'
 import NetworkInspectorSection from './NetworkInspectorSection.vue'
 import PartInspector from './PartInspector.vue'
+
+config.global.provide = { [PlatformKey as symbol]: createMockPlatform() }
 
 describe('NetworkInspectorSection', () => {
   beforeEach(() => {
