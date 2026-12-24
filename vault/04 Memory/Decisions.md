@@ -925,7 +925,7 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Consequences:** in `desktop` the 3D view is drawn by the CPU, and there is no sound, USB or browser sign-in. A new Tauri system library must be added to both `ci.yml` and the `Dockerfile`.
 
 ## ADR-108 — Table privileges are granted explicitly
-- **Date:** 2026-12-24 · **Status:** proposed (waits for Mico's OK to change the cloud project)
+- **Date:** 2026-12-24 · **Status:** accepted (Mico approved it for the cloud project; applied there the same day)
 - **Context:** "Open from cloud" showed "permission denied for table projects". Supabase projects made since 2026-05-30 give `anon` and `authenticated` no access to new tables in `public` ([Supabase changelog 45329](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically)). Our migrations relied on the old default. The local stack still had it, so the RLS tests passed.
 - **Decision:** migration `20261224090000_table_grants.sql` grants each role only what the app and the policies use. `auto_expose_new_tables` is `false` in `supabase/config.jsonc`, so the local stack behaves like the cloud. Every new table needs its own grants.
 - **Consequences:** saving worked all along, because `save_project_version` is security definer. Listing, opening, renaming, deleting, version history, custom part uploads and models inside projects did not. RLS still decides which rows a user sees.
