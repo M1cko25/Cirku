@@ -497,6 +497,8 @@ interface PlacedPartEntry {
 
 const partEntries = new Map<string, PlacedPartEntry>()
 let wireBatch: Group | null = null
+/** What `wireBatch` was built from, so it is only rebuilt when a wire looks different. */
+let wireBatchKey = ''
 
 /** Bend handle drag on the selected wire (Wire Hop-overs v1). */
 interface BendDragState {
@@ -1172,6 +1174,7 @@ function clearWireMeshes() {
     disposeOwnedVisual(wireBatch)
     wireBatch = null
   }
+  wireBatchKey = ''
 }
 
 function wireEndTypeAt(
@@ -1196,8 +1199,8 @@ function wireJointAt(pin: { partInstanceId: string; pinId: string }): WireJoint 
   return { kind, dir: [dir.x, dir.y, dir.z] }
 }
 
+/** Runs for every simulation snapshot too: building wires means new shaders, so skip it when nothing moved. */
 function syncWires() {
-  clearWireMeshes()
   const outlined = new Set(props.highlightedWireIds)
   if (props.selectedWireId) outlined.add(props.selectedWireId)
   const items: WireBatchItem[] = []
@@ -1219,15 +1222,19 @@ function syncWires() {
       bendCorner: wire.bendCorner,
     })
   }
+  const low = props.graphics.level === 'low'
+  const key = items.length === 0 ? '' : JSON.stringify([items, [...outlined], low])
+  if (key === wireBatchKey) {
+    syncWireHandles()
+    return
+  }
+  clearWireMeshes()
   if (items.length === 0) {
     syncWireHandles()
     return
   }
-  wireBatch = createWireBatch({
-    wires: items,
-    outlinedIds: outlined,
-    low: props.graphics.level === 'low',
-  })
+  wireBatch = createWireBatch({ wires: items, outlinedIds: outlined, low })
+  wireBatchKey = key
   wiresRoot.add(wireBatch)
   syncWireHandles()
 }

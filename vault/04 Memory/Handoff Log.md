@@ -1,6 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): faster 3D view while running (v1.1.0)
+- **Found by the lag test:** the 50-part test room ran at about 35 fps on High on Mico's laptop, with or without fire. `syncPlacedParts` runs for every simulation snapshot and called `syncWires`, which threw all wires away and built them again with new materials, so shaders compiled all the time. v1.0.5 has it too.
+- **Changed:** branch `claude/project-thread-r30mmj`: `syncWires` in `packages/scene/src/SceneRig.vue` keeps the wires when nothing about them changed (`wireBatchKey`). `tools/perf/measure-sim-fps.mjs` now also measures from the camera saved in the project (before, it never showed the fires), takes one picture per view, counts the fires that still burn and puts the graphics setting back.
+- **Checked:** in Chromium with drawing calls switched off (only the work of the processor counts), the same scene went from 27 to 70 fps, and new shaders per frame from 2.6 to 0. Colour, select, move, undo and delete of a wired part still redraw the wires.
+- **Gotchas:** in the test room the ash under a fire looks ragged because the test rug is bumpy; that is not a drawing fault. The December numbers used another set of parts (the first 47 of the catalog), so do not compare them directly.
+- **Left:** the lag test again on Mico's laptop, then the `v1.1.0` tag on the merge commit of this pull request, not on eca62fe.
+
 ## 2026-12-24 — Claude (Opus 5.6): v1.1.0 prepared
 - **Changed:** version 1.1.0 (PR 117), with everything since v1.0.5: logo (PR 112), templates (PR 113), water (PR 114), wire joints (PR 115), fire and smoke (PR 116). Mico decided on one release because the updates are large; v1.0.6, v1.0.7 and v1.0.8 are not released, whatever older entries say.
 - **Left:** the lag test on Mico's laptop (section F of [[Fire and Smoke Simulation v1]]) must pass first; then merge, push tag `v1.1.0` on that merge commit (Mico's typed OK), publish the draft, merge the manual page in Cirku-web.
