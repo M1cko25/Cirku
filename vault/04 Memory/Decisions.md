@@ -913,3 +913,13 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - Undo of every fire command is one snapshot command, `restore_fire`.
   - 3D (`fireVisuals.ts`): all flames are one draw call and all smoke another. The shader moves the puffs from a clock, so the CPU writes them only when a fire changes. Fixed limits for the whole scene (600 High, 400 Medium, 120 Low), a limit on how much of the picture one puff covers, and one light without shadows that is made with the first fire of a project, not when it is lit (a new light makes every material compile again).
 - **Limits:** the numbers are believable, not for fire safety; smoke does not go around objects or through doors; parts, wires, people and moving objects do not burn; the MQ-2 curve is a typical one because its datasheet gives only a drawing.
+
+## ADR-107 — Docker is for local development only
+- **Date:** 2026-12-24 · **Status:** accepted (Mico asked for Docker so other developers can run the app and the website; Claude chose how)
+- **Context:** running the app needs Node, Rust and the Tauri system libraries. Tauri opens a native window, which a container does not have.
+- **Decision:**
+  - `compose.yaml` has two services. `ui` runs the Vite app with the mock platform on port 1420. `desktop` runs `tauri dev` on a virtual screen (Xvfb, x11vnc, noVNC) on port 6080, with arduino-cli and the AVR core in the image.
+  - Source files are copied into the image and kept in step by `docker compose --watch`, not by a bind mount: file watching then also works on Windows and macOS, and `node_modules` stays in the container.
+  - Ports are open on 127.0.0.1 only, because the virtual screen has no password.
+  - Installers still come from GitHub Actions.
+- **Consequences:** in `desktop` the 3D view is drawn by the CPU, and there is no sound, USB or browser sign-in. A new Tauri system library must be added to both `ci.yml` and the `Dockerfile`.

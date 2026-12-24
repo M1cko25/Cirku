@@ -57,6 +57,26 @@ pub fn unpack(
     Ok(())
 }
 
+/// False when an `avr-g++` in `data_dir` is not executable. Releases up to v1.0.5 unpacked the
+/// compiler like that on Linux and macOS, with the same versions in the meta file, so only this
+/// tells that it must be unpacked again.
+#[cfg(unix)]
+pub fn compiler_can_run(data_dir: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(versions) = fs::read_dir(data_dir.join("packages/arduino/tools/avr-gcc")) else {
+        return true;
+    };
+    versions
+        .flatten()
+        .filter_map(|version| fs::metadata(version.path().join("bin/avr-g++")).ok())
+        .all(|file| file.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+pub fn compiler_can_run(_data_dir: &Path) -> bool {
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +143,22 @@ mod tests {
         fs::write(root.join("junk.zip"), b"not a zip").unwrap();
         assert!(unpack(&root.join("junk.zip"), &root.join("o"), &mut |_| {}).is_err());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_compiler_without_the_executable_bit_is_found() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("exec-bit");
+        assert!(compiler_can_run(&dir), "nothing unpacked yet");
+        let bin = dir.join("packages/arduino/tools/avr-gcc/7.3.0/bin");
+        fs::create_dir_all(&bin).unwrap();
+        let gpp = bin.join("avr-g++");
+        fs::write(&gpp, b"x").unwrap();
+        fs::set_permissions(&gpp, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!compiler_can_run(&dir));
+        fs::set_permissions(&gpp, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(compiler_can_run(&dir));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

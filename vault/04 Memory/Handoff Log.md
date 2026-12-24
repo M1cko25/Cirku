@@ -1,6 +1,14 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): Docker for local development
+- **Changed:** branch `claude/project-thread-w1zmgb`, ADR-107: `Dockerfile`, `compose.yaml`, `.dockerignore`, `tools/docker/`, "Run it with Docker" in `README.md`. Cirku-web has its own `Dockerfile` and `compose.yaml`.
+- **Bug found and fixed:** the bundled AVR compiler lost its executable bit on Linux and macOS, so Arduino sketches did not compile there in a fresh install (seen in the v1.0.5 .deb). `prefetch-toolchains.mjs` gave fflate the file mode as an option, which it ignores. The CI cache key now includes that script, or CI would keep the old zip.
+- **Repair:** at start, `bundle_archive::compiler_can_run` finds a compiler that an older version unpacked without the executable bit, and unpacks it again.
+- **Left:** the fix must be on main before the `v1.1.0` tag to be in that release.
+- **Gotchas:** the image build stops with a message when `git lfs pull` was not run.
+- **Verify:** `docker compose up --build --watch desktop`, open the address in the README, place an Uno and press Run.
+
 ## 2026-12-24 — Claude (Opus 5.6): faster 3D view while running (v1.1.0)
 - **Found by the lag test:** the 50-part test room ran at about 35 fps on High on Mico's laptop, with or without fire. `syncPlacedParts` runs for every simulation snapshot and called `syncWires`, which threw all wires away and built them again with new materials, so shaders compiled all the time. v1.0.5 has it too.
 - **Changed:** branch `claude/project-thread-r30mmj`: `syncWires` in `packages/scene/src/SceneRig.vue` keeps the wires when nothing about them changed (`wireBatchKey`). `tools/perf/measure-sim-fps.mjs` now also measures from the camera saved in the project (before, it never showed the fires), takes one picture per view, counts the fires that still burn and puts the graphics setting back.

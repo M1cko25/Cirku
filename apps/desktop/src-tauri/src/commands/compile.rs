@@ -572,7 +572,9 @@ pub(crate) fn ensure_avr_toolchain_sync(
     let installed_meta = read_bundle_meta(&target_data);
 
     let needs_copy = match (&bundled_meta, &installed_meta) {
-        (Some(b), Some(i)) => b.avr != i.avr || b.cli != i.cli,
+        (Some(b), Some(i)) => {
+            b.avr != i.avr || b.cli != i.cli || !bundle_archive::compiler_can_run(&target_data)
+        }
         (Some(_), None) => true,
         (None, Some(_)) => false,
         (None, None) => {
