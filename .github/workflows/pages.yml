@@ -1,6 +1,6 @@
 name: Pages
 
-# Builds the landing page and docs (apps/site) plus the web viewer (apps/share-page,
+# Builds the pages that forward to the website (apps/site) plus the web viewer (apps/share-page,
 # served at /Cirku/p/?s=<slug>, ADR-088) and deploys them to GitHub Pages.
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # The viewer needs SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as repository variables or secrets:
@@ -54,7 +54,6 @@ jobs:
           cache: npm
       # --ignore-scripts: the site needs no native builds or toolchain downloads.
       - run: npm ci --ignore-scripts
-      - run: npm run test -w @cirku/site
       - run: npm run build -w @cirku/site
       - run: npm run test -w @cirku/share-page
       - name: Build the web viewer into /p/
