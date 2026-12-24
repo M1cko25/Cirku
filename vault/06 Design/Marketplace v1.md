@@ -32,7 +32,7 @@ Differences from the description above:
 - **Publish as** can update one of your listings. An update of a live listing needs no free place.
 
 Launch order (each step changes something live and needs Mico's OK):
-1. Merge the database, apply the migration and redeploy `delete-account`.
+1. Merge the database, apply the migration and redeploy `delete-account`. **Done 2026-12-24.**
 2. Add a reviewer: `insert into public.market_reviewers values ('<user id>')`.
 3. In Supabase, allow the redirect address `https://cirku-web.vercel.app/marketplace/**`. Check that its email sender is enough for public sign-ins.
 4. Set the repository variable `MARKETPLACE` to 1 and release a new app version.
