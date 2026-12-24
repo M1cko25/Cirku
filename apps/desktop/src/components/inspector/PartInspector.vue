@@ -5,6 +5,7 @@ import { isHoseSourcePart, type PartInstance } from '@cirku/project-format'
 import { RFID_CARD_PART_IDS, RFID_READER_PART_ID } from '@cirku/parts'
 import { CONTROL_VALUES_PROPERTY, controlSourcePartId, trimmersOf } from '@cirku/parts/sdk'
 import { clampAboveFloor, quaternionToYawDeg, yawDegToQuaternion } from '@cirku/scene'
+import ManualLink from '@/components/common/ManualLink.vue'
 import BenchSupplyOutputSection from '@/components/inspector/BenchSupplyOutputSection.vue'
 import LiveReadingTile from '@/components/inspector/LiveReadingTile.vue'
 import LogicIcSection from '@/components/inspector/LogicIcSection.vue'
@@ -21,6 +22,7 @@ import PartPinsSection from '@/components/inspector/PartPinsSection.vue'
 import PartPropertiesSection from '@/components/inspector/PartPropertiesSection.vue'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
+import { partManualPath } from '@/services/manual'
 import { isWifiBoard } from '@/services/networkFormat'
 import { createDuplicatePartPayload } from '@/services/partPlacement'
 import { isBenchSupplyManifest, isLogicIcPartId } from '@cirku/sim-core'
@@ -40,6 +42,7 @@ const editorStore = useEditorStore()
 const simStore = useSimulationStore()
 
 const catalogEntry = computed(() => getCatalogPart(props.part.partId))
+const manualPath = computed(() => partManualPath(catalogEntry.value))
 
 const liveSensorTelemetry = computed(() => simStore.getSensorTelemetry(props.part))
 const hasSensorCurves = computed(() => sensorFieldsOf(props.part.partId).length > 0)
@@ -409,9 +412,12 @@ const axes: { index: 0 | 1 | 2; label: string }[] = [
               Live
             </span>
           </div>
-          <p class="truncate text-[11px] text-cirku-muted">
-            {{ catalogEntry?.displayName ?? part.partId }}
-          </p>
+          <div class="flex items-center gap-2">
+            <p class="min-w-0 flex-1 truncate text-[11px] text-cirku-muted">
+              {{ catalogEntry?.displayName ?? part.partId }}
+            </p>
+            <ManualLink v-if="manualPath" :path="manualPath" :about="catalogEntry?.displayName" />
+          </div>
         </div>
       </div>
 

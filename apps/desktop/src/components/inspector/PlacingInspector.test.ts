@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { config, mount } from '@vue/test-utils'
+import { createMockPlatform, PlatformKey } from '@cirku/ui'
 import { getCatalogPart } from '@/services/partsCatalog'
 import PlacingInspector from './PlacingInspector.vue'
+
+config.global.provide = { [PlatformKey as symbol]: createMockPlatform() }
 
 describe('PlacingInspector', () => {
   it('shows Placing header, pin names/types, and Shortcuts without auto-wire UI', () => {

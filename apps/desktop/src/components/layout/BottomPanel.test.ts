@@ -60,4 +60,17 @@ describe('BottomPanel (Phase 5 tabs)', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('Terminal · Pi 4')
   })
+
+  it('offers "Learn more" only for problems the manual explains (10.11)', async () => {
+    const editor = useEditorStore()
+    editor.setErcProblems([
+      { id: 'erc:short_vcc_gnd:n1', severity: 'error', message: 'Short' },
+      { id: 'erc:invalid_pin:n2', severity: 'error', message: 'Odd pin' },
+    ])
+    const wrapper = mountPanel()
+    editor.openBottomTab('problems')
+    await wrapper.vm.$nextTick()
+    const rows = wrapper.findAll('[aria-label="Problems list"] li')
+    expect(rows.map((r) => r.find('[data-testid="manual-link"]').exists())).toEqual([true, false])
+  })
 })

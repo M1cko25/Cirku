@@ -16,6 +16,8 @@ import {
   UserRound,
   X,
 } from '@lucide/vue'
+import ManualLink from '@/components/common/ManualLink.vue'
+import { MANUAL_PAGES } from '@/services/manual'
 import { usePlatform, type BoardCoreId } from '@cirku/ui'
 import HardwareSettingsSection from '@/components/hardware/HardwareSettingsSection.vue'
 import AiSettingsSection from '@/components/assistant/AiSettingsSection.vue'
@@ -191,6 +193,7 @@ async function onRemove(coreId: BoardCoreId) {
             class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-status-error"
           >
             {{ compilerStore.coreActionError }}
+            <ManualLink :path="MANUAL_PAGES.downloadFails" about="failed downloads" class="ml-1" />
           </div>
 
           <div

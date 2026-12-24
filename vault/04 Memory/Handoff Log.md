@@ -1,6 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): links from the app to the manual (10.11)
+- **Changed:** branch `feat/manual-links` in both repos. Help > Documentation; "Learn more" on built-in parts, on problems the manual explains, on a failed compiler download, on "No ports found" and on "No router found". All pages are in `services/manual.ts`; `services/siteUrl.ts` holds the site address.
+- **Adding a link:** name the page in `MANUAL_PAGES`, then run `scripts/sync-from-app.mjs` in Cirku-web; its test fails when the page or heading does not exist.
+- **Verify:** `npx vitest run apps/desktop/src/services/manual.test.ts apps/desktop/src/components`. Checked in Chromium with a stand-in for the browser opener, not in the desktop app.
+- **Also:** the "Example code compiles" job in Cirku-web used `actions/checkout@v4`, which cannot fetch this SHA-256 repository; it uses `git clone` now.
+
+---
 ## 2026-12-24 — Claude (Opus 5.6): Phase 10 checked, starter listings, 100 MB cloud space
 - **Steps:** 10.2-10.5 and 10.7-10.9 ticked, most of 10.12, 10.11 described, 11.6 (cloud space) and 11.8 prepared.
 - **Branches:** `feat/phase-10-rest` (on top of `feat/market-look`) and `feat/cloud-100-mb` (also on top of it) here; `feat/manual-checks` (on top of `feat/marketplace-finish`) in Cirku-web. Merge the lower ones first.

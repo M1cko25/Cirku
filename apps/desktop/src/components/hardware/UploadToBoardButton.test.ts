@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { createMockPlatform, PlatformKey } from '@cirku/ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { setHardwareService, type HardwareService } from '@/services/hardware/hardwareService'
 import { useHardwareStore } from '@/stores/hardware'
 import { useProjectStore } from '@/stores/project'
 import UploadToBoardButton from './UploadToBoardButton.vue'
+
+config.global.provide = { [PlatformKey as symbol]: createMockPlatform() }
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }))

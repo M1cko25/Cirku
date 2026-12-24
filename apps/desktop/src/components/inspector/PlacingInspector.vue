@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { PartPin } from '@cirku/parts'
+import ManualLink from '@/components/common/ManualLink.vue'
 import { Separator } from '@/components/ui/separator'
+import { partManualPath } from '@/services/manual'
 import type { CatalogPartItem } from '@/types/parts'
 
 const props = defineProps<{
   part: CatalogPartItem
 }>()
+
+const manualPath = computed(() => partManualPath(props.part))
 
 const categoryLabel = computed(() => {
   const raw = props.part.category
@@ -77,6 +81,12 @@ const shortcuts = [
           >
             {{ part.fidelity }}
           </span>
+          <ManualLink
+            v-if="manualPath"
+            class="ml-auto"
+            :path="manualPath"
+            :about="part.displayName"
+          />
         </div>
       </div>
     </div>

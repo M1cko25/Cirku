@@ -187,4 +187,16 @@ describe('NetworkPanel', () => {
     expect(enable).toHaveBeenCalledWith('router-1', true)
     wrapper.unmount()
   })
+
+  it('explains a board that finds no router, with a link to the manual (10.11)', () => {
+    seedProject()
+    goLive({
+      ...fakeState,
+      stations: [fakeState.stations[0]!, { ...fakeState.stations[1]!, status: 'no_ap' }],
+    })
+    const wrapper = mountPanel()
+    expect(wrapper.text()).toContain('No router found')
+    expect(wrapper.findAll('[data-testid="manual-link"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
 })

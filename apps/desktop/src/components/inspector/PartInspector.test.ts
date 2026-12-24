@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
+import { config, mount } from '@vue/test-utils'
+import { createMockPlatform, PlatformKey } from '@cirku/ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { quaternionToYawDeg } from '@cirku/scene'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
 import PartInspector from './PartInspector.vue'
+
+config.global.provide = { [PlatformKey as symbol]: createMockPlatform() }
 
 describe('PartInspector', () => {
   beforeEach(() => {

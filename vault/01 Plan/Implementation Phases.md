@@ -317,7 +317,7 @@ Readers, in this order: people building their first circuit, people who know Ard
 - [x] 10.8 **AI:** the built-in assistant with your own key, connecting Claude and other apps over MCP, and a command list generated from the `packages/project-api` schemas.
 - [x] 10.9 **Help pages:** troubleshooting (compiler download, serial port not listed, no Wi-Fi, silent or dark parts), FAQ, privacy, and one **Limitations** page: everything Cirku does not simulate or only approximates, by board, part, network and AI, collected from the "Limits" in [[Decisions]] and the known gaps in [[Project State]].
 - [x] 10.10 **Contributors:** README brought up to date (it still says Phase 0), `CONTRIBUTING.md` (setup, tests, pull requests, adding a part), and a short architecture page that points into the vault.
-- [ ] 10.11 **Links from the app:** Help → Documentation, and "Learn more" on part pages and error messages. UI: describe for Mico's approval first (ADR-015).
+- [x] 10.11 **Links from the app:** Help → Documentation, and "Learn more" on part pages and error messages. UI: describe for Mico's approval first (ADR-015).
 - [ ] 10.12 **Checks:** CI fails on broken links and on tutorial sketches that do not compile; screenshots retaken from the current release; the "Use my own Supabase" stub and its links removed from the site.
 
 Status 2026-12-23: the first version of the site is merged in Cirku-web (PR 1): home, Why Cirku, Install, Blink an LED, Limitations, one page per part and per template, search. Not ticked yet: 10.1 needs the site online and the old Pages links forwarded, 10.2 needs the first launch guide, 10.5 lacks known limits, 10.6 lacks wiring and code, and 10.9 lacks troubleshooting and FAQ.
@@ -326,7 +326,7 @@ Later on 2026-12-23: a manual page for every feature is merged (Cirku-web PR 2),
 
 2026-12-24: 10.1 (the old Pages links forward), 10.6 and 10.10 are done. Open: running the example code in the app, 10.11, and in 10.12 the check that manual sketches compile (the link check runs in Cirku-web's CI).
 
-Later on 2026-12-24: each step was checked against what is built. The gaps found are filled (Cirku-web branch `feat/manual-checks`, app branch `feat/phase-10-rest`): the feature list (10.3), a description and limits for every part (10.5), the keypad worked through (10.7), the AI command list (10.8) and missing limits (10.9), so 10.2-10.5 and 10.7-10.9 are ticked. In 10.12 a CI job now compiles every example, and no "Use my own Supabase" stub is left. Open: 10.11 ([[Links to the Manual v1]] waits for Mico's approval), and in 10.12 new screenshots from the current release.
+Later on 2026-12-24: each step was checked against what is built. The gaps found are filled (Cirku-web branch `feat/manual-checks`, app branch `feat/phase-10-rest`): the feature list (10.3), a description and limits for every part (10.5), the keypad worked through (10.7), the AI command list (10.8) and missing limits (10.9), so 10.2-10.5 and 10.7-10.9 are ticked. In 10.12 a CI job now compiles every example, and no "Use my own Supabase" stub is left. 10.11 is built ([[Links to the Manual v1]], approved by Mico). Open: in 10.12 new screenshots from the current release.
 
 Order: 10.1, 10.2 and 10.10 first (they help the SignPath reapplication and new visitors), then 10.3–10.9, then 10.11 and 10.12. English only for now.
 
