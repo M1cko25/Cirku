@@ -1,6 +1,9 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): rule for paid marketplace items
+- **Changed:** ADR-113 and step 11.11, vault only. Paid pages hide the wiring, code and project file until they are paid. Decided by Mico; to be built with stage 3.
+
 ## 2026-12-24 — Claude (Opus 5.6): the version conflict question is reachable from Share
 - **Bug:** "This project changed on ..." opened behind the Share window. A click closed it, and Share then said to choose a version without a way to do so.
 - **Changed:** branch `claude/project-thread-isw0ah`, ADR-112. The question opens on top; Share has **Choose a version** if it was closed; false conflicts with this PC's own saves are gone; "Keep both" no longer overwrites an earlier "(copy)" file.
