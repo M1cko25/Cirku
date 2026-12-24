@@ -9,9 +9,17 @@ import {
   setShareLinkEnabled,
   shareUrl,
 } from '@/services/cloud/shareService'
+import {
+  boardSourceHash,
+  packFirmware,
+  saveProjectFirmware,
+  type SharedBoardFirmware,
+} from '@/services/cloud/shareFirmware'
 import { cloudErrorMessage, getSupabase, getSupabaseEnv } from '@/services/cloud/supabaseService'
+import { findMissingCoreForPart } from '@/services/toolchainService'
 import { useAuthStore } from '@/stores/auth'
 import { useCloudSyncStore } from '@/stores/cloudSync'
+import { useCompilerStore } from '@/stores/compiler'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import { useProjectStore } from '@/stores/project'
 import { useToastsStore } from '@/stores/toasts'
@@ -22,6 +30,7 @@ export const useShareStore = defineStore('share', () => {
   const cloud = useCloudSyncStore()
   const files = useProjectFilesStore()
   const project = useProjectStore()
+  const compiler = useCompilerStore()
 
   const dialogOpen = ref(false)
   const preparing = ref(false)
@@ -33,6 +42,63 @@ export const useShareStore = defineStore('share', () => {
   const needsVersionChoice = ref(false)
   const copied = ref(false)
   const opening = ref(false)
+  /** Why visitors of the link can look at the project but not run it; null when they can. */
+  const runProblem = ref<string | null>(null)
+  /** Project and compiled code sent last, so an unchanged project is not sent again. */
+  let sentFirmware: string | null = null
+
+  /** Keeps the compiled code of a shared project up to date: called once, when the app starts. */
+  function init(platform: Platform) {
+    cloud.afterSyncedHooks.add(async (_platform, projectId) => {
+      const entry = await cloud.entryFor(platform, project.project.id)
+      if (!entry.sharesFirmware || entry.projectId !== projectId) return
+      // The Share dialog compiles and sends it itself.
+      if (preparing.value) return
+      await uploadFirmware(platform, projectId)
+    })
+  }
+
+  /** Compiles every board whose code changed. Returns why the page cannot run it, or null. */
+  async function compileForShare(platform: Platform): Promise<string | null> {
+    const todo = compiler.arduinoBoards.filter((b) => compiler.needsCompile(b))
+    if (todo.length > 0) await compiler.refreshInstalledCores(platform)
+    let problem: string | null = null
+    for (const board of todo) {
+      // Sharing never starts a big download; Run does that, and asks first.
+      const missing =
+        compiler.installedCores.length > 0
+          ? findMissingCoreForPart(board.partId, compiler.installedCores)
+          : null
+      if (missing) {
+        problem ??= `the ${missing.displayName} compiler is not installed. Press Run once to get it, then open Share again.`
+        continue
+      }
+      step.value = `Compiling ${board.name}…`
+      const result = await compiler.compileBoard(platform, board.id)
+      if (!result.success || !result.hex) {
+        problem ??= `the code of ${board.name} does not compile. Fix it, then open Share again.`
+      }
+    }
+    return problem
+  }
+
+  /** Sends the compiled code that matches the project's code. Boards without it are left out. */
+  async function uploadFirmware(platform: Platform, projectId: string) {
+    const client = getSupabase(platform)
+    if (!client) return
+    const firmware: Record<string, SharedBoardFirmware> = {}
+    for (const board of compiler.arduinoBoards) {
+      const { hex } = compiler.getBuildState(board.id)
+      const hash = boardSourceHash(project.project, board)
+      if (hex && hash && !compiler.needsCompile(board)) {
+        firmware[board.id] = { hash, data: packFirmware(hex) }
+      }
+    }
+    const signature = `${projectId} ${JSON.stringify(firmware)}`
+    if (signature === sentFirmware) return
+    await saveProjectFirmware(client, projectId, firmware)
+    sentFirmware = signature
+  }
 
   function reset() {
     slug.value = null
@@ -41,6 +107,7 @@ export const useShareStore = defineStore('share', () => {
     needsVersionChoice.value = false
     copied.value = false
     step.value = null
+    runProblem.value = null
   }
 
   /** Top bar Share. Signed out, it opens the sign-in dialog first. */
@@ -70,6 +137,8 @@ export const useShareStore = defineStore('share', () => {
     try {
       // Sharing implies keeping the project in the cloud.
       await cloud.updateEntry(platform, project.project.id, { keepInCloud: true })
+      // Before saving: a board that has no sketch yet gets its default one.
+      runProblem.value = await compileForShare(platform)
       if (project.isDirty || !files.currentFilePath) {
         step.value = 'Saving…'
         const saved = await files.saveProject(platform)
@@ -96,6 +165,13 @@ export const useShareStore = defineStore('share', () => {
       step.value = 'Making the link…'
       const existing = await getProjectShareLink(client, entry.projectId)
       const link = existing?.enabled ? existing : await createShareLink(client, entry.projectId)
+      try {
+        await cloud.updateEntry(platform, project.project.id, { sharesFirmware: true })
+        await uploadFirmware(platform, entry.projectId)
+      } catch (err) {
+        // The link itself works: visitors can still look at the project.
+        runProblem.value ??= cloudErrorMessage(err)
+      }
       slug.value = link.slug
       enabled.value = link.enabled
     } catch (err) {
@@ -186,6 +262,8 @@ export const useShareStore = defineStore('share', () => {
     needsVersionChoice,
     copied,
     opening,
+    runProblem,
+    init,
     openShareDialog,
     retryAfterConflict,
     setEnabled,

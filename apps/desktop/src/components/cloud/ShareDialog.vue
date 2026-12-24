@@ -99,6 +99,13 @@ function selectAll(event: FocusEvent) {
         <p v-if="!share.enabled" class="text-[11px] text-cirku-muted">
           The link is off: people who open it see “This share link was switched off”.
         </p>
+        <p
+          v-else-if="share.runProblem"
+          class="text-[11px] text-cirku-muted"
+          data-testid="share-run-problem"
+        >
+          People can look at this project but not run it on the web page: {{ share.runProblem }}
+        </p>
       </template>
 
       <p v-if="share.error" class="text-xs text-status-error" role="alert">{{ share.error }}</p>
