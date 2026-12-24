@@ -25,6 +25,30 @@ npm run typecheck
 npm run build      # unsigned installers in apps/desktop/src-tauri/target/release/bundle
 ```
 
+### Run it with Docker
+
+You only need [Docker](https://docs.docker.com/get-started/get-docker/) (Compose 2.22 or newer) and Git LFS:
+no Node, Rust or system libraries. After cloning, run `git lfs install` and `git lfs pull` once, or the 3D models are
+missing.
+
+| What | Command | Open |
+| --- | --- | --- |
+| The UI alone, with a mock platform | `docker compose up --build --watch` | <http://localhost:1420> |
+| The whole desktop app | `docker compose up --build --watch desktop` | <http://localhost:6080/vnc.html?autoconnect=1&resize=scale> |
+
+- With `--watch`, files you save are copied into the container and the app reloads.
+- Use the UI alone for most work: it is fast and uses your graphics card. It does not compile sketches; `npm run dev:web`
+  behaves the same way.
+- The desktop app runs on a virtual screen that you see in the browser. It compiles Arduino sketches. The first start
+  builds the Rust side and takes several minutes. The 3D view is slow because it has no graphics card, there is no sound,
+  and USB boards and browser sign-in do not work. For those, install the tools above.
+- Tests: `docker compose run --rm --build ui npm test` (also `npm run lint` and `npm run typecheck`).
+- Supabase keys are optional: put them in `.env` (see [.env.example](.env.example)).
+- `docker compose --profile desktop down` stops everything. Add `--volumes` to also delete the Rust build and the projects saved in the
+  container.
+
+Installers are not built with Docker; GitHub Actions does that.
+
 ## Layout
 
 ```

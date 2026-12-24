@@ -1,0 +1,44 @@
+# UI in the browser:      docker compose up --build --watch          http://localhost:1420
+# Whole desktop app:      docker compose up --build --watch desktop  http://localhost:6080/vnc.html?autoconnect=1&resize=scale
+# With --watch, saved files are copied into the container (files in .dockerignore never are).
+services:
+  ui:
+    build:
+      context: .
+      target: ui
+    init: true
+    ports:
+      - '127.0.0.1:1420:1420'
+    # Optional Supabase keys, see .env.example
+    env_file: &env
+      - path: .env
+        required: false
+    develop:
+      watch: &watch
+        - action: rebuild
+          path: package-lock.json
+        - action: sync
+          path: .
+          target: /cirku
+
+  desktop:
+    profiles: [desktop]
+    build:
+      context: .
+      target: desktop
+    init: true
+    shm_size: 1gb
+    ports:
+      - '127.0.0.1:6080:6080'
+    env_file: *env
+    volumes:
+      - cargo-registry:/home/dev/.cargo/registry
+      - cargo-target:/cirku/apps/desktop/src-tauri/target
+      - app-data:/home/dev/.local/share
+    develop:
+      watch: *watch
+
+volumes:
+  cargo-registry:
+  cargo-target:
+  app-data:

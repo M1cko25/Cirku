@@ -1,6 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): Docker for local development
+- **Changed:** branch `claude/project-thread-w1zmgb`, ADR-107: `Dockerfile`, `compose.yaml`, `.dockerignore`, `tools/docker/`, "Run it with Docker" in `README.md`. Cirku-web has its own `Dockerfile` and `compose.yaml`.
+- **Bug found and fixed:** the bundled AVR compiler lost its executable bit on Linux and macOS, so Arduino sketches did not compile there in a fresh install (seen in the v1.0.5 .deb). `prefetch-toolchains.mjs` gave fflate the file mode as an option, which it ignores. The CI cache key now includes that script, or CI would keep the old zip.
+- **Left:** an install that already unpacked the broken compiler is not repaired by an update, because `cirku-bundle.json` has the same versions. The fix must be on main before the `v1.1.0` tag to be in that release.
+- **Gotchas:** the image build stops with a message when `git lfs pull` was not run.
+- **Verify:** `docker compose up --build --watch desktop`, open the address in the README, place an Uno and press Run.
+
 ## 2026-12-24 — Claude (Opus 5.6): v1.1.0 prepared
 - **Changed:** version 1.1.0 (PR 117), with everything since v1.0.5: logo (PR 112), templates (PR 113), water (PR 114), wire joints (PR 115), fire and smoke (PR 116). Mico decided on one release because the updates are large; v1.0.6, v1.0.7 and v1.0.8 are not released, whatever older entries say.
 - **Left:** the lag test on Mico's laptop (section F of [[Fire and Smoke Simulation v1]]) must pass first; then merge, push tag `v1.1.0` on that merge commit (Mico's typed OK), publish the draft, merge the manual page in Cirku-web.
