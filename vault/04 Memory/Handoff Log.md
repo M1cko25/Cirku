@@ -1,6 +1,15 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): marketplace on the website finished, Phase 10 gaps
+- **Steps:** 11.2 ("Look around in 3D", the last missing piece of the website), 10.1 (old links), 10.6, 10.10. ADR-116.
+- **Changed here:** migration `20261224140000_market_look.sql` with a test, `apps/share-page/src/embed.ts`, `apps/site` now only forwards to the website, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, README.
+- **Branches:** `feat/market-look` here, `feat/marketplace-finish` in Cirku-web. Both need pushing and a pull request.
+- **Changed in Cirku-web:** `components/market/look3d.tsx`, the account button in the top bar (`components/site/account-button.tsx`), the manual page `marketplace.mdx` (hidden while the marketplace is off), the code explanation and "Try changing this" for all 14 tutorials, readable wire colours.
+- **Verify:** `npm run test:rls`, `npx vitest run --project share-page`. By hand: `npx supabase start`, `npm run dev -w @cirku/share-page`, and Cirku-web with `NEXT_PUBLIC_VIEWER_URL=http://127.0.0.1:4321/`.
+- **Checked** in Chromium against a local Supabase: browse, search, 3D view (desktop and phone), download, review, report, finishing a draft, approving, taking down. Not checked: a sign-in link from a real email, GitHub and Google sign-in, Safari. `delete-account` could not run in that test (its download was blocked there), nor could the 8 Raspberry Pi camera tests of `npm test`, for the same reason.
+- **Left:** the launch steps in [[Marketplace v1]] section C, 11.8, cloud saves 500 MB to 100 MB, 10.11 (needs an approved description), and the sketch check of 10.12.
+
 ## 2026-12-24 — Claude (Opus 5.6): the Assistant panel shows the connected AI app
 - **Changed:** branch `claude/project-thread-kgduja`, ADR-115, [[AI Assistant and MCP v1]] section B.1. `AssistantPanel.vue`, new `ConnectedAppCard.vue` and `services/mcpActivity.ts`, `displayClientName` in `project-api`.
 - **Verify:** `npx vitest run apps/desktop/src/components/assistant packages/project-api/src/mcp.test.ts`. Checked in Chromium with real MCP messages fed to the store, not yet in the desktop app with Claude Desktop.
