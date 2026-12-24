@@ -43,6 +43,8 @@ jobs:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
       # Share links open the web viewer on GitHub Pages (ADR-088).
       VITE_SHARE_BASE_URL: https://m1cko25.github.io/Cirku/p/?s=
+      # The marketplace (Phase 11) shows once the repository variable MARKETPLACE is 1.
+      VITE_MARKETPLACE: ${{ vars.MARKETPLACE }}
     steps:
       - uses: actions/checkout@v7
       # Part thumbnails and 3D models are Git LFS files (ADR-006). Without this the app ships the

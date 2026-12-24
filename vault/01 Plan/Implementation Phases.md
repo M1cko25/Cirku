@@ -334,12 +334,12 @@ Five kinds of listing, each a Cirku file with only some sections kept: **part**,
 
 **Stage 1: free sharing**
 - [x] 11.1 **Screens approved** by Mico ([[Marketplace v1]], ADR-015) before any code. Approved 2026-12-24.
-- [ ] 11.2 **Website:** sign-in with the Cirku account, listings, listing page, search and filters, your listings. The manual stays open without an account; the "no accounts" rule in Cirku-web changes for the marketplace pages only.
-- [ ] 11.3 **Publish from the app:** "Publish to marketplace" on a project or custom part, with the choice of what to include. Checks: file valid, no passwords or keys in the code, who made each custom part and 3D model, no unchanged template. Real network settings are always removed. The listing is a fixed copy.
-- [ ] 11.4 **Marketplace panel in the app:** Browse, Get, and My library (re-download on another PC after signing in, updates).
-- [ ] 11.5 **Add to the open project:** place a circuit, world or code file into a project that is already open, with new ids and without changing what is there. New work: today a project can only be opened whole.
+- [x] 11.2 **Website:** sign-in with the Cirku account, listings, listing page, search and filters, your listings. The manual stays open without an account; the "no accounts" rule in Cirku-web changes for the marketplace pages only.
+- [x] 11.3 **Publish from the app:** "Publish to marketplace" on a project or custom part, with the choice of what to include. Checks: file valid, no passwords or keys in the code, who made each custom part and 3D model, no unchanged template. Real network settings are always removed. The listing is a fixed copy.
+- [x] 11.4 **Marketplace panel in the app:** Browse, Get, and My library (re-download on another PC after signing in, updates).
+- [x] 11.5 **Add to the open project:** place a circuit, world or code file into a project that is already open, with new ids and without changing what is there. New work: today a project can only be opened whole.
 - [ ] 11.6 **Review, reports and limits:** review queue, ask for changes, reject, report button, takedown, ratings. 5 live listings per person (free or paid; taking one down frees its place), 10 MB per file, 5 pictures of 1 MB, a daily download limit. Lower the cloud save space from 500 MB to 100 MB per person after checking what people use now.
-- [ ] 11.7 **Licences for free items:** CC0, CC BY or CC BY-SA, chosen by the maker.
+- [x] 11.7 **Licences for free items:** CC0, CC BY or CC BY-SA, chosen by the maker.
 - [ ] 11.8 **Starter catalogue:** Cirku's own free parts and a few whole setups, so the store is not empty.
 
 **Stage 2: subscription** ("Cirku Plus", a working name)

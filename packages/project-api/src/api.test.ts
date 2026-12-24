@@ -74,6 +74,12 @@ function populated() {
   return createProjectApi(withDevice)
 }
 
+const partBase = {
+  transform: { position: [0.2, 0, 0], rotation: [0, 0, 0, 1], scale: 1 },
+  properties: {},
+  pinLabels: {},
+}
+
 const cases: [string, Invocation][] = [
   ['rename_project', { name: 'rename_project', input: { name: 'Greenhouse' } }],
   ['add_part', { name: 'add_part', input: { id: 'btn-1', partId: 'button_6x6', name: 'Button' } }],
@@ -85,6 +91,29 @@ const cases: [string, Invocation][] = [
     },
   ],
   ['remove_part', { name: 'remove_part', input: { id: 'uno-1' } }],
+  [
+    'add_content',
+    {
+      name: 'add_content',
+      input: {
+        parts: [{ ...partBase, id: 'uno-2', partId: 'uno', name: 'Uno 2' }],
+        devices: [
+          { id: 'd9', partInstanceId: 'uno-2', language: 'arduino', mainFile: 'uno-2/a.ino' },
+        ],
+        files: [
+          { path: 'uno-2/a.ino', content: 'new' },
+          { path: 'main.ino', content: 'replaced' },
+        ],
+      },
+    },
+  ],
+  [
+    'remove_content',
+    {
+      name: 'remove_content',
+      input: { models: ['model-1'], zones: ['z1'], files: [{ path: 'main.ino', content: null }] },
+    },
+  ],
   [
     'move_part',
     {
@@ -394,6 +423,19 @@ describe('commands: execute, undo, redo', () => {
       CommandError,
     )
     expect(() => api.run('rename_file', { from: 'missing.ino', to: 'x.ino' })).toThrow(CommandError)
+  })
+
+  it('add_content refuses ids that are taken and wires to nowhere', () => {
+    const api = populated()
+    const part = { ...partBase, partId: 'uno', name: 'Uno' }
+    expect(() => api.run('add_content', { parts: [{ ...part, id: 'uno-1' }] })).toThrow(
+      CommandError,
+    )
+    const end = (partInstanceId: string) => ({ partInstanceId, pinId: 'D1' })
+    const wire = { id: 'w9', color: '#ff0000', bends: [], from: end('uno-2'), to: end('gone') }
+    expect(() =>
+      api.run('add_content', { parts: [{ ...part, id: 'uno-2' }], wires: [wire] }),
+    ).toThrow(CommandError)
   })
 
   it('every mutating command is covered by a test case', () => {

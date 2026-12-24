@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Antenna, Box, Cpu, Sparkles, Sun } from '@lucide/vue'
+import { Antenna, Box, Cpu, Sparkles, Store, Sun } from '@lucide/vue'
 import { useEditorStore } from '@/stores/editor'
+import { useMarketStore } from '@/stores/market'
 import type { LeftTab } from '@/types/layout'
 
 const editorStore = useEditorStore()
+const market = useMarketStore()
 
 /** Every rail button has the same fixed width and centred text, so no label can spill over. */
 const BUTTON_CLASS =
@@ -60,6 +62,23 @@ function isActive(tab: LeftTab): boolean {
     >
       <Sparkles class="size-4.5" :stroke-width="1.8" />
       <span :class="LABEL_CLASS">AI</span>
+    </button>
+    <button
+      v-if="market.available"
+      type="button"
+      data-testid="rail-market"
+      :aria-pressed="isActive('market')"
+      aria-label="Marketplace"
+      :class="[
+        BUTTON_CLASS,
+        isActive('market')
+          ? 'bg-brand-subtle text-brand'
+          : 'text-cirku-muted hover:bg-cirku-subtle hover:text-cirku-text',
+      ]"
+      @click="editorStore.selectLeftTab('market')"
+    >
+      <Store class="size-4.5" :stroke-width="1.8" />
+      <span :class="LABEL_CLASS">Market</span>
     </button>
   </nav>
 </template>

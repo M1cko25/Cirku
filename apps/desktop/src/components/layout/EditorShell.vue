@@ -35,6 +35,9 @@ import TopBar from '@/components/layout/TopBar.vue'
 import ModelImportDialog from '@/components/models/ModelImportDialog.vue'
 import ModelSetupScreen from '@/components/models/ModelSetupScreen.vue'
 import PartBuilderScreen from '@/components/parts/PartBuilderScreen.vue'
+import AddItemDialog from '@/components/market/AddItemDialog.vue'
+import MarketPanel from '@/components/market/MarketPanel.vue'
+import PublishDialog from '@/components/market/PublishDialog.vue'
 import NetworkPanel from '@/components/network/NetworkPanel.vue'
 import PartsPanel from '@/components/parts/PartsPanel.vue'
 import ScenePanel from '@/components/scene/ScenePanel.vue'
@@ -53,6 +56,7 @@ import { useCompilerStore } from '@/stores/compiler'
 import { useCustomPartsStore } from '@/stores/customParts'
 import { useEditorStore } from '@/stores/editor'
 import { useProjectStore } from '@/stores/project'
+import { useMarketStore } from '@/stores/market'
 import { useMcpStore } from '@/stores/mcp'
 import { useShareStore } from '@/stores/share'
 import { useSimulationStore } from '@/stores/simulation'
@@ -74,8 +78,12 @@ useEditorShortcuts()
 useProjectFileSession()
 useCameraRuntime()
 const shareStore = useShareStore()
+const marketStore = useMarketStore()
 const mcpStore = useMcpStore()
-useDeepLinks((slug) => shareStore.openSharedLink(platform, slug))
+useDeepLinks({
+  open: (slug) => shareStore.openSharedLink(platform, slug),
+  market: (id) => marketStore.get(platform, id),
+})
 
 onMounted(() => {
   privacyStore.install()
@@ -250,6 +258,9 @@ watch(
             <PartsPanel v-if="editorStore.activeLeftTab === 'parts'" />
             <ScenePanel v-else-if="editorStore.activeLeftTab === 'scene'" />
             <NetworkPanel v-else-if="editorStore.activeLeftTab === 'network'" />
+            <MarketPanel
+              v-else-if="editorStore.activeLeftTab === 'market' && marketStore.available"
+            />
             <WorldPanel v-else />
           </div>
           <ResizeHandle
@@ -325,6 +336,8 @@ watch(
       <SignOutDialog />
       <CloudPrompts />
       <ShareDialog />
+      <PublishDialog />
+      <AddItemDialog />
       <OpenFromCloudDialog />
       <VersionHistoryDialog />
       <ToastHost />

@@ -13,6 +13,7 @@ import {
   Save,
   SaveAll,
   Settings,
+  Store,
   Trash2,
 } from '@lucide/vue'
 import { usePlatform } from '@cirku/ui'
@@ -32,6 +33,7 @@ import { pickModelFileFromDialog } from '@/services/modelImportService'
 import { useAuthStore } from '@/stores/auth'
 import { useCloudSyncStore } from '@/stores/cloudSync'
 import { useEditorStore } from '@/stores/editor'
+import { useMarketStore } from '@/stores/market'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 
 const platform = usePlatform()
@@ -39,6 +41,7 @@ const editorStore = useEditorStore()
 const filesStore = useProjectFilesStore()
 const cloud = useCloudSyncStore()
 const auth = useAuthStore()
+const market = useMarketStore()
 
 async function onImportModel() {
   const picked = await pickModelFileFromDialog(platform)
@@ -152,6 +155,16 @@ function onOpenChange(open: boolean) {
         <SaveAll class="size-3.5 shrink-0 text-cirku-muted" />
         <span>Save as…</span>
         <DropdownMenuShortcut>{{ modKey }}+Shift+S</DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuItem
+        v-if="market.available"
+        data-testid="file-publish"
+        :disabled="filesStore.readOnlyShare !== null"
+        @select="market.openPublish(platform)"
+      >
+        <Store class="size-3.5 shrink-0 text-cirku-muted" />
+        <span>Publish to marketplace…</span>
       </DropdownMenuItem>
 
       <DropdownMenuSeparator />

@@ -38,6 +38,13 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink('cirku://open/../etc')).toBeNull()
     expect(parseDeepLink('https://example.com')).toBeNull()
   })
+
+  it('reads marketplace item links and rejects bad ones', () => {
+    const id = '1bfbcace-93b5-4d9c-acfc-a0d922f4adc3'
+    expect(parseDeepLink(`cirku://market/${id}`)).toEqual({ kind: 'market', id })
+    expect(parseDeepLink('cirku://market/1234')).toBeNull()
+    expect(parseDeepLink('cirku://market/../open/AbCdEf123456')).toBeNull()
+  })
 })
 
 describe('sign-in calls', () => {

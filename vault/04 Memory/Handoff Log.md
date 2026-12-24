@@ -1,6 +1,13 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): marketplace in the app (Phase 11, stage 1)
+- **Steps:** 11.2 (Cirku-web PR 12), 11.3, 11.4, 11.5, 11.7. The limits and the review queue of 11.6 are done; the smaller cloud space is not.
+- **Changed:** Publish window, Market panel with My library, `cirku://market/<id>`, adding a circuit, world or code to an open project (user-only commands `add_content` and `remove_content`, one undo step). Off unless built with `VITE_MARKETPLACE=1`.
+- **Verify:** `npx vitest run apps/desktop/src/services/market packages/project-api`. By hand: `npx supabase start`, put its address and publishable key and `VITE_MARKETPLACE=1` in `.env.local`, `npm run dev:web`.
+- **Gotchas:** the password rules live twice, here (`services/market/secrets.ts`) and in Cirku-web (`lib/market/checks.ts`). `market_listings` reaches `market_profiles` in two ways, so queries must say `market_profiles!owner_id`.
+- **Left:** launch steps in [[Marketplace v1]] section C, 11.8, cloud saves 500 MB to 100 MB.
+
 ## 2026-12-24 — Claude (Opus 5.6): marketplace plan (Phase 11)
 - **Changed:** Phase 11 rewritten in three stages, ADR-109 and ADR-110, new [[Marketplace v1]], all approved by Mico. Marketplace tables, rules and file buckets in one migration, with tests; the storage cleanup and account deletion now cover marketplace files.
 - **Left:** build stage 1. For subscriptions, Paddle's written answer. For paid sales: a registered business and PayMongo's approval.

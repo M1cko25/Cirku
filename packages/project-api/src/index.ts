@@ -75,3 +75,4 @@ export {
   type OccupancyViolation,
   type PinOccupant,
 } from './occupancy'
+export type { ProjectContent } from './commands/content'

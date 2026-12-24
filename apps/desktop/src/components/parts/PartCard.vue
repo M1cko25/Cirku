@@ -11,6 +11,7 @@ import {
   Link,
   Lock,
   Pencil,
+  Store,
   Trash2,
 } from '@lucide/vue'
 import {
@@ -30,7 +31,7 @@ import {
 import { PART_VISIBILITY_OPTIONS, type PartVisibility } from '@/services/cloud/cloudPartsService'
 import type { CatalogPartItem } from '@/types/parts'
 
-export type CustomPartAction = 'edit' | 'duplicate' | 'export' | 'delete'
+export type CustomPartAction = 'edit' | 'duplicate' | 'export' | 'publish' | 'delete'
 
 const props = defineProps<{
   part: CatalogPartItem
@@ -41,6 +42,8 @@ const props = defineProps<{
   uploadProgress?: number | null
   /** Edited since its upload (ADR-040): "Changed" badge and "Upload new version". */
   changed?: boolean
+  /** The marketplace is on: offer "Publish to marketplace…". */
+  canPublish?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -214,6 +217,9 @@ function onQuickPlace() {
       </ContextMenuItem>
       <ContextMenuItem @select="emit('customAction', 'export', part.id)">
         <Download class="size-3.5 text-cirku-muted" /> Export .cirkupart
+      </ContextMenuItem>
+      <ContextMenuItem v-if="canPublish" @select="emit('customAction', 'publish', part.id)">
+        <Store class="size-3.5 text-cirku-muted" /> Publish to marketplace…
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" @select="emit('customAction', 'delete', part.id)">
