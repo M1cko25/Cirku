@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMockPlatform, PlatformKey, type Platform } from '@cirku/ui'
+import { useEditorStore } from '@/stores/editor'
 import { useProjectFilesStore } from '@/stores/projectFiles'
 import FileMenu from './FileMenu.vue'
 
@@ -68,6 +69,23 @@ describe('FileMenu', () => {
       document.body.querySelectorAll('[data-slot="dropdown-menu-item"]'),
     ).find((el) => el.textContent?.includes('Show in folder'))
     expect(showInFolderItem?.getAttribute('data-disabled')).toBeNull()
+
+    wrapper.unmount()
+  })
+
+  it('opens Settings, which has no button of its own in the top bar', async () => {
+    const editor = useEditorStore()
+    const wrapper = mountFileMenu(createMockPlatform({ os: 'windows' }))
+    await wrapper.get('button[aria-label="File menu"]').trigger('keydown', { key: 'Enter' })
+    await wrapper.vm.$nextTick()
+
+    const settingsItem = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]'),
+    ).find((el) => el.textContent?.startsWith('Settings…'))
+    expect(settingsItem?.textContent).toContain('Ctrl+,')
+    settingsItem!.click()
+    await wrapper.vm.$nextTick()
+    expect(editor.settingsOpen).toBe(true)
 
     wrapper.unmount()
   })
