@@ -7,9 +7,12 @@ dashboard) in a 3D scene before you buy any hardware.
 **Website and manual:** <https://cirku-web.vercel.app>
 
 It is a desktop app for Windows, macOS and Linux, built with Tauri 2, Vue 3, TresJS (Three.js) and
-Supabase. Status: early development (Phase 0, groundwork).
+Supabase. It is free and open source. Get it from the
+[latest release](https://github.com/M1cko25/Cirku/releases/latest).
 
 ## Develop
+
+New here? [CONTRIBUTING.md](CONTRIBUTING.md) explains the whole way from cloning to a pull request.
 
 You need Node 22 or newer, Rust (via [rustup](https://rustup.rs)), Git LFS, and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
@@ -17,6 +20,7 @@ You need Node 22 or newer, Rust (via [rustup](https://rustup.rs)), Git LFS, and 
 ```sh
 git lfs install
 npm install
+node apps/desktop/scripts/prefetch-toolchains.mjs   # once: arduino-cli and the AVR compiler
 npm run dev        # opens the desktop app (tauri dev)
 npm run dev:web    # the UI alone in a browser, with a mock platform
 npm test           # Vitest across all packages
@@ -61,7 +65,7 @@ vault/                 plan, architecture, decisions and agent skills (an Obsidi
 skills/                skills for AI apps that build circuits in Cirku over MCP
 ```
 
-Contributors and AI agents: start with [AGENTS.md](AGENTS.md) and [vault/00 Home.md](vault/00%20Home.md).
+How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). AI agents: start with [AGENTS.md](AGENTS.md) and [vault/00 Home.md](vault/00%20Home.md).
 
 AI apps connected to Cirku (Claude, Codex, Cursor, ...): read
 [skills/cirku-circuit-builder/SKILL.md](skills/cirku-circuit-builder/SKILL.md) before building a

@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from 'vite'
 
 // Multi-page static site: `npm run build -w @cirku/site` writes apps/site/dist (any static host).
 // Dev: `npm run dev -w @cirku/site` at http://127.0.0.1:4322. Deployed to GitHub Pages by .github/workflows/pages.yml.
@@ -18,5 +18,4 @@ export default defineConfig({
       },
     },
   },
-  test: { name: 'site', environment: 'node' },
 })

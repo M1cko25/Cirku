@@ -989,3 +989,12 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** Mico connected Claude Desktop and saw no difference in Cirku. The panel showed Explain and Suggest, which do nothing without an API key, and only the Connect an AI app dialog showed the connection.
 - **Decision:** the panel names the connected app, says to chat there, has the access switch and lists the latest calls. Explain and Suggest show only with a key, each with a hint. Claude Desktop reports itself as `claude-ai`, so `displayClientName` turns that into "Claude Desktop".
 - **Consequences:** access still starts as read only on every launch (ADR-060) but can now be changed in the panel. Versions made by Claude Desktop are labelled "AI (Claude Desktop)".
+
+## ADR-116 — "Look around in 3D" shows the web viewer in a frame, and the website hands it the file
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Claude (the screen itself is in [[Marketplace v1]], approved by Mico)
+- **Context:** the approved listing page has "Look around in 3D", but the web viewer (ADR-088) opened share links only. Marketplace files are private: they open for 10 minutes after Get.
+- **Decision:**
+  - `market_look` opens the file like `market_get`, without adding it to the library or counting it as "got". It needs an account and uses the same 30 a day, because it moves the same traffic (ADR-110).
+  - The website shows `apps/share-page` with `?embed=market` in a frame and sends it the project with `postMessage`. The viewer takes projects only from the website's own address (`VITE_SITE_URL`).
+  - No Run button there: ESP32 and Pi boards need a cross-origin isolated page, which a frame on another site can't be.
+- **Consequences:** two repos share two message names (`embed.ts` here, `look3d.tsx` in Cirku-web). When paid items come, `market_look` must refuse them (ADR-113). If the website moves to its own domain, set `VITE_SITE_URL` in `pages.yml` too.

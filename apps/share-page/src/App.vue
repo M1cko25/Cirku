@@ -7,6 +7,7 @@ import RunBar from './RunBar.vue'
 import SceneView from './SceneView.vue'
 import TopBar from './TopBar.vue'
 import { builtInCatalog } from './catalog'
+import { isEmbed, receiveProject } from './embed'
 import { ensureIsolated } from './isolation'
 import { loadAssets } from './load'
 import type { Run } from './run'
@@ -45,6 +46,9 @@ const phase = ref<Phase>('loading')
 const errorMessage = ref('')
 const progress = ref({ done: 0, total: 0 })
 const thumb = ref<string | null>(null)
+
+/** Inside a marketplace page: look only, and that page shows the title and the buttons. */
+const embed = isEmbed(location.search) && window.parent !== window
 
 const slug = ref('')
 const title = ref('')
@@ -148,11 +152,13 @@ function showError(message: string) {
 
 async function start() {
   const s = slugFromLocation(location.pathname, location.search)
-  if (!s) return showError(MESSAGES.invalid)
-  if (!url || !key) return showError(MESSAGES.notSetUp)
-  slug.value = s
+  if (!embed) {
+    if (!s) return showError(MESSAGES.invalid)
+    if (!url || !key) return showError(MESSAGES.notSetUp)
+    slug.value = s
+  }
   try {
-    const share = await fetchShare(url, key, s)
+    const share = embed ? await receiveProject() : await fetchShare(url!, key!, s!)
     const doc = parseSharedDocument(share.document)
     if (!doc) return showError(MESSAGES.failed)
     title.value = share.title
@@ -163,14 +169,14 @@ async function start() {
       day: 'numeric',
     })
     document.title = `${share.title} · Cirku`
-    thumb.value = thumbnailUrl(url, share.thumbnail_path, share.updated_at)
+    thumb.value = thumbnailUrl(url ?? '', share.thumbnail_path, share.updated_at)
     const vp = buildViewerProject(doc, builtInCatalog)
     project.value = vp
     initialCamera.value = doc.scene.camera
     webgl.value = hasWebGl()
     if (webgl.value) {
-      if (!(await prepareRun(doc, share))) return
-      const out = await loadAssets(vp, url, share.signed_paths, (done, total) => {
+      if (!embed && !(await prepareRun(doc, share))) return
+      const out = await loadAssets(vp, url ?? '', share.signed_paths, (done, total) => {
         progress.value = { done, total }
       })
       models.value = out.models
@@ -223,9 +229,9 @@ onBeforeUnmount(() => {
   <!-- Error: the old landing-page messages plus Download Cirku -->
   <main v-else-if="phase === 'error'" class="card" aria-live="polite">
     <AppLogo />
-    <h1>Link not available</h1>
+    <h1>{{ embed ? "The 3D view didn't open" : 'Link not available' }}</h1>
     <p class="muted">{{ errorMessage }}</p>
-    <footer class="download">
+    <footer v-if="!embed" class="download">
       <p class="muted">Don't have Cirku yet? It's a free 3D IoT simulator for your desktop.</p>
       <div class="buttons">
         <a
@@ -239,8 +245,9 @@ onBeforeUnmount(() => {
     </footer>
   </main>
 
-  <div v-else-if="project && initialCamera" class="viewer" :class="{ phone }">
+  <div v-else-if="project && initialCamera" class="viewer" :class="{ phone, embed }">
     <TopBar
+      v-if="!embed"
       :title="title"
       :owner="owner"
       :updated="updated"
@@ -275,7 +282,13 @@ onBeforeUnmount(() => {
             You can still read the code and wiring.
           </p>
         </div>
-        <RunBar v-if="show3d" :run="run" :blocked="runBlocked" :notes="runNotes" @play="onPlay" />
+        <RunBar
+          v-if="show3d && !embed"
+          :run="run"
+          :blocked="runBlocked"
+          :notes="runNotes"
+          @play="onPlay"
+        />
         <button
           v-if="!phone"
           type="button"
@@ -302,7 +315,7 @@ onBeforeUnmount(() => {
           >
             <span />
           </button>
-          <p class="phone-note">
+          <p v-if="!embed" class="phone-note">
             {{ run ? 'Press Run to try it here. ' : '' }}To change it, open this link in Cirku on a
             computer.
           </p>
