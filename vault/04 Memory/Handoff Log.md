@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): "permission denied for table projects" in Open from cloud
+- **Changed:** branch `claude/project-thread-i3b7g0`, ADR-108: migration `20261224090000_table_grants.sql`; the dialog no longer says the cloud is empty when the list failed to load.
+- **Checked:** all migrations on a plain Postgres 16 without the old default grants: saving works and listing gives the same error; with the new migration the owner's reads and changes work, and another user and signed-out visitors still see nothing.
+- **Applied to the cloud project** 2026-12-24 with `npx supabase db push` (Mico's OK). A signed-out request to `projects` went from 401 / 42501 to 200.
+- **Left:** open a cloud project in the app while signed in. `npm run test:rls` was not run (needs the local Supabase stack).
+
 ## 2026-12-24 — Claude (Opus 5.6): Docker for local development
 - **Changed:** branch `claude/project-thread-w1zmgb`, ADR-107: `Dockerfile`, `compose.yaml`, `.dockerignore`, `tools/docker/`, "Run it with Docker" in `README.md`. Cirku-web has its own `Dockerfile` and `compose.yaml`.
 - **Bug found and fixed:** the bundled AVR compiler lost its executable bit on Linux and macOS, so Arduino sketches did not compile there in a fresh install (seen in the v1.0.5 .deb). `prefetch-toolchains.mjs` gave fflate the file mode as an option, which it ignores. The CI cache key now includes that script, or CI would keep the old zip.
