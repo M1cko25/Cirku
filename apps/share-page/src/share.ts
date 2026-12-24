@@ -1,4 +1,5 @@
 /** Pure helpers for the share landing page (tested in share.test.ts). */
+import type { SharedFirmware } from '@/services/cloud/shareFirmware'
 
 export const DOWNLOAD_URL = 'https://github.com/M1cko25/Cirku/releases/latest'
 const SLUG_RE = /^[A-Za-z0-9]{10,32}$/
@@ -48,6 +49,8 @@ export interface SharePayload extends ShareInfo {
   document: unknown
   /** `cirku-asset:` ref -> path relative to the Supabase URL (`/storage/v1/...`). */
   signed_paths: Record<string, string>
+  /** Compiled code per board, uploaded by the app on Share (ADR-114); missing on older links. */
+  firmware?: SharedFirmware
 }
 
 /** Messages shown on the error screen; the first three are the original landing-page texts. */

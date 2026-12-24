@@ -164,6 +164,29 @@ describe('buildViewerProject', () => {
   })
 })
 
+describe('moving objects', () => {
+  it('stand at the start of their path, facing along it', () => {
+    const doc = sample()
+    doc.environment.people = [
+      {
+        id: 'car-1',
+        name: 'Car 1',
+        kind: 'car',
+        waypoints: [
+          [1, 0, 2],
+          [3, 0, 2],
+        ],
+        speedMps: 1,
+        loopMode: 'loop',
+        visible: true,
+      } as NonNullable<ProjectDocument['environment']['people']>[0],
+    ]
+    const [car] = buildViewerProject(doc, catalog).movers
+    expect(car).toMatchObject({ id: 'car-1', kind: 'car', position: [1, 0, 2], visible: true })
+    expect(car!.yawRad).toBeCloseTo(Math.PI / 2)
+  })
+})
+
 describe('helpers', () => {
   it('names wire colours', () => {
     expect(colorName('#ff0000')).toBe('red')

@@ -14,6 +14,8 @@ export interface CloudSyncEntry {
   remixedFromSlug?: string
   /** Hashes of versions sent to the cloud whose answer has not arrived (ADR-112). */
   unconfirmed?: string[]
+  /** Shared with its compiled code: keep that up to date after each sync (ADR-114). */
+  sharesFirmware?: boolean
 }
 
 export type CloudSyncMap = Record<string, CloudSyncEntry>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { highlightLines } from './highlight'
+import type { Run } from './run'
 import type { ViewerPart, ViewerProject } from './viewModel'
 
-export type PanelTab = 'part' | 'code' | 'wiring'
+export type PanelTab = 'part' | 'code' | 'wiring' | 'serial'
 
 const props = defineProps<{
   project: ViewerProject
@@ -12,6 +13,8 @@ const props = defineProps<{
   /** No 3D (no WebGL): there is nothing to tap, so the Part tab is hidden. */
   no3d?: boolean
   pinnedWireId: string | null
+  /** Null when the project can't run on the page. */
+  run: Run | null
 }>()
 
 const emit = defineEmits<{
@@ -26,8 +29,13 @@ const tabs = computed(() =>
       { id: 'part', label: 'Part' },
       { id: 'code', label: 'Code' },
       { id: 'wiring', label: 'Wiring' },
+      { id: 'serial', label: 'Serial' },
     ] as const
-  ).filter((t) => !(props.no3d && t.id === 'part')),
+  )
+    .filter((t) => !(props.no3d && t.id === 'part'))
+    .filter(
+      (t) => t.id !== 'serial' || (props.run && !props.no3d && props.project.boards.length > 0),
+    ),
 )
 
 // --- Code tab ---
@@ -39,6 +47,16 @@ const lines = computed(() =>
   file.value ? highlightLines(file.value.content, board.value!.language) : [],
 )
 watch(boardId, () => (fileIndex.value = 0))
+
+const serialLines = computed(() => props.run?.state.serial[board.value?.partInstanceId ?? ''] ?? [])
+const serialOut = ref<HTMLElement | null>(null)
+// Follow new lines, unless the visitor scrolled up to read.
+watch(serialLines, async () => {
+  const el = serialOut.value
+  if (!el || el.scrollHeight - el.scrollTop - el.clientHeight > 40) return
+  await nextTick()
+  el.scrollTop = el.scrollHeight
+})
 
 const codeCopied = ref(false)
 let codeTimer: ReturnType<typeof setTimeout> | undefined
@@ -186,6 +204,38 @@ function togglePin(id: string) {
           </div>
         </div>
       </template>
+    </section>
+
+    <section
+      v-else-if="tab === 'serial'"
+      id="pane-serial"
+      class="pane code-pane"
+      role="tabpanel"
+      aria-labelledby="tab-serial"
+    >
+      <div class="code-toolbar">
+        <select
+          v-if="project.boards.length > 1"
+          v-model="boardId"
+          aria-label="Board"
+          class="select"
+        >
+          <option v-for="b in project.boards" :key="b.deviceId" :value="b.deviceId">
+            {{ b.name }}
+          </option>
+        </select>
+        <span v-else class="muted">{{ board?.name }}</span>
+      </div>
+      <div ref="serialOut" class="code" data-testid="serial">
+        <p v-if="serialLines.length === 0" class="muted serial-line">
+          {{
+            run?.state.status === 'idle'
+              ? 'Press Run to see what the board prints.'
+              : 'Nothing printed yet.'
+          }}
+        </p>
+        <div v-for="line in serialLines" :key="line.id" class="serial-line">{{ line.text }}</div>
+      </div>
     </section>
 
     <section v-else id="pane-wiring" class="pane" role="tabpanel" aria-labelledby="tab-wiring">

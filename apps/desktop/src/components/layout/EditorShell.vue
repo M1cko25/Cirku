@@ -78,6 +78,7 @@ useEditorShortcuts()
 useProjectFileSession()
 useCameraRuntime()
 const shareStore = useShareStore()
+shareStore.init(platform)
 const marketStore = useMarketStore()
 const mcpStore = useMcpStore()
 useDeepLinks({

@@ -972,3 +972,14 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - Sellers are warned that a clear breadboard photo gives the wiring away, and that a share link to a project they sell hands out the whole project.
   - Free items hide nothing.
 - **Consequences:** no live 3D view, Run button or part-by-part list on paid pages. Copying after buying cannot be prevented; the no-reselling rule and reports help. Nothing changes for free sharing.
+
+## ADR-114 — The shared project page runs projects with the app's own simulation
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Mico (Run button for all boards, first-version limits, approved from pictures); Claude (technical details)
+- **Context:** the page behind a share link could only show a project (ADR-088). Running it needs the compiled code, and there is no cloud compile (ADR-008).
+- **Decision:**
+  - **App:** Share compiles the boards and uploads one compressed copy per board (`project_firmware`, `save_project_firmware`). Each new cloud save of that project replaces it. It counts toward the owner's storage. Share never starts a compiler download; the link is made without compiled code then.
+  - **Never stale:** each copy carries the hash of its code. The page runs only when every board's hash matches; otherwise it asks for a new share. Raspberry Pi and no-board projects need no compiled code, so old links of those run too.
+  - **Page:** `apps/share-page` imports `apps/desktop/src/sim` and the session services through the `@` alias. `services/simSession.ts` is the one place that turns a project into a session, for the app and the page.
+  - **ESP32, ESP8266 and Pi** need `SharedArrayBuffer`. GitHub Pages can't send the headers, so `public/sw.js` adds them and the page reloads once. It is only registered for projects that need it.
+  - **Safety:** the service worker gives workers a content security policy that allows only the page's own site, so shared Python can't contact others. Scripts of custom parts and the real network are never started for visitors.
+- **Consequences:** no new server and no cost beyond storage. Changes in `sim-core`, `emulators` and the app's `sim/` and `services/` now also publish the page (`pages.yml`). Not in this version: camera pictures of the scene, custom parts, numpy/OpenCV, typing into Serial. This is not a web version of the app: ADR-008 stands, nothing can be edited or saved there.

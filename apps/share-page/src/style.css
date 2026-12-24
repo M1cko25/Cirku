@@ -690,3 +690,69 @@ h2 {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ---- run bar (ADR-114) ---- */
+.runbar-wrap {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 6;
+  max-width: calc(100% - 130px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.viewer.phone .runbar-wrap {
+  max-width: calc(100% - 24px);
+}
+
+.runbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  pointer-events: auto;
+}
+
+.runbar .button {
+  gap: 7px;
+}
+
+.clock,
+.run-message {
+  padding: 0 8px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.run-message {
+  overflow-wrap: anywhere;
+}
+
+.run-note {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.85);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- serial tab ---- */
+.serial-line {
+  min-height: 1.55em;
+  padding: 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

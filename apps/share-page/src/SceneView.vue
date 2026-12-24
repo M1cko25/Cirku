@@ -5,10 +5,13 @@ import {
   GRAPHICS_PROFILES,
   type GraphicsLevel,
   type SceneCameraPose,
+  type ViewportDayNightState,
   type ViewportPartItem,
+  type ViewportPersonItem,
   type ViewportSceneModelItem,
   type ViewportWireItem,
 } from '@cirku/scene'
+import type { Run } from './run'
 import { copyCamera, type ViewerModel, type ViewerProject } from './viewModel'
 
 const props = defineProps<{
@@ -19,6 +22,8 @@ const props = defineProps<{
   selectedPartId: string | null
   highlightedWireIds: string[]
   phone: boolean
+  /** Null when the project can't run on the page. */
+  run: Run | null
 }>()
 
 const emit = defineEmits<{ 'select-part': [id: string | null] }>()
@@ -45,6 +50,7 @@ const parts = computed<ViewportPartItem[]>(() =>
     rotation: p.rotation,
     scale: p.scale,
     visible: true,
+    ...props.run?.livePart(p.id),
   })),
 )
 
@@ -63,7 +69,47 @@ const wires = computed<ViewportWireItem[]>(() =>
 )
 
 const sceneModels = computed<ViewportSceneModelItem[]>(() =>
-  props.models.map((m) => ({ ...m, locked: true })),
+  props.models.filter((m) => !moving.value.has(m.id)).map((m) => ({ ...m, locked: true })),
+)
+
+/** Files that belong to a moving object are drawn with it, not as scenery. */
+const moving = computed(
+  () => new Set(props.project.movers.filter((m) => m.kind === 'model').map((m) => m.modelId)),
+)
+const people = computed<ViewportPersonItem[]>(() => {
+  const now = new Map(props.run?.state.people.map((p) => [p.id, p]))
+  return props.project.movers.map((m) => {
+    const state = now.get(m.id)
+    return {
+      ...m,
+      glbBase64:
+        m.kind === 'model' ? props.models.find((x) => x.id === m.modelId)?.glbBase64 : undefined,
+      rolledM: state?.rolledM ?? 0,
+      position: state ? [...state.position] : m.position,
+      yawRad: state?.yawRad ?? m.yawRad,
+      // The path itself is only for editing.
+      waypoints: [],
+      loopMode: 'once',
+      selected: false,
+      isDrawingPath: false,
+    }
+  })
+})
+
+const water = computed(() => {
+  const { water } = props.project
+  if (!water || !props.run?.isLive()) return water
+  const { state, rain } = props.run
+  return { ...water, rain, state: state.water, paused: state.status !== 'running' }
+})
+const fire = computed(() => {
+  const { fire } = props.project
+  if (!fire || !props.run?.isLive()) return fire
+  const { state } = props.run
+  return { ...fire, state: state.fire, paused: state.status !== 'running' }
+})
+const dayNight = computed<ViewportDayNightState | undefined>(() =>
+  props.run?.usesDayNight ? { hourOfDay: props.run.state.hour, active: true } : undefined,
 )
 
 const boxNote = computed(() => {
@@ -80,8 +126,10 @@ const boxNote = computed(() => {
       :parts="parts"
       :wires="wires"
       :models="sceneModels"
-      :water="project.water"
-      :fire="project.fire"
+      :people="people"
+      :day-night="dayNight"
+      :water="water"
+      :fire="fire"
       :selected-part-id="selectedPartId"
       :highlighted-wire-ids="highlightedWireIds"
       :graphics="graphics"
@@ -89,6 +137,16 @@ const boxNote = computed(() => {
       locked
       @camera-change="camera = $event"
       @select-part="emit('select-part', $event)"
+      @button-press="(id, on) => run?.pressButton(id, on)"
+      @pot-change="(id, ratio) => run?.turnPot(id, ratio)"
+      @switch-toggle="(id) => run?.toggleSwitch(id)"
+      @dip-toggle="(id, index) => run?.toggleDip(id, index)"
+      @keypad-press="(id, key, on) => run?.pressKey(id, key, on)"
+      @touch-interact="(id, on) => run?.touch(id, on)"
+      @rfid-card-drag="(id, position) => run?.moveCard(id, position)"
+      @ir-key-press="(id, key, on) => run?.pressRemote(id, key, on)"
+      @bench-supply-knob="(id, knob, steps, fine) => run?.turnBenchKnob(id, knob, steps, fine)"
+      @bench-supply-output-toggle="(id) => run?.toggleBenchOutput(id)"
     />
     <p v-if="!phone" class="hint">Drag to turn · scroll to zoom · right-drag to move</p>
     <p v-if="boxNote" class="box-note">{{ boxNote }}</p>
