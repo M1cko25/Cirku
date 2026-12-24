@@ -983,3 +983,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - **ESP32, ESP8266 and Pi** need `SharedArrayBuffer`. GitHub Pages can't send the headers, so `public/sw.js` adds them and the page reloads once. It is only registered for projects that need it.
   - **Safety:** the service worker gives workers a content security policy that allows only the page's own site, so shared Python can't contact others. Scripts of custom parts and the real network are never started for visitors.
 - **Consequences:** no new server and no cost beyond storage. Changes in `sim-core`, `emulators` and the app's `sim/` and `services/` now also publish the page (`pages.yml`). Not in this version: camera pictures of the scene, custom parts, numpy/OpenCV, typing into Serial. This is not a web version of the app: ADR-008 stands, nothing can be edited or saved there.
+
+## ADR-115 — The Assistant panel is about the connected AI app until there is an API key
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Mico (from pictures)
+- **Context:** Mico connected Claude Desktop and saw no difference in Cirku. The panel showed Explain and Suggest, which do nothing without an API key, and only the Connect an AI app dialog showed the connection.
+- **Decision:** the panel names the connected app, says to chat there, has the access switch and lists the latest calls. Explain and Suggest show only with a key, each with a hint. Claude Desktop reports itself as `claude-ai`, so `displayClientName` turns that into "Claude Desktop".
+- **Consequences:** access still starts as read only on every launch (ADR-060) but can now be changed in the panel. Versions made by Claude Desktop are labelled "AI (Claude Desktop)".

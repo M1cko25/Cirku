@@ -29,6 +29,13 @@ The assistant uses the user's own key, or the user's own Claude app over MCP.
 - **Empty state**: three example prompts as buttons ("Why isn't my LED blinking?", "Add a DHT22 to my ESP32 and print the temperature", "Explain this compile error").
 - **No key**: the panel shows "Add your API key in Settings → AI, or connect your own Claude app" with both buttons.
 
+### B.1 Connected AI app in the panel (v1.1.1, approved by Mico 2026-12-24)
+Replaces the "No key" line above and the place of the mode switch. Picture: ![[assistant-panel-connected-app.png]]
+- **No key, no app:** two choices, "Use your own Claude app" and "Chat in this panel" (needs an API key). No Explain / Suggest, model name or New chat.
+- **No key, app connected:** "Claude Desktop is connected. Chat there, and changes appear here.", a Read only / Read and write switch (the same setting as in section D), the last five calls in plain words, and a link to the connection settings.
+- **With a key:** the chat, with a one-line hint for Explain and Suggest. A connected app is one line on top that opens to the same details.
+- An app counts as connected once it has sent something to this Cirku window. If Cirku was opened after the AI app, that is the app's next use of Cirku.
+
 ## C. Custom parts from the assistant (6.8)
 - In Suggest mode, "Make a part for the gizDuino from this datasheet" (with a PDF dropped onto the input, or a link) returns a change card with a **3D preview** of the proposed part (turntable, pins labelled) and the steps "Create part gizDuino", "Save to My parts". Apply saves it to My parts locally; nothing uploads unless the user uploads it later as today.
 
