@@ -7,7 +7,7 @@ tags: [memory, log]
 
 ## 2026-12-24 — Claude (Opus 5.6): no Settings button in the top bar
 - **Changed:** branch `claude/project-thread-81fe11`: the Settings button left of Help is gone (`TopBar.vue`). Mico found it redundant: the Cirku menu has the same **Settings…**, and Ctrl+, still works.
-- **Left:** merge. Mico has not chosen the version; v1.1.0 is tagged on the merge of PR 118, so merge this after that tag unless Mico wants it in v1.1.0. The manual text changes in Cirku-web when it is released.
+- **Left:** merge. It ships in v1.1.0 (Mico's choice), so the `v1.1.0` tag goes on a main that holds PR 118 and PR 119. After the release, merge the manual text (Cirku-web PR 10).
 
 ## 2026-12-23 — Claude (Opus 5.6): fire and smoke simulation (v1.0.8)
 - **Changed:** branch `claude/project-thread-r30mmj`, ADR-106, [[Fire and Smoke Simulation v1]]. World panel → Fire and smoke (candle, small fire, smoke, burnable box, room, clearing), **Light**, **Put out** and **More smoke** during a run, **Can burn** in the inspector of an imported model. New parts: KY-026 flame sensor and MQ-2. MQ-135, DHT11/22 and light sensors read the fire. New template Fire alarm. New tools `add_/update_/remove_fire_item`, `set_smoke_room`, `burn` on `update_model`, `trigger_event` kind `fire`; skill section 3j. The web viewer shows fires unlit.
