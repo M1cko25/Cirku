@@ -57,7 +57,7 @@ const webgl = ref(true)
 const sceneFailed = ref(false)
 const show3d = computed(() => webgl.value && !sceneFailed.value)
 
-// --- running the project (ADR-113) ---
+// --- running the project (ADR-114) ---
 const run = shallowRef<Run | null>(null)
 const runBlocked = ref('')
 const runNotes = ref<string[]>([])

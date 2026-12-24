@@ -1,4 +1,4 @@
--- Run button on the shared project page (ADR-113).
+-- Run button on the shared project page (ADR-114).
 -- A browser cannot compile a sketch, so the app compiles on Share and stores one compiled copy per
 -- board next to the project. It is replaced on every upload, never versioned. The page runs a board
 -- only when `source_hash` still matches the code in the shared document.

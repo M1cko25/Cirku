@@ -24,7 +24,7 @@ import { createSimEngine, type SimEngine } from '@/sim/simEngine'
 import type { SimBoardConfig, SimBoardLedState, SimSnapshot } from '@/sim/simTypes'
 
 /*
- * Runs a shared project with the app's own simulation (ADR-113). Loaded only when the page needs it
+ * Runs a shared project with the app's own simulation (ADR-114). Loaded only when the page needs it
  * (App.vue imports it on demand), and nothing here is ever saved: Stop or a reload starts over.
  */
 

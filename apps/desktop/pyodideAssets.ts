@@ -6,7 +6,7 @@ import type { Plugin } from 'vite'
 
 /**
  * Pyodide (Raspberry Pi Tier 1, ADR-047) ships with the app and with the shared project page
- * (ADR-113): its runtime files are served from node_modules in dev and copied to `pyodide/` in a
+ * (ADR-114): its runtime files are served from node_modules in dev and copied to `pyodide/` in a
  * build, so nothing comes from another site at run time. Used by both `vite.config.ts` files.
  */
 const PYODIDE_FILES = [

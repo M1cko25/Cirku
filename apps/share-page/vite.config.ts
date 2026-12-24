@@ -11,7 +11,7 @@ import { pyodideAssets } from '../desktop/pyodideAssets'
 // .env.local (envDir) or, in CI, from process env (pages.yml). Process env wins in Vite.
 export default defineConfig({
   plugins: [vue({ ...templateCompilerOptions }), pyodideAssets()],
-  // The Run button uses the app's own simulation (apps/desktop/src/sim, ADR-113).
+  // The Run button uses the app's own simulation (apps/desktop/src/sim, ADR-114).
   resolve: { alias: { '@': fileURLToPath(new URL('../desktop/src', import.meta.url)) } },
   envDir: '../..',
   // Built-in part models are .glb files bundled from @cirku/parts.

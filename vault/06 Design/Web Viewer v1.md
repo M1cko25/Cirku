@@ -20,7 +20,7 @@ Written UI description per [[Decisions]] ADR-015, for the Phase 8 item "Read-onl
 | Project title, owner name, last updated | Custom-part 3D models made by the user's AI (shown as a labelled box in v1) |
 | Open in Cirku, Download Cirku, Copy link | Real network / USB settings (never shown; private to the owner's PC) |
 
-**Update 2026-12-24:** running is now built, see section H (ADR-113).
+**Update 2026-12-24:** running is now built, see section H (ADR-114).
 
 Running in the browser would need the compiled firmware in the share (no cloud compile, ADR-008). Noted as a later idea, section G.
 
@@ -64,7 +64,7 @@ Running in the browser would need the compiled firmware in the share (no cloud c
 ## G. Later ideas (not v1)
 - Embeds (an `<iframe>` for blogs and school pages), comments, view counts.
 
-## H. Run (approved by Mico from pictures 2026-12-24, ADR-113)
+## H. Run (approved by Mico from pictures 2026-12-24, ADR-114)
 - **Run bar**, top left of the scene: **Run**; while running **Pause**, **Stop** and the simulated time; while paused **Continue**. On phones it sits in the same place.
 - **Serial** tab next to Wiring, with a board picker when there are several boards. Run opens it. It is there only for projects with a board that can run.
 - Buttons, knobs, switches, keypads, touch pads, remotes, RFID cards and the bench supply work with mouse and touch. Nothing can be edited or saved. Small trimmer screws on modules can't be turned here.

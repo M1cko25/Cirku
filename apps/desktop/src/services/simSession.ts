@@ -14,7 +14,7 @@ import type { SimBoardConfig, SimSessionConfig } from '@/sim/simTypes'
 
 /*
  * Project document → what the simulation worker needs to start. Used by the app's simulation store
- * and by the shared project page (apps/share-page), so both run a project the same way (ADR-113).
+ * and by the shared project page (apps/share-page), so both run a project the same way (ADR-114).
  */
 
 /** Plain JSON copy (drops Vue proxies) so data can be posted to the simulation worker. */

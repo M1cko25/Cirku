@@ -49,7 +49,7 @@ it('asks the conflict question once, and again only from "Choose a version"', as
   await vi.waitFor(() => expect(cloud.conflictPrompt).not.toBeNull())
 })
 
-describe('compiled code for the shared page (ADR-113)', () => {
+describe('compiled code for the shared page (ADR-114)', () => {
   function setup(compileOk: boolean) {
     const calls: { name: string; args: Record<string, unknown> }[] = []
     let version = 0

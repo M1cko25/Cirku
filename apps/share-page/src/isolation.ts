@@ -1,7 +1,7 @@
 /**
  * ESP32, ESP8266 and Raspberry Pi boards need SharedArrayBuffer, which browsers only allow on a
  * "cross-origin isolated" page. GitHub Pages can't send the headers for that, so `public/sw.js` adds
- * them, and the page reloads once to get them (ADR-113).
+ * them, and the page reloads once to get them (ADR-114).
  */
 export type Isolation = 'ready' | 'reloading' | 'unsupported'
 

@@ -16,7 +16,7 @@ on:
       - 'packages/scene/**'
       - 'packages/parts/**'
       - 'packages/project-format/**'
-      # The viewer runs projects with the app's own simulation (ADR-113).
+      # The viewer runs projects with the app's own simulation (ADR-114).
       - 'packages/sim-core/**'
       - 'packages/emulators/**'
       - 'packages/project-api/**'

@@ -963,7 +963,17 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Decision:** `cloudSync` pushes through one queue. Before each push the app stores a hash of what it sends (`unconfirmed` in `cloud-sync.json`, at most 5). On a conflict it compares the cloud version with those hashes; a match becomes the new base and the save is repeated without a question.
 - **Consequences:** a real change from another PC still asks. The hash sorts the keys, because `jsonb` returns them in another order. The conflict and keep-in-cloud dialogs mount when they open, because dialogs at the same level stack in mount order.
 
-## ADR-113 — The shared project page runs projects with the app's own simulation
+## ADR-113 — Paid marketplace items hide the wiring, the code and the project file until they are paid
+- **Date:** 2026-12-24 · **Status:** accepted, for stage 3 (paid sales) · **Decided by:** Mico
+- **Context:** Mico asked whether a circuit has to be hidden, because people could copy the wiring from the page and never buy it.
+- **Decision:**
+  - Shown before buying: what the item does with pictures or a short video, the boards, the number of parts, what is included, and ratings.
+  - Hidden until paid: the wiring, the code and the project file. The server does not send them, because anything a page loads can be copied.
+  - Sellers are warned that a clear breadboard photo gives the wiring away, and that a share link to a project they sell hands out the whole project.
+  - Free items hide nothing.
+- **Consequences:** no live 3D view, Run button or part-by-part list on paid pages. Copying after buying cannot be prevented; the no-reselling rule and reports help. Nothing changes for free sharing.
+
+## ADR-114 — The shared project page runs projects with the app's own simulation
 - **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Mico (Run button for all boards, first-version limits, approved from pictures); Claude (technical details)
 - **Context:** the page behind a share link could only show a project (ADR-088). Running it needs the compiled code, and there is no cloud compile (ADR-008).
 - **Decision:**

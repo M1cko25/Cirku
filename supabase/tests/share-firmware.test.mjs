@@ -1,4 +1,4 @@
-// Compiled code of shared projects (ADR-113), against the LOCAL stack: only the owner writes it, only
+// Compiled code of shared projects (ADR-114), against the LOCAL stack: only the owner writes it, only
 // people with a working link read it, and it goes away with the project.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { anonClient, newUser, syncProject } from './helpers.mjs'

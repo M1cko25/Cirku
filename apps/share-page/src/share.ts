@@ -49,7 +49,7 @@ export interface SharePayload extends ShareInfo {
   document: unknown
   /** `cirku-asset:` ref -> path relative to the Supabase URL (`/storage/v1/...`). */
   signed_paths: Record<string, string>
-  /** Compiled code per board, uploaded by the app on Share (ADR-113); missing on older links. */
+  /** Compiled code per board, uploaded by the app on Share (ADR-114); missing on older links. */
   firmware?: SharedFirmware
 }
 

@@ -1,5 +1,5 @@
 // GitHub Pages can't send response headers, and ESP32, ESP8266 and Raspberry Pi boards need
-// SharedArrayBuffer, which browsers only give to pages with these two (ADR-113). This service worker
+// SharedArrayBuffer, which browsers only give to pages with these two (ADR-114). This service worker
 // adds them. It stores nothing and never touches requests to other sites.
 
 // Shared Python runs in a worker: it may not reach any other site.

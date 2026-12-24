@@ -250,7 +250,7 @@ Added by Mico 2026-12-18 ("some additions for phase 7, its the polishing part ri
 - [x] 8.15 Part, Code and Wiring panels; selection and wire highlight. *(done 2026-12-21)*
 - [x] 8.16 Phone layout, loading screen, no-WebGL fallback. *(done 2026-12-21)*
 - [x] 8.17 Host on GitHub Pages (`/Cirku/p/?s=<slug>`), LFS models in the Pages build, app Share link points there. *(done 2026-12-21: needs repo variables SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)*
-- [x] 8.19 Run button on the shared page for every board type (ADR-113, [[Web Viewer v1]] section H). *(built 2026-12-24; to do: live database migration, iPhone/Safari and slow phone check)*
+- [x] 8.19 Run button on the shared page for every board type (ADR-114, [[Web Viewer v1]] section H). *(built 2026-12-24; to do: live database migration, iPhone/Safari and slow phone check)*
 - [ ] 8.18 Tests: document → view model unit tests, Playwright check on a sample share, PRIVACY.md note. *(unit tests + PRIVACY note done 2026-12-21; check on a real share link still to do)*
 
 **Other Phase 8 items:**
@@ -350,7 +350,7 @@ Five kinds of listing, each a Cirku file with only some sections kept: **part**,
 **Stage 3: paid sales**
 - [ ] 11.9 **Payments:** PayMongo linked accounts with split payments (ADR-109, ADR-110). Needs a registered business and PayMongo's approval. Cirku's share is 20 %. Sellers in the Philippines at first; free sharing is open to everyone.
 - [ ] 11.10 **Hosting:** a paid Vercel plan (the free one is non-commercial only) and a paid Supabase plan before the first subscription or sale.
-- [ ] 11.11 **Seller checks, prices, checkout, receipts, refunds** and a sales page. Paid pages show pictures only: the web viewer sends the whole project to the browser. Each copy carries its purchase number, and share links are off for projects that contain bought items.
+- [ ] 11.11 **Seller checks, prices, checkout, receipts, refunds** and a sales page. Paid pages show what the item does (pictures or a short video), its boards, number of parts, contents and ratings; the wiring, code and project file stay on the server until it is paid (ADR-113). Sellers are warned about breadboard photos when they publish, and about share links to a project they sell. Each copy carries its purchase number, and share links are off for projects that contain bought items.
 - [ ] 11.12 **Legal:** seller terms, buyer licence, refund policy, privacy update and tax duties, checked by a professional before paid sales open.
 
 **Exit gate:** a seller publishes one free part and one paid whole setup; a buyer on another PC gets both, opens the setup and runs it; the seller sees the sale minus Cirku's share.
