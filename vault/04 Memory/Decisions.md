@@ -929,3 +929,12 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** "Open from cloud" showed "permission denied for table projects". Supabase projects made since 2026-05-30 give `anon` and `authenticated` no access to new tables in `public` ([Supabase changelog 45329](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically)). Our migrations relied on the old default. The local stack still had it, so the RLS tests passed.
 - **Decision:** migration `20261224090000_table_grants.sql` grants each role only what the app and the policies use. `auto_expose_new_tables` is `false` in `supabase/config.jsonc`, so the local stack behaves like the cloud. Every new table needs its own grants.
 - **Consequences:** saving worked all along, because `save_project_version` is security definer. Listing, opening, renaming, deleting, version history, custom part uploads and models inside projects did not. RLS still decides which rows a user sees.
+
+## ADR-109 — The marketplace sells whole setups too, opens with free sharing, and uses PayMongo for paid sales
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Mico (scope, free sharing first, 20 % share); Claude (payment service, from the research below)
+- **Context:** ADR-049 planned a store for parts, with Lemon Squeezy or Paddle taking the payments. Mico wants users to sell code, circuits, worlds and whole setups as well. Checked on 2026-12-24: [Lemon Squeezy](https://docs.lemonsqueezy.com/help/getting-started/prohibited-products), [Paddle](https://paddle.com/support/aup/) and [Polar](https://polar.sh/legal/acceptable-use-policy) do not allow marketplaces, and [Xendit](https://www.xendit.co/en-ph/pricing/) lists a high monthly price for its marketplace feature.
+- **Decision:**
+  - Five kinds of listing: part, code, circuit, world, whole setup. All use the existing project and `.cirkupart` formats.
+  - Stage 1 is free sharing only. Paid sales come in stage 2.
+  - Paid sales use [PayMongo linked accounts](https://docs.paymongo.com/docs/account-settings-linked-accounts) with split payments. Cirku takes 20 %.
+- **Consequences:** replaces the payment part of ADR-049. PayMongo has to approve the account, so apply before building the checkout. Copying cannot be prevented, only made harder and traceable. A bought part is never copied into someone else's listing.
