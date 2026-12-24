@@ -251,3 +251,29 @@ camera because the simulation now does 1.8× more work per second in the same pr
 - Not measured: an idle machine, the UHD 620 laptop, macOS/Linux.
 - Left on the table if more speed is needed later: lazy avr8js timers (schedule only at compare/overflow,
   ~15 % more), and the WASM core option (not planned since the target is met).
+
+---
+
+# Fire and smoke, v1.1.0 (2026-12-24)
+
+Same laptop (Intel UHD Graphics, 1280 × 800 @1, charger connected), release build, `make-world-perf-project.mjs`
+with nothing, `--fire normal` and `--fire worst`. The parts are the first 47 of today's catalog, so these numbers
+do not compare directly with December 16.
+
+**First run (eca62fe): fail.** 34 to 38 fps on High while running, with or without fire, because every simulation
+snapshot rebuilt all wires and their shaders.
+
+**After the fix (43d97ea): pass.** Median fps on High while running:
+
+| View | No fire (first) | One fire | 8 fires, heavy smoke and rain | No fire (last) |
+|---|---|---|---|---|
+| Camera saved in the project | 90 | 120 | 106 | 122 |
+| Default close-up | 89 | 127 | 130 | 137 |
+| Top view | 135 | 144 | 144 | 144 |
+
+- Lowest single reading while running on High: 78 fps. Medium stays at 72 and Low at 36 (their limits).
+- Simulation speed 1.00× in all but the first run without fire (0.96 to 1.00×), when other programs were busy.
+- Against the last run without fire: one fire costs 0 to 7 %, the worst case 0 to 13 %. The two runs without fire
+  differ a lot, so the exact cost is approximate.
+- All 8 fires still burned at the end, and flames, smoke and rain are visible in the picture.
+- Not measured: a laptop with Intel UHD 620, macOS, Linux.
