@@ -12,6 +12,8 @@ export interface CloudSyncEntry {
   baseVersionId?: string
   /** Share slug this project was remixed from (sent once with the first sync). */
   remixedFromSlug?: string
+  /** Hashes of versions sent to the cloud whose answer has not arrived (ADR-112). */
+  unconfirmed?: string[]
 }
 
 export type CloudSyncMap = Record<string, CloudSyncEntry>

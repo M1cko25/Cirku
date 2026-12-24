@@ -50,8 +50,10 @@ async function onKeepSwitch(value: boolean) {
 </script>
 
 <template>
+  <!-- Dialogs at the same level stack in mount order. These two can open while another dialog
+       (Share) is already up, so they mount only when they open, which puts them on top. -->
   <!-- First save while signed in -->
-  <Dialog :open="cloud.keepPrompt !== null" @update:open="onKeepOpenChange">
+  <Dialog v-if="cloud.keepPrompt" :open="true" @update:open="onKeepOpenChange">
     <DialogContent
       class="sm:max-w-md border-cirku-border bg-cirku-panel"
       data-testid="keep-in-cloud"
@@ -79,7 +81,7 @@ async function onKeepSwitch(value: boolean) {
   </Dialog>
 
   <!-- Conflict: the same project changed on another PC -->
-  <Dialog :open="cloud.conflictPrompt !== null" @update:open="onConflictOpenChange">
+  <Dialog v-if="cloud.conflictPrompt" :open="true" @update:open="onConflictOpenChange">
     <DialogContent
       class="sm:max-w-md border-cirku-border bg-cirku-panel"
       data-testid="sync-conflict"

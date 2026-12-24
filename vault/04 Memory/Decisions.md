@@ -956,3 +956,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - `add_content` in `packages/project-api` adds everything at once, and `remove_content` undoes it. Both are user-only, so outside AIs do not see them.
   - The marketplace shows only in builds made with `VITE_MARKETPLACE=1`. The release workflow reads it from the repository variable `MARKETPLACE`.
 - **Consequences:** releases can go out before the marketplace opens. Turning it on needs a new release, not only a changed variable.
+
+## ADR-112 — Cloud saves go one at a time, and a save whose answer got lost is recognised
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Claude (bug fix)
+- **Context:** Share showed "This project changed on <own PC> · AI" for a project nobody else had changed. Two ways to get there were reproduced in tests: a second save starting before the first had stored its new base version, and a save that reached the cloud while its answer did not reach the app.
+- **Decision:** `cloudSync` pushes through one queue. Before each push the app stores a hash of what it sends (`unconfirmed` in `cloud-sync.json`, at most 5). On a conflict it compares the cloud version with those hashes; a match becomes the new base and the save is repeated without a question.
+- **Consequences:** a real change from another PC still asks. The hash sorts the keys, because `jsonb` returns them in another order. The conflict and keep-in-cloud dialogs mount when they open, because dialogs at the same level stack in mount order.

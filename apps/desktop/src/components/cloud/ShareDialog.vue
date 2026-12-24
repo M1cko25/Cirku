@@ -102,6 +102,16 @@ function selectAll(event: FocusEvent) {
       </template>
 
       <p v-if="share.error" class="text-xs text-status-error" role="alert">{{ share.error }}</p>
+      <div v-if="share.needsVersionChoice && !share.preparing">
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="share-choose-version"
+          @click="share.retryAfterConflict(platform)"
+        >
+          Choose a version
+        </Button>
+      </div>
       <p v-if="market.available" class="border-t border-cirku-border pt-3 text-xs text-cirku-muted">
         Want everyone to find it?
         <button type="button" class="font-semibold text-brand hover:underline" @click="publish">
