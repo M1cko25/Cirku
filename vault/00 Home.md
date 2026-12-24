@@ -53,8 +53,8 @@ Root entry point for agents: `../AGENTS.md`.
 - [[Network and Dashboard v1]] — Phase 5 screens: Wi-Fi router, NETWORK panel, packet inspector, dashboard, faults, Pi terminal; approved 2026-12-17, implemented on `phase-5/screens` (`06 Design/assets/phase-5-*.png`, ADR-052)
 - [[AI Assistant and MCP v1]] — Phase 6 screens: AI settings, assistant panel, Connect an AI (MCP); approved 2026-12-17
 - [[Custom Controls v1]] — buttons, sliders and tap controls on user-built parts (v1.0.2), plus onboard potentiometers; approved 2026-12-22, built on `feat/custom-controls` (ADR-099, examples in `examples/custom-parts/`)
-- [[Water Simulation v1]] — tanks, plant pots, taps, hoses, rain, leaks and seven water parts (v1.0.6); approved 2026-12-23, built on `feat/water-simulation` (ADR-104)
-- [[Fire and Smoke Simulation v1]] — candles, fires, smoke, spreading fire, flame sensor and MQ-2 (v1.0.8); approved 2026-12-23, built on `claude/project-thread-r30mmj` (ADR-106)
+- [[Water Simulation v1]] — tanks, plant pots, taps, hoses, rain, leaks and seven water parts (v1.1.0); approved 2026-12-23, built on `feat/water-simulation` (ADR-104)
+- [[Fire and Smoke Simulation v1]] — candles, fires, smoke, spreading fire, flame sensor and MQ-2 (v1.1.0); approved 2026-12-23, merged in PR 116 (ADR-106)
 - [[Moving Objects v1]] — people, cars, balls and own 3D files that move during a run (v1.0.4); approved 2026-12-23, built on `feat/moving-objects` (ADR-103)
 - [[Website and Manual v1]] — Phase 10 website: home page, manual layout and page list, parts and tutorials; approved 2026-12-23
 - [[Manual Feature List v1]] — every feature in v1.0.2, grouped by the manual page that explains it; for Mico's review
