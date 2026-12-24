@@ -257,6 +257,23 @@ describe('getting an item', () => {
     await expect(call(maker, 'market_restore', { p_listing: id })).rejects.toThrow('market:removed')
   })
 
+  it('looking in 3D opens the file without adding it to the library', async () => {
+    const item = await publish(maker, 'Look at me')
+    const visitor = await newUser('visitor')
+    const { file_path } = await listing(anon, item)
+    expect((await anon.rpc('market_look', { p_listing: item })).error).not.toBeNull()
+    for (let i = 0; i < 2; i++) expect(await call(visitor, 'market_look', { p_listing: item })).toMatchObject({ file_path })
+    expect((await visitor.client.storage.from('market-files').download(file_path)).error).toBeNull()
+    const { data } = await visitor.client.from('market_library').select('listing_id')
+    expect(data).toEqual([])
+    expect((await listing(anon, item)).got_count).toBe(0)
+    // Two looks in a row used one of the 30 downloads.
+    for (let i = 0; i < 29; i++) await call(visitor, 'market_get', { p_listing: item })
+    await expect(call(visitor, 'market_get', { p_listing: item })).rejects.toThrow('limit:downloads_per_day')
+    await call(maker, 'market_take_down', { p_listing: item })
+    await expect(call(await newUser('late'), 'market_look', { p_listing: item })).rejects.toThrow('market:not_found')
+  })
+
   it('stops after 30 downloads a day', async () => {
     const item = await publish(maker, 'Popular')
     const user = await newUser('collector')

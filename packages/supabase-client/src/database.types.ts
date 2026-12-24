@@ -863,6 +863,7 @@ export type Database = {
       market_has_room: { Args: Record<PropertyKey, never>; Returns: boolean }
       market_is_reviewer: { Args: Record<PropertyKey, never>; Returns: boolean }
       market_limits: { Args: Record<PropertyKey, never>; Returns: Json }
+      market_look: { Args: { p_listing: string }; Returns: Json }
       market_me: { Args: Record<PropertyKey, never>; Returns: Json }
       market_own_listing: {
         Args: { p_listing: string }

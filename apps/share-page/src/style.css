@@ -208,6 +208,10 @@ h2 {
   flex-direction: column;
 }
 
+.viewer.embed {
+  --topbar-h: 0px;
+}
+
 .topbar {
   flex: none;
   height: var(--topbar-h);
