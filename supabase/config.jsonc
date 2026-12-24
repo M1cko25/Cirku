@@ -23,9 +23,9 @@
     // "db_pool": 10,
     // Controls whether new tables, views, sequences and functions created in the `public` schema by
     // `postgres` are reachable through the Data API roles (`anon`, `authenticated`, `service_role`)
-    // without explicit GRANTs, matching the cloud default. Set to `false` to require explicit GRANTs
-    // instead. Left unset, a fresh project falls back to `true`.
-    // "auto_expose_new_tables": true,
+    // without explicit GRANTs, matching the old cloud default. `false` requires explicit GRANTs, like
+    // cloud projects made since 2026-05-30, so a missing GRANT fails here first (ADR-108).
+    "auto_expose_new_tables": false,
 
     "tls": {
       // Enable HTTPS endpoints locally using a self-signed certificate.

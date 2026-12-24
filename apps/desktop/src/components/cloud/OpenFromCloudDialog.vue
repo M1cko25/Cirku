@@ -137,7 +137,9 @@ function onOpenChange(open: boolean) {
           {{
             query
               ? 'No cloud projects match your search.'
-              : 'No projects in your cloud yet. Save a project while signed in and choose “Yes” to keep it in your cloud.'
+              : cloud.projectsError
+                ? 'Your cloud projects could not be loaded. Press refresh to try again.'
+                : 'No projects in your cloud yet. Save a project while signed in and choose “Yes” to keep it in your cloud.'
           }}
         </div>
         <ul v-else class="divide-y divide-cirku-border">
