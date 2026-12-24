@@ -99,13 +99,17 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
-/** "claude-code" → "Claude Code"; a client's own title wins. */
+/** Names Claude Desktop reports for itself: its chat, and its agent mode. */
+const CLAUDE_DESKTOP = /^(claude-ai$|local-agent-mode)/
+
+/** "claude-code" → "Claude Code", "claude-ai" → "Claude Desktop"; a client's own title wins. */
 export function displayClientName(info: unknown): string | null {
   if (!isRecord(info)) return null
   const title = typeof info.title === 'string' ? info.title.trim() : ''
   const name = typeof info.name === 'string' ? info.name.trim() : ''
   if (title) return title
   if (!name) return null
+  if (CLAUDE_DESKTOP.test(name)) return 'Claude Desktop'
   if (/^[a-z0-9._-]+$/.test(name)) {
     return name
       .split(/[-_]+/)

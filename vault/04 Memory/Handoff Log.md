@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): the Assistant panel shows the connected AI app
+- **Changed:** branch `claude/project-thread-kgduja`, ADR-115, [[AI Assistant and MCP v1]] section B.1. `AssistantPanel.vue`, new `ConnectedAppCard.vue` and `services/mcpActivity.ts`, `displayClientName` in `project-api`.
+- **Verify:** `npx vitest run apps/desktop/src/components/assistant packages/project-api/src/mcp.test.ts`. Checked in Chromium with real MCP messages fed to the store, not yet in the desktop app with Claude Desktop.
+- **Left:** merge before the `v1.1.1` tag (Mico wants it in that version). The website manual's page on connecting an AI app can mention the panel once it is out.
+
 ## 2026-12-24 — Claude (Opus 5.6): shared projects run in the browser
 - **Changed:** branch `claude/project-thread-25rekg`, ADR-114 in [[Decisions]]. App: Share compiles and uploads compiled code (`stores/share.ts`, `services/cloud/shareFirmware.ts`), `services/simSession.ts` split out of the simulation store. Page: `run.ts`, `runPlan.ts`, `RunBar.vue`, `isolation.ts`, `public/sw.js`. Database: `20261224130000_share_firmware.sql`. Moving objects now also show on the page before Run.
 - **Verify:** `npx vitest run --project share-page`, `npx vitest run apps/desktop/src/stores/share.test.ts`, `npm run test:rls` (local Supabase). To try the page without Supabase: build it with `--base /Cirku/p/` and dummy `VITE_SUPABASE_*` values, serve it without extra headers and mock the share function in Playwright.
