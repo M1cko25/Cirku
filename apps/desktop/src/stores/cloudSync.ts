@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Platform } from '@cirku/ui'
+import type { CirkuSupabase } from '@cirku/supabase-client'
 import type { ProjectDocument } from '@cirku/project-format'
 import {
   asLocalCopy,
@@ -25,7 +26,11 @@ import {
 import { uploadProjectThumbnail } from '@/services/cloud/cloudAssetsService'
 import { requestStorageCleanup } from '@/services/cloud/storageCleanupService'
 import { assertDocumentSize, CLOUD_LIMITS, isLimitError } from '@/services/cloud/cloudLimits'
-import { fromCloudDocument, toCloudDocument } from '@/services/cloud/cloudDocument'
+import {
+  cloudDocumentHash,
+  fromCloudDocument,
+  toCloudDocument,
+} from '@/services/cloud/cloudDocument'
 import { captureViewportThumbnail } from '@/services/viewportCapture'
 import { cloudErrorMessage, getSupabase, isOfflineError } from '@/services/cloud/supabaseService'
 import {
@@ -58,6 +63,8 @@ export interface KeepPrompt {
 }
 
 const RETRY_MS = 30_000
+/** How many sent but unconfirmed versions are remembered per project. */
+const MAX_UNCONFIRMED = 5
 
 /**
  * Cloud save and sync (step 4.3). The local `.cirku` file is the source of truth: Save writes it
@@ -73,6 +80,8 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   const syncError = ref<string | null>(null)
   const keepPrompt = shallowRef<KeepPrompt | null>(null)
   const conflictPrompt = shallowRef<ConflictPrompt | null>(null)
+  /** The last sync stopped at a conflict question that was closed without an answer. */
+  const conflictUnanswered = ref(false)
   const projectSettingsOpen = ref(false)
 
   const openDialogOpen = ref(false)
@@ -213,7 +222,8 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   async function retryPending(platform: Platform) {
     if (!pending || syncState.value === 'syncing') return
     const job = pending
-    await pushVersion(platform, job.path, job.document)
+    // A newer save may go first; this older one must not follow it.
+    await enqueuePush(platform, job.path, job.document, () => pending === job)
   }
 
   function init(platform: Platform) {
@@ -283,8 +293,56 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     await pushVersion(platform, path, document)
   }
 
+  /** Tail of the push queue (never rejects). */
+  let pushQueue: Promise<unknown> = Promise.resolve()
+  /** Goes up when a conflict replaces the project's file; pushes queued before that are dropped. */
+  const replacedCounts = new Map<string, number>()
+
+  /**
+   * Pushes run one at a time. A second push that starts before the first one has stored its new
+   * base version would conflict with this PC's own save (ADR-112).
+   */
+  function enqueuePush(
+    platform: Platform,
+    path: string,
+    document: ProjectDocument,
+    isWanted: () => boolean = () => true,
+  ): Promise<boolean> {
+    const replaced = replacedCounts.get(document.id)
+    const job = pushQueue.then(() =>
+      isWanted() && replacedCounts.get(document.id) === replaced
+        ? pushNow(platform, path, document)
+        : false,
+    )
+    pushQueue = job.catch(() => undefined)
+    return job
+  }
+
   /** Stores a new cloud version of a saved local file. Handles conflicts and offline. */
-  async function pushVersion(
+  function pushVersion(
+    platform: Platform,
+    path: string,
+    document: ProjectDocument,
+  ): Promise<boolean> {
+    return enqueuePush(platform, path, document)
+  }
+
+  /** True when the cloud version is one this PC sent, but whose answer never arrived. */
+  async function isOwnVersion(
+    client: CirkuSupabase,
+    versionId: string,
+    sentHashes: string[],
+  ): Promise<boolean> {
+    try {
+      const cloudDoc = await fetchVersionDocument(client, versionId)
+      return sentHashes.includes(await cloudDocumentHash(cloudDoc))
+    } catch {
+      return false // Not sure: ask.
+    }
+  }
+
+  /** The push itself. Only the queue and the conflict handler (already in the queue) call it. */
+  async function pushNow(
     platform: Platform,
     path: string,
     document: ProjectDocument,
@@ -295,8 +353,9 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     if (!client || !userId) return false
     syncState.value = 'syncing'
     syncError.value = null
+    conflictUnanswered.value = false
     try {
-      const entry = await entryFor(platform, document.id)
+      let entry = await entryFor(platform, document.id)
       const save = async (forceUpload: boolean) => {
         const cloudDoc = await toCloudDocument(
           platform,
@@ -307,6 +366,12 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
           { forceUpload },
         )
         assertDocumentSize(JSON.stringify(cloudDoc))
+        // Remember what is sent until the answer arrives (it can get lost after the cloud saved it).
+        const hash = await cloudDocumentHash(cloudDoc)
+        const others = (entry.unconfirmed ?? []).filter((h) => h !== hash)
+        entry = await updateEntry(platform, document.id, {
+          unconfirmed: [...others, hash].slice(-MAX_UNCONFIRMED),
+        })
         return saveProjectVersion(client, {
           localId: document.id,
           title: document.name,
@@ -328,6 +393,16 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
         if (!(err instanceof AssetMissingError)) throw err
         result = await save(true)
       }
+      if (
+        result.status === 'conflict' &&
+        (await isOwnVersion(client, result.currentVersionId, entry.unconfirmed ?? []))
+      ) {
+        entry = await updateEntry(platform, document.id, {
+          projectId: result.projectId,
+          baseVersionId: result.currentVersionId,
+        })
+        result = await save(false)
+      }
       pending = null
       clearRetry()
       if (result.status === 'conflict') {
@@ -340,6 +415,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
         projectId: result.projectId,
         baseVersionId: result.versionId,
         remixedFromSlug: undefined,
+        unconfirmed: undefined,
       })
       if (projectStore.project.id === document.id) {
         projectStore.aiEditedSinceSync = false
@@ -382,6 +458,21 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     void refreshStorageUsed(platform)
   }
 
+  /** "Name (copy)", or "(copy 2)" and so on: an earlier copy is never overwritten. */
+  async function freeCopyPath(platform: Platform, folder: string | null, title: string) {
+    for (let n = 1; n < 100; n++) {
+      const name = n === 1 ? `${title} (copy)` : `${title} (copy ${n})`
+      const path = buildDefaultSavePath(folder, sanitizeFileName(name))
+      try {
+        await platform.readTextFile(path)
+      } catch {
+        return { name, path }
+      }
+    }
+    const name = `${title} (copy ${Date.now()})`
+    return { name, path: buildDefaultSavePath(folder, sanitizeFileName(name)) }
+  }
+
   async function handleConflict(
     platform: Platform,
     path: string,
@@ -393,16 +484,23 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     syncState.value = 'error'
     syncError.value = `Changed on ${info.deviceName}. Choose which version to keep.`
     const choice = await askConflict({ projectName: mine.name, ...info })
-    if (choice === 'cancel') return false
+    if (choice === 'cancel') {
+      conflictUnanswered.value = true
+      return false
+    }
     if (choice === 'keep-mine') {
       await updateEntry(platform, mine.id, { baseVersionId: cloudVersionId })
-      return pushVersion(platform, path, mine, true)
+      return pushNow(platform, path, mine, true)
     }
     try {
       const cloudDoc = parseCloudDocument(
         await fromCloudDocument(client, await fetchVersionDocument(client, cloudVersionId)),
       )
-      await updateEntry(platform, mine.id, { baseVersionId: cloudVersionId })
+      await updateEntry(platform, mine.id, {
+        baseVersionId: cloudVersionId,
+        unconfirmed: undefined,
+      })
+      replacedCounts.set(mine.id, (replacedCounts.get(mine.id) ?? 0) + 1)
       if (choice === 'use-cloud') {
         await filesStore.writeAndOpen(platform, path, cloudDoc, { skipUnsavedPrompt: true })
         syncState.value = 'synced'
@@ -414,13 +512,16 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
       }
       // keep-both: the cloud version goes to the original file; yours becomes a copy next to it.
       await writeProjectFile(platform, path, cloudDoc, cloudDoc.updatedAt)
-      const copy = asLocalCopy(mine, `${mine.name} (copy)`)
-      const folder = extractFolderPath(path)
-      const copyPath = buildDefaultSavePath(folder || null, sanitizeFileName(copy.name))
+      const { name, path: copyPath } = await freeCopyPath(
+        platform,
+        extractFolderPath(path) || null,
+        mine.name,
+      )
+      const copy = asLocalCopy(mine, name)
       await updateEntry(platform, copy.id, { keepInCloud: true })
       await filesStore.writeAndOpen(platform, copyPath, copy, { skipUnsavedPrompt: true })
       useToastsStore().show(`Your version was saved as "${copy.name}".`)
-      return pushVersion(platform, copyPath, copy)
+      return pushNow(platform, copyPath, copy)
     } catch (err) {
       syncState.value = 'error'
       syncError.value = cloudErrorMessage(err)
@@ -651,6 +752,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     unsyncedChanges,
     keepPrompt,
     conflictPrompt,
+    conflictUnanswered,
     projectSettingsOpen,
     openDialogOpen,
     projects,

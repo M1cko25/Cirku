@@ -1,6 +1,12 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): the version conflict question is reachable from Share
+- **Bug:** "This project changed on ..." opened behind the Share window. A click closed it, and Share then said to choose a version without a way to do so.
+- **Changed:** branch `claude/project-thread-isw0ah`, ADR-112. The question opens on top; Share has **Choose a version** if it was closed; false conflicts with this PC's own saves are gone; "Keep both" no longer overwrites an earlier "(copy)" file.
+- **Verify:** `npx vitest run apps/desktop/src/stores/cloudSync.test.ts apps/desktop/src/stores/share.test.ts`. The dialogs were checked in Chromium with a stand-in for Supabase, not against the live project.
+- **Left:** merge. Mico decides if it goes into v1.1.1 (then the tag goes on the new merge commit).
+
 ## 2026-12-24 — Claude (Opus 5.6): v1.1.1 prepared, with the marketplace
 - **Changed:** version 1.1.1. It holds the marketplace (PR 123) and the "Open from cloud" message (PR 121). Mico decided the marketplace goes into this version.
 - **Live since 2026-12-24:** migration `20261224120000_marketplace.sql` and `delete-account`, both with Mico's OK.

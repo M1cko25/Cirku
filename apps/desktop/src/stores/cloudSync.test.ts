@@ -190,6 +190,137 @@ describe('cloud sync store', () => {
     ])
   })
 
+  it('"Keep both" does not overwrite an earlier copy', async () => {
+    const conflict = {
+      status: 'conflict',
+      project_id: 'p1',
+      current_version_id: 'v9',
+      device_name: 'LAPTOP-2',
+      created_at: '2026-12-16T10:00:00Z',
+    }
+    const project = useProjectStore()
+    project.run('rename_project', { name: 'B' })
+    const { client } = fakeClient(
+      [
+        { data: conflict, error: null },
+        { data: { status: 'ok', project_id: 'p2', version_id: 'c1' }, error: null },
+      ],
+      JSON.parse(JSON.stringify({ ...project.project, name: 'Cloud one' })),
+    )
+    setSupabaseForTests(client)
+    const platform = createMockPlatform({ saveFileDialog: async () => '/Docs/B.cirku' })
+    await platform.writeTextFile('/Docs/B (copy).cirku', 'earlier copy')
+    const cloud = useCloudSyncStore()
+    cloud.init(platform)
+    await cloud.updateEntry(platform, project.project.id, { keepInCloud: true })
+    await useProjectFilesStore().saveProject(platform)
+    await vi.waitFor(() => expect(cloud.conflictPrompt).not.toBeNull())
+    cloud.resolveConflict('keep-both')
+    await vi.waitFor(() => expect(cloud.syncState).toBe('synced'))
+    expect(await platform.readTextFile('/Docs/B (copy).cirku')).toBe('earlier copy')
+    expect(await platform.readTextFile('/Docs/B.cirku')).toContain('Cloud one')
+    expect(useProjectFilesStore().currentFilePath).toBe('/Docs/B (copy 2).cirku')
+    expect(project.project.name).toBe('B (copy 2)')
+  })
+
+  it('two quick saves do not conflict with each other', async () => {
+    let current: string | null = null
+    let n = 0
+    const rpc = vi.fn(async (name: string, args: { p_base_version_id?: string }) => {
+      if (name !== 'save_project_version') return { data: 0, error: null }
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      if (current && args.p_base_version_id !== current) {
+        return {
+          data: { status: 'conflict', project_id: 'p1', current_version_id: current },
+          error: null,
+        }
+      }
+      current = `v${++n}`
+      return { data: { status: 'ok', project_id: 'p1', version_id: current }, error: null }
+    })
+    setSupabaseForTests({
+      rpc,
+      functions: { invoke: vi.fn(async () => ({ data: {}, error: null })) },
+    } as unknown as CirkuSupabase)
+    const platform = createMockPlatform({ saveFileDialog: async () => '/Docs/Quick.cirku' })
+    const cloud = useCloudSyncStore()
+    cloud.init(platform)
+    const files = useProjectFilesStore()
+    const project = useProjectStore()
+    await cloud.updateEntry(platform, project.project.id, { keepInCloud: true })
+    await files.saveProject(platform)
+    project.run('rename_project', { name: 'Quick 2' })
+    await files.saveProject(platform)
+    await cloud.whenIdle()
+    expect(cloud.conflictPrompt).toBeNull()
+    expect(cloud.syncState).toBe('synced')
+    expect(current).toBe('v2')
+  })
+
+  /** The cloud stores the first save, but its answer never arrives. */
+  async function saveWithLostAnswer(cloudDocument: (sent: object) => unknown) {
+    let stored: unknown
+    const bases: unknown[] = []
+    const rpc = vi.fn(
+      async (name: string, args: { p_document: object; p_base_version_id?: string }) => {
+        if (name !== 'save_project_version') return { data: 0, error: null }
+        bases.push(args.p_base_version_id)
+        if (!stored) {
+          stored = cloudDocument(JSON.parse(JSON.stringify(args.p_document)) as object)
+          throw new TypeError('Failed to fetch')
+        }
+        const status = args.p_base_version_id === 'v1' ? 'ok' : 'conflict'
+        return {
+          data: {
+            status,
+            project_id: 'p1',
+            version_id: 'v2',
+            current_version_id: 'v1',
+            device_name: 'MOCK-PC',
+            created_at: '2026-12-24T10:00:00Z',
+          },
+          error: null,
+        }
+      },
+    )
+    const single = async () => ({ data: { document: stored }, error: null })
+    setSupabaseForTests({
+      rpc,
+      from: () => ({ select: () => ({ eq: () => ({ single }) }) }),
+      functions: { invoke: vi.fn(async () => ({ data: {}, error: null })) },
+    } as unknown as CirkuSupabase)
+    const platform = createMockPlatform({ saveFileDialog: async () => '/Docs/Lost.cirku' })
+    const cloud = useCloudSyncStore()
+    cloud.init(platform)
+    const files = useProjectFilesStore()
+    const project = useProjectStore()
+    await cloud.updateEntry(platform, project.project.id, { keepInCloud: true })
+    await files.saveProject(platform)
+    await vi.waitFor(() => expect(cloud.syncState).toBe('offline'))
+    project.run('rename_project', { name: 'Edited later' })
+    await files.saveProject(platform)
+    return { cloud, bases }
+  }
+
+  it('does not ask about its own save when the answer got lost', async () => {
+    // jsonb returns the keys in another order.
+    const { cloud, bases } = await saveWithLostAnswer((sent) =>
+      Object.fromEntries(Object.entries(sent).reverse()),
+    )
+    await vi.waitFor(() => expect(cloud.syncState).toBe('synced'))
+    expect(cloud.conflictPrompt).toBeNull()
+    expect(bases).toEqual([undefined, undefined, 'v1'])
+  })
+
+  it('still asks when the cloud version is not what this PC sent', async () => {
+    const { cloud } = await saveWithLostAnswer((sent) => ({ ...sent, name: 'Other PC' }))
+    await vi.waitFor(() => expect(cloud.conflictPrompt).not.toBeNull())
+    cloud.resolveConflict('cancel')
+    await cloud.whenIdle()
+    expect(cloud.syncState).toBe('error')
+    expect(cloud.conflictUnanswered).toBe(true)
+  })
+
   it('goes offline and keeps the save for later', async () => {
     const rpc = vi.fn(async () => {
       throw new TypeError('Failed to fetch')

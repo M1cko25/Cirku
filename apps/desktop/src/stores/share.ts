@@ -29,6 +29,8 @@ export const useShareStore = defineStore('share', () => {
   const slug = ref<string | null>(null)
   const enabled = ref(false)
   const error = ref<string | null>(null)
+  /** The sync conflict question was closed without an answer. */
+  const needsVersionChoice = ref(false)
   const copied = ref(false)
   const opening = ref(false)
 
@@ -36,6 +38,7 @@ export const useShareStore = defineStore('share', () => {
     slug.value = null
     enabled.value = false
     error.value = null
+    needsVersionChoice.value = false
     copied.value = false
     step.value = null
   }
@@ -52,11 +55,18 @@ export const useShareStore = defineStore('share', () => {
     void prepare(platform)
   }
 
+  /** After the sync conflict question was closed without an answer: sync again, which asks again. */
+  function retryAfterConflict(platform: Platform) {
+    reset()
+    void prepare(platform)
+  }
+
   /** The project must be synced; if it is not, sync it first, then make (or reuse) the link. */
   async function prepare(platform: Platform) {
     const client = getSupabase(platform)
     if (!client) return
     preparing.value = true
+    cloud.conflictUnanswered = false
     try {
       // Sharing implies keeping the project in the cloud.
       await cloud.updateEntry(platform, project.project.id, { keepInCloud: true })
@@ -70,12 +80,15 @@ export const useShareStore = defineStore('share', () => {
       }
       await cloud.whenIdle()
       let entry = await cloud.entryFor(platform, project.project.id)
-      if (!entry.projectId || cloud.syncState !== 'synced') {
+      const synced = entry.projectId && cloud.syncState === 'synced'
+      // Do not ask the conflict question again right after it was closed.
+      if (!synced && !cloud.conflictUnanswered) {
         step.value = 'Syncing…'
         await cloud.syncNow(platform)
         entry = await cloud.entryFor(platform, project.project.id)
       }
       if (!entry.projectId || cloud.syncState !== 'synced') {
+        needsVersionChoice.value = cloud.conflictUnanswered
         error.value =
           cloud.syncError ?? 'The project could not be synced, so it cannot be shared yet.'
         return
@@ -170,9 +183,11 @@ export const useShareStore = defineStore('share', () => {
     slug,
     enabled,
     error,
+    needsVersionChoice,
     copied,
     opening,
     openShareDialog,
+    retryAfterConflict,
     setEnabled,
     copyLink,
     openSharedLink,

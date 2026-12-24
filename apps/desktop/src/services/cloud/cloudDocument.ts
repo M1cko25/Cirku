@@ -51,6 +51,22 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys)
+  if (!value || typeof value !== 'object') return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, item]) => [key, sortKeys(item)]),
+  )
+}
+
+/** Same content, same hash: Postgres `jsonb` gives the keys back in another order. */
+export async function cloudDocumentHash(doc: unknown): Promise<string> {
+  const json = JSON.stringify(sortKeys(JSON.parse(JSON.stringify(doc))))
+  return sha256Hex(new TextEncoder().encode(json))
+}
+
 /** The binaries of a project: every inline base64 blob that becomes a Storage object. */
 export interface InlineBinary {
   kind: 'model' | 'part'

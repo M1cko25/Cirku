@@ -76,7 +76,7 @@ Checked in the running app (`npm run dev`, local Supabase stack) over CDP; scree
 
 Differences from the text above:
 - There is no start screen yet, so **Open from cloud…** is in the File menu and the account menu (**My cloud projects**).
-- While the conflict prompt is open, the status bar reads **Sync error**; it stays so if the prompt is cancelled.
+- While the conflict prompt is open, the status bar reads **Sync error**; it stays so if the prompt is cancelled. The prompt opens on top of the Share dialog; if it is cancelled there, Share shows **Choose a version**, which asks again.
 - GitHub and Google buttons are in place but need Mico's OAuth apps (see [[Project State]]); only the magic link was tested.
 - Editing a custom part that is already uploaded does not re-upload it; switch its visibility off and on to update it.
 - Decisions: [[Decisions]] ADR-033 to ADR-038.
