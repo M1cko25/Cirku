@@ -3,6 +3,11 @@
   "name": "Buck converter LM2596 (adjustable)",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "Turns a higher voltage into a lower one that you set, with little heat.",
+  "limits": [
+    "The output is steady: ripple, heat and the 3 A limit are not simulated.",
+    "The input must be about 1.5 V above the output."
+  ],
   "properties": {
     "vin_range": [
       4.5,

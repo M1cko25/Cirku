@@ -3,6 +3,10 @@
   "name": "Rain sensor module",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Tells when it gets wet. `AO` falls with more rain, and `DO` goes LOW at the level its screw sets.",
+  "limits": [
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "threshold": 0.3
   },

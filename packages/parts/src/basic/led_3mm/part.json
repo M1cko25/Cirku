@@ -3,6 +3,10 @@
   "name": "LED 3mm",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "A small light. It needs a resistor in series, about 220 Ω on a 5 V pin.",
+  "limits": [
+    "It never burns out. **Problems** warns when the current is too high."
+  ],
   "properties": {
     "color": "red",
     "forward_voltage": 2.0,

@@ -3,6 +3,10 @@
   "name": "Zener diode 5.1 V",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "A diode that holds a voltage at about 5.1 V.",
+  "limits": [
+    "No current passes through it in the simulation, and it does not hold the voltage at 5.1 V."
+  ],
   "properties": {
     "model": "1N4733A",
     "zener_voltage": 5.1,

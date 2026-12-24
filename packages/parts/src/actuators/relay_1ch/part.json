@@ -3,6 +3,10 @@
   "name": "Relay module 1-channel 5 V",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "An electric switch: a small signal on `IN` connects `COM` to `NO`, so a board can switch a bigger load.",
+  "limits": [
+    "The contact rating is not checked."
+  ],
   "properties": {
     "trigger": "high",
     "coil_v": 5,

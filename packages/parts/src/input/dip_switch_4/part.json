@@ -3,6 +3,10 @@
   "name": "DIP switch 4-way",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "Four tiny switches in one block, for settings you change rarely.",
+  "limits": [
+    "Presses are clean: contact bounce is not simulated."
+  ],
   "properties": {
     "switch_pairs": [
       [

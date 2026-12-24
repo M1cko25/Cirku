@@ -1,6 +1,17 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): Phase 10 checked, starter listings, 100 MB cloud space
+- **Steps:** 10.2-10.5 and 10.7-10.9 ticked, most of 10.12, 10.11 described, 11.6 (cloud space) and 11.8 prepared.
+- **Branches:** `feat/phase-10-rest` (on top of `feat/market-look`) and `feat/cloud-100-mb` (also on top of it) here; `feat/manual-checks` (on top of `feat/marketplace-finish`) in Cirku-web. Merge the lower ones first.
+- **Changed here:** `description` and `limits` in every `part.json`, with a test. `esp01` and `esp8266_nodemcu` now say behavioural (they run through the HAL, not cycle by cycle). `examples/marketplace/` with three setups, built by `services/exampleProjects.ts` and run in `sim/exampleProjects.test.ts`.
+- **Cloud space:** migration `20261224150000_cloud_space_100_mb.sql` and `cloudLimits.ts`. Not applied live. Run the query at the top of the file first. After the release, change "500 MB" in Cirku-web `content/docs/account-and-cloud.mdx`.
+- **Verify:** `npx vitest run packages/parts/src/partTexts.test.ts apps/desktop/src/sim/exampleProjects.test.ts`, `npm run test:rls`; in Cirku-web `node scripts/check-sketches.mjs <path to Cirku>`.
+- **Not run here:** 8 Raspberry Pi camera tests and 12 database tests that need Edge Functions (their downloads were blocked).
+- **Found, not fixed:** on an Uno, `digitalRead` right after `pinMode(pin, INPUT_PULLUP)` reads LOW for the first 1 to 5 ms in the simulator. A real board reads HIGH almost at once. A sketch that checks a button in `setup()` sees a false press.
+- **Left:** Mico's approval of [[Links to the Manual v1]], then build it; publish the five listings once the marketplace is open; new screenshots for the manual.
+
+---
 ## 2026-12-24 — Claude (Opus 5.6): marketplace on the website finished, Phase 10 gaps
 - **Steps:** 11.2 ("Look around in 3D", the last missing piece of the website), 10.1 (old links), 10.6, 10.10. ADR-116.
 - **Changed here:** migration `20261224140000_market_look.sql` with a test, `apps/share-page/src/embed.ts`, `apps/site` now only forwards to the website, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, README.

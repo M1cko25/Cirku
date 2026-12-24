@@ -3,6 +3,12 @@
   "name": "RP2040 Pico compatible",
   "category": "boards",
   "fidelity": "cycle-accurate",
+  "description": "A small 3.3 V board with the RP2040 chip and 26 pins to use.",
+  "limits": [
+    "Print with `Serial1` (GP0 and GP1). The USB `Serial` is not simulated.",
+    "The second core is not simulated.",
+    "NeoPixels do not light up from this board."
+  ],
   "properties": {
     "mcu": "rp2040",
     "family": "rp2040",

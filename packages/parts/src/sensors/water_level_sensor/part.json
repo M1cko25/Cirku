@@ -3,6 +3,11 @@
   "name": "Water level sensor (strip)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "A strip that shows how deep it stands in water, over 4 cm.",
+  "limits": [
+    "The strip does not wear out, as a real one does in water.",
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "strip_m": 0.04
   },

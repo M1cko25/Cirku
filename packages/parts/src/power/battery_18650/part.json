@@ -3,6 +3,10 @@
   "name": "18650 Li-ion cell with holder",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "A rechargeable 3.7 V cell in a holder, for projects without a cable.",
+  "limits": [
+    "It never runs down, and its voltage stays the same under load."
+  ],
   "properties": {
     "cells": 1,
     "v_nominal": 3.7,

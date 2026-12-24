@@ -3,6 +3,10 @@
   "name": "PIR motion sensor (HC-SR501 compatible)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Notices people and warm things that move, up to about 7 m. Its output stays HIGH for a set time.",
+  "limits": [
+    "It has no warm-up time: a real one needs up to a minute."
+  ],
   "properties": {
     "delay_s": 5,
     "retrigger": true,

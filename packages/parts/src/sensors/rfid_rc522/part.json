@@ -3,6 +3,11 @@
   "name": "RFID reader RC522 (13.56 MHz)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Reads and writes contactless cards and tags, with the `MFRC522` library.",
+  "limits": [
+    "It reads MIFARE Classic 1K cards only.",
+    "With two cards on the reader it picks one. The encryption of the real cards is not simulated."
+  ],
   "properties": {
     "protocol": "ISO14443A",
     "interface": "spi",

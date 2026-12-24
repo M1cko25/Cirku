@@ -3,6 +3,12 @@
   "name": "Single-board computer (Raspberry Pi 4 B compatible)",
   "category": "boards",
   "fidelity": "behavioural",
+  "description": "A small computer that runs your Python scripts and controls its 40 pins.",
+  "limits": [
+    "It runs Python only. It is not a full Linux system: there is no `apt` and no `systemd`.",
+    "`pip install` only accepts packages written in pure Python.",
+    "Bluetooth is not simulated."
+  ],
   "properties": {
     "soc": "BCM2711",
     "cpu": "4x Cortex-A72 1.8 GHz",

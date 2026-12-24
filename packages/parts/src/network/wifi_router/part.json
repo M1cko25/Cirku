@@ -3,6 +3,11 @@
   "name": "Wi-Fi router",
   "category": "network",
   "fidelity": "behavioural",
+  "description": "Gives the boards in your room Wi-Fi. Set its name and password, and move it to see the signal change.",
+  "limits": [
+    "Signal strength is an estimate from distance and walls.",
+    "It reaches the real internet only when you turn on **Real network**."
+  ],
   "properties": {
     "ssid": "Cirku",
     "password": "",

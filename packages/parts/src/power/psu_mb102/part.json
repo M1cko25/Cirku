@@ -3,6 +3,11 @@
   "name": "Breadboard power supply (MB102)",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "Plugs onto a breadboard and feeds both of its power rails.",
+  "limits": [
+    "It gives power all the time: its plug and its switch are not simulated.",
+    "Its 0.7 A limit is not simulated."
+  ],
   "properties": {
     "vin_range": [
       6.5,

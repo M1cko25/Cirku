@@ -192,6 +192,7 @@ export const partManifestSchema = z
     category: partCategorySchema,
     fidelity: partFidelitySchema,
     description: z.string().min(1).optional(),
+    limits: z.array(z.string().min(1)).min(1).optional(),
     info: partInfoSchema.optional(),
     properties: z.record(z.string(), z.unknown()).optional(),
     connectivity: partConnectivitySchema.optional(),

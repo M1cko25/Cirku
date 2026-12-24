@@ -3,6 +3,10 @@
   "name": "Keypad 4x4 membrane",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "Sixteen keys on eight wires, read with the usual row and column scan.",
+  "limits": [
+    "Presses are clean: contact bounce is not simulated."
+  ],
   "properties": {
     "layout": [
       [

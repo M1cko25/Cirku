@@ -3,6 +3,10 @@
   "name": "Diode 1N4148",
   "category": "basic",
   "fidelity": "logic-level",
+  "description": "A small, fast diode for signals. It lets current through one way only.",
+  "limits": [
+    "No current passes through it in the simulation, so a load wired behind it gets no power."
+  ],
   "properties": {
     "model": "1N4148",
     "forward_voltage": 0.7,

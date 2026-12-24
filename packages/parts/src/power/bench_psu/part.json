@@ -3,6 +3,10 @@
   "name": "Bench power supply (0–30 V, 0–5 A)",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "A lab power supply. You set its voltage and a current limit that protects your circuit.",
+  "limits": [
+    "Boards and most modules draw no current in the simulation, so the shown current can be lower than in real life."
+  ],
   "properties": {
     "v_set": 5.0,
     "i_limit": 1.0,

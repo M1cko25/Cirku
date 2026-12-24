@@ -3,6 +3,10 @@
   "name": "Salinity sensor (conductivity probe)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Measures how salty the water is, up to 100 mS/cm. The probe must stand in the water.",
+  "limits": [
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "ec_max_ms_cm": 100
   },

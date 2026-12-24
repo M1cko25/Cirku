@@ -3,6 +3,10 @@
   "name": "Uno R3 compatible",
   "category": "boards",
   "fidelity": "cycle-accurate",
+  "description": "The standard Arduino board for a first project: 14 digital pins, 6 analog inputs, 5 V.",
+  "limits": [
+    "Several Arduino boards in one project can run slower than real time."
+  ],
   "properties": {
     "mcu": "atmega328p",
     "clock_hz": 16000000

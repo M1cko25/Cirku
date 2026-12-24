@@ -3,6 +3,11 @@
   "name": "Buzzer (passive, needs a tone)",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "Plays the tone your sketch sends it with `tone()` or PWM, so it can play melodies.",
+  "limits": [
+    "Steady power makes no sound: it needs a changing signal.",
+    "A tone is followed through one resistor or transistor, not through two transistors in a row."
+  ],
   "properties": {
     "kind": "passive",
     "resonant_hz": 2700

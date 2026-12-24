@@ -3,6 +3,13 @@
   "name": "Single-board computer (Raspberry Pi 5 compatible)",
   "category": "boards",
   "fidelity": "behavioural",
+  "description": "The faster successor of the Raspberry Pi 4. It runs your Python scripts and controls its 40 pins.",
+  "limits": [
+    "It runs Python only. It is not a full Linux system: there is no `apt` and no `systemd`.",
+    "`pip install` only accepts packages written in pure Python.",
+    "Bluetooth is not simulated.",
+    "In Cirku it behaves the same as the Raspberry Pi 4."
+  ],
   "properties": {
     "soc": "BCM2712",
     "cpu": "4x Cortex-A76 2.4 GHz",

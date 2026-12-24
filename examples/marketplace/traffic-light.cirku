@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 2,
+  "id": "example-traffic-light",
+  "name": "Traffic light with a button",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "parts": [
+    {
+      "id": "uno-1",
+      "partId": "uno",
+      "name": "Uno",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -0.065
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "bb-1",
+      "partId": "breadboard_400",
+      "name": "Breadboard",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    },
+    {
+      "id": "r-red",
+      "partId": "resistor",
+      "name": "Resistor red",
+      "transform": {
+        "position": [
+          -0.02921,
+          0.0085,
+          -0.00889
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "resistance": 220
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "led-red",
+      "partId": "led_5mm",
+      "name": "Red",
+      "transform": {
+        "position": [
+          -0.0254,
+          0.0085,
+          -0.00635
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "color": "red"
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "r-yellow",
+      "partId": "resistor",
+      "name": "Resistor yellow",
+      "transform": {
+        "position": [
+          -0.01143,
+          0.0085,
+          -0.00889
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "resistance": 220
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "led-yellow",
+      "partId": "led_5mm",
+      "name": "Yellow",
+      "transform": {
+        "position": [
+          -0.00762,
+          0.0085,
+          -0.00635
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "color": "yellow"
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "r-green",
+      "partId": "resistor",
+      "name": "Resistor green",
+      "transform": {
+        "position": [
+          0.00635,
+          0.0085,
+          -0.00889
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "resistance": 220
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "led-green",
+      "partId": "led_5mm",
+      "name": "Green",
+      "transform": {
+        "position": [
+          0.01016,
+          0.0085,
+          -0.00635
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {
+        "color": "green"
+      },
+      "pinLabels": {}
+    },
+    {
+      "id": "button-1",
+      "partId": "button_6x6",
+      "name": "Cross button",
+      "transform": {
+        "position": [
+          0.02794,
+          0.0085,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": 1
+      },
+      "properties": {},
+      "pinLabels": {}
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev-uno-1",
+      "partInstanceId": "uno-1",
+      "language": "arduino",
+      "mainFile": "uno-1/sketch.ino"
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-1",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D11"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "j2"
+      },
+      "color": "#22c55e",
+      "bends": []
+    },
+    {
+      "id": "wire-2",
+      "from": {
+        "partInstanceId": "bb-1",
+        "pinId": "j5"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_4"
+      },
+      "color": "#1e293b",
+      "bends": [],
+      "style": "straight"
+    },
+    {
+      "id": "wire-3",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D10"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "j9"
+      },
+      "color": "#22c55e",
+      "bends": []
+    },
+    {
+      "id": "wire-4",
+      "from": {
+        "partInstanceId": "bb-1",
+        "pinId": "j12"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_10"
+      },
+      "color": "#1e293b",
+      "bends": [],
+      "style": "straight"
+    },
+    {
+      "id": "wire-5",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D9"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "j16"
+      },
+      "color": "#22c55e",
+      "bends": []
+    },
+    {
+      "id": "wire-6",
+      "from": {
+        "partInstanceId": "bb-1",
+        "pinId": "j19"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_16"
+      },
+      "color": "#1e293b",
+      "bends": [],
+      "style": "straight"
+    },
+    {
+      "id": "wire-7",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "D2"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "j25"
+      },
+      "color": "#22c55e",
+      "bends": []
+    },
+    {
+      "id": "wire-8",
+      "from": {
+        "partInstanceId": "uno-1",
+        "pinId": "GND_2"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_12"
+      },
+      "color": "#1e293b",
+      "bends": []
+    },
+    {
+      "id": "wire-9",
+      "from": {
+        "partInstanceId": "bb-1",
+        "pinId": "a28"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "bottom_neg_24"
+      },
+      "color": "#1e293b",
+      "bends": [],
+      "style": "straight"
+    },
+    {
+      "id": "wire-10",
+      "from": {
+        "partInstanceId": "bb-1",
+        "pinId": "top_neg_25"
+      },
+      "to": {
+        "partInstanceId": "bb-1",
+        "pinId": "bottom_neg_25"
+      },
+      "color": "#1e293b",
+      "bends": [],
+      "style": "straight"
+    }
+  ],
+  "scene": {
+    "camera": {
+      "preset": "orbit",
+      "position": [
+        0,
+        0.17,
+        0.12
+      ],
+      "target": [
+        0,
+        0,
+        -0.03
+      ]
+    },
+    "gridSnapM": 0.005
+  },
+  "environment": {
+    "temperatureC": 25,
+    "humidityPct": 50,
+    "lightLux": 300
+  },
+  "files": [
+    {
+      "path": "uno-1/sketch.ino",
+      "content": "// A traffic light with a button for people who want to cross.\nconst int RED = 11;\nconst int YELLOW = 10;\nconst int GREEN = 9;\nconst int BUTTON = 2;  // to ground, so pressed reads LOW\n\nvoid show(int pin, const char* name) {\n  digitalWrite(RED, pin == RED);\n  digitalWrite(YELLOW, pin == YELLOW);\n  digitalWrite(GREEN, pin == GREEN);\n  Serial.println(name);\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(RED, OUTPUT);\n  pinMode(YELLOW, OUTPUT);\n  pinMode(GREEN, OUTPUT);\n  pinMode(BUTTON, INPUT_PULLUP);\n  delay(10);  // let the button pin settle before the first read\n}\n\nvoid loop() {\n  show(GREEN, \"green: cars drive\");\n  unsigned long start = millis();\n  bool asked = false;\n  // Green lasts 10 seconds. A press ends it early, but never before 3 seconds.\n  while (millis() - start < (asked ? 3000UL : 10000UL)) {\n    if (!asked && digitalRead(BUTTON) == LOW) {\n      asked = true;\n      Serial.println(\"button pressed\");\n    }\n  }\n  show(YELLOW, \"yellow: slow down\");\n  delay(1500);\n  show(RED, \"red: people cross\");\n  delay(5000);\n}\n"
+    }
+  ]
+}

@@ -3,6 +3,10 @@
   "name": "Mega 2560 compatible",
   "category": "boards",
   "fidelity": "cycle-accurate",
+  "description": "A large Arduino with 54 digital pins, 16 analog inputs and four serial ports.",
+  "limits": [
+    "Several Arduino boards in one project can run slower than real time."
+  ],
   "properties": {
     "mcu": "atmega2560",
     "clock_hz": 16000000,

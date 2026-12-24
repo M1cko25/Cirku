@@ -3,6 +3,10 @@
   "name": "Solenoid lock 12 V",
   "category": "actuators",
   "fidelity": "behavioural",
+  "description": "A 12 V bolt that pulls in when it gets power and unlocks a door or a box.",
+  "limits": [
+    "It needs about 9 V to pull in and lets go below about 3.6 V."
+  ],
   "properties": {
     "v_nominal": 12,
     "current_a": 0.6,

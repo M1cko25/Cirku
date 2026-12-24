@@ -3,6 +3,10 @@
   "name": "RFID card (MIFARE Classic 1K compatible)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "A contactless card with a number and a small memory. Tap it on an RC522 reader.",
+  "limits": [
+    "Traffic is not encrypted, and the access bits of a sector are stored but not enforced."
+  ],
   "properties": {
     "uid": "DE AD BE EF",
     "type": "mifare_1k"

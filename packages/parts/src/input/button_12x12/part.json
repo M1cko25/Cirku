@@ -3,6 +3,10 @@
   "name": "Push button 12x12",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "A large push button that connects its two sides while you press it.",
+  "limits": [
+    "Presses are clean: contact bounce is not simulated."
+  ],
   "properties": {
     "internal_pairs": [
       [

@@ -3,6 +3,11 @@
   "name": "Ultrasonic distance sensor (HC-SR04 compatible)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Measures the distance to whatever is in front of it, from 2 cm to 4 m.",
+  "limits": [
+    "Soft or slanted surfaces reflect as well as flat ones.",
+    "The speed of sound does not change with the temperature."
+  ],
   "properties": {
     "range_min_m": 0.02,
     "range_max_m": 4.0,

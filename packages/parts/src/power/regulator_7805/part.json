@@ -3,6 +3,11 @@
   "name": "Voltage regulator 7805",
   "category": "power",
   "fidelity": "behavioural",
+  "description": "Turns 7 V or more into a steady 5 V.",
+  "limits": [
+    "Heat and the 1 A limit are not simulated.",
+    "Below about 7 V in, the output drops."
+  ],
   "properties": {
     "vout": 5,
     "vin_min": 7,

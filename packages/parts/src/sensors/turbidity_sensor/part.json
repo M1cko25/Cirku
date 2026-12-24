@@ -3,6 +3,10 @@
   "name": "Turbidity sensor (SEN0189 compatible)",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "Measures how cloudy the water is. `AO` falls as the water gets dirtier.",
+  "limits": [
+    "Dirt does not settle on the bottom. The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "threshold_ntu": 1000
   },

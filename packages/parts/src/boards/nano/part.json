@@ -3,6 +3,10 @@
   "name": "Nano compatible (ATmega328P)",
   "category": "boards",
   "fidelity": "cycle-accurate",
+  "description": "The Uno's chip on a small board that fits on a breadboard.",
+  "limits": [
+    "Several Arduino boards in one project can run slower than real time."
+  ],
   "properties": {
     "mcu": "atmega328p",
     "family": "avr",

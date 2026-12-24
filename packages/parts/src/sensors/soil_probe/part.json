@@ -3,6 +3,11 @@
   "name": "Soil moisture probe",
   "category": "sensors",
   "fidelity": "behavioural",
+  "description": "The two-legged fork that goes into the soil. Connect it to the comparator module.",
+  "limits": [
+    "The probe does not rust, as a real one does over time.",
+    "The numbers are typical ones. A real sensor needs calibration."
+  ],
   "properties": {
     "dry_ohm": 1000000.0,
     "wet_ohm": 1000

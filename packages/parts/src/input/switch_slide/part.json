@@ -3,6 +3,10 @@
   "name": "Slide switch SPDT",
   "category": "input",
   "fidelity": "logic-level",
+  "description": "A small switch that connects the middle pin to one side or the other.",
+  "limits": [
+    "Presses are clean: contact bounce is not simulated."
+  ],
   "properties": {
     "positions": {
       "-1": [

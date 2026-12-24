@@ -3,6 +3,10 @@
   "name": "OLED 0.96\" 128x64 I2C (SSD1306)",
   "category": "displays",
   "fidelity": "behavioural",
+  "description": "A small, sharp screen for text and drawings, used over I2C with the Adafruit SSD1306 library.",
+  "limits": [
+    "One colour only. Its brightness command has no effect."
+  ],
   "properties": {
     "i2c_address": "0x3C",
     "width": 128,

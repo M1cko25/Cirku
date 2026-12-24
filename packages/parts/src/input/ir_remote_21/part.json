@@ -3,6 +3,11 @@
   "name": "IR remote 21-key (NEC)",
   "category": "input",
   "fidelity": "behavioural",
+  "description": "A small remote control. Click its keys while the project runs, and an IR receiver sees them.",
+  "limits": [
+    "It uses the NEC code only.",
+    "It is never too far away and never blocked by a wall."
+  ],
   "properties": {
     "protocol": "NEC",
     "address": 0,

@@ -3,6 +3,10 @@
   "name": "LCD 16x2 character display (HD44780)",
   "category": "displays",
   "fidelity": "behavioural",
+  "description": "Shows two lines of 16 characters. It uses at least six pins of the board.",
+  "limits": [
+    "Contrast (`V0`) has no effect, and the screen cannot be read back."
+  ],
   "properties": {
     "cols": 16,
     "rows": 2,
