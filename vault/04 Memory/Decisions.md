@@ -935,6 +935,16 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
 - **Context:** ADR-049 planned a store for parts, with Lemon Squeezy or Paddle taking the payments. Mico wants users to sell code, circuits, worlds and whole setups as well. Checked on 2026-12-24: [Lemon Squeezy](https://docs.lemonsqueezy.com/help/getting-started/prohibited-products), [Paddle](https://paddle.com/support/aup/) and [Polar](https://polar.sh/legal/acceptable-use-policy) do not allow marketplaces, and [Xendit](https://www.xendit.co/en-ph/pricing/) lists a high monthly price for its marketplace feature.
 - **Decision:**
   - Five kinds of listing: part, code, circuit, world, whole setup. All use the existing project and `.cirkupart` formats.
-  - Stage 1 is free sharing only. Paid sales come in stage 2.
+  - Stage 1 is free sharing only. Paid sales come later (stage 3, see ADR-110).
   - Paid sales use [PayMongo linked accounts](https://docs.paymongo.com/docs/account-settings-linked-accounts) with split payments. Cirku takes 20 %.
 - **Consequences:** replaces the payment part of ADR-049. PayMongo has to approve the account, so apply before building the checkout. Copying cannot be prevented, only made harder and traceable. A bought part is never copied into someone else's listing.
+
+## ADR-110 — Five free listings per person, then a subscription for more marketplace space
+- **Date:** 2026-12-24 · **Status:** accepted · **Decided by:** Mico (5 free shares, then a subscription; approved the plan and screens with the numbers below)
+- **Context:** unlimited free sharing would grow the Supabase bill with no income. Supabase's free plan [blocks instead of billing](https://supabase.com/kb/faqs/platform/exceed-egress-quota) when it is over its limits, which would also stop cloud saves and share links.
+- **Decision:**
+  - 5 live listings per person, free or paid. In-review listings count. Taking one down frees its place. Private share links and cloud saves are not counted.
+  - Free: 10 MB per file, 5 pictures of 1 MB. Subscription (₱999 a year): 50 listings, 50 MB per file, 10 pictures, 2 GB in total.
+  - Downloads have a daily limit per account, because traffic runs out before storage does.
+  - Until subscriptions can be paid for, 5 is a hard stop.
+- **Consequences:** a subscription buys marketplace space only; the app keeps every feature free (ADR-010, ADR-014). PayMongo subscriptions need a registered business; Paddle accepts individuals but bans marketplaces, so ask it first. If traffic nears the limit, listing files can move to Cloudflare R2.

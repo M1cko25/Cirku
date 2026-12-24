@@ -2,8 +2,8 @@
 tags: [memory, log]
 ---
 ## 2026-12-24 — Claude (Opus 5.6): marketplace plan (Phase 11)
-- **Changed:** Phase 11 rewritten in two stages, ADR-109, new [[Marketplace v1]]. Plan only, no code.
-- **Left:** Mico approves the screens. For paid sales: a registered business and PayMongo's approval.
+- **Changed:** Phase 11 rewritten in three stages, ADR-109 and ADR-110, new [[Marketplace v1]], all approved by Mico. Plan only, no code.
+- **Left:** build stage 1. For subscriptions, Paddle's written answer. For paid sales: a registered business and PayMongo's approval.
 - **Gotchas:** Lemon Squeezy and Paddle, named in ADR-049, do not allow marketplaces.
 
 ## 2026-12-24 — Claude (Opus 5.6): shared project page shows the 3D view again

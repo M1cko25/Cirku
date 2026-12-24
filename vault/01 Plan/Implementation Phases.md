@@ -328,23 +328,27 @@ Order: 10.1, 10.2 and 10.10 first (they help the SignPath reapplication and new 
 **Exit gate:** the website is live with the whole manual; someone who has never used Cirku installs it, finishes the blink tutorial and builds one template using only the manual; every feature on the list has a guide; every built-in part has a page; a new contributor gets the app running from `CONTRIBUTING.md`; CI link and sketch checks pass.
 
 ## Phase 11 — Cirku marketplace (website and app)
-Added by Mico 2026-12-17 ("the components can be sell, bought, or share for free by users"). Scope widened 2026-12-24 ("I want not only users can sell their parts but can sell their whole setup, code, circuit, even world"). Plan approved by Mico 2026-12-24, free sharing first. [[Decisions]] ADR-049 and ADR-109. Screens: [[Marketplace v1]].
+Added by Mico 2026-12-17 ("the components can be sell, bought, or share for free by users"). Scope widened 2026-12-24 ("I want not only users can sell their parts but can sell their whole setup, code, circuit, even world"). Plan and screens approved by Mico 2026-12-24: free sharing first, 5 free listings per person, then a subscription for more. [[Decisions]] ADR-049 and ADR-109. Screens: [[Marketplace v1]].
 
-Five kinds of listing, each a Cirku file with only some sections kept: **part**, **code**, **circuit**, **world** and **whole setup** (all of them). The marketplace is part of the Phase 10 website, with its server code outside this GPL repo.
+Five kinds of listing, each a Cirku file with only some sections kept: **part**, **code**, **circuit**, **world** and **whole setup** (all of them). The marketplace is part of the Phase 10 website. Its tables live in this repo's `supabase/migrations`, because one Supabase project has one migration history; payment code stays outside this GPL repo.
 
 **Stage 1: free sharing**
-- [ ] 11.1 **Screens approved** by Mico ([[Marketplace v1]], ADR-015) before any code.
+- [x] 11.1 **Screens approved** by Mico ([[Marketplace v1]], ADR-015) before any code. Approved 2026-12-24.
 - [ ] 11.2 **Website:** sign-in with the Cirku account, listings, listing page, search and filters, your listings. The manual stays open without an account; the "no accounts" rule in Cirku-web changes for the marketplace pages only.
 - [ ] 11.3 **Publish from the app:** "Publish to marketplace" on a project or custom part, with the choice of what to include. Checks: file valid, no passwords or keys in the code, who made each custom part and 3D model, no unchanged template. Real network settings are always removed. The listing is a fixed copy.
 - [ ] 11.4 **Marketplace panel in the app:** Browse, Get, and My library (re-download on another PC after signing in, updates).
 - [ ] 11.5 **Add to the open project:** place a circuit, world or code file into a project that is already open, with new ids and without changing what is there. New work: today a project can only be opened whole.
-- [ ] 11.6 **Review and reports:** review queue, ask for changes, reject, report button, takedown, ratings.
+- [ ] 11.6 **Review, reports and limits:** review queue, ask for changes, reject, report button, takedown, ratings. 5 live listings per person (free or paid; taking one down frees its place), 10 MB per file, 5 pictures of 1 MB, a daily download limit. Lower the cloud save space from 500 MB to 100 MB per person after checking what people use now.
 - [ ] 11.7 **Licences for free items:** CC0, CC BY or CC BY-SA, chosen by the maker.
 - [ ] 11.8 **Starter catalogue:** Cirku's own free parts and a few whole setups, so the store is not empty.
 
-**Stage 2: paid sales**
-- [ ] 11.9 **Payments:** PayMongo linked accounts with split payments (ADR-109). Needs a registered business and PayMongo's approval. Cirku's share is 20 %. Sellers in the Philippines at first; free sharing is open to everyone.
-- [ ] 11.10 **Hosting:** a paid Vercel plan (the free one is non-commercial only) and a paid Supabase plan before the first sale.
+**Stage 2: subscription** ("Cirku Plus", a working name)
+- [ ] 11.13 **Ask Paddle in writing** whether selling marketplace space is allowed under its no-marketplaces rule. If not, wait for PayMongo.
+- [ ] 11.14 **Subscription:** ₱999 a year for 50 live listings, 50 MB files and 2 GB in total. Page, checkout, renewal, cancelling. When it ends nothing is deleted: the maker picks 5 listings to keep live. No app feature is ever locked. Until it opens, 5 is a hard stop.
+
+**Stage 3: paid sales**
+- [ ] 11.9 **Payments:** PayMongo linked accounts with split payments (ADR-109, ADR-110). Needs a registered business and PayMongo's approval. Cirku's share is 20 %. Sellers in the Philippines at first; free sharing is open to everyone.
+- [ ] 11.10 **Hosting:** a paid Vercel plan (the free one is non-commercial only) and a paid Supabase plan before the first subscription or sale.
 - [ ] 11.11 **Seller checks, prices, checkout, receipts, refunds** and a sales page. Paid pages show pictures only: the web viewer sends the whole project to the browser. Each copy carries its purchase number, and share links are off for projects that contain bought items.
 - [ ] 11.12 **Legal:** seller terms, buyer licence, refund policy, privacy update and tax duties, checked by a professional before paid sales open.
 
