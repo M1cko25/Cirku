@@ -64,7 +64,7 @@ jobs:
             apps/desktop/src-tauri/binaries
             apps/desktop/src-tauri/resources/arduino-data
             apps/desktop/src-tauri/resources/arduino-bundle
-          key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json') }}
+          key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json', 'apps/desktop/scripts/prefetch-toolchains.mjs') }}
       - name: Prefetch arduino-cli and AVR core
         run: node apps/desktop/scripts/prefetch-toolchains.mjs
       - name: Build unsigned installers
@@ -122,7 +122,7 @@ jobs:
             apps/desktop/src-tauri/binaries
             apps/desktop/src-tauri/resources/arduino-data
             apps/desktop/src-tauri/resources/arduino-bundle
-          key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json') }}
+          key: arduino-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/toolchains.json', 'apps/desktop/scripts/prefetch-toolchains.mjs') }}
       - run: node apps/desktop/scripts/prefetch-toolchains.mjs
       - run: npm run build -- --ci --no-bundle
       # tauri-driver and the Windows Edge driver are installed on the runner only, never locally.

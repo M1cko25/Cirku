@@ -306,7 +306,11 @@ function packArduinoData() {
       if (st.isDirectory()) {
         walk(abs, relName)
       } else if (relName !== 'cirku-bundle.json') {
-        const entry = new ZipDeflate(relName, { level: 6, os: 3, attrs: (st.mode & 0o777) << 16 })
+        const entry = new ZipDeflate(relName, { level: 6 })
+        // fflate reads these from the entry, not from the options: without them the compiler is
+        // unpacked without its executable bit on Linux and macOS.
+        entry.os = 3
+        entry.attrs = (st.mode & 0o777) << 16
         zip.add(entry)
         entry.push(readFileSync(abs), true)
         files++
