@@ -1,6 +1,11 @@
 ---
 tags: [memory, log]
 ---
+## 2026-12-24 — Claude (Opus 5.6): v1.1.1 prepared, with the marketplace
+- **Changed:** version 1.1.1. It holds the marketplace (PR 123) and the "Open from cloud" message (PR 121). Mico decided the marketplace goes into this version.
+- **Live since 2026-12-24:** migration `20261224120000_marketplace.sql` and `delete-account`, both with Mico's OK.
+- **Left:** the repository variable `MARKETPLACE` = 1 **before** the tag, or the build has no marketplace. Then the `v1.1.1` tag (Mico's typed OK) and the remaining launch steps in [[Marketplace v1]], section C.
+
 ## 2026-12-24 — Claude (Opus 5.6): marketplace in the app (Phase 11, stage 1)
 - **Steps:** 11.2 (Cirku-web PR 12), 11.3, 11.4, 11.5, 11.7. The limits and the review queue of 11.6 are done; the smaller cloud space is not.
 - **Changed:** Publish window, Market panel with My library, `cirku://market/<id>`, adding a circuit, world or code to an open project (user-only commands `add_content` and `remove_content`, one undo step). Off unless built with `VITE_MARKETPLACE=1`.
