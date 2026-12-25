@@ -1,6 +1,6 @@
 ---
 tags: [memory, state]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 # Project State
 
@@ -18,6 +18,7 @@ Real-internet bridge first (ADR-077). Engine, Rust bridge, sensor curves and the
 Cameras 9.1–9.6, logic gate ICs 9.7–9.9 (74HC595 included), expansion boards 9.10–9.17 (ADR-089). Build order: gate ICs + 74HC595 first (no UI needed), then mounting + shields/bases/HATs, then cameras. UI steps (9.5 camera preview, 9.9 gate inspector, 9.17 mounting) need a written description approved by Mico first (ADR-015).
 
 ## Last session
+2026-12-25 — Claude (Opus 5.6): **the subscription is on hold** until Cirku has many users (ADR-118); the marketplace stays free with 5 live listings per person. Prepared work is kept on `feat/cirku-plus`, not to be merged. **Next:** finish the starter listings (11.8).
 2026-12-24 — Claude (Opus 5.6): **Phase 10 is checked step by step and its gaps are filled**; five starter listings and the 100 MB cloud space are prepared (branches `feat/phase-10-rest`, `feat/cloud-100-mb`, Cirku-web `feat/manual-checks`; see [[Handoff Log]]). The links from the app to the manual (10.11) are built on branch `feat/manual-links` in both repos. **Next:** Mico merges `feat/cloud-100-mb` and `feat/manual-links`, and gives a typed OK for the live migrations.
 2026-12-24 — Claude (Opus 5.6): **the marketplace on the website is complete for stage 1**, with "Look around in 3D" (ADR-116), a manual page and explained tutorials; `CONTRIBUTING.md` and an architecture page are written; the old Pages site forwards. **Next:** review and merge both repos, then the launch steps in [[Marketplace v1]] section C (apply `20261224140000_market_look.sql` first, Mico's typed OK).
 2026-12-24 — Claude (Opus 5.6): **the Assistant panel shows the connected AI app** (branch `claude/project-thread-kgduja`, ADR-115), for v1.1.1. **Next:** merge it, then the `v1.1.1` tag on main (Mico's typed OK).

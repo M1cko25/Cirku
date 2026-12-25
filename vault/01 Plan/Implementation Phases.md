@@ -347,7 +347,7 @@ Five kinds of listing, each a Cirku file with only some sections kept: **part**,
 - [x] 11.7 **Licences for free items:** CC0, CC BY or CC BY-SA, chosen by the maker.
 - [ ] 11.8 **Starter catalogue:** Cirku's own free parts and a few whole setups, so the store is not empty. Ready to publish: `examples/marketplace/` (three setups with pictures and texts) and the two parts in `examples/custom-parts/`.
 
-**Stage 2: subscription** ("Cirku Plus", a working name)
+**Stage 2: subscription** ("Cirku Plus", a working name). **On hold since 2026-12-25** until Cirku has many users ([[Decisions]] ADR-118). Everything stays free, with 5 live listings per person.
 - [ ] 11.13 **Ask Paddle in writing** whether selling marketplace space is allowed under its no-marketplaces rule. If not, wait for PayMongo.
 - [ ] 11.14 **Subscription:** ₱999 a year for 50 live listings, 50 MB files and 2 GB in total. Page, checkout, renewal, cancelling. When it ends nothing is deleted: the maker picks 5 listings to keep live. No app feature is ever locked. Until it opens, 5 is a hard stop.
 
