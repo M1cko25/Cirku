@@ -8,6 +8,13 @@ tags: [memory, log]
 - **Also:** the "Example code compiles" job in Cirku-web used `actions/checkout@v4`, which cannot fetch this SHA-256 repository; it uses `git clone` now.
 
 ---
+## 2026-12-25 — Claude (Opus 5.6): Cirku Plus started, then put on hold
+- **Decided:** Mico keeps Cirku free with 5 live listings per person until there are many users (ADR-118).
+- **Kept, not merged:** branch `feat/cirku-plus`: limits per person, what happens when a plan ends (tested on the local stack only) and a draft of the screens, which Mico did not approve.
+- **Launch progress of stage 1 (told by Mico):** migrations, reviewer, redirect address and email sender are done, v1.1.1 already has Publish to marketplace, `/marketplace` is live, and publishing the starter listings has begun.
+- **Left:** the rest of 11.8, and `feat/cloud-100-mb` after v1.1.2.
+
+---
 ## 2026-12-24 — Claude (Opus 5.6): Phase 10 checked, starter listings, 100 MB cloud space
 - **Steps:** 10.2-10.5 and 10.7-10.9 ticked, most of 10.12, 10.11 described, 11.6 (cloud space) and 11.8 prepared.
 - **Branches:** `feat/phase-10-rest` (on top of `feat/market-look`) and `feat/cloud-100-mb` (also on top of it) here; `feat/manual-checks` (on top of `feat/marketplace-finish`) in Cirku-web. Merge the lower ones first.

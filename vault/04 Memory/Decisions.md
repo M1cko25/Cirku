@@ -998,3 +998,9 @@ Architecture Decision Records. Append new ones at the bottom. Template: [[Decisi
   - The website shows `apps/share-page` with `?embed=market` in a frame and sends it the project with `postMessage`. The viewer takes projects only from the website's own address (`VITE_SITE_URL`).
   - No Run button there: ESP32 and Pi boards need a cross-origin isolated page, which a frame on another site can't be.
 - **Consequences:** two repos share two message names (`embed.ts` here, `look3d.tsx` in Cirku-web). When paid items come, `market_look` must refuse them (ADR-113). If the website moves to its own domain, set `VITE_SITE_URL` in `pages.yml` too.
+
+## ADR-118 — No subscription for now: the marketplace stays free with 5 listings per person
+- **Date:** 2026-12-25 · **Status:** accepted · **Decided by:** Mico ("we will just stick to being free but limit the uploads of the users to 5 still, we will add that if there are many users")
+- **Context:** Mico has no registered business, and Paddle would have to say first whether it allows a subscription for listing space. There are few users yet.
+- **Decision:** Cirku Plus (stage 2, ADR-110) waits until there are many users. The limit of 5 live listings stays, enforced by the database for everybody; listings in review count.
+- **Consequences:** no Plus pages, no payment service and no question to Paddle now. The database part and a draft of the screens are kept on branch `feat/cirku-plus` (it holds ADR-117). Do not merge it before Mico starts stage 2 again. Its migration date has to be newer than the last applied one by then.
